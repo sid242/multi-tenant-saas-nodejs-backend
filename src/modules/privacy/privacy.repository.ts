@@ -1,6 +1,5 @@
 import { and, desc, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 
-import { db } from '@/config/db';
 import * as schema from '@/db/schema';
 import {
   accountDeletionRequests,
@@ -12,7 +11,9 @@ import {
   tenantTombstones,
   users,
 } from '@/db/schema';
+import { platformDb } from '@/db/tenancy/context';
 import { TENANT_TABLES } from '@/db/tenancy/tenant-tables';
+import { AppError } from '@/lib/errors';
 
 export async function createDataExportRequest(data: {
   userId: string;
@@ -20,7 +21,7 @@ export async function createDataExportRequest(data: {
   scope: 'USER' | 'TENANT';
   status?: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
 }) {
-  const [created] = await db
+  const [created] = await platformDb()
     .insert(dataExportRequests)
     .values({
       userId: data.userId,
@@ -33,7 +34,7 @@ export async function createDataExportRequest(data: {
 }
 
 export async function getDataExportById(id: string) {
-  const [found] = await db
+  const [found] = await platformDb()
     .select()
     .from(dataExportRequests)
     .where(eq(dataExportRequests.id, id))
@@ -43,7 +44,7 @@ export async function getDataExportById(id: string) {
 
 export async function getRecentUserDataExport(userId: string, hoursAgo = 24) {
   const cutoff = new Date(Date.now() - hoursAgo * 3600 * 1000);
-  const [found] = await db
+  const [found] = await platformDb()
     .select()
     .from(dataExportRequests)
     .where(
@@ -59,7 +60,7 @@ export async function getRecentUserDataExport(userId: string, hoursAgo = 24) {
 }
 
 export async function listUserDataExports(userId: string) {
-  return db
+  return platformDb()
     .select()
     .from(dataExportRequests)
     .where(and(eq(dataExportRequests.userId, userId), eq(dataExportRequests.scope, 'USER')))
@@ -68,7 +69,7 @@ export async function listUserDataExports(userId: string) {
 }
 
 export async function listTenantDataExports(tenantId: string) {
-  return db
+  return platformDb()
     .select()
     .from(dataExportRequests)
     .where(and(eq(dataExportRequests.tenantId, tenantId), eq(dataExportRequests.scope, 'TENANT')))
@@ -80,7 +81,7 @@ export async function updateDataExportRequest(
   id: string,
   data: Partial<typeof dataExportRequests.$inferInsert>,
 ) {
-  const [updated] = await db
+  const [updated] = await platformDb()
     .update(dataExportRequests)
     .set(data)
     .where(eq(dataExportRequests.id, id))
@@ -95,7 +96,7 @@ export async function createAccountDeletionRequest(data: {
   cancellationSecretHash?: string;
   graceEndsAt: Date;
 }) {
-  const [created] = await db
+  const [created] = await platformDb()
     .insert(accountDeletionRequests)
     .values({
       userId: data.userId,
@@ -109,7 +110,7 @@ export async function createAccountDeletionRequest(data: {
 }
 
 export async function getActiveAccountDeletionRequest(userId: string) {
-  const [found] = await db
+  const [found] = await platformDb()
     .select()
     .from(accountDeletionRequests)
     .where(
@@ -124,7 +125,7 @@ export async function getActiveAccountDeletionRequest(userId: string) {
 }
 
 export async function cancelAccountDeletionRequest(id: string) {
-  const [updated] = await db
+  const [updated] = await platformDb()
     .update(accountDeletionRequests)
     .set({
       status: 'CANCELED',
@@ -137,7 +138,7 @@ export async function cancelAccountDeletionRequest(id: string) {
 
 export async function getExpiredCoolingPeriodRequests() {
   const now = new Date();
-  return db
+  return platformDb()
     .select()
     .from(accountDeletionRequests)
     .where(
@@ -149,7 +150,7 @@ export async function getExpiredCoolingPeriodRequests() {
 }
 
 export async function markAccountDeletionAnonymized(id: string) {
-  const [updated] = await db
+  const [updated] = await platformDb()
     .update(accountDeletionRequests)
     .set({
       status: 'ANONYMIZED',
@@ -162,7 +163,7 @@ export async function markAccountDeletionAnonymized(id: string) {
 
 // Check sole ownership across active tenants
 export async function getUserSoleOwnerTenants(userId: string) {
-  const ownerMemberships = await db
+  const ownerMemberships = await platformDb()
     .select({
       memberId: schema.tenantMembers.id,
       tenantId: schema.tenantMembers.tenantId,
@@ -188,7 +189,7 @@ export async function getUserSoleOwnerTenants(userId: string) {
   const soleOwnerTenants: { id: string; name: string; slug: string }[] = [];
 
   for (const m of ownerMemberships) {
-    const [result] = await db
+    const [result] = await platformDb()
       .select({ count: sql<number>`count(distinct ${schema.tenantMembers.id})::int` })
       .from(schema.tenantMembers)
       .innerJoin(
@@ -219,19 +220,36 @@ export async function anonymizeUser(userId: string) {
   const anonymizedEmail = `deleted+${userId}@invalid`;
 
   // 1. Invalidate sessions and verification tokens
-  await db.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
-  await db.delete(schema.verificationTokens).where(eq(schema.verificationTokens.userId, userId));
+  await platformDb().delete(schema.sessions).where(eq(schema.sessions.userId, userId));
+  await platformDb()
+    .delete(schema.verificationTokens)
+    .where(eq(schema.verificationTokens.userId, userId));
 
   // 2. Remove personal addresses
-  await db
+  await platformDb()
     .delete(schema.addresses)
     .where(and(eq(schema.addresses.ownerId, userId), eq(schema.addresses.ownerType, 'USER')));
 
   // 3. Remove tenant memberships (if not already closed)
-  await db.delete(schema.tenantMembers).where(eq(schema.tenantMembers.userId, userId));
+  await platformDb()
+    .update(schema.tenantMembers)
+    .set({
+      status: 'SUSPENDED',
+      deletedAt: now,
+      tokenVersion: sql`${schema.tenantMembers.tokenVersion} + 1`,
+      statusChangedAt: now,
+      phone: null,
+      workEmail: null,
+      displayName: null,
+      jobTitle: null,
+    })
+    .where(eq(schema.tenantMembers.userId, userId));
+  await platformDb()
+    .delete(schema.userSsoIdentities)
+    .where(eq(schema.userSsoIdentities.userId, userId));
 
   // 4. Anonymize user record
-  const [updatedUser] = await db
+  const [updatedUser] = await platformDb()
     .update(users)
     .set({
       email: anonymizedEmail,
@@ -257,7 +275,7 @@ export async function setTenantClosed(
   tenantId: string,
   data: { closedAt: Date; purgeScheduledAt: Date; status: 'DEACTIVATED' | 'SUSPENDED' },
 ) {
-  const [updated] = await db
+  const [updated] = await platformDb()
     .update(tenants)
     .set({
       status: data.status,
@@ -270,7 +288,7 @@ export async function setTenantClosed(
 }
 
 export async function cancelTenantClosed(tenantId: string) {
-  const [updated] = await db
+  const [updated] = await platformDb()
     .update(tenants)
     .set({
       status: 'ACTIVE',
@@ -284,7 +302,7 @@ export async function cancelTenantClosed(tenantId: string) {
 
 export async function getTenantsDueForPurge() {
   const now = new Date();
-  return db
+  return platformDb()
     .select()
     .from(tenants)
     .where(and(lte(tenants.purgeScheduledAt, now), isNull(tenants.deletedAt)));
@@ -299,7 +317,7 @@ export async function createTenantTombstone(data: {
   purgedAt?: Date;
   closedByUserId?: string;
 }) {
-  const [tombstone] = await db
+  const [tombstone] = await platformDb()
     .insert(tenantTombstones)
     .values({
       tenantId: data.tenantId,
@@ -320,7 +338,7 @@ export async function placeLegalHold(data: {
   reason: string;
   placedByStaffId: string;
 }) {
-  const [created] = await db
+  const [created] = await platformDb()
     .insert(tenantLegalHolds)
     .values({
       tenantId: data.tenantId,
@@ -336,7 +354,7 @@ export async function releaseLegalHold(data: {
   releasedByStaffId: string;
   releaseReason?: string;
 }) {
-  const [updated] = await db
+  const [updated] = await platformDb()
     .update(tenantLegalHolds)
     .set({
       releasedAt: new Date(),
@@ -349,7 +367,7 @@ export async function releaseLegalHold(data: {
 }
 
 export async function getActiveLegalHold(tenantId: string) {
-  const [found] = await db
+  const [found] = await platformDb()
     .select()
     .from(tenantLegalHolds)
     .where(and(eq(tenantLegalHolds.tenantId, tenantId), isNull(tenantLegalHolds.releasedAt)))
@@ -359,13 +377,17 @@ export async function getActiveLegalHold(tenantId: string) {
 
 export async function listLegalHolds(tenantId?: string) {
   if (tenantId) {
-    return db
+    return platformDb()
       .select()
       .from(tenantLegalHolds)
       .where(eq(tenantLegalHolds.tenantId, tenantId))
       .orderBy(desc(tenantLegalHolds.placedAt));
   }
-  return db.select().from(tenantLegalHolds).orderBy(desc(tenantLegalHolds.placedAt)).limit(100);
+  return platformDb()
+    .select()
+    .from(tenantLegalHolds)
+    .orderBy(desc(tenantLegalHolds.placedAt))
+    .limit(100);
 }
 
 export async function isTenantUnderLegalHold(tenantId: string): Promise<boolean> {
@@ -374,7 +396,7 @@ export async function isTenantUnderLegalHold(tenantId: string): Promise<boolean>
 }
 
 export async function doesUserBelongToLegalHoldTenant(userId: string): Promise<boolean> {
-  const userMemberships = await db
+  const userMemberships = await platformDb()
     .select({ tenantId: schema.tenantMembers.tenantId })
     .from(schema.tenantMembers)
     .where(eq(schema.tenantMembers.userId, userId));
@@ -396,7 +418,7 @@ export async function recordConsent(data: {
   ip?: string;
   userAgent?: string;
 }) {
-  const [record] = await db
+  const [record] = await platformDb()
     .insert(consentRecords)
     .values({
       userId: data.userId,
@@ -409,7 +431,7 @@ export async function recordConsent(data: {
     .returning();
 
   if (data.type === 'TERMS') {
-    await db
+    await platformDb()
       .update(users)
       .set({
         termsAcceptedAt: new Date(),
@@ -417,14 +439,14 @@ export async function recordConsent(data: {
       })
       .where(eq(users.id, data.userId));
   } else if (data.type === 'MARKETING') {
-    await db.update(users).set({ marketingOptIn: true }).where(eq(users.id, data.userId));
+    await platformDb().update(users).set({ marketingOptIn: true }).where(eq(users.id, data.userId));
   }
 
   return record;
 }
 
 export async function getUserConsentRecords(userId: string) {
-  return db
+  return platformDb()
     .select()
     .from(consentRecords)
     .where(eq(consentRecords.userId, userId))
@@ -432,7 +454,7 @@ export async function getUserConsentRecords(userId: string) {
 }
 
 export async function listActiveLegalDocuments() {
-  return db
+  return platformDb()
     .select()
     .from(legalDocuments)
     .where(eq(legalDocuments.isActive, true))
@@ -447,7 +469,7 @@ export async function upsertLegalDocument(data: {
   contentSummary?: string;
   effectiveAt?: Date;
 }) {
-  const [doc] = await db
+  const [doc] = await platformDb()
     .insert(legalDocuments)
     .values({
       type: data.type,
@@ -474,21 +496,42 @@ export async function upsertLegalDocument(data: {
 
 // Purge Tenant Rows across registered tables in reverse dependency order
 export async function purgeTenantData(tenantId: string) {
+  const [tenant] = await platformDb()
+    .select({ mode: tenants.databaseMode })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
+  if (tenant?.mode === 'dedicated') {
+    throw AppError.serviceUnavailable(
+      'Dedicated database erasure must complete before marking a workspace purged',
+    );
+  }
+  const [storedFile] = await platformDb()
+    .select({ id: schema.files.id })
+    .from(schema.files)
+    .where(eq(schema.files.tenantId, tenantId))
+    .limit(1);
+  if (storedFile) {
+    throw AppError.serviceUnavailable(
+      'Stored file erasure must complete before purging file metadata',
+    );
+  }
   const reversedTables = [...TENANT_TABLES].reverse();
 
   for (const reg of reversedTables) {
     try {
       const col = (reg.table as any)[reg.tenantColumn];
       if (col) {
-        await db.delete(reg.table).where(eq(col, tenantId));
+        await platformDb().delete(reg.table).where(eq(col, tenantId));
       }
-    } catch {
-      // Continue through remaining tables
+    } catch (error) {
+      // Never claim a successful purge after a table failed to delete.
+      throw new Error(`Tenant purge failed for ${reg.name}`, { cause: error });
     }
   }
 
   // Soft delete tenant
-  await db
+  await platformDb()
     .update(tenants)
     .set({
       status: 'DEACTIVATED',

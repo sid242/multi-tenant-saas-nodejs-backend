@@ -122,6 +122,13 @@ const make = ({
 
 export const globalLimiter = make({ name: 'global', limit: env.RATE_LIMIT_MAX });
 
+export const emailBounceWebhookLimiter = make({
+  name: 'email-bounce-webhook',
+  limit: 300,
+  windowMs: 60_000,
+  failClosed: true,
+});
+
 // Generous limiter for inbound Meta WhatsApp Webhook events to prevent 429 drops on event bursts
 export const whatsAppWebhookLimiter = make({
   name: 'whatsapp-webhook',

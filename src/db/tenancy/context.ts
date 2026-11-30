@@ -1,6 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-import { db as primaryDb, type Database } from '@/config/db';
+import {
+  db as primaryDb,
+  type Database,
+  type DatabaseTransaction,
+  type DbExecutor,
+} from '@/config/db';
 import { AppError } from '@/lib/errors';
 
 export interface TenantExecutionContext {
@@ -11,6 +16,14 @@ export interface TenantExecutionContext {
 }
 
 const tenantAsyncStorage = new AsyncLocalStorage<TenantExecutionContext>();
+const platformAsyncStorage = new AsyncLocalStorage<DatabaseTransaction>();
+
+export function currentPlatformTransaction(): DatabaseTransaction | undefined {
+  return platformAsyncStorage.getStore();
+}
+export function runWithPlatformDb<T>(tx: DatabaseTransaction, fn: () => T): T {
+  return platformAsyncStorage.run(tx, fn);
+}
 
 /**
  * Runs a function within the context of a specific tenant database.
@@ -48,8 +61,8 @@ export function primaryDbHandle(): Database {
 /**
  * Returns the platform database handle for background workers and maintenance tasks.
  */
-export function platformDb(): Database {
-  return primaryDb;
+export function platformDb(): DbExecutor {
+  return platformAsyncStorage.getStore() ?? primaryDb;
 }
 
 /**

@@ -45,6 +45,7 @@ export const tenantMembers = pgTable(
     startDate: timestamp('startDate', { precision: 3, mode: 'date' }),
     endDate: timestamp('endDate', { precision: 3, mode: 'date' }),
     workEmail: text('workEmail'),
+    displayName: text('displayName'),
     avatarUrl: text('avatarUrl'),
 
     // Offboarding lifecycle

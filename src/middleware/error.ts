@@ -69,7 +69,8 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     if (localizedMsg && localizedMsg !== `errors.${code}`) {
       // AppError with a specific message that differs from the generic i18n
       // default should NOT be overwritten.
-      const hasSpecificMessage = err instanceof AppError && message !== localizedMsg;
+      const defaultMessage = t(`errors.${code}`, { ...params, lng: 'en' });
+      const hasSpecificMessage = err instanceof AppError && message !== defaultMessage;
       if (!hasSpecificMessage) {
         message = localizedMsg;
       }

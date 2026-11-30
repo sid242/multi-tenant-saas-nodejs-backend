@@ -1,20 +1,21 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { SAML } from '@node-saml/node-saml';
 import * as jose from 'jose';
+import { z } from 'zod';
 
-import { db } from '@/config/db';
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
-import { tenantMemberRoles } from '@/db/schema/access/rbac';
+import type { TenantSsoConfig } from '@/db/schema';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
-import * as authRepo from '@/modules/auth/auth.repository';
 import * as authService from '@/modules/auth/auth.service';
 import * as billingService from '@/modules/billing/billing.service';
 import { rbacRepo } from '@/modules/rbac/rbac.repository';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
+import { assertVerifiedSsoDomain } from './sso-domains.service';
+import { resolveSsoIdentity } from './sso-identities.repository';
 import {
   CreateScimTokenDto,
   RotateScimTokenDto,
@@ -22,8 +23,46 @@ import {
   UpdateTenantSsoConfigDto,
 } from './sso.dto';
 import { ssoRepo } from './sso.repository';
-import { assertSafeUrl, safeFetch, validateReturnTo } from './sso.security';
-import { consumeSsoState, createSsoState, recordSamlAssertion } from './sso.state';
+import {
+  assertSafeUrl,
+  extractOidcIdentity,
+  oidcDiscoveryUrl,
+  oidcIssuer,
+  parseOidcDiscovery,
+  safeFetch,
+  validateReturnTo,
+} from './sso.security';
+import {
+  consumeSsoState,
+  createSsoState,
+  recordSamlAssertion,
+  type SsoStatePayload,
+} from './sso.state';
+
+const tokenSchema = z.object({ id_token: z.string().min(1) });
+const jwksResolvers = new Map<string, ReturnType<typeof jose.createRemoteJWKSet>>();
+
+async function readDiscovery(response: Response, configuredIssuer: string) {
+  const discovery = parseOidcDiscovery(await response.json(), configuredIssuer);
+  for (const url of [
+    discovery.authorization_endpoint,
+    discovery.token_endpoint,
+    discovery.jwks_uri,
+  ])
+    await assertSafeUrl(url, { allowHttpInDev: true });
+  return discovery;
+}
+function getJwksResolver(url: string) {
+  const existing = jwksResolvers.get(url);
+  if (existing) return existing;
+  const resolver = jose.createRemoteJWKSet(new URL(url), {
+    [jose.customFetch]: (input, init) => safeFetch(input, init, { allowHttpInDev: true }),
+    cacheMaxAge: 600_000,
+  });
+  if (jwksResolvers.size >= 64) jwksResolvers.delete(jwksResolvers.keys().next().value ?? '');
+  jwksResolvers.set(url, resolver);
+  return resolver;
+}
 
 export function getSpEntityId(tenantId: string): string {
   const base = env.SSO_SP_ENTITY_ID_BASE || `${env.APP_PROTOCOL}://${env.PLATFORM_HOST}`;
@@ -82,7 +121,7 @@ export class SsoService {
     };
   }
 
-  async updateTenantSsoConfig(tenantId: string, input: UpdateTenantSsoConfigDto) {
+  async updateTenantSsoConfig(tenantId: string, input: UpdateTenantSsoConfigDto, actorId?: string) {
     // Assert entitlement for SSO
     await billingService.assertQuota(tenantId, 'sso.saml');
 
@@ -108,12 +147,18 @@ export class SsoService {
       }
     }
 
+    for (const domain of input.allowedDomains) {
+      if (input.status === 'ACTIVE') await assertVerifiedSsoDomain(tenantId, domain);
+    }
+
     // Validate default role assignment to prevent privilege escalation
     if (input.defaultRoleId) {
       const targetRole = await rbacRepo.findRoleById(input.defaultRoleId);
       if (!targetRole) {
         throw AppError.badRequest('Configured default role does not exist');
       }
+      if (targetRole.tenantId && targetRole.tenantId !== tenantId)
+        throw AppError.badRequest('Default role must belong to this workspace');
       const roleName = targetRole.name?.toUpperCase?.() ?? '';
       const permissions = (targetRole as any).permissions ?? [];
       const hasAdminRights =
@@ -137,6 +182,7 @@ export class SsoService {
       encryptedSecret = encrypt(input.oidcClientSecret);
     }
 
+    const previousConfig = await ssoRepo.findConfigByTenantId(tenantId);
     const updated = await ssoRepo.upsertConfig(tenantId, {
       providerType: input.providerType,
       status: input.status,
@@ -150,10 +196,22 @@ export class SsoService {
       allowedDomains: input.allowedDomains,
       defaultRoleId: input.defaultRoleId ?? null,
       jitProvisioning: input.jitProvisioning,
+      trustUnverifiedEmail:
+        input.trustUnverifiedEmail ?? previousConfig?.trustUnverifiedEmail ?? false,
       lastConnectionTestAt: null,
       lastConnectionTestSucceeded: null,
     });
 
+    await logSecurityEvent({
+      tenantId,
+      userId: actorId,
+      action: 'SSO_CONFIG_UPDATED',
+      metadata: {
+        trustUnverifiedEmail: updated.trustUnverifiedEmail,
+        providerType: updated.providerType,
+        status: updated.status,
+      },
+    });
     return {
       ...updated,
       oidcClientSecret: updated.oidcClientSecret ? '••••••••' : null,
@@ -221,7 +279,7 @@ export class SsoService {
     }
 
     // Fetch and validate openid-configuration with SSRF protection
-    const wellKnownUrl = `${input.oidcDiscoveryUrl.replace(/\/$/, '')}/.well-known/openid-configuration`;
+    const wellKnownUrl = oidcDiscoveryUrl(input.oidcDiscoveryUrl);
     try {
       const res = await safeFetch(
         wellKnownUrl,
@@ -231,7 +289,10 @@ export class SsoService {
       if (!res.ok) {
         throw AppError.badRequest(`OIDC discovery endpoint returned HTTP ${res.status}`);
       }
-      const data = (await res.json()) as any;
+      const data = await readDiscovery(
+        res,
+        input.idpEntityId ?? oidcIssuer(input.oidcDiscoveryUrl),
+      );
       if (!data.authorization_endpoint || !data.token_endpoint || !data.jwks_uri) {
         throw AppError.badRequest('OIDC discovery response is missing required OAuth endpoints');
       }
@@ -449,6 +510,7 @@ export class SsoService {
         entryPoint: config.idpSsoUrl,
         idpCert: config.idpCertificate,
         audience: spEntityId,
+        idpIssuer: config.idpEntityId ?? undefined,
         wantAssertionsSigned: true,
         acceptedClockSkewMs: 120000,
       });
@@ -476,7 +538,7 @@ export class SsoService {
     }
 
     // Discover OIDC endpoints
-    const wellKnownUrl = `${config.oidcDiscoveryUrl.replace(/\/$/, '')}/.well-known/openid-configuration`;
+    const wellKnownUrl = oidcDiscoveryUrl(config.oidcDiscoveryUrl);
     const discoveryRes = await safeFetch(
       wellKnownUrl,
       { headers: { Accept: 'application/json' } },
@@ -485,7 +547,10 @@ export class SsoService {
     if (!discoveryRes.ok) {
       throw AppError.internal('Failed to discover OIDC provider configuration');
     }
-    const discovery = (await discoveryRes.json()) as any;
+    const discovery = await readDiscovery(
+      discoveryRes,
+      config.idpEntityId ?? oidcIssuer(config.oidcDiscoveryUrl),
+    );
 
     const codeVerifier = randomBytes(32).toString('base64url');
     const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
@@ -552,6 +617,7 @@ export class SsoService {
       idpCert: config.idpCertificate,
       entryPoint: config.idpSsoUrl || 'https://placeholder.invalid',
       audience: spEntityId,
+      idpIssuer: config.idpEntityId ?? undefined,
       wantAssertionsSigned: true,
       acceptedClockSkewMs: 120000,
     });
@@ -589,10 +655,10 @@ export class SsoService {
 
     // Extract email attribute from verified assertion
     const email = (
-      profile.nameID ||
       profile.email ||
       profile.mail ||
-      profile['urn:oid:0.9.2342.19200300.100.1.1']
+      profile['urn:oid:0.9.2342.19200300.100.1.1'] ||
+      profile.nameID
     )
       ?.trim()
       ?.toLowerCase();
@@ -615,6 +681,8 @@ export class SsoService {
       config,
       state,
       authMethod: 'SAML',
+      issuer: config.idpEntityId ?? '',
+      subject: typeof profile.nameID === 'string' ? profile.nameID : '',
     });
   }
 
@@ -653,7 +721,7 @@ export class SsoService {
     }
 
     // Discover endpoints
-    const wellKnownUrl = `${config.oidcDiscoveryUrl.replace(/\/$/, '')}/.well-known/openid-configuration`;
+    const wellKnownUrl = oidcDiscoveryUrl(config.oidcDiscoveryUrl);
     const discoveryRes = await safeFetch(
       wellKnownUrl,
       { headers: { Accept: 'application/json' } },
@@ -662,7 +730,10 @@ export class SsoService {
     if (!discoveryRes.ok) {
       throw AppError.internal('Failed to retrieve OIDC discovery document');
     }
-    const discovery = (await discoveryRes.json()) as any;
+    const discovery = await readDiscovery(
+      discoveryRes,
+      config.idpEntityId ?? oidcIssuer(config.oidcDiscoveryUrl),
+    );
 
     // Decrypt client secret if stored
     let clientSecret = config.oidcClientSecret;
@@ -670,7 +741,7 @@ export class SsoService {
       try {
         clientSecret = decrypt(clientSecret);
       } catch {
-        // If decryption fails, secret might have been plaintext or invalid
+        throw AppError.unauthorized('OIDC client secret must be reconfigured');
       }
     }
 
@@ -703,22 +774,21 @@ export class SsoService {
     );
 
     if (!tokenRes.ok) {
-      const errText = await tokenRes.text().catch(() => '');
-      logger.warn({ status: tokenRes.status, errText, tenantId }, 'OIDC token exchange failed');
+      logger.warn({ status: tokenRes.status, tenantId }, 'OIDC token exchange failed');
       throw AppError.unauthorized('OIDC code exchange failed');
     }
 
-    const tokenData = (await tokenRes.json()) as any;
+    const tokenData = tokenSchema.parse(await tokenRes.json());
     if (!tokenData.id_token) {
       throw AppError.unauthorized('OIDC token endpoint did not return an ID token');
     }
 
     // Verify ID Token signature and claims via JWKS
-    const JWKS = jose.createRemoteJWKSet(new URL(discovery.jwks_uri));
-    let claims: any;
+    const JWKS = getJwksResolver(discovery.jwks_uri);
+    let claims: jose.JWTPayload;
     try {
       const verified = await jose.jwtVerify(tokenData.id_token, JWKS, {
-        issuer: discovery.issuer,
+        issuer: config.idpEntityId ?? oidcIssuer(config.oidcDiscoveryUrl),
         audience: config.oidcClientId,
       });
       claims = verified.payload;
@@ -738,17 +808,9 @@ export class SsoService {
       throw AppError.unauthorized('OIDC nonce mismatch (replay protection)');
     }
 
-    // Verify email & email_verified
-    const email = claims.email?.trim()?.toLowerCase();
-    if (!email || !email.includes('@')) {
-      throw AppError.unauthorized('OIDC identity is missing a valid email address');
-    }
-
-    if (claims.email_verified === false) {
-      throw AppError.unauthorized('Email is not verified by OIDC provider');
-    }
-
-    const name = claims.name || claims.preferred_username || email.split('@')[0];
+    const identity = extractOidcIdentity(claims, config.trustUnverifiedEmail === true);
+    const email = identity.email;
+    const name = identity.name ?? identity.preferred_username ?? email.split('@')[0] ?? 'User';
 
     return this.completeSsoLoginAndHandoff({
       tenantId,
@@ -757,6 +819,8 @@ export class SsoService {
       config,
       state,
       authMethod: 'OIDC',
+      issuer: typeof claims.iss === 'string' ? claims.iss : '',
+      subject: typeof claims.sub === 'string' ? claims.sub : '',
     });
   }
 
@@ -764,11 +828,15 @@ export class SsoService {
     tenantId: string;
     email: string;
     name: string;
-    config: any;
-    state: any;
+    config: TenantSsoConfig;
+    state: SsoStatePayload;
+    issuer: string;
+    subject: string;
     authMethod: 'SAML' | 'OIDC';
   }): Promise<{ redirectUrl: string; handoffUrl: string; code: string; returnTo: string }> {
-    const { tenantId, email, name, config, state, authMethod } = params;
+    const { tenantId, email, name, config, state, authMethod, issuer, subject } = params;
+    if (!issuer || !subject)
+      throw AppError.unauthorized('Stable SSO issuer and subject are required');
 
     // Domain validation
     const emailDomain = email.split('@')?.[1]?.toLowerCase();
@@ -784,67 +852,8 @@ export class SsoService {
       );
     }
 
-    // User lookup / JIT provisioning
-    let user = await authRepo.findByEmail(email);
-    if (!user) {
-      if (!config.jitProvisioning) {
-        throw AppError.forbidden(
-          'User does not exist and Just-In-Time provisioning is disabled for this workspace',
-        );
-      }
-
-      const nameParts = name.trim().split(/\s+/);
-      const firstName = nameParts[0] || email.split('@')[0] || 'User';
-      const lastName = nameParts.slice(1).join(' ') || 'User';
-
-      // Create new user with passwordHash = null (no password login allowed)
-      const created = await authRepo.createUser({
-        email,
-        passwordHash: null,
-        firstName,
-        lastName,
-      });
-      user = await authRepo.findById(created.id);
-    }
-
-    if (!user || user.deletedAt) {
-      throw AppError.unauthorized('User account not found or deactivated');
-    }
-
-    if (user.status === 'SUSPENDED' || user.status === 'DEACTIVATED') {
-      throw AppError.forbidden(`User account is ${user.status.toLowerCase()}`);
-    }
-
-    // Tenant membership check / JIT assignment
-    let membership = await tenantsRepo.findTenantMember(tenantId, user.id);
-    if (!membership) {
-      if (!config.jitProvisioning) {
-        throw AppError.forbidden(
-          'User is not a member of this workspace and JIT provisioning is disabled',
-        );
-      }
-
-      membership = await tenantsRepo.addTenantMember({
-        tenantId,
-        userId: user.id,
-        status: 'ACTIVE',
-      });
-
-      if (config.defaultRoleId && membership?.id) {
-        await db
-          .insert(tenantMemberRoles)
-          .values({
-            memberId: membership.id,
-            roleId: config.defaultRoleId,
-            tenantId,
-          })
-          .catch(() => {});
-      }
-    }
-
-    if (!membership || membership.status !== 'ACTIVE') {
-      throw AppError.forbidden('Workspace membership is inactive or suspended');
-    }
+    await assertVerifiedSsoDomain(tenantId, emailDomain);
+    const user = await resolveSsoIdentity({ tenantId, issuer, subject, email, name, config });
 
     // Issue secure handoff session code
     const handoff = await authService.createHandoff(user.id, {
@@ -857,7 +866,7 @@ export class SsoService {
       userId: user.id,
       action: 'SSO_LOGIN_SUCCESS',
       result: 'SUCCESS',
-      metadata: { authMethod, email },
+      metadata: { authMethod, email, issuer, subject },
     });
 
     const returnTo = validateReturnTo(state.returnTo);

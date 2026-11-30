@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import { requireAuth } from '@/middleware/auth';
+import { emailBounceWebhookLimiter } from '@/middleware/rate-limit';
 import { requirePermission } from '@/middleware/rbac';
 import { resolveTenantContext } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
@@ -24,7 +25,12 @@ import {
 const router = Router();
 
 // Public webhook route (SNS / SMTP bounce notifications)
-router.post('/webhook/bounce', validate({ body: bounceWebhookDto }), controller.bounceWebhook);
+router.post(
+  '/webhook/bounce',
+  emailBounceWebhookLimiter,
+  validate({ body: bounceWebhookDto }),
+  controller.bounceWebhook,
+);
 
 // Authenticated tenant routes
 router.use(requireAuth);

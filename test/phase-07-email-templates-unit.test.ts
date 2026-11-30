@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 
 import { closeDb, db } from '@/config/db';
 import { env } from '@/config/env';
-import { closeRedisClients } from '@/config/redis';
+import { closeRedisClients, redis } from '@/config/redis';
 import {
   emailMessages,
   emailSuppressions,
@@ -18,10 +18,31 @@ import { AppError } from '@/lib/errors';
 import { isPrivateOrReservedHost, sendEmail, verifySmtpConnection } from '@/lib/mailer';
 import * as repo from '@/modules/email-templates/email-templates.repository';
 import * as service from '@/modules/email-templates/email-templates.service';
+import { claimSnsMessage } from '@/modules/email-templates/sns-verifier';
 import { closeQueues } from '@/queues/index';
 import { closeSocketEmitter } from '@/sockets/emitter';
 
 describe('Module 06 — Email Templates & Delivery Tests', () => {
+  test('SNS replay claims are atomic and expire after one hour', async () => {
+    const key = `email:sns:replay:test-${crypto.randomUUID()}`;
+    try {
+      const claims = await Promise.allSettled([
+        claimSnsMessage(key, redis),
+        claimSnsMessage(key, redis),
+      ]);
+      assert.equal(claims.filter((claim) => claim.status === 'fulfilled').length, 1);
+      const rejected = claims.find((claim) => claim.status === 'rejected');
+      assert.ok(
+        rejected?.status === 'rejected' &&
+          rejected.reason instanceof AppError &&
+          rejected.reason.status === 409,
+      );
+      const ttl = await redis.ttl(key);
+      assert.ok(ttl > 3500 && ttl <= 3600);
+    } finally {
+      await redis.del(key);
+    }
+  });
   const previousBounceWebhookSecret = env.EMAIL_BOUNCE_WEBHOOK_SECRET;
   let testTenantId: string;
   let testUserId: string;
@@ -203,7 +224,7 @@ describe('Module 06 — Email Templates & Delivery Tests', () => {
     // 1. Add suppression
     await service.createSuppression(testTenantId, {
       email: suppressedEmail,
-      reason: 'BOUNCE',
+      reason: 'BOUNCE' as const,
       details: '550 User unknown',
     });
 
@@ -232,7 +253,7 @@ describe('Module 06 — Email Templates & Delivery Tests', () => {
     const bounceEmail = `unauth-bounce-${Date.now()}@example.com`;
     const payload = {
       email: bounceEmail,
-      reason: 'BOUNCE',
+      reason: 'BOUNCE' as const,
     };
 
     // 1. Unsigned / unauthenticated -> returns 401 Unauthorized
@@ -265,6 +286,7 @@ describe('Module 06 — Email Templates & Delivery Tests', () => {
   test('handleBounceWebhook resolves tenant ONLY from stored emailMessages, never trusting body tenantId', async () => {
     const bounceEmail = `webhook-bounce-${Date.now()}@example.com`;
     const spoofedTenantId = crypto.randomUUID();
+    const providerMessageId = crypto.randomUUID();
 
     // 1. Insert genuine emailMessage belonging to testTenantId
     await db.insert(emailMessages).values({
@@ -273,6 +295,7 @@ describe('Module 06 — Email Templates & Delivery Tests', () => {
       to: bounceEmail,
       subject: 'Test message for bounce resolution',
       status: 'SENT',
+      providerMessageId,
     });
 
     // 2. Attacker provides a spoofed tenantId in the payload
@@ -280,6 +303,7 @@ describe('Module 06 — Email Templates & Delivery Tests', () => {
       Type: 'Notification',
       Message: JSON.stringify({
         notificationType: 'Bounce',
+        mail: { messageId: providerMessageId },
         bounce: {
           bounceType: 'Permanent',
           bounceSubType: 'General',
@@ -311,11 +335,81 @@ describe('Module 06 — Email Templates & Delivery Tests', () => {
     assert.equal(suppressionSpoofed, undefined);
   });
 
+  test('bounce feedback targets its provider message, not a newer message to the same recipient', async () => {
+    const email = `shared-recipient-${crypto.randomUUID()}@example.com`;
+    const providerMessageId = crypto.randomUUID();
+    const [otherTenant] = await db
+      .insert(tenants)
+      .values({ name: 'Other email workspace', slug: `other-email-${crypto.randomUUID()}` })
+      .returning();
+    assert.ok(otherTenant);
+    try {
+      await db.insert(emailMessages).values({
+        tenantId: testTenantId,
+        to: email,
+        subject: 'Original',
+        providerMessageId,
+        status: 'SENT',
+        createdAt: new Date(Date.now() - 60_000),
+      });
+      const [otherMessage] = await db
+        .insert(emailMessages)
+        .values({
+          tenantId: otherTenant.id,
+          to: email,
+          subject: 'Newer',
+          providerMessageId: crypto.randomUUID(),
+          status: 'SENT',
+        })
+        .returning();
+      assert.ok(otherMessage);
+      const payload = {
+        Type: 'Notification',
+        Message: JSON.stringify({
+          notificationType: 'Complaint',
+          mail: { messageId: providerMessageId },
+          complaint: { complainedRecipients: [{ emailAddress: email }] },
+        }),
+      };
+      assert.deepEqual(
+        await service.handleBounceWebhook(payload, {
+          'x-webhook-secret': env.EMAIL_BOUNCE_WEBHOOK_SECRET,
+        }),
+        { processed: 1 },
+      );
+      assert.ok(await repo.findSuppression(testTenantId, email));
+      assert.equal(await repo.findSuppression(otherTenant.id, email), undefined);
+      const [unchanged] = await db
+        .select()
+        .from(emailMessages)
+        .where(eq(emailMessages.id, otherMessage.id));
+      assert.equal(unchanged?.status, 'SENT');
+      // A provider identifier collision is ambiguous and must never select one tenant.
+      await db.insert(emailMessages).values({
+        tenantId: otherTenant.id,
+        to: email,
+        subject: 'Collision',
+        providerMessageId,
+        status: 'SENT',
+      });
+      assert.deepEqual(
+        await service.handleBounceWebhook(payload, {
+          'x-webhook-secret': env.EMAIL_BOUNCE_WEBHOOK_SECRET,
+        }),
+        { processed: 0 },
+      );
+    } finally {
+      await db.delete(emailMessages).where(eq(emailMessages.tenantId, otherTenant.id));
+      await db.delete(emailSuppressions).where(eq(emailSuppressions.tenantId, otherTenant.id));
+      await db.delete(tenants).where(eq(tenants.id, otherTenant.id));
+    }
+  });
+
   test('handleBounceWebhook creates no suppression when recipient is not found in emailMessages', async () => {
     const unknownEmail = `unknown-recipient-${Date.now()}@example.com`;
     const payload = {
       email: unknownEmail,
-      reason: 'BOUNCE',
+      reason: 'BOUNCE' as const,
       tenantId: testTenantId, // body tenantId must be ignored
     };
 

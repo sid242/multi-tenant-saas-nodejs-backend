@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { and, desc, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 
-import { db } from '@/config/db';
 import { logger } from '@/config/logger';
 import * as schema from '@/db/schema';
 import {
@@ -19,6 +18,8 @@ import {
   users,
   webhookDeliveries,
 } from '@/db/schema';
+import { platformDb } from '@/db/tenancy/context';
+import { withPlatformTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
 import { createDownloadUrl, putObject } from '@/lib/s3';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
@@ -38,7 +39,7 @@ export async function requestUserDataExport(userId: string, ip?: string, userAge
     );
   }
 
-  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  const [user] = await platformDb().select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user) {
     throw AppError.notFound('User not found');
   }
@@ -92,7 +93,7 @@ export async function processUserDataExport(requestId: string, userId: string) {
   });
 
   try {
-    const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    const [user] = await platformDb().select().from(users).where(eq(users.id, userId)).limit(1);
     if (!user) {
       throw new Error(`User ${userId} not found`);
     }
@@ -116,7 +117,7 @@ export async function processUserDataExport(requestId: string, userId: string) {
     };
 
     // 2. Memberships
-    const memberships = await db
+    const memberships = await platformDb()
       .select({
         id: schema.tenantMembers.id,
         tenantId: schema.tenantMembers.tenantId,
@@ -130,13 +131,13 @@ export async function processUserDataExport(requestId: string, userId: string) {
       .where(eq(schema.tenantMembers.userId, userId));
 
     // 3. Addresses
-    const addresses = await db
+    const addresses = await platformDb()
       .select()
       .from(schema.addresses)
       .where(and(eq(schema.addresses.ownerId, userId), eq(schema.addresses.ownerType, 'USER')));
 
     // 4. Login events
-    const loginHistory = await db
+    const loginHistory = await platformDb()
       .select({
         id: schema.userLoginEvents.id,
         result: schema.userLoginEvents.result,
@@ -153,7 +154,7 @@ export async function processUserDataExport(requestId: string, userId: string) {
       .limit(100);
 
     // 5. Files metadata uploaded by user
-    const userFiles = await db
+    const userFiles = await platformDb()
       .select({
         id: files.id,
         filename: files.filename,
@@ -171,7 +172,7 @@ export async function processUserDataExport(requestId: string, userId: string) {
     const consents = await privacyRepo.getUserConsentRecords(userId);
 
     // 7. Audit log excerpts where user is actor
-    const auditEntries = await db
+    const auditEntries = await platformDb()
       .select({
         id: auditLogs.id,
         action: auditLogs.action,
@@ -250,7 +251,11 @@ export async function requestTenantDataExport(
   ip?: string,
   userAgent?: string,
 ) {
-  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+  const [tenant] = await platformDb()
+    .select()
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
   if (!tenant) {
     throw AppError.notFound('Workspace not found');
   }
@@ -306,11 +311,15 @@ export async function processTenantDataExport(requestId: string, tenantId: strin
   });
 
   try {
-    const [tenant] = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+    const [tenant] = await platformDb()
+      .select()
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1);
     if (!tenant) throw new Error(`Tenant ${tenantId} not found`);
 
     // 1. Members
-    const members = await db
+    const members = await platformDb()
       .select({
         id: schema.tenantMembers.id,
         userId: schema.tenantMembers.userId,
@@ -325,19 +334,19 @@ export async function processTenantDataExport(requestId: string, tenantId: strin
       .where(eq(schema.tenantMembers.tenantId, tenantId));
 
     // 2. Roles & Permissions
-    const rolesList = await db
+    const rolesList = await platformDb()
       .select()
       .from(schema.roles)
       .where(eq(schema.roles.tenantId, tenantId));
 
     // 3. User Groups
-    const groups = await db
+    const groups = await platformDb()
       .select()
       .from(schema.userGroups)
       .where(eq(schema.userGroups.tenantId, tenantId));
 
     // 4. File manifest
-    const fileManifest = await db
+    const fileManifest = await platformDb()
       .select({
         id: files.id,
         filename: files.filename,
@@ -352,7 +361,7 @@ export async function processTenantDataExport(requestId: string, tenantId: strin
       .limit(500);
 
     // 5. Invoices & Billing
-    const invoicesList = await db
+    const invoicesList = await platformDb()
       .select({
         id: schema.invoices.id,
         invoiceNumber: schema.invoices.invoiceNumber,
@@ -440,7 +449,7 @@ export async function requestAccountDeletion(
   ip?: string,
   userAgent?: string,
 ) {
-  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  const [user] = await platformDb().select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user) throw AppError.notFound('User not found');
 
   if (user.passwordHash && options.password) {
@@ -545,41 +554,39 @@ export async function getAccountDeletionStatus(userId: string) {
 }
 
 export async function processAccountDeletions() {
-  const expiredRequests = await privacyRepo.getExpiredCoolingPeriodRequests();
-  logger.info({ count: expiredRequests.length }, 'Checking expired account deletion requests');
-
-  let anonymizedCount = 0;
-  let skippedHoldCount = 0;
-
-  for (const req of expiredRequests) {
+  const expired = await withPlatformTransaction(() =>
+    privacyRepo.getExpiredCoolingPeriodRequests(),
+  );
+  let anonymized = 0;
+  let skippedUnderHold = 0;
+  for (const request of expired) {
     try {
-      const underHold = await privacyRepo.doesUserBelongToLegalHoldTenant(req.userId);
-      if (underHold) {
-        logger.warn(
-          { userId: req.userId, requestId: req.id },
-          'Skipping account deletion: user belongs to a tenant under active legal hold',
-        );
-        skippedHoldCount++;
+      const outcome = await withPlatformTransaction(async () => {
+        if (await privacyRepo.doesUserBelongToLegalHoldTenant(request.userId)) return 'HELD';
+        await privacyRepo.anonymizeUser(request.userId);
+        await privacyRepo.markAccountDeletionAnonymized(request.id);
+        return 'ANONYMIZED';
+      });
+      if (outcome === 'HELD') {
+        skippedUnderHold++;
         continue;
       }
-
-      await privacyRepo.anonymizeUser(req.userId);
-      await privacyRepo.markAccountDeletionAnonymized(req.id);
-      anonymizedCount++;
-
+      anonymized++;
       await logSecurityEvent({
-        userId: req.userId,
+        userId: request.userId,
         actorType: 'SYSTEM',
         action: 'privacy:account_anonymized',
         resourceType: 'AccountDeletionRequest',
-        resourceId: req.id,
+        resourceId: request.id,
       });
-    } catch (err) {
-      logger.error({ err, userId: req.userId, requestId: req.id }, 'Failed to anonymize user');
+    } catch (error) {
+      logger.error(
+        { error, userId: request.userId, requestId: request.id },
+        'Failed to anonymize user',
+      );
     }
   }
-
-  return { anonymized: anonymizedCount, skippedUnderHold: skippedHoldCount };
+  return { anonymized, skippedUnderHold };
 }
 
 // -----------------------------------------------------------------------------
@@ -594,7 +601,11 @@ export async function requestTenantClosure(
   ip?: string,
   userAgent?: string,
 ) {
-  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+  const [tenant] = await platformDb()
+    .select()
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
   if (!tenant) throw AppError.notFound('Workspace not found');
 
   if (tenant.slug.trim().toLowerCase() !== slugConfirmation.trim().toLowerCase()) {
@@ -658,7 +669,11 @@ export async function cancelTenantClosure(
   ip?: string,
   userAgent?: string,
 ) {
-  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+  const [tenant] = await platformDb()
+    .select()
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
   if (!tenant) throw AppError.notFound('Workspace not found');
 
   if (!tenant.closedAt) {
@@ -692,7 +707,11 @@ export async function cancelTenantClosure(
 }
 
 export async function getTenantClosureStatus(tenantId: string) {
-  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+  const [tenant] = await platformDb()
+    .select()
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
   if (!tenant) throw AppError.notFound('Workspace not found');
 
   return {
@@ -704,33 +723,28 @@ export async function getTenantClosureStatus(tenantId: string) {
 }
 
 export async function processTenantPurges() {
-  const dueTenants = await privacyRepo.getTenantsDueForPurge();
-  logger.info({ count: dueTenants.length }, 'Checking tenants due for permanent purge');
-
-  let purgedCount = 0;
-  let skippedHoldCount = 0;
-
+  const dueTenants = await withPlatformTransaction(() => privacyRepo.getTenantsDueForPurge());
+  let purged = 0;
+  let skippedUnderHold = 0;
   for (const tenant of dueTenants) {
     try {
-      const underHold = await privacyRepo.isTenantUnderLegalHold(tenant.id);
-      if (underHold) {
-        logger.warn({ tenantId: tenant.id }, 'Skipping purge: tenant is under active legal hold');
-        skippedHoldCount++;
+      const outcome = await withPlatformTransaction(async () => {
+        if (await privacyRepo.isTenantUnderLegalHold(tenant.id)) return 'HELD';
+        await privacyRepo.purgeTenantData(tenant.id);
+        await privacyRepo.createTenantTombstone({
+          tenantId: tenant.id,
+          slug: tenant.slug,
+          name: tenant.name,
+          closedAt: tenant.closedAt ?? new Date(),
+          purgedAt: new Date(),
+        });
+        return 'PURGED';
+      });
+      if (outcome === 'HELD') {
+        skippedUnderHold++;
         continue;
       }
-
-      await privacyRepo.purgeTenantData(tenant.id);
-
-      await privacyRepo.createTenantTombstone({
-        tenantId: tenant.id,
-        slug: tenant.slug,
-        name: tenant.name,
-        closedAt: tenant.closedAt ?? new Date(),
-        purgedAt: new Date(),
-      });
-
-      purgedCount++;
-
+      purged++;
       await logSecurityEvent({
         tenantId: tenant.id,
         actorType: 'SYSTEM',
@@ -739,12 +753,11 @@ export async function processTenantPurges() {
         resourceId: tenant.id,
         metadata: { slug: tenant.slug },
       });
-    } catch (err) {
-      logger.error({ err, tenantId: tenant.id }, 'Failed to purge tenant');
+    } catch (error) {
+      logger.error({ error, tenantId: tenant.id }, 'Failed to purge tenant');
     }
   }
-
-  return { purged: purgedCount, skippedUnderHold: skippedHoldCount };
+  return { purged, skippedUnderHold };
 }
 
 // -----------------------------------------------------------------------------
@@ -758,7 +771,11 @@ export async function placeTenantLegalHold(
   ip?: string,
   userAgent?: string,
 ) {
-  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+  const [tenant] = await platformDb()
+    .select()
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
   if (!tenant) throw AppError.notFound('Workspace not found');
 
   const existing = await privacyRepo.getActiveLegalHold(tenantId);
@@ -950,11 +967,11 @@ export async function upsertLegalDoc(
 // Retention Policies Sweep
 // -----------------------------------------------------------------------------
 
-export async function executeRetentionSweep(options?: { dryRun?: boolean }) {
+async function sweepRetentionRows(options?: { dryRun?: boolean }) {
   const now = new Date();
   logger.info({ dryRun: options?.dryRun }, 'Starting privacy retention sweep');
 
-  const activeHolds = await db
+  const activeHolds = await platformDb()
     .select({ tenantId: tenantLegalHolds.tenantId })
     .from(tenantLegalHolds)
     .where(isNull(tenantLegalHolds.releasedAt));
@@ -971,7 +988,7 @@ export async function executeRetentionSweep(options?: { dryRun?: boolean }) {
 
   // 1. Webhook Deliveries older than 30 days
   const webhookCutoff = new Date(now.getTime() - 30 * 24 * 3600 * 1000);
-  const oldWebhooks = await db
+  const oldWebhooks = await platformDb()
     .select({ id: webhookDeliveries.id, tenantId: webhookDeliveries.tenantId })
     .from(webhookDeliveries)
     .where(lt(webhookDeliveries.createdAt, webhookCutoff))
@@ -982,13 +999,15 @@ export async function executeRetentionSweep(options?: { dryRun?: boolean }) {
     .map((w) => w.id);
 
   if (webhooksToDelete.length > 0 && !options?.dryRun) {
-    await db.delete(webhookDeliveries).where(inArray(webhookDeliveries.id, webhooksToDelete));
+    await platformDb()
+      .delete(webhookDeliveries)
+      .where(inArray(webhookDeliveries.id, webhooksToDelete));
   }
   results.webhookDeliveriesCleaned = webhooksToDelete.length;
 
   // 2. Notifications older than 90 days
   const notificationCutoff = new Date(now.getTime() - 90 * 24 * 3600 * 1000);
-  const oldNotifications = await db
+  const oldNotifications = await platformDb()
     .select({ id: notifications.id, tenantId: notifications.tenantId })
     .from(notifications)
     .where(lt(notifications.createdAt, notificationCutoff))
@@ -999,13 +1018,13 @@ export async function executeRetentionSweep(options?: { dryRun?: boolean }) {
     .map((n) => n.id);
 
   if (notifsToDelete.length > 0 && !options?.dryRun) {
-    await db.delete(notifications).where(inArray(notifications.id, notifsToDelete));
+    await platformDb().delete(notifications).where(inArray(notifications.id, notifsToDelete));
   }
   results.notificationsCleaned = notifsToDelete.length;
 
   // 3. Email messages older than 90 days
   const emailCutoff = new Date(now.getTime() - 90 * 24 * 3600 * 1000);
-  const oldEmails = await db
+  const oldEmails = await platformDb()
     .select({ id: emailMessages.id, tenantId: emailMessages.tenantId })
     .from(emailMessages)
     .where(lt(emailMessages.createdAt, emailCutoff))
@@ -1014,13 +1033,13 @@ export async function executeRetentionSweep(options?: { dryRun?: boolean }) {
   const emailsToDelete = oldEmails.filter((e) => !holdTenantIds.has(e.tenantId)).map((e) => e.id);
 
   if (emailsToDelete.length > 0 && !options?.dryRun) {
-    await db.delete(emailMessages).where(inArray(emailMessages.id, emailsToDelete));
+    await platformDb().delete(emailMessages).where(inArray(emailMessages.id, emailsToDelete));
   }
   results.emailMessagesCleaned = emailsToDelete.length;
 
   // 4. Stale/expired data exports (> 7 days)
   const exportCutoff = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
-  const staleExports = await db
+  const staleExports = await platformDb()
     .select({ id: dataExportRequests.id })
     .from(dataExportRequests)
     .where(
@@ -1032,7 +1051,7 @@ export async function executeRetentionSweep(options?: { dryRun?: boolean }) {
     .limit(100);
 
   if (staleExports.length > 0 && !options?.dryRun) {
-    await db
+    await platformDb()
       .update(dataExportRequests)
       .set({ downloadUrl: null, fileKey: null })
       .where(
@@ -1044,15 +1063,15 @@ export async function executeRetentionSweep(options?: { dryRun?: boolean }) {
   }
   results.staleExportsCleaned = staleExports.length;
 
-  // 5. Account deletions
-  if (!options?.dryRun) {
-    const deletionRes = await processAccountDeletions();
-    results.accountDeletionsProcessed = deletionRes.anonymized;
-
-    const purgeRes = await processTenantPurges();
-    results.tenantPurgesProcessed = purgeRes.purged;
-  }
-
   logger.info({ results }, 'Privacy retention sweep completed');
+  return results;
+}
+
+export async function executeRetentionSweep(options?: { dryRun?: boolean }) {
+  const results = await withPlatformTransaction(() => sweepRetentionRows(options));
+  if (!options?.dryRun) {
+    results.accountDeletionsProcessed = (await processAccountDeletions()).anonymized;
+    results.tenantPurgesProcessed = (await processTenantPurges()).purged;
+  }
   return results;
 }

@@ -1,8 +1,9 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 
 import {
   tenantScimTokens,
   tenantSsoConfigs,
+  tenantSsoDomains,
   type NewTenantScimToken,
   type NewTenantSsoConfig,
   type TenantScimToken,
@@ -63,8 +64,16 @@ export class SsoRepository {
 
     // Domain lookup occurs pre-login on primary registry
     const [config] = await primaryDbHandle()
-      .select()
+      .select({ config: tenantSsoConfigs })
       .from(tenantSsoConfigs)
+      .innerJoin(
+        tenantSsoDomains,
+        and(
+          eq(tenantSsoDomains.tenantId, tenantSsoConfigs.tenantId),
+          eq(tenantSsoDomains.domain, normalized),
+          isNotNull(tenantSsoDomains.verifiedAt),
+        ),
+      )
       .where(
         and(
           eq(tenantSsoConfigs.status, 'ACTIVE'),
@@ -73,7 +82,7 @@ export class SsoRepository {
       )
       .limit(1);
 
-    return config ?? null;
+    return config?.config ?? null;
   }
 
   async upsertConfig(

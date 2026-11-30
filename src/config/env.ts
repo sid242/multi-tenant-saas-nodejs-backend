@@ -221,6 +221,12 @@ if (parsed.data.NODE_ENV === 'production') {
     );
     process.exit(1);
   }
+  if (!parsed.data.EMAIL_BOUNCE_WEBHOOK_SECRET && !parsed.data.SES_NOTIFICATION_TOPIC_ARN) {
+    console.error(
+      'Invalid environment variables: EMAIL_BOUNCE_WEBHOOK_SECRET or SES_NOTIFICATION_TOPIC_ARN is required in production.',
+    );
+    process.exit(1);
+  }
 }
 
 export const env = {

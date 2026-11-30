@@ -1,8 +1,14 @@
 import { sql } from 'drizzle-orm';
 
-import { db as defaultDb, type Database } from '@/config/db';
+import { db as defaultDb, type Database, type DatabaseTransaction } from '@/config/db';
 import { logger } from '@/config/logger';
-import { currentTenantCtx, runWithTenantDb, tenantDb } from '@/db/tenancy/context';
+import {
+  currentPlatformTransaction,
+  currentTenantCtx,
+  runWithPlatformDb,
+  runWithTenantDb,
+  tenantDb,
+} from '@/db/tenancy/context';
 
 /**
  * Executes a callback within a transaction where `app.tenant_id` is set locally.
@@ -41,18 +47,34 @@ export async function withTenantTransaction<T>(
   });
 }
 
+/** Personal addresses belong to a global user, independently of any workspace. */
+export async function withUserTransaction<T>(
+  userId: string,
+  callback: (tx: DatabaseTransaction) => Promise<T>,
+): Promise<T> {
+  return defaultDb.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL ROLE tenant_app_role`);
+    await tx.execute(
+      sql`SELECT set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', '', true)`,
+    );
+    return callback(tx);
+  });
+}
+
 /**
  * Executes a callback within a transaction switched to `app_platform_role` to perform
  * cross-tenant maintenance tasks (e.g. billing reconciliation, retention purges).
  */
 export async function withPlatformTransaction<T>(
-  callback: (tx: any) => Promise<T>,
+  callback: (tx: DatabaseTransaction) => Promise<T>,
   dbInstance?: Database,
 ): Promise<T> {
   const targetDb = dbInstance ?? defaultDb;
+  const existing = currentPlatformTransaction();
+  if (existing && !dbInstance) return callback(existing);
   return targetDb.transaction(async (tx) => {
     await tx.execute(sql`SET LOCAL ROLE app_platform_role`);
-    return callback(tx);
+    return runWithPlatformDb(tx, () => callback(tx));
   });
 }
 
@@ -70,12 +92,19 @@ export function generateTenantRlsDdl(
   allowNullTenant = false,
 ): string {
   // Read condition: tenant matches app.tenant_id (or NULL for system roles if allowNullTenant=true)
-  const readCondition = allowNullTenant
+  let readCondition = allowNullTenant
     ? `("${tenantIdColumn}" = NULLIF(current_setting('app.tenant_id', true), '')::uuid OR "${tenantIdColumn}" IS NULL)`
     : `("${tenantIdColumn}" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
 
   // Write condition (WITH CHECK): NEVER allows NULL tenantId
-  const writeCondition = `("${tenantIdColumn}" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
+  let writeCondition = `("${tenantIdColumn}" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
+  if (tableName === 'Address') {
+    // A null tenant never grants general access: it requires an exact global owner.
+    const tenantOwner = `("ownerType" IN ('TENANT', 'MEMBER') AND "${tenantIdColumn}" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
+    const personalOwner = `("${tenantIdColumn}" IS NULL AND "ownerType" = 'USER' AND "ownerId" = NULLIF(current_setting('app.user_id', true), '')::uuid)`;
+    readCondition = `(${tenantOwner} OR ${personalOwner})`;
+    writeCondition = readCondition;
+  }
 
   return `
 -- Enable Row Level Security (RLS)

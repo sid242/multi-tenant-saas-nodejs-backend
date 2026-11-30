@@ -10,8 +10,10 @@ import { registerGeoDocs } from '@/docs/routes/geo.docs';
 import { registerGroupsDocs } from '@/docs/routes/groups.docs';
 import { registerHealthDocs } from '@/docs/routes/health.docs';
 import { registerNotificationsDocs } from '@/docs/routes/notifications.docs';
+import { registerPublicApiDocs } from '@/docs/routes/public-api.docs';
 import { registerRbacDocs } from '@/docs/routes/rbac.docs';
 import { registerSearchDocs } from '@/docs/routes/search.docs';
+import { registerSsoDocs } from '@/docs/routes/sso.docs';
 import { registerTenantsDocs } from '@/docs/routes/tenants.docs';
 import { registerUsersDocs } from '@/docs/routes/users.docs';
 
@@ -31,6 +33,8 @@ registerAddressesDocs(registry);
 registerNotificationsDocs(registry);
 registerSearchDocs(registry);
 registerChatDocs(registry);
+registerSsoDocs(registry);
+registerPublicApiDocs(registry);
 
 // ---------------------------------------------------------------------------
 // OpenAPI Document Builder

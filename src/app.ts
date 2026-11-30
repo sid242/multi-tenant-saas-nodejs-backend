@@ -48,6 +48,11 @@ export function createApp(): Express {
   app.use(helmet());
   app.use(cors({ origin: dynamicCorsOrigin, credentials: true }));
   app.use(compression());
+  // SNS HTTPS subscriptions use text/plain for their JSON envelope.
+  app.use(
+    '/api/v1/email-templates/webhook/bounce',
+    express.json({ type: 'text/plain', limit: '1mb' }),
+  );
   app.use(
     express.json({
       limit: '1mb',
