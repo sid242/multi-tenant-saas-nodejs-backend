@@ -150,7 +150,34 @@ export const createSuppressionDto = z.object({
 
 export type CreateSuppressionDto = z.infer<typeof createSuppressionDto>;
 
-export const bounceWebhookDto = z.object({
+export const sesFeedbackDto = z.object({
+  mail: z.object({ messageId: z.string().min(1).max(512) }).optional(),
+  providerMessageId: z.string().min(1).max(512).optional(),
+  email: z.string().email().optional(),
+  notificationType: z.string().optional(),
+  eventType: z.string().optional(),
+  bounce: z
+    .object({
+      bouncedRecipients: z
+        .array(
+          z.object({
+            emailAddress: z.string().email(),
+            diagnosticCode: z.string().optional(),
+          }),
+        )
+        .max(1000),
+    })
+    .optional(),
+  complaint: z
+    .object({
+      complainedRecipients: z.array(z.object({ emailAddress: z.string().email() })).max(1000),
+    })
+    .optional(),
+  reason: z.enum(['BOUNCE', 'COMPLAINT', 'UNSUBSCRIBE']).optional(),
+  details: z.string().optional(),
+});
+
+export const bounceWebhookDto = sesFeedbackDto.extend({
   Type: z.string().optional(),
   Message: z.string().optional(),
   MessageId: z.string().optional(),
@@ -163,12 +190,6 @@ export const bounceWebhookDto = z.object({
   UnsubscribeURL: z.string().optional(),
   SubscribeURL: z.string().optional(),
   Token: z.string().optional(),
-  email: z.string().email().optional(),
-  notificationType: z.string().optional(),
-  bounce: z.any().optional(),
-  complaint: z.any().optional(),
-  reason: z.string().optional(),
-  details: z.string().optional(),
   tenantId: z.string().uuid().optional(),
 });
 

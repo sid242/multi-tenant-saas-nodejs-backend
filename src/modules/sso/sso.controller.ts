@@ -3,6 +3,8 @@ import { Request, Response } from 'express';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 
+import * as domains from './sso-domains.service';
+import { ssoDomainDto } from './sso.dto';
 import { ssoService } from './sso.service';
 
 export const getTenantSsoConfig = asyncHandler(async (req: Request, res: Response) => {
@@ -13,7 +15,7 @@ export const getTenantSsoConfig = asyncHandler(async (req: Request, res: Respons
 
 export const updateTenantSsoConfig = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant?.id ?? String(req.params.tenantId);
-  const updated = await ssoService.updateTenantSsoConfig(tenantId, req.body);
+  const updated = await ssoService.updateTenantSsoConfig(tenantId, req.body, req.user?.id);
   AppResponse.ok(updated, 'Tenant SSO configuration updated successfully').send(res);
 });
 
@@ -105,4 +107,23 @@ export const handleAcs = asyncHandler(async (req: Request, res: Response) => {
 
   // If neither SAML nor OIDC payload was recognized, redirect to login with error
   return res.redirect(302, '/login?error=invalid_sso_response');
+});
+
+export const listSsoDomains = asyncHandler(async (req: Request, res: Response) => {
+  AppResponse.ok(await domains.listSsoDomains(req.tenant!.id)).send(res);
+});
+export const claimSsoDomain = asyncHandler(async (req: Request, res: Response) => {
+  AppResponse.created(
+    await domains.claimSsoDomain(req.tenant!.id, ssoDomainDto.parse(req.body).domain, req.user!.id),
+  ).send(res);
+});
+export const verifySsoDomain = asyncHandler(async (req: Request, res: Response) => {
+  AppResponse.ok(
+    await domains.verifySsoDomain(req.tenant!.id, String(req.params.domainId), req.user!.id),
+  ).send(res);
+});
+export const removeSsoDomain = asyncHandler(async (req: Request, res: Response) => {
+  AppResponse.ok(
+    await domains.removeSsoDomain(req.tenant!.id, String(req.params.domainId), req.user!.id),
+  ).send(res);
 });

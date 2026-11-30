@@ -180,7 +180,7 @@ test('i18n: DTO validation rejects invalid locale xx and accepts supported local
 });
 
 test('i18n: errorHandler returns localized error messages based on requestContext locale', () => {
-  const err = new AppError(401, 'Unauthorized fallback', 'UNAUTHORIZED');
+  const err = AppError.unauthorized();
 
   // Test with Hindi locale in request context
   let statusCaptured = 0;
@@ -212,6 +212,15 @@ test('i18n: errorHandler returns localized error messages based on requestContex
   assert.equal(statusCaptured, 401);
   assert.equal(capturedRef.body?.error?.code, 'UNAUTHORIZED');
   assert.equal(capturedRef.body?.error?.message, 'Unauthorized');
+  requestContext.run({ locale: 'hi' }, () => {
+    errorHandler(
+      AppError.unauthorized('Workspace membership has expired'),
+      { id: 'req_125' } as unknown as Request,
+      mockResHi,
+      () => {},
+    );
+  });
+  assert.equal(capturedRef.body?.error?.message, 'Workspace membership has expired');
 });
 
 test('i18n: localizeZodError translates validation issue messages into Hindi', () => {

@@ -1,14 +1,15 @@
 import { createHash } from 'node:crypto';
 
+import { logger } from '@/config/logger';
 import { REDIS_PREFIXES } from '@/constants/index';
 import type { TenantMember, User } from '@/db/schema';
 import { cache } from '@/lib/cache';
 import * as auditRepo from '@/modules/audit/audit.repository';
-import { revokeAllUserTokens } from '@/modules/auth/tokens';
 import * as billingService from '@/modules/billing/billing.service';
 import { groupsRepo } from '@/modules/groups/groups.repository';
+import { invalidateRbacCache } from '@/modules/rbac/rbac.service';
 import { ssoRepo } from '@/modules/sso/sso.repository';
-import { disconnectWorkspaceMember, emitToUser } from '@/sockets/emitter';
+import { disconnectWorkspaceMember, emitToWorkspaceUser } from '@/sockets/emitter';
 
 import { ScimCreateUserDto, ScimError, ScimPatchUserDto, ScimQueryDto } from './scim.dto';
 import { scimRepo } from './scim.repository';
@@ -132,7 +133,8 @@ export class ScimService {
     const isActive = membership?.status === 'ACTIVE';
     const firstName = user?.firstName ?? '';
     const lastName = user?.lastName ?? '';
-    const displayName = [firstName, lastName].filter(Boolean).join(' ') || user.email;
+    const displayName =
+      membership.displayName ?? ([firstName, lastName].filter(Boolean).join(' ') || user.email);
 
     const lastModified = membership?.updatedAt || user?.updatedAt || new Date();
     const versionHash = createHash('sha256')
@@ -172,18 +174,15 @@ export class ScimService {
 
   private async revokeUserSessions(userId: string, tenantId: string, reason: string) {
     disconnectWorkspaceMember(tenantId, userId);
-    await Promise.allSettled([
-      revokeAllUserTokens(userId),
-      cache.del(`${REDIS_PREFIXES.USER_CACHE}${userId}`),
-    ]);
+    await Promise.allSettled([invalidateRbacCache(tenantId, userId)]);
 
     try {
-      emitToUser(userId, 'session:revoked', {
+      emitToWorkspaceUser(tenantId, userId, 'session:revoked', {
         tenantId,
         reason,
       });
-    } catch {
-      /* ignore socket emitter errors in offline tests */
+    } catch (error) {
+      logger.warn({ error, tenantId }, 'Unable to emit workspace session revocation');
     }
   }
 
@@ -425,15 +424,12 @@ export class ScimService {
       payload.displayName ||
       `${payload.name?.givenName || ''} ${payload.name?.familyName || ''}`.trim();
 
-    if (displayName) {
-      await scimRepo.updateUserDisplayName(userId, displayName);
-    }
-
     const newStatus = payload.active ? 'ACTIVE' : 'SUSPENDED';
     const statusChanged = membership.status !== newStatus;
 
     const updatedMembership = await scimRepo.updateMember(tenantId, membership.id, {
       status: newStatus,
+      displayName: displayName || membership.displayName,
       externalId: payload.externalId !== undefined ? payload.externalId : membership.externalId,
       tokenVersion: statusChanged ? (membership.tokenVersion ?? 1) + 1 : membership.tokenVersion,
       statusChangedAt: statusChanged ? new Date() : membership.statusChangedAt,
@@ -505,13 +501,10 @@ export class ScimService {
       }
     }
 
-    if (newDisplayName) {
-      await scimRepo.updateUserDisplayName(userId, newDisplayName);
-    }
-
     const statusChanged = membership.status !== newStatus;
     const updatedMembership = await scimRepo.updateMember(tenantId, membership.id, {
       status: newStatus,
+      displayName: newDisplayName || membership.displayName,
       externalId: newExternalId !== undefined ? newExternalId || null : membership.externalId,
       tokenVersion: statusChanged ? (membership.tokenVersion ?? 1) + 1 : membership.tokenVersion,
       statusChangedAt: statusChanged ? new Date() : membership.statusChangedAt,

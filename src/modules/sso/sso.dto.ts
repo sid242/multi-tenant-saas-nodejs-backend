@@ -32,6 +32,7 @@ export const updateTenantSsoConfigDto = z.object({
     .default([]),
   defaultRoleId: z.string().uuid().optional().nullable(),
   jitProvisioning: z.boolean().default(true),
+  trustUnverifiedEmail: z.boolean().optional(),
 });
 
 export const testSsoConnectionDto = z.object({
@@ -97,3 +98,9 @@ export type SsoLookupDto = z.infer<typeof ssoLookupDto>;
 export type SsoInitiateQueryDto = z.infer<typeof ssoInitiateQueryDto>;
 export type SamlAcsBodyDto = z.infer<typeof samlAcsBodyDto>;
 export type OidcCallbackQueryDto = z.infer<typeof oidcCallbackQueryDto>;
+
+export const ssoDomainDto = z.object({ domain: z.string().trim().min(3).max(253) });
+export const ssoDomainParamDto = z.object({
+  tenantId: z.string().uuid(),
+  domainId: z.string().uuid(),
+});

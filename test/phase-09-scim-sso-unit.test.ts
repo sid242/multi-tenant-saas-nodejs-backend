@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import dns from 'node:dns/promises';
 import { after, before, describe, it } from 'node:test';
 
-import { closeDb } from '@/config/db';
+import { closeDb, db } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
+import { tenantSsoDomains } from '@/db/schema';
 import * as authRepo from '@/modules/auth/auth.repository';
+import { consumeRefreshTokenDetails, issueTokens } from '@/modules/auth/tokens';
 import * as billingRepo from '@/modules/billing/billing.repository';
 import { scimService } from '@/modules/scim/scim.service';
 import { ssoService } from '@/modules/sso/sso.service';
@@ -140,6 +142,14 @@ describe('SCIM 2.0 Directory Sync & Enterprise SSO Unit Tests', () => {
     });
 
     it('allows ENTERPRISE workspace to configure and activate SAML SSO', async () => {
+      await db.insert(tenantSsoDomains).values(
+        [testDomain, `subsidiary.${testDomain}`].map((domain) => ({
+          tenantId: enterpriseTenant.id,
+          domain,
+          verificationToken: 'verified-fixture',
+          verifiedAt: new Date(),
+        })),
+      );
       const config = await ssoService.updateTenantSsoConfig(enterpriseTenant.id, {
         providerType: 'SAML',
         status: 'ACTIVE',
@@ -147,19 +157,19 @@ describe('SCIM 2.0 Directory Sync & Enterprise SSO Unit Tests', () => {
         idpSsoUrl: 'https://okta.acme.corp/app/sso',
         idpCertificate:
           '-----BEGIN CERTIFICATE-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n-----END CERTIFICATE-----',
-        allowedDomains: [testDomain, 'subsidiary.acme.com'],
+        allowedDomains: [testDomain, `subsidiary.${testDomain}`],
         enforceSso: true,
         jitProvisioning: true,
       });
 
       assert.strictEqual(config.status, 'ACTIVE');
       assert.strictEqual(config.providerType, 'SAML');
-      assert.deepStrictEqual(config.allowedDomains, [testDomain, 'subsidiary.acme.com']);
+      assert.deepStrictEqual(config.allowedDomains, [testDomain, `subsidiary.${testDomain}`]);
       assert.strictEqual(config.enforceSso, true);
     });
 
     it('validates SAML certificate syntax during connection test', async (context) => {
-      context.mock.method(dns, 'lookup', async () => [{ address: '192.0.2.10', family: 4 }]);
+      context.mock.method(dns, 'lookup', async () => [{ address: '93.184.216.34', family: 4 }]);
       const valid = await ssoService.testSsoConnection({
         providerType: 'SAML',
         idpSsoUrl: 'https://okta.acme.corp/app/sso',
@@ -347,5 +357,35 @@ describe('SCIM 2.0 Directory Sync & Enterprise SSO Unit Tests', () => {
       assert.equal(member?.status, 'SUSPENDED');
       assert.ok(member?.deletedAt);
     });
+  });
+  it('SCIM updates and deprovisioning remain isolated from the same user in another workspace', async () => {
+    const user = await authRepo.createUser({
+      email: `multi-scim-${Date.now()}@${testDomain}`,
+      firstName: 'Original',
+      lastName: 'Identity',
+    });
+    await tenantsRepo.addTenantMember({
+      tenantId: enterpriseTenant.id,
+      userId: user.id,
+      status: 'ACTIVE',
+    });
+    await tenantsRepo.addTenantMember({
+      tenantId: freeTenant.id,
+      userId: user.id,
+      status: 'ACTIVE',
+    });
+    const tokens = await issueTokens({ id: user.id });
+    const updated = await scimService.updateUser(enterpriseTenant.id, user.id, {
+      userName: user.email,
+      displayName: 'Enterprise Directory Name',
+      active: false,
+    });
+    assert.equal(updated.displayName, 'Enterprise Directory Name');
+    assert.equal(updated.active, false);
+    const global = await authRepo.findById(user.id);
+    assert.equal(global?.firstName, 'Original');
+    assert.equal(global?.lastName, 'Identity');
+    assert.equal((await tenantsRepo.findTenantMember(freeTenant.id, user.id))?.status, 'ACTIVE');
+    assert.equal((await consumeRefreshTokenDetails(tokens.refreshToken)).userId, user.id);
   });
 });

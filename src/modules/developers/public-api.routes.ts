@@ -1,10 +1,16 @@
 import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
 
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 import { requireApiKey, requireApiKeyScope } from '@/middleware/api-key';
-import * as fileRepo from '@/modules/files/files.repository';
-import * as tenantsRepo from '@/modules/tenants/tenants.repository';
+
+import { listPublicApiFiles, listPublicApiMembers } from './public-api.service';
+
+const pagination = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
 
 const router: Router = Router();
 
@@ -39,7 +45,7 @@ router.get(
   requireApiKeyScope('members:read'),
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = req.tenant!.id;
-    const members = await tenantsRepo.findTenantMembers(tenantId);
+    const members = await listPublicApiMembers(tenantId);
     return AppResponse.ok(members).send(res);
   }),
 );
@@ -53,15 +59,8 @@ router.get(
   requireApiKeyScope('files:read'),
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = req.tenant!.id;
-    const page = Math.max(1, Number.parseInt(String(req.query.page || '1'), 10));
-    const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit || '20'), 10)));
-    const offset = (page - 1) * limit;
-
-    const result = await fileRepo.findFiles({
-      tenantId,
-      limit,
-      offset,
-    });
+    const { page, limit } = pagination.parse(req.query);
+    const result = await listPublicApiFiles(tenantId, page, limit);
 
     return AppResponse.ok(result.items, undefined, {
       total: result.total,

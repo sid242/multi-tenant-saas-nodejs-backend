@@ -11,7 +11,6 @@ import * as authRepo from '@/modules/auth/auth.repository';
 import {
   createMagicLinkToken,
   issueTokens,
-  revokeAllUserTokens,
   verifyAndConsumeMagicLinkToken,
 } from '@/modules/auth/tokens';
 import * as billingService from '@/modules/billing/billing.service';
@@ -455,7 +454,7 @@ export async function removeMemberFromTenant(
   await tenantsRepo.softDeleteTenantMember(tenantId, memberId);
   disconnectWorkspaceMember(tenantId, member.userId);
   await rbacService.invalidateRbacCache(tenantId, member.userId);
-  await revokeAllUserTokens(member.userId);
+  await tenantsRepo.bumpTenantMemberTokenVersion(tenantId, member.id);
 
   await logSecurityEvent({
     tenantId,
@@ -517,8 +516,9 @@ export async function updateMemberRole(
   await rbacRepo.assignRoleToMember(member.id, matchedRole.id);
   await rbacService.invalidateRbacCache(tenantId, member.userId);
 
-  // Invalidate target user's active sessions so they must re-authenticate with updated claims
-  await revokeAllUserTokens(member.userId);
+  disconnectWorkspaceMember(tenantId, member.userId);
+  // Permissions are re-read per request; invalidate only this workspace's claims.
+  await tenantsRepo.bumpTenantMemberTokenVersion(tenantId, member.id);
 
   await logSecurityEvent({
     tenantId,
@@ -569,7 +569,7 @@ export async function updateTenantMemberStatus(
   if (status === 'SUSPENDED') {
     disconnectWorkspaceMember(tenantId, member.userId);
     await rbacService.invalidateRbacCache(tenantId, member.userId);
-    await revokeAllUserTokens(member.userId);
+    await tenantsRepo.bumpTenantMemberTokenVersion(tenantId, member.id);
   }
 
   await logSecurityEvent({
@@ -657,7 +657,7 @@ export async function offboardTenantMember(
   // Invalidate sessions and RBAC cache
   disconnectWorkspaceMember(tenantId, member.userId);
   await rbacService.invalidateRbacCache(tenantId, member.userId);
-  await revokeAllUserTokens(member.userId);
+  await tenantsRepo.bumpTenantMemberTokenVersion(tenantId, member.id);
 
   // Audit event
   await logSecurityEvent({
@@ -784,8 +784,10 @@ export async function transferTenantOwnership(
   // Invalidate caches and tokens so sessions immediately re-evaluate permissions
   await rbacService.invalidateRbacCache(tenantId, targetMember.userId);
   await rbacService.invalidateRbacCache(tenantId, operatorUserId);
-  await revokeAllUserTokens(targetMember.userId);
-  await revokeAllUserTokens(operatorUserId);
+  disconnectWorkspaceMember(tenantId, targetMember.userId);
+  await tenantsRepo.bumpTenantMemberTokenVersion(tenantId, targetMember.id);
+  disconnectWorkspaceMember(tenantId, operatorUserId);
+  await tenantsRepo.bumpTenantMemberTokenVersion(tenantId, operatorMember.id);
 
   await logSecurityEvent({
     tenantId,

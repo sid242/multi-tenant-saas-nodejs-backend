@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { tenantMembers, users } from '@/db/schema/index';
 import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
@@ -102,15 +102,17 @@ export class ScimRepository {
     data: {
       status?: 'ACTIVE' | 'SUSPENDED' | 'INVITED';
       externalId?: string | null;
+      displayName?: string | null;
       tokenVersion?: number;
       statusChangedAt?: Date | null;
     },
   ) {
     assertTenantScope(tenantId);
-    const updatePayload: Record<string, any> = {
+    const updatePayload: Partial<typeof tenantMembers.$inferInsert> = {
       updatedAt: new Date(),
     };
 
+    if (data.displayName !== undefined) updatePayload.displayName = data.displayName;
     if (data.status !== undefined) {
       updatePayload.status = data.status;
     }
@@ -140,7 +142,7 @@ export class ScimRepository {
       .set({
         deletedAt: new Date(),
         status: 'SUSPENDED',
-        tokenVersion: 9999,
+        tokenVersion: sql`${tenantMembers.tokenVersion} + 1`,
         statusChangedAt: new Date(),
         updatedAt: new Date(),
       })

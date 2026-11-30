@@ -34,6 +34,7 @@ export const tenantSsoConfigs = pgTable(
       onDelete: 'set null',
     }),
     jitProvisioning: boolean('jit_provisioning').notNull().default(true),
+    trustUnverifiedEmail: boolean('trust_unverified_email').default(false),
     lastConnectionTestAt: timestamp('last_connection_test_at', { withTimezone: true }),
     lastConnectionTestSucceeded: boolean('last_connection_test_succeeded'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

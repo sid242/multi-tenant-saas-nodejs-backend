@@ -61,6 +61,12 @@
         "in": "cookie",
         "name": "accessToken",
         "description": "JWT Access Token in HttpOnly cookie"
+      },
+      "PublicApiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "sk_live_*",
+        "description": "Workspace API key, with the permission scope required by the endpoint."
       }
     },
     "schemas": {
@@ -89,8 +95,8 @@
           },
           "requestId": {
             "type": "string",
-            "description": "Unique request trace ID",
-            "example": "req_01j7v6m7c6e6r5x0e3q0w1x2y3"
+            "example": "req_01j7v6m7c6e6r5x0e3q0w1x2y3",
+            "description": "Unique request trace ID"
           }
         },
         "required": ["success", "requestId"]
@@ -103,8 +109,8 @@
             "properties": {
               "code": {
                 "type": "string",
-                "description": "Application error code",
-                "example": "BAD_REQUEST"
+                "example": "BAD_REQUEST",
+                "description": "Application error code"
               },
               "message": {
                 "type": "string",
@@ -119,8 +125,8 @@
           },
           "requestId": {
             "type": "string",
-            "description": "Unique request trace ID",
-            "example": "req_01j7v6m7c6e6r5x0e3q0w1x2y3"
+            "example": "req_01j7v6m7c6e6r5x0e3q0w1x2y3",
+            "description": "Unique request trace ID"
           }
         },
         "required": ["error", "requestId"]
@@ -241,8 +247,7 @@
           },
           "locale": {
             "type": "string",
-            "minLength": 2,
-            "maxLength": 10
+            "enum": ["en", "hi"]
           },
           "timezone": {
             "type": "string",
@@ -699,7 +704,7 @@
           },
           "code": {
             "type": "string",
-            "pattern": "^(?:\\d{6}|[a-z0-9]{10})$"
+            "pattern": "^(?:\\d{6}|[a-z0-9]{10})$/i"
           }
         },
         "required": ["challengeToken", "code"]
@@ -1006,10 +1011,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -1060,7 +1067,8 @@
             }
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -1120,10 +1128,12 @@
           },
           "sentAt": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "format": "date-time"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": ["id", "tenantId", "to", "subject", "status", "attempts", "createdAt"]
@@ -1150,7 +1160,8 @@
             "nullable": true
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": ["id", "tenantId", "email", "reason", "createdAt"]
@@ -1910,8 +1921,7 @@
           },
           "scope": {
             "type": "string",
-            "enum": ["TENANT", "PLATFORM"],
-            "default": "TENANT"
+            "enum": ["TENANT", "PLATFORM"]
           },
           "permissions": {
             "type": "array",
@@ -1922,8 +1932,7 @@
             "minItems": 1
           },
           "isActive": {
-            "type": "boolean",
-            "default": true
+            "type": "boolean"
           }
         },
         "required": ["name", "permissions"]
@@ -2006,8 +2015,7 @@
                 },
                 "scope": {
                   "type": "string",
-                  "enum": ["TENANT", "PLATFORM"],
-                  "default": "TENANT"
+                  "enum": ["TENANT", "PLATFORM"]
                 },
                 "resource": {
                   "type": "string",
@@ -2021,12 +2029,10 @@
                 },
                 "riskLevel": {
                   "type": "string",
-                  "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
-                  "default": "LOW"
+                  "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
                 },
                 "isAssignable": {
-                  "type": "boolean",
-                  "default": true
+                  "type": "boolean"
                 }
               },
               "required": ["key", "name"]
@@ -2085,8 +2091,7 @@
           },
           "scope": {
             "type": "string",
-            "enum": ["TENANT", "PLATFORM"],
-            "default": "TENANT"
+            "enum": ["TENANT", "PLATFORM"]
           },
           "resource": {
             "type": "string",
@@ -2100,12 +2105,10 @@
           },
           "riskLevel": {
             "type": "string",
-            "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
-            "default": "LOW"
+            "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
           },
           "isAssignable": {
-            "type": "boolean",
-            "default": true
+            "type": "boolean"
           }
         },
         "required": ["key", "name"]
@@ -2334,10 +2337,12 @@
             "nullable": true
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -2532,6 +2537,58 @@
         },
         "required": ["preferences"]
       },
+      "PushDevice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string",
+            "enum": ["webpush", "fcm", "apns"]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "appVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "userAgent": {
+            "type": "string",
+            "nullable": true
+          },
+          "failureCount": {
+            "type": "number"
+          },
+          "disabledAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "platform",
+          "appVersion",
+          "userAgent",
+          "failureCount",
+          "disabledAt",
+          "createdAt",
+          "lastUsedAt"
+        ]
+      },
       "SearchItem": {
         "type": "object",
         "properties": {
@@ -2589,6 +2646,476 @@
           }
         },
         "required": ["query", "total", "results"]
+      },
+      "ChatParticipant": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "roleLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "isOnline": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "displayName", "email", "avatarUrl", "roleLabel", "isOnline"]
+      },
+      "ChatChannel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scope": {
+            "type": "string",
+            "enum": ["tenant", "platform"]
+          },
+          "tenantId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "topic": {
+            "type": "string",
+            "nullable": true
+          },
+          "memberCount": {
+            "type": "number"
+          },
+          "isMember": {
+            "type": "boolean"
+          },
+          "myRole": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["OWNER", "ADMIN", "MEMBER", null]
+          },
+          "isMuted": {
+            "type": "boolean"
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "unreadCount": {
+            "type": "number"
+          },
+          "lastMessageAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "lastMessagePreview": {
+            "type": "string",
+            "nullable": true
+          },
+          "peer": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "avatarUrl": {
+                "type": "string",
+                "nullable": true
+              },
+              "roleLabel": {
+                "type": "string",
+                "nullable": true
+              },
+              "isOnline": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "displayName", "email", "avatarUrl", "roleLabel", "isOnline"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "tenantId",
+          "type",
+          "name",
+          "slug",
+          "description",
+          "topic",
+          "memberCount",
+          "isMember",
+          "myRole",
+          "isMuted",
+          "isPinned",
+          "unreadCount",
+          "lastMessageAt",
+          "lastMessagePreview",
+          "peer",
+          "createdAt"
+        ]
+      },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "senderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sender": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "avatarUrl": {
+                "type": "string",
+                "nullable": true
+              },
+              "roleLabel": {
+                "type": "string",
+                "nullable": true
+              },
+              "isOnline": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "displayName", "email", "avatarUrl", "roleLabel", "isOnline"]
+          },
+          "type": {
+            "type": "string",
+            "enum": ["TEXT", "SYSTEM"]
+          },
+          "body": {
+            "type": "string"
+          },
+          "parentMessageId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "replyCount": {
+            "type": "number"
+          },
+          "mentions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "editedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "channelId",
+          "senderId",
+          "sender",
+          "type",
+          "body",
+          "parentMessageId",
+          "replyCount",
+          "mentions",
+          "isPinned",
+          "editedAt",
+          "deletedAt",
+          "createdAt"
+        ]
+      },
+      "CreateChatChannelInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["PUBLIC", "PRIVATE", "GROUP"],
+            "default": "PUBLIC"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
+          },
+          "topic": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 100,
+            "default": []
+          }
+        },
+        "required": ["name"]
+      },
+      "CreateDirectChatInput": {
+        "type": "object",
+        "properties": {
+          "targetActorId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["targetActorId"]
+      },
+      "UpdateChatChannelInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
+          },
+          "topic": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "isArchived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AddChatChannelMembersInput": {
+        "type": "object",
+        "properties": {
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 50
+          }
+        },
+        "required": ["memberIds"]
+      },
+      "UpdateChatPreferencesInput": {
+        "type": "object",
+        "properties": {
+          "isMuted": {
+            "type": "boolean"
+          },
+          "isPinned": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SendChatMessageInput": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 4000,
+            "default": ""
+          },
+          "parentMessageId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "mentions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 50,
+            "default": []
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "filename": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "mimeType": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "sizeBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": ["id", "key", "filename", "mimeType", "sizeBytes"]
+            },
+            "maxItems": 10,
+            "default": []
+          }
+        }
+      },
+      "UpdateChatMessageInput": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "mentions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 50
+          }
+        },
+        "required": ["body"]
+      },
+      "ToggleChatReactionInput": {
+        "type": "object",
+        "properties": {
+          "emoji": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": ["emoji"]
+      },
+      "MarkChatReadInput": {
+        "type": "object",
+        "properties": {
+          "lastReadMessageId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PresignChatAttachmentInput": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "image/gif",
+              "application/pdf",
+              "text/plain",
+              "text/csv",
+              "application/json",
+              "application/zip",
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            ]
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": ["channelId", "filename", "mimeType", "sizeBytes"]
       }
     },
     "parameters": {}
@@ -6055,8 +6582,7 @@
                   "locale": {
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 10,
-                    "default": "en"
+                    "maxLength": 10
                   },
                   "subject": {
                     "type": "string",
@@ -6065,13 +6591,11 @@
                   },
                   "category": {
                     "type": "string",
-                    "enum": ["MARKETING", "TRANSACTIONAL", "NOTIFICATION", "CUSTOM"],
-                    "default": "CUSTOM"
+                    "enum": ["MARKETING", "TRANSACTIONAL", "NOTIFICATION", "CUSTOM"]
                   },
                   "status": {
                     "type": "string",
-                    "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"],
-                    "default": "DRAFT"
+                    "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"]
                   },
                   "description": {
                     "type": "string",
@@ -6126,8 +6650,7 @@
                     }
                   },
                   "isSystemOverride": {
-                    "type": "boolean",
-                    "default": false
+                    "type": "boolean"
                   }
                 }
               }
@@ -12649,6 +13172,135 @@
         }
       }
     },
+    "/api/v1/notifications/push/public-key": {
+      "get": {
+        "summary": "Get Web Push VAPID public key",
+        "tags": ["Notifications"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "VAPID public key configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "publicKey": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": ["enabled", "publicKey"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/push/subscriptions": {
+      "get": {
+        "summary": "List registered push devices",
+        "tags": ["Notifications"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registered push devices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "devices": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/PushDevice"
+                          }
+                        }
+                      },
+                      "required": ["devices"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/push/subscribe": {
       "post": {
         "summary": "Register Web Push subscription",
@@ -12673,11 +13325,13 @@
                     "properties": {
                       "p256dh": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "maxLength": 512
                       },
                       "auth": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "maxLength": 256
                       }
                     },
                     "required": ["p256dh", "auth"]
@@ -12685,6 +13339,15 @@
                   "userAgent": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "platform": {
+                    "type": "string",
+                    "enum": ["web", "android", "ios"],
+                    "default": "web"
+                  },
+                  "appVersion": {
+                    "type": "string",
+                    "maxLength": 64
                   }
                 },
                 "required": ["endpoint", "keys"]
@@ -12735,6 +13398,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid or unsupported push endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12748,7 +13421,7 @@
         }
       },
       "delete": {
-        "summary": "Unsubscribe Web Push subscription",
+        "summary": "Unsubscribe Web Push subscription by endpoint",
         "tags": ["Notifications"],
         "security": [
           {
@@ -12806,6 +13479,642 @@
                     }
                   },
                   "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/push/subscriptions/{id}": {
+      "delete": {
+        "summary": "Remove registered push device by ID",
+        "tags": ["Notifications"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Push device removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "removed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["removed"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Push device subscription not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/push/test": {
+      "post": {
+        "summary": "Send test push notification",
+        "tags": ["Notifications"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Test push queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "queued": {
+                          "type": "boolean"
+                        },
+                        "deviceCount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["queued", "deviceCount"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Push unavailable or no active devices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/notifications/push/public-key": {
+      "get": {
+        "summary": "Get Web Push VAPID public key",
+        "tags": ["Platform"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "VAPID public key configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "publicKey": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": ["enabled", "publicKey"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/notifications/push/subscriptions": {
+      "get": {
+        "summary": "List registered push devices",
+        "tags": ["Platform"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registered push devices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "devices": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/PushDevice"
+                          }
+                        }
+                      },
+                      "required": ["devices"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/notifications/push/subscribe": {
+      "post": {
+        "summary": "Register Web Push subscription",
+        "tags": ["Platform"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "keys": {
+                    "type": "object",
+                    "properties": {
+                      "p256dh": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      },
+                      "auth": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      }
+                    },
+                    "required": ["p256dh", "auth"]
+                  },
+                  "userAgent": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "platform": {
+                    "type": "string",
+                    "enum": ["web", "android", "ios"],
+                    "default": "web"
+                  },
+                  "appVersion": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["endpoint", "keys"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Web push subscribed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "subscribed": {
+                          "type": "boolean"
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": ["subscribed", "id"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unsupported push endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Unsubscribe Web Push subscription by endpoint",
+        "tags": ["Platform"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                },
+                "required": ["endpoint"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Web push unsubscribed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "unsubscribed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["unsubscribed"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/notifications/push/subscriptions/{id}": {
+      "delete": {
+        "summary": "Remove registered push device by ID",
+        "tags": ["Platform"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Push device removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "removed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["removed"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Push device subscription not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/notifications/push/test": {
+      "post": {
+        "summary": "Send test push notification",
+        "tags": ["Platform"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Test push queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "queued": {
+                          "type": "boolean"
+                        },
+                        "deviceCount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["queued", "deviceCount"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Push unavailable or no active devices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -13040,6 +14349,4485 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/contacts": {
+      "get": {
+        "summary": "List eligible chat participants (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contacts retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "displayName": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "avatarUrl": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "roleLabel": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "isOnline": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "displayName",
+                          "email",
+                          "avatarUrl",
+                          "roleLabel",
+                          "isOnline"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/channels": {
+      "get": {
+        "summary": "List chat channels and direct messages (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Channels retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "scope": {
+                            "type": "string",
+                            "enum": ["tenant", "platform"]
+                          },
+                          "tenantId": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "uuid"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+                          },
+                          "name": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "slug": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "description": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "topic": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "memberCount": {
+                            "type": "number"
+                          },
+                          "isMember": {
+                            "type": "boolean"
+                          },
+                          "myRole": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": ["OWNER", "ADMIN", "MEMBER", null]
+                          },
+                          "isMuted": {
+                            "type": "boolean"
+                          },
+                          "isPinned": {
+                            "type": "boolean"
+                          },
+                          "unreadCount": {
+                            "type": "number"
+                          },
+                          "lastMessageAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
+                          },
+                          "lastMessagePreview": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "peer": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "avatarUrl": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "roleLabel": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "isOnline": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "displayName",
+                              "email",
+                              "avatarUrl",
+                              "roleLabel",
+                              "isOnline"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "scope",
+                          "tenantId",
+                          "type",
+                          "name",
+                          "slug",
+                          "description",
+                          "topic",
+                          "memberCount",
+                          "isMember",
+                          "myRole",
+                          "isMuted",
+                          "isPinned",
+                          "unreadCount",
+                          "lastMessageAt",
+                          "lastMessagePreview",
+                          "peer",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a chat channel or group (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChatChannelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Channel created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": ["tenant", "platform"]
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+                        },
+                        "name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "slug": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "memberCount": {
+                          "type": "number"
+                        },
+                        "isMember": {
+                          "type": "boolean"
+                        },
+                        "myRole": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": ["OWNER", "ADMIN", "MEMBER", null]
+                        },
+                        "isMuted": {
+                          "type": "boolean"
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "unreadCount": {
+                          "type": "number"
+                        },
+                        "lastMessageAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "lastMessagePreview": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "peer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "scope",
+                        "tenantId",
+                        "type",
+                        "name",
+                        "slug",
+                        "description",
+                        "topic",
+                        "memberCount",
+                        "isMember",
+                        "myRole",
+                        "isMuted",
+                        "isPinned",
+                        "unreadCount",
+                        "lastMessageAt",
+                        "lastMessagePreview",
+                        "peer",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid channel payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/channels/direct": {
+      "post": {
+        "summary": "Create or fetch a 1:1 direct message channel (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDirectChatInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Direct channel ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": ["tenant", "platform"]
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+                        },
+                        "name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "slug": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "memberCount": {
+                          "type": "number"
+                        },
+                        "isMember": {
+                          "type": "boolean"
+                        },
+                        "myRole": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": ["OWNER", "ADMIN", "MEMBER", null]
+                        },
+                        "isMuted": {
+                          "type": "boolean"
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "unreadCount": {
+                          "type": "number"
+                        },
+                        "lastMessageAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "lastMessagePreview": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "peer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "scope",
+                        "tenantId",
+                        "type",
+                        "name",
+                        "slug",
+                        "description",
+                        "topic",
+                        "memberCount",
+                        "isMember",
+                        "myRole",
+                        "isMuted",
+                        "isPinned",
+                        "unreadCount",
+                        "lastMessageAt",
+                        "lastMessagePreview",
+                        "peer",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/channels/{channelId}": {
+      "patch": {
+        "summary": "Update channel metadata or archive status (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChatChannelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Channel updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": ["tenant", "platform"]
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+                        },
+                        "name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "slug": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "memberCount": {
+                          "type": "number"
+                        },
+                        "isMember": {
+                          "type": "boolean"
+                        },
+                        "myRole": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": ["OWNER", "ADMIN", "MEMBER", null]
+                        },
+                        "isMuted": {
+                          "type": "boolean"
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "unreadCount": {
+                          "type": "number"
+                        },
+                        "lastMessageAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "lastMessagePreview": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "peer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "scope",
+                        "tenantId",
+                        "type",
+                        "name",
+                        "slug",
+                        "description",
+                        "topic",
+                        "memberCount",
+                        "isMember",
+                        "myRole",
+                        "isMuted",
+                        "isPinned",
+                        "unreadCount",
+                        "lastMessageAt",
+                        "lastMessagePreview",
+                        "peer",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/channels/{channelId}/preferences": {
+      "patch": {
+        "summary": "Update mute or pin preferences (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChatPreferencesInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preferences updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": ["tenant", "platform"]
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+                        },
+                        "name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "slug": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "memberCount": {
+                          "type": "number"
+                        },
+                        "isMember": {
+                          "type": "boolean"
+                        },
+                        "myRole": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": ["OWNER", "ADMIN", "MEMBER", null]
+                        },
+                        "isMuted": {
+                          "type": "boolean"
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "unreadCount": {
+                          "type": "number"
+                        },
+                        "lastMessageAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "lastMessagePreview": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "peer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "scope",
+                        "tenantId",
+                        "type",
+                        "name",
+                        "slug",
+                        "description",
+                        "topic",
+                        "memberCount",
+                        "isMember",
+                        "myRole",
+                        "isMuted",
+                        "isPinned",
+                        "unreadCount",
+                        "lastMessageAt",
+                        "lastMessagePreview",
+                        "peer",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/channels/{channelId}/members": {
+      "post": {
+        "summary": "Add members to a channel (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddChatChannelMembersInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Members added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/channels/{channelId}/messages": {
+      "get": {
+        "summary": "List messages in a channel (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "channelId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "senderId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "sender": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "displayName": {
+                                    "type": "string"
+                                  },
+                                  "email": {
+                                    "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "roleLabel": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "isOnline": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "displayName",
+                                  "email",
+                                  "avatarUrl",
+                                  "roleLabel",
+                                  "isOnline"
+                                ]
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": ["TEXT", "SYSTEM"]
+                              },
+                              "body": {
+                                "type": "string"
+                              },
+                              "parentMessageId": {
+                                "type": "string",
+                                "nullable": true,
+                                "format": "uuid"
+                              },
+                              "replyCount": {
+                                "type": "number"
+                              },
+                              "mentions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "isPinned": {
+                                "type": "boolean"
+                              },
+                              "editedAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "format": "date-time"
+                              },
+                              "deletedAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "format": "date-time"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "channelId",
+                              "senderId",
+                              "sender",
+                              "type",
+                              "body",
+                              "parentMessageId",
+                              "replyCount",
+                              "mentions",
+                              "isPinned",
+                              "editedAt",
+                              "deletedAt",
+                              "createdAt"
+                            ]
+                          }
+                        },
+                        "hasMore": {
+                          "type": "boolean"
+                        },
+                        "nextCursor": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": ["items", "hasMore", "nextCursor"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Send a chat message (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendChatMessageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Message sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "channelId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "senderId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "sender": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["TEXT", "SYSTEM"]
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "parentMessageId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "replyCount": {
+                          "type": "number"
+                        },
+                        "mentions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "editedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "deletedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "channelId",
+                        "senderId",
+                        "sender",
+                        "type",
+                        "body",
+                        "parentMessageId",
+                        "replyCount",
+                        "mentions",
+                        "isPinned",
+                        "editedAt",
+                        "deletedAt",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/channels/{channelId}/messages/{messageId}": {
+      "patch": {
+        "summary": "Edit a chat message (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChatMessageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Message updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "channelId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "senderId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "sender": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["TEXT", "SYSTEM"]
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "parentMessageId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "replyCount": {
+                          "type": "number"
+                        },
+                        "mentions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "editedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "deletedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "channelId",
+                        "senderId",
+                        "sender",
+                        "type",
+                        "body",
+                        "parentMessageId",
+                        "replyCount",
+                        "mentions",
+                        "isPinned",
+                        "editedAt",
+                        "deletedAt",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/channels/{channelId}/messages/{messageId}/reactions": {
+      "post": {
+        "summary": "Toggle emoji reaction on a message (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleChatReactionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reaction toggled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "added": {
+                          "type": "boolean"
+                        },
+                        "reactions": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": ["added", "reactions"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/channels/{channelId}/read": {
+      "post": {
+        "summary": "Mark channel messages as read (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkChatReadInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Channel marked read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "unreadCount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["unreadCount"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/attachments/presign": {
+      "post": {
+        "summary": "Presign an S3 attachment upload (Tenant Chat)",
+        "tags": ["Tenant Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignChatAttachmentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upload presigned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "uploadUrl": {
+                          "type": "string"
+                        },
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["uploadUrl", "key"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/contacts": {
+      "get": {
+        "summary": "List eligible chat participants (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contacts retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "displayName": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "avatarUrl": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "roleLabel": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "isOnline": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "displayName",
+                          "email",
+                          "avatarUrl",
+                          "roleLabel",
+                          "isOnline"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/channels": {
+      "get": {
+        "summary": "List chat channels and direct messages (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Channels retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "scope": {
+                            "type": "string",
+                            "enum": ["tenant", "platform"]
+                          },
+                          "tenantId": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "uuid"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+                          },
+                          "name": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "slug": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "description": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "topic": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "memberCount": {
+                            "type": "number"
+                          },
+                          "isMember": {
+                            "type": "boolean"
+                          },
+                          "myRole": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": ["OWNER", "ADMIN", "MEMBER", null]
+                          },
+                          "isMuted": {
+                            "type": "boolean"
+                          },
+                          "isPinned": {
+                            "type": "boolean"
+                          },
+                          "unreadCount": {
+                            "type": "number"
+                          },
+                          "lastMessageAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
+                          },
+                          "lastMessagePreview": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "peer": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "avatarUrl": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "roleLabel": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "isOnline": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "displayName",
+                              "email",
+                              "avatarUrl",
+                              "roleLabel",
+                              "isOnline"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "scope",
+                          "tenantId",
+                          "type",
+                          "name",
+                          "slug",
+                          "description",
+                          "topic",
+                          "memberCount",
+                          "isMember",
+                          "myRole",
+                          "isMuted",
+                          "isPinned",
+                          "unreadCount",
+                          "lastMessageAt",
+                          "lastMessagePreview",
+                          "peer",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a chat channel or group (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChatChannelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Channel created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": ["tenant", "platform"]
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+                        },
+                        "name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "slug": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "memberCount": {
+                          "type": "number"
+                        },
+                        "isMember": {
+                          "type": "boolean"
+                        },
+                        "myRole": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": ["OWNER", "ADMIN", "MEMBER", null]
+                        },
+                        "isMuted": {
+                          "type": "boolean"
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "unreadCount": {
+                          "type": "number"
+                        },
+                        "lastMessageAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "lastMessagePreview": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "peer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "scope",
+                        "tenantId",
+                        "type",
+                        "name",
+                        "slug",
+                        "description",
+                        "topic",
+                        "memberCount",
+                        "isMember",
+                        "myRole",
+                        "isMuted",
+                        "isPinned",
+                        "unreadCount",
+                        "lastMessageAt",
+                        "lastMessagePreview",
+                        "peer",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid channel payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/channels/direct": {
+      "post": {
+        "summary": "Create or fetch a 1:1 direct message channel (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDirectChatInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Direct channel ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": ["tenant", "platform"]
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+                        },
+                        "name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "slug": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "memberCount": {
+                          "type": "number"
+                        },
+                        "isMember": {
+                          "type": "boolean"
+                        },
+                        "myRole": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": ["OWNER", "ADMIN", "MEMBER", null]
+                        },
+                        "isMuted": {
+                          "type": "boolean"
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "unreadCount": {
+                          "type": "number"
+                        },
+                        "lastMessageAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "lastMessagePreview": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "peer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "scope",
+                        "tenantId",
+                        "type",
+                        "name",
+                        "slug",
+                        "description",
+                        "topic",
+                        "memberCount",
+                        "isMember",
+                        "myRole",
+                        "isMuted",
+                        "isPinned",
+                        "unreadCount",
+                        "lastMessageAt",
+                        "lastMessagePreview",
+                        "peer",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target participant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/channels/{channelId}": {
+      "patch": {
+        "summary": "Update channel metadata or archive status (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChatChannelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Channel updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": ["tenant", "platform"]
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+                        },
+                        "name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "slug": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "memberCount": {
+                          "type": "number"
+                        },
+                        "isMember": {
+                          "type": "boolean"
+                        },
+                        "myRole": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": ["OWNER", "ADMIN", "MEMBER", null]
+                        },
+                        "isMuted": {
+                          "type": "boolean"
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "unreadCount": {
+                          "type": "number"
+                        },
+                        "lastMessageAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "lastMessagePreview": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "peer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "scope",
+                        "tenantId",
+                        "type",
+                        "name",
+                        "slug",
+                        "description",
+                        "topic",
+                        "memberCount",
+                        "isMember",
+                        "myRole",
+                        "isMuted",
+                        "isPinned",
+                        "unreadCount",
+                        "lastMessageAt",
+                        "lastMessagePreview",
+                        "peer",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/channels/{channelId}/preferences": {
+      "patch": {
+        "summary": "Update mute or pin preferences (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChatPreferencesInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preferences updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": ["tenant", "platform"]
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["DIRECT", "GROUP", "PUBLIC", "PRIVATE"]
+                        },
+                        "name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "slug": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "memberCount": {
+                          "type": "number"
+                        },
+                        "isMember": {
+                          "type": "boolean"
+                        },
+                        "myRole": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": ["OWNER", "ADMIN", "MEMBER", null]
+                        },
+                        "isMuted": {
+                          "type": "boolean"
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "unreadCount": {
+                          "type": "number"
+                        },
+                        "lastMessageAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "lastMessagePreview": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "peer": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "scope",
+                        "tenantId",
+                        "type",
+                        "name",
+                        "slug",
+                        "description",
+                        "topic",
+                        "memberCount",
+                        "isMember",
+                        "myRole",
+                        "isMuted",
+                        "isPinned",
+                        "unreadCount",
+                        "lastMessageAt",
+                        "lastMessagePreview",
+                        "peer",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/channels/{channelId}/members": {
+      "post": {
+        "summary": "Add members to a channel (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddChatChannelMembersInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Members added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/channels/{channelId}/messages": {
+      "get": {
+        "summary": "List messages in a channel (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "channelId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "senderId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "sender": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "displayName": {
+                                    "type": "string"
+                                  },
+                                  "email": {
+                                    "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "roleLabel": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "isOnline": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "displayName",
+                                  "email",
+                                  "avatarUrl",
+                                  "roleLabel",
+                                  "isOnline"
+                                ]
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": ["TEXT", "SYSTEM"]
+                              },
+                              "body": {
+                                "type": "string"
+                              },
+                              "parentMessageId": {
+                                "type": "string",
+                                "nullable": true,
+                                "format": "uuid"
+                              },
+                              "replyCount": {
+                                "type": "number"
+                              },
+                              "mentions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "isPinned": {
+                                "type": "boolean"
+                              },
+                              "editedAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "format": "date-time"
+                              },
+                              "deletedAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "format": "date-time"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "channelId",
+                              "senderId",
+                              "sender",
+                              "type",
+                              "body",
+                              "parentMessageId",
+                              "replyCount",
+                              "mentions",
+                              "isPinned",
+                              "editedAt",
+                              "deletedAt",
+                              "createdAt"
+                            ]
+                          }
+                        },
+                        "hasMore": {
+                          "type": "boolean"
+                        },
+                        "nextCursor": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": ["items", "hasMore", "nextCursor"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Send a chat message (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendChatMessageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Message sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "channelId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "senderId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "sender": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["TEXT", "SYSTEM"]
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "parentMessageId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "replyCount": {
+                          "type": "number"
+                        },
+                        "mentions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "editedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "deletedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "channelId",
+                        "senderId",
+                        "sender",
+                        "type",
+                        "body",
+                        "parentMessageId",
+                        "replyCount",
+                        "mentions",
+                        "isPinned",
+                        "editedAt",
+                        "deletedAt",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/channels/{channelId}/messages/{messageId}": {
+      "patch": {
+        "summary": "Edit a chat message (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChatMessageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Message updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "channelId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "senderId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "sender": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "roleLabel": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "isOnline": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName",
+                            "email",
+                            "avatarUrl",
+                            "roleLabel",
+                            "isOnline"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["TEXT", "SYSTEM"]
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "parentMessageId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
+                        },
+                        "replyCount": {
+                          "type": "number"
+                        },
+                        "mentions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "isPinned": {
+                          "type": "boolean"
+                        },
+                        "editedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "deletedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "channelId",
+                        "senderId",
+                        "sender",
+                        "type",
+                        "body",
+                        "parentMessageId",
+                        "replyCount",
+                        "mentions",
+                        "isPinned",
+                        "editedAt",
+                        "deletedAt",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/channels/{channelId}/messages/{messageId}/reactions": {
+      "post": {
+        "summary": "Toggle emoji reaction on a message (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleChatReactionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reaction toggled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "added": {
+                          "type": "boolean"
+                        },
+                        "reactions": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": ["added", "reactions"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/channels/{channelId}/read": {
+      "post": {
+        "summary": "Mark channel messages as read (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "channelId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkChatReadInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Channel marked read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "unreadCount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["unreadCount"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/chat/attachments/presign": {
+      "post": {
+        "summary": "Presign an S3 attachment upload (Platform Chat)",
+        "tags": ["Platform Chat"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignChatAttachmentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upload presigned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "uploadUrl": {
+                          "type": "string"
+                        },
+                        "key": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["uploadUrl", "key"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenantId}/sso/domains": {
+      "get": {
+        "tags": ["SSO"],
+        "summary": "List owned SSO domain challenges (tenant update permission)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "tenantId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "domain": {
+                            "type": "string"
+                          },
+                          "verificationToken": {
+                            "type": "string"
+                          },
+                          "verifiedAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tenantId",
+                          "domain",
+                          "verificationToken",
+                          "verifiedAt",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid domain or DNS challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant update permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Domain not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Domain already verified by another workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["SSO"],
+        "summary": "Create a DNS TXT ownership challenge",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "domain": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 253
+                  }
+                },
+                "required": ["domain"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "verificationToken": {
+                          "type": "string"
+                        },
+                        "verifiedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tenantId",
+                        "domain",
+                        "verificationToken",
+                        "verifiedAt",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid domain or DNS challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant update permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Domain not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Domain already verified by another workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenantId}/sso/domains/{domainId}/verify": {
+      "post": {
+        "tags": ["SSO"],
+        "summary": "Verify _foundation-sso TXT record and claim exclusive ownership",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "domainId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "verificationToken": {
+                          "type": "string"
+                        },
+                        "verifiedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tenantId",
+                        "domain",
+                        "verificationToken",
+                        "verifiedAt",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid domain or DNS challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant update permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Domain not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Domain already verified by another workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenantId}/sso/domains/{domainId}": {
+      "delete": {
+        "tags": ["SSO"],
+        "summary": "Remove domain ownership; unverified domains cannot sign in",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "domainId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "removed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["removed"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid domain or DNS challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant update permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Domain not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Domain already verified by another workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/members": {
+      "get": {
+        "tags": ["Public API"],
+        "security": [
+          {
+            "PublicApiKey": []
+          }
+        ],
+        "summary": "List active members with members:read; excludes private profile fields",
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "userId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "displayName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["ACTIVE"]
+                          },
+                          "joinedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": ["id", "userId", "displayName", "status", "joinedAt"]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or workspace access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API key rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files": {
+      "get": {
+        "tags": ["Public API"],
+        "security": [
+          {
+            "PublicApiKey": []
+          }
+        ],
+        "summary": "List workspace files with files:read",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": ["id"],
+                        "additionalProperties": {
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or workspace access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "API key rate limit exceeded",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,0 +1,1 @@
+ALTER TABLE "TenantMember" ADD COLUMN "displayName" text;

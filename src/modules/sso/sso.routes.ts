@@ -7,6 +7,7 @@ import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
 
 import {
+  claimSsoDomain,
   createScimToken,
   getSpMetadata,
   getTenantSsoConfig,
@@ -14,17 +15,22 @@ import {
   handleSamlAcs,
   initiateSso,
   listScimTokens,
+  listSsoDomains,
   lookupSso,
+  removeSsoDomain,
   revokeScimToken,
   rotateScimToken,
   testSsoConnection,
   updateTenantSsoConfig,
+  verifySsoDomain,
 } from './sso.controller';
 import {
   createScimTokenDto,
   oidcCallbackQueryDto,
   rotateScimTokenDto,
   samlAcsBodyDto,
+  ssoDomainDto,
+  ssoDomainParamDto,
   ssoInitiateQueryDto,
   ssoLookupDto,
   testSsoConnectionDto,
@@ -73,6 +79,20 @@ export const tenantSsoRouter = Router({ mergeParams: true });
 tenantSsoRouter.use(requireAuth, requireTenant, requirePermission('tenants:update'));
 
 tenantSsoRouter.get('/', getTenantSsoConfig);
+tenantSsoRouter.get('/domains', ssoLimiter, listSsoDomains);
+tenantSsoRouter.post('/domains', ssoLimiter, validate({ body: ssoDomainDto }), claimSsoDomain);
+tenantSsoRouter.post(
+  '/domains/:domainId/verify',
+  ssoLimiter,
+  validate({ params: ssoDomainParamDto }),
+  verifySsoDomain,
+);
+tenantSsoRouter.delete(
+  '/domains/:domainId',
+  ssoLimiter,
+  validate({ params: ssoDomainParamDto }),
+  removeSsoDomain,
+);
 tenantSsoRouter.put('/', validate({ body: updateTenantSsoConfigDto }), updateTenantSsoConfig);
 tenantSsoRouter.post(
   '/test',

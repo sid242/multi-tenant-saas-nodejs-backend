@@ -776,6 +776,7 @@ export async function recordSlugChange(
 }
 
 export const tenantsRepo = {
+  bumpTenantMemberTokenVersion,
   createTenant,
   findTenantById,
   findTenantBySlug,
@@ -798,3 +799,15 @@ export const tenantsRepo = {
   updateTenantMemberStatus,
   provisionTenantTransaction,
 };
+
+/** Revoke workspace claims without invalidating a person's unrelated workspaces. */
+export async function bumpTenantMemberTokenVersion(
+  tenantId: string,
+  memberId: string,
+): Promise<void> {
+  assertTenantScope(tenantId);
+  await tenantDb()
+    .update(tenantMembers)
+    .set({ tokenVersion: sql`${tenantMembers.tokenVersion} + 1`, statusChangedAt: new Date() })
+    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId)));
+}

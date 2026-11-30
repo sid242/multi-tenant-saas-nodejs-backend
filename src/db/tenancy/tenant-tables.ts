@@ -231,6 +231,8 @@ export const TENANT_TABLES: TenantTableRegistration[] = [
  * Tables that strictly reside in the primary cluster and are not tenant-scoped.
  */
 export const PRIMARY_ONLY_TABLES: string[] = [
+  'TenantSsoDomain',
+  'UserSsoIdentity',
   'PlatformWhatsAppAccountRegistry',
   'WhatsAppOtpChallenge',
   'Announcement',

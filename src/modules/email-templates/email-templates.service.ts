@@ -23,6 +23,7 @@ import { logSecurityEvent } from '@/modules/audit/audit.service';
 
 import {
   createEmailTemplateDto,
+  sesFeedbackDto,
   type BounceWebhookDto,
   type CreateEmailTemplateDto,
   type CreateEmailTemplateInput,
@@ -34,6 +35,7 @@ import {
   type UpdateEmailTemplateDto,
 } from './email-templates.dto';
 import * as repo from './email-templates.repository';
+import { claimSnsMessage, verifySnsMessage } from './sns-verifier';
 
 // ---------------------------------------------------------------------------
 // Constants & Security Rules
@@ -470,216 +472,123 @@ export async function deleteSuppression(
 // Bounce & Complaint Webhooks (AWS SES / SMTP Provider)
 // ---------------------------------------------------------------------------
 
-export function verifyBounceWebhookAuth(
+export async function verifyBounceWebhookAuth(
   payload: BounceWebhookDto,
   headers?: IncomingHttpHeaders,
-): void {
-  // Validate SNS message type if specified
-  if (
-    payload.Type &&
-    payload.Type !== 'Notification' &&
-    payload.Type !== 'SubscriptionConfirmation'
-  ) {
-    throw AppError.badRequest(`Unsupported SNS message type: ${payload.Type}`);
+): Promise<string | undefined> {
+  if (payload.Type && !['Notification', 'SubscriptionConfirmation'].includes(payload.Type)) {
+    throw AppError.badRequest('Unsupported SNS message type');
   }
-
+  const authorization = headers?.authorization;
   const secretHeader =
-    (headers?.['x-webhook-secret'] as string | undefined) ||
-    (headers?.['x-bounce-secret'] as string | undefined) ||
-    (headers?.['authorization']?.startsWith('Bearer ')
-      ? headers['authorization'].slice(7).trim()
+    headers?.['x-webhook-secret'] ??
+    headers?.['x-bounce-secret'] ??
+    (typeof authorization === 'string' && authorization.startsWith('Bearer ')
+      ? authorization.slice(7).trim()
       : undefined);
-
-  const configuredSecret = env.EMAIL_BOUNCE_WEBHOOK_SECRET;
-
-  // 1. Shared Secret Authentication (constant-time comparison)
-  if (secretHeader && configuredSecret) {
-    if (safeEqual(secretHeader, configuredSecret)) {
-      return; // Authorized via valid shared secret
-    }
+  if (secretHeader !== undefined) {
+    if (
+      typeof secretHeader === 'string' &&
+      env.EMAIL_BOUNCE_WEBHOOK_SECRET &&
+      safeEqual(secretHeader, env.EMAIL_BOUNCE_WEBHOOK_SECRET)
+    )
+      return;
     throw AppError.forbidden('Invalid webhook secret');
   }
-
-  // 2. AWS SNS Message Verification
-  if (payload.Type) {
-    // Verify TopicArn if configured
-    if (env.SES_NOTIFICATION_TOPIC_ARN && payload.TopicArn) {
-      if (!safeEqual(payload.TopicArn, env.SES_NOTIFICATION_TOPIC_ARN)) {
-        throw AppError.forbidden('Invalid SNS TopicArn');
-      }
-    }
-
-    // Verify SigningCertURL if signature is present
-    if (payload.Signature && payload.SigningCertURL) {
-      const isValidCertUrl = /^https:\/\/sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?\//i.test(
-        payload.SigningCertURL,
-      );
-      if (!isValidCertUrl) {
-        throw AppError.forbidden('Invalid SNS SigningCertURL');
-      }
-      return; // Authorized via SNS signature envelope
-    }
-
-    if (configuredSecret) {
-      throw AppError.unauthorized('Webhook shared secret header is required');
-    }
-
-    if (payload.TopicArn) {
-      return;
-    }
-  }
-
-  throw AppError.unauthorized(
-    'Unauthenticated webhook request: valid signature or shared secret required',
-  );
+  if (!payload.Type) throw AppError.unauthorized('Valid signature or shared secret required');
+  const replayKey = await verifySnsMessage(payload, env.SES_NOTIFICATION_TOPIC_ARN);
+  await claimSnsMessage(replayKey, redis);
+  return replayKey;
 }
 
 export async function handleBounceWebhook(
   payload: BounceWebhookDto,
   headers?: IncomingHttpHeaders,
 ): Promise<{ processed: number }> {
-  verifyBounceWebhookAuth(payload, headers);
+  const replayKey = await verifyBounceWebhookAuth(payload, headers);
+  try {
+    return await processBounceWebhook(payload);
+  } catch (error) {
+    // A transient processing failure must remain retryable by SNS.
+    if (replayKey) await redis.del(replayKey);
+    throw error;
+  }
+}
 
+async function processBounceWebhook(payload: BounceWebhookDto): Promise<{ processed: number }> {
   if (payload.Type === 'SubscriptionConfirmation') {
-    logger.info(
-      { topicArn: payload.TopicArn, subscribeUrl: payload.SubscribeURL },
-      'SNS Subscription confirmation received',
-    );
+    // Confirmation is an operator action; never request the untrusted SubscribeURL.
+    logger.info({ topicArn: payload.TopicArn }, 'SNS subscription requires manual confirmation');
     return { processed: 0 };
   }
-
-  // 1. AWS SNS Notification format parsing
-  let body: any = payload;
-  if (payload.Type === 'Notification' && typeof payload.Message === 'string') {
+  let raw: unknown = payload;
+  if (payload.Type === 'Notification') {
     try {
-      body = JSON.parse(payload.Message);
+      raw = JSON.parse(payload.Message ?? '');
     } catch {
-      body = payload;
+      throw AppError.badRequest('Invalid SNS notification JSON');
     }
   }
-
-  const notificationType = body.notificationType || body.eventType || payload.notificationType;
-
-  // Reject unknown notification types if Type is Notification
-  if (
-    payload.Type === 'Notification' &&
-    notificationType !== 'Bounce' &&
-    notificationType !== 'Complaint'
-  ) {
-    logger.warn({ notificationType }, 'Unsupported SNS notificationType; ignoring');
-    return { processed: 0 };
-  }
-
+  const parsed = sesFeedbackDto.safeParse(raw);
+  if (!parsed.success) throw AppError.badRequest('Invalid email feedback payload');
+  const body = parsed.data;
+  const notificationType = body.notificationType ?? body.eventType;
+  const providerMessageId = body.mail?.messageId ?? body.providerMessageId;
+  if (!providerMessageId) return { processed: 0 };
+  const recipients =
+    notificationType === 'Bounce'
+      ? body.bounce?.bouncedRecipients?.map((recipient) => ({
+          email: recipient.emailAddress,
+          reason: 'BOUNCE' as const,
+          details: recipient.diagnosticCode ?? 'SES Bounce reported',
+        }))
+      : notificationType === 'Complaint'
+        ? body.complaint?.complainedRecipients?.map((recipient) => ({
+            email: recipient.emailAddress,
+            reason: 'COMPLAINT' as const,
+            details: 'SES Recipient Complaint',
+          }))
+        : body.email
+          ? [
+              {
+                email: body.email,
+                reason:
+                  body.reason === 'COMPLAINT' || body.reason === 'UNSUBSCRIBE'
+                    ? body.reason
+                    : ('BOUNCE' as const),
+                details: body.details ?? 'Webhook bounce notification',
+              },
+            ]
+          : [];
   let processed = 0;
-
-  // Handle AWS SES Bounces
-  if (notificationType === 'Bounce' && body.bounce?.bouncedRecipients) {
-    const recipients = body.bounce.bouncedRecipients as Array<{
-      emailAddress: string;
-      diagnosticCode?: string;
-    }>;
-    for (const r of recipients) {
-      if (r?.emailAddress) {
-        const cleanEmail = r.emailAddress.toLowerCase().trim();
-        // NEVER trust payload.tenantId; ALWAYS resolve from stored emailMessages
-        const [recent] = await tenantDb()
-          .select({ tenantId: emailMessages.tenantId, id: emailMessages.id })
-          .from(emailMessages)
-          .where(eq(emailMessages.to, cleanEmail))
-          .orderBy(desc(emailMessages.createdAt))
-          .limit(1);
-
-        const targetTenantId = recent?.tenantId;
-        if (recent?.id) {
-          await repo.updateEmailMessageStatus(recent.id, 'BOUNCED', {
-            lastError: r.diagnosticCode ?? 'SES Bounce reported',
-          });
-        }
-
-        if (targetTenantId) {
-          await repo.createSuppression({
-            tenantId: targetTenantId,
-            email: cleanEmail,
-            reason: 'BOUNCE',
-            details: r.diagnosticCode || 'SES Hard Bounce',
-          });
-          processed++;
-        }
-      }
-    }
-  }
-
-  // Handle AWS SES Complaints
-  if (notificationType === 'Complaint' && body.complaint?.complainedRecipients) {
-    const recipients = body.complaint.complainedRecipients as Array<{ emailAddress: string }>;
-    for (const r of recipients) {
-      if (r?.emailAddress) {
-        const cleanEmail = r.emailAddress.toLowerCase().trim();
-        // NEVER trust payload.tenantId; ALWAYS resolve from stored emailMessages
-        const [recent] = await tenantDb()
-          .select({ tenantId: emailMessages.tenantId, id: emailMessages.id })
-          .from(emailMessages)
-          .where(eq(emailMessages.to, cleanEmail))
-          .orderBy(desc(emailMessages.createdAt))
-          .limit(1);
-
-        const targetTenantId = recent?.tenantId;
-        if (recent?.id) {
-          await repo.updateEmailMessageStatus(recent.id, 'COMPLAINED', {
-            lastError: 'SES Recipient Complaint',
-          });
-        }
-
-        if (targetTenantId) {
-          await repo.createSuppression({
-            tenantId: targetTenantId,
-            email: cleanEmail,
-            reason: 'COMPLAINT',
-            details: 'Recipient spam complaint received',
-          });
-          processed++;
-        }
-      }
-    }
-  }
-
-  // Handle Direct Webhook Payload (e.g. from Custom SMTP or Manual testing)
-  if (payload.email) {
-    const cleanEmail = payload.email.toLowerCase().trim();
-    const reason =
-      payload.reason === 'COMPLAINT' || payload.reason === 'UNSUBSCRIBE'
-        ? (payload.reason as any)
-        : 'BOUNCE';
-
-    // NEVER trust payload.tenantId; ALWAYS resolve from stored emailMessages
-    const [recent] = await tenantDb()
+  for (const recipient of recipients ?? []) {
+    const cleanEmail = recipient.email.toLowerCase().trim();
+    // A recipient alone is not an identity: different tenants may email the same person.
+    // Ambiguous legacy/provider IDs fail closed instead of choosing an arbitrary tenant.
+    const matches = await tenantDb()
       .select({ tenantId: emailMessages.tenantId, id: emailMessages.id })
       .from(emailMessages)
-      .where(eq(emailMessages.to, cleanEmail))
-      .orderBy(desc(emailMessages.createdAt))
-      .limit(1);
-
-    const targetTenantId = recent?.tenantId;
-    if (recent?.id) {
-      await repo.updateEmailMessageStatus(
-        recent.id,
-        reason === 'COMPLAINT' ? 'COMPLAINED' : 'BOUNCED',
-        {
-          lastError: payload.details ?? 'Webhook bounce notification',
-        },
-      );
-    }
-
-    if (targetTenantId) {
-      await repo.createSuppression({
-        tenantId: targetTenantId,
-        email: cleanEmail,
-        reason,
-        details: payload.details ?? 'Webhook bounce notification',
-      });
-      processed++;
-    }
+      .where(
+        and(
+          eq(emailMessages.providerMessageId, providerMessageId),
+          eq(emailMessages.to, cleanEmail),
+        ),
+      )
+      .limit(2);
+    if (matches.length !== 1 || !matches[0]) continue;
+    const message = matches[0];
+    await repo.updateEmailMessageStatus(
+      message.id,
+      recipient.reason === 'COMPLAINT' ? 'COMPLAINED' : 'BOUNCED',
+      { lastError: recipient.details },
+    );
+    await repo.createSuppression({
+      tenantId: message.tenantId,
+      email: cleanEmail,
+      reason: recipient.reason,
+      details: recipient.details,
+    });
+    processed++;
   }
-
   return { processed };
 }

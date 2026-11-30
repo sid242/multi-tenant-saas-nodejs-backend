@@ -43,7 +43,9 @@ describe('SSO Security Hardening & Isolation Tests (Gap Pack 01)', () => {
         (err: any) => {
           assert.strictEqual(err.status, 400);
           assert.ok(
-            err.message.includes('SSRF blocked') || err.message.includes('Insecure URL protocol'),
+            err.message.includes('SSRF blocked') ||
+              err.message.includes('Insecure URL protocol') ||
+              err.message.includes('must use HTTPS'),
           );
           return true;
         },

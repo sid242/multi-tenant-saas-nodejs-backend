@@ -477,6 +477,41 @@
       "when": 1795671364130,
       "tag": "0067_uneven_domino",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796025883451,
+      "tag": "0068_sso_domain_identity_registry",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796026854368,
+      "tag": "0069_protect_sso_identity_registry",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796027162232,
+      "tag": "0070_scim_workspace_display_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796027796841,
+      "tag": "0071_user_address_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796028129402,
+      "tag": "0072_system_maintenance_permissions",
+      "breakpoints": true
     }
   ]
 }

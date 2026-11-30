@@ -3,6 +3,7 @@ import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { DbExecutor } from '@/config/db';
 import {
   apiKeys,
+  tenantMembers,
   webhookDeliveries,
   webhookEndpoints,
   type ApiKeyRecord,
@@ -32,6 +33,27 @@ export const publicApiKey = {
 };
 
 export type PublicApiKey = typeof publicApiKey;
+
+/** Public directory scope excludes private profile/employment/contact fields. */
+export async function findPublicApiMembers(tenantId: string) {
+  assertTenantScope(tenantId);
+  return tenantDb()
+    .select({
+      id: tenantMembers.id,
+      userId: tenantMembers.userId,
+      displayName: tenantMembers.displayName,
+      status: tenantMembers.status,
+      joinedAt: tenantMembers.joinedAt,
+    })
+    .from(tenantMembers)
+    .where(
+      and(
+        eq(tenantMembers.tenantId, tenantId),
+        isNull(tenantMembers.deletedAt),
+        eq(tenantMembers.status, 'ACTIVE'),
+      ),
+    );
+}
 
 // ─── API Keys ─────────────────────────────────────────────────────────────
 

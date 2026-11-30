@@ -1,7 +1,7 @@
-import { db, type DbExecutor } from '@/config/db';
+import type { DbExecutor } from '@/config/db';
 import { GEO_LEVEL } from '@/db/geo';
 import { type Address, type NewAddress } from '@/db/schema/index';
-import { withTenantTransaction } from '@/db/tenancy/rls';
+import { withTenantTransaction, withUserTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 import { geoRepo } from '@/modules/geo/geo.repository';
@@ -144,7 +144,9 @@ function executeWithScope<T>(scope: OwnerScope, fn: (tx: DbExecutor) => Promise<
   if (scope.tenantId) {
     return withTenantTransaction(scope.tenantId, fn);
   }
-  return db.transaction(fn);
+  if (scope.ownerType !== 'USER')
+    throw AppError.badRequest('A workspace is required for this address');
+  return withUserTransaction(scope.ownerId, fn);
 }
 
 export async function listAddresses(scope: OwnerScope): Promise<Address[]> {
@@ -226,7 +228,7 @@ export async function updateAddress(
   patch: AddressPatch,
   userId: string,
 ): Promise<Address> {
-  const existing = await addressRepo.findById(id, scope);
+  const existing = await getAddressById(id, scope);
   if (!existing) {
     throw AppError.notFound('Address not found');
   }
@@ -289,7 +291,7 @@ export async function setDefaultAddress(
   scope: OwnerScope,
   userId: string,
 ): Promise<Address> {
-  const existing = await addressRepo.findById(id, scope);
+  const existing = await getAddressById(id, scope);
   if (!existing) {
     throw AppError.notFound('Address not found');
   }
@@ -316,7 +318,7 @@ export async function setDefaultAddress(
 }
 
 export async function deleteAddress(id: string, scope: OwnerScope, userId: string): Promise<void> {
-  const existing = await addressRepo.findById(id, scope);
+  const existing = await getAddressById(id, scope);
   if (!existing) {
     throw AppError.notFound('Address not found');
   }

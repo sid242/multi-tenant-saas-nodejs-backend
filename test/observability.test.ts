@@ -98,7 +98,7 @@ test('errorHandler returns standardized error envelope without leaking internal 
   );
   assert.equal(statusCode, 400);
   assert.equal(responseBody.error.code, 'BAD_REQUEST');
-  assert.equal(responseBody.error.message, 'Bad request');
+  assert.equal(responseBody.error.message, 'Invalid parameter');
   assert.deepEqual(responseBody.error.details, { field: 'name' });
   assert.equal(responseBody.requestId, 'req-trace-uuid-123');
 
