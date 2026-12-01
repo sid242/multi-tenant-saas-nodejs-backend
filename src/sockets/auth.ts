@@ -3,10 +3,14 @@ import type { Socket } from 'socket.io';
 import { z } from 'zod';
 
 import { env } from '@/config/env';
-import { ACCESS_TOKEN_COOKIE, PLATFORM_STAFF_TOKEN_COOKIE } from '@/constants/index';
-import { parseCookies } from '@/modules/auth/cookies';
-import { verifyAccessToken, verifySupportToken } from '@/modules/auth/tokens';
+import { consumeSocketTicket } from '@/modules/auth/socket-tickets';
+import {
+  assertAccessTokenActive,
+  verifyAccessToken,
+  verifySupportToken,
+} from '@/modules/auth/tokens';
 import * as platformRepo from '@/modules/platform/platform.repository';
+import { isStaffSessionActive } from '@/modules/platform/staff-sessions.repository';
 import { loadActiveSupportAccess } from '@/modules/platform/support-access';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
@@ -34,28 +38,14 @@ export function verifyPlatformStaffSocketToken(token: string): string | null {
   }
 }
 
-function extractHandshakeToken(socket: Socket, requestedScope?: 'tenant' | 'platform'): string {
-  const authToken = socket.handshake.auth?.token;
-  if (typeof authToken === 'string' && authToken.length > 0) {
-    return authToken;
-  }
-
-  const cookies = socket.handshake.headers.cookie
-    ? parseCookies(socket.handshake.headers.cookie)
-    : {};
-
-  const cookieToken =
-    requestedScope === 'platform'
-      ? cookies[PLATFORM_STAFF_TOKEN_COOKIE]
-      : (cookies[ACCESS_TOKEN_COOKIE] ?? cookies[PLATFORM_STAFF_TOKEN_COOKIE]);
-
-  if (!cookieToken) throw new Error('unauthorized');
-  return cookieToken;
-}
-
 async function tryAuthenticateStaff(socket: Socket, token: string): Promise<boolean> {
   const staffId = verifyPlatformStaffSocketToken(token);
   if (!staffId) return false;
+  const claims = jwt.verify(token, env.JWT_PLATFORM_SECRET, {
+    audience: 'platform-api',
+    algorithms: ['HS256'],
+  }) as JwtPayload;
+  if (!claims.jti || !(await isStaffSessionActive(staffId, claims.jti))) return false;
 
   const allowed = await consumeRateLimit(
     `connect:staff:${staffId}`,
@@ -65,11 +55,13 @@ async function tryAuthenticateStaff(socket: Socket, token: string): Promise<bool
   if (!allowed) throw new Error('rate_limited');
 
   const staff = await platformRepo.findStaffById(staffId);
-  if (!staff || staff.status !== 'ACTIVE') throw new Error('unauthorized');
+  if (!staff || staff.status !== 'ACTIVE' || !staff.twoFactorEnabledAt)
+    throw new Error('unauthorized');
 
   const state = getSocketAuthState(socket);
   state.actorType = 'STAFF';
   state.staffId = staff.id;
+  state.staffSessionId = claims.jti;
   state.user = { id: staff.id };
   return true;
 }
@@ -116,6 +108,7 @@ async function tryAuthenticateTenantUser(
   }
 
   if (payload?.typ !== 'USER' || !payload.sub) return false;
+  await assertAccessTokenActive(payload);
 
   const allowed = await consumeRateLimit(
     `connect:${payload.sub}`,
@@ -142,6 +135,7 @@ async function tryAuthenticateTenantUser(
   }
 
   state.actorType = 'USER';
+  state.accessClaims = payload;
   state.user = { id: payload.sub };
   return true;
 }
@@ -152,17 +146,18 @@ async function tryAuthenticateTenantUser(
 export function authenticateSocket(socket: Socket, next: (err?: Error) => void): void {
   void (async () => {
     const requestedScope = handshakeScopeSchema.parse(socket.handshake.auth?.scope);
-    const token = extractHandshakeToken(socket, requestedScope);
+    const requestedSlug = workspaceSlugSchema
+      .optional()
+      .parse(socket.handshake.auth?.workspaceSlug);
+    const ticket = socket.handshake.auth?.token;
+    if (typeof ticket !== 'string') throw new Error('unauthorized');
+    const token = await consumeSocketTicket(ticket, requestedScope ?? 'tenant', requestedSlug);
 
     if (requestedScope === 'platform') {
       const ok = await tryAuthenticateStaff(socket, token);
       if (!ok) throw new Error('unauthorized');
       return next();
     }
-
-    const requestedSlug = workspaceSlugSchema
-      .optional()
-      .parse(socket.handshake.auth?.workspaceSlug);
 
     if (await tryAuthenticateSupportSession(socket, token, requestedSlug)) {
       return next();

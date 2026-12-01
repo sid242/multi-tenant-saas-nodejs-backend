@@ -5,6 +5,8 @@ import {
   gte,
   ilike,
   inArray,
+  isNotNull,
+  isNull,
   like,
   lt,
   lte,
@@ -21,6 +23,7 @@ import { logger } from '@/config/logger';
 import { Policy } from '@/db/schema/access/policies';
 
 import { resolvePath } from './pbac.evaluator';
+import { arePolicyConditionsValid } from './pbac.registry';
 import {
   ActorContext,
   AttributeCondition,
@@ -43,7 +46,7 @@ function getColumnForAttribute(
     ? attributePath.replace('resource.', '')
     : attributePath;
 
-  return columns?.[field];
+  return Object.hasOwn(columns, field) ? columns?.[field] : undefined;
 }
 
 function escapeLikePattern(str: string): string {
@@ -66,14 +69,19 @@ function compileAttributeCondition(
       { attribute: cond?.attribute },
       'PBAC: Attribute does not map to table column; failing closed to prevent access widening',
     );
-    return sql`1 = 0`;
+    throw new Error('Unmapped policy attribute');
   }
 
   // Resolve dynamic values like 'actor.memberId'
   let targetVal = cond?.value;
-  if (typeof targetVal === 'string' && targetVal.startsWith('actor.')) {
+  if (typeof targetVal === 'string' && /^(actor|env)\./.test(targetVal)) {
     targetVal = resolvePath(targetVal, { actor: actorContext }) as never;
+    if (targetVal === null || targetVal === undefined) return sql`1 = 0`;
   }
+
+  if (cond?.operator === '$isNull') return isNull(col);
+  if (cond?.operator === '$isNotNull') return isNotNull(col);
+  if (targetVal === null || targetVal === undefined) return sql`1 = 0`;
 
   switch (cond?.operator) {
     case '$eq':
@@ -93,7 +101,7 @@ function compileAttributeCondition(
       if (Array.isArray(targetVal) && targetVal.length > 0) {
         return notInArray(col, targetVal as never[]);
       }
-      return sql`1 = 1`;
+      return Array.isArray(targetVal) ? isNotNull(col) : sql`1 = 0`;
 
     case '$gt':
       return gt(col, targetVal as never);
@@ -125,10 +133,10 @@ function compileAttributeCondition(
 
     default:
       logger.warn(
-        { operator: (cond as any)?.operator },
+        { operator: cond?.operator },
         'PBAC: Unknown condition operator; failing closed to prevent access widening',
       );
-      return sql`1 = 0`;
+      throw new Error('Unsupported policy operator');
   }
 }
 
@@ -140,21 +148,40 @@ export function compileConditionTreeToSql(
   columns: Record<string, PgColumn>,
   actorContext: ActorContext,
 ): SQL | undefined {
-  if (!tree) return undefined;
+  try {
+    return compileTree(tree, columns, actorContext);
+  } catch {
+    return sql`1 = 0`;
+  }
+}
+
+function compileTree(
+  tree: PolicyConditionTree,
+  columns: Record<string, PgColumn>,
+  actorContext: ActorContext,
+): SQL {
+  if (!tree || typeof tree !== 'object') throw new Error('Invalid policy tree');
+  if ('always' in tree && tree.always === true) return sql`1 = 1`;
 
   // Single attribute condition
   if ('attribute' in tree && 'operator' in tree) {
-    return compileAttributeCondition(tree as AttributeCondition, columns, actorContext);
+    return sql`COALESCE(${compileAttributeCondition(tree as AttributeCondition, columns, actorContext)}, false)`;
   }
 
   const rule = tree as ConditionRule;
   const clauses: SQL[] = [];
+  if (Object.keys(rule).some((key) => !['all', 'any', 'none'].includes(key)))
+    throw new Error('Invalid policy clause');
+  for (const group of [rule?.all, rule?.any, rule?.none]) {
+    if (group !== undefined && (!Array.isArray(group) || group.length === 0))
+      throw new Error('Empty policy clause');
+  }
 
   // 'all' clauses (AND)
   if (Array.isArray(rule?.all) && rule.all.length > 0) {
     const subClauses: SQL[] = [];
     for (const child of rule.all) {
-      const compiled = compileConditionTreeToSql(child, columns, actorContext);
+      const compiled = compileTree(child, columns, actorContext);
       if (compiled) subClauses.push(compiled);
     }
     if (subClauses.length > 0) {
@@ -166,7 +193,7 @@ export function compileConditionTreeToSql(
   if (Array.isArray(rule?.any) && rule.any.length > 0) {
     const subClauses: SQL[] = [];
     for (const child of rule.any) {
-      const compiled = compileConditionTreeToSql(child, columns, actorContext);
+      const compiled = compileTree(child, columns, actorContext);
       if (compiled) subClauses.push(compiled);
     }
     if (subClauses.length > 0) {
@@ -177,14 +204,13 @@ export function compileConditionTreeToSql(
   // 'none' clauses (NOT)
   if (Array.isArray(rule?.none) && rule.none.length > 0) {
     for (const child of rule.none) {
-      const compiled = compileConditionTreeToSql(child, columns, actorContext);
+      const compiled = compileTree(child, columns, actorContext);
       if (compiled) clauses.push(not(compiled));
     }
   }
 
-  if (clauses.length === 0) return undefined;
-  if (clauses.length === 1) return clauses[0];
-  return and(...clauses);
+  if (clauses.length === 0) throw new Error('Empty policy tree');
+  return and(...clauses)!;
 }
 
 /**
@@ -213,72 +239,98 @@ export function compilePoliciesToSqlScope(
 
   const allowClauses: SQL[] = [];
   const denyClauses: SQL[] = [];
+  const matchedHigherTiers: SQL[] = [];
   let hasUnconditionalAllow = false;
 
-  for (const policy of activePolicies) {
-    const isConditionsEmpty =
-      !policy.conditions ||
-      (typeof policy.conditions === 'object' && Object.keys(policy.conditions).length === 0);
+  const priorities = [...new Set(activePolicies.map((policy) => policy.priority ?? 0))].sort(
+    (a, b) => b - a,
+  );
+  for (const priority of priorities) {
+    const tierAllows: SQL[] = [];
+    const tierDenies: SQL[] = [];
+    for (const policy of activePolicies.filter((item) => (item.priority ?? 0) === priority)) {
+      if (
+        policy.effect === 'allow' &&
+        !arePolicyConditionsValid(policy.resource, policy.conditions)
+      )
+        continue;
+      if (
+        policy.effect === 'deny' &&
+        !arePolicyConditionsValid(policy.resource, policy.conditions)
+      ) {
+        logger.error({ policyId: policy.id }, 'Invalid deny policy blocks access');
+        return { sqlClause: sql`1 = 0`, hasDenyAll: true, hasUnconditionalAllow: false };
+      }
+      const isConditionsEmpty =
+        !policy.conditions ||
+        (typeof policy.conditions === 'object' && Object.keys(policy.conditions).length === 0);
 
-    if (policy.effect === 'deny') {
-      if (isConditionsEmpty) {
-        // Unconditional DENY trumps everything
-        return {
-          sqlClause: sql`1 = 0`,
-          hasDenyAll: true,
-          hasUnconditionalAllow: false,
-        };
-      }
-      const compiled = compileConditionTreeToSql(
-        policy.conditions as PolicyConditionTree,
-        columns,
-        actorContext,
-      );
-      if (compiled) {
-        denyClauses.push(not(compiled));
-      }
-    } else if (policy.effect === 'allow') {
-      if (isConditionsEmpty) {
-        hasUnconditionalAllow = true;
-      } else {
-        const compiled = compileConditionTreeToSql(
-          policy.conditions as PolicyConditionTree,
-          columns,
-          actorContext,
-        );
-        if (compiled) {
-          allowClauses.push(compiled);
+      if (policy.effect === 'deny') {
+        if (isConditionsEmpty) {
+          // Unconditional DENY trumps everything
+          return {
+            sqlClause: sql`1 = 0`,
+            hasDenyAll: true,
+            hasUnconditionalAllow: false,
+          };
+        }
+        let compiled: SQL;
+        try {
+          compiled = compileTree(policy.conditions as PolicyConditionTree, columns, actorContext);
+        } catch (err) {
+          logger.error({ err, policyId: policy.id }, 'Invalid deny policy blocks access');
+          return { sqlClause: sql`1 = 0`, hasDenyAll: true, hasUnconditionalAllow: false };
+        }
+        tierDenies.push(compiled);
+        // Platform compliance denies cannot be overridden by tenant priorities.
+        if (policy.tenantId === null) denyClauses.push(not(compiled));
+      } else if (policy.effect === 'allow') {
+        if (isConditionsEmpty) {
+          // Legacy empty allow conditions are invalid, never unconditional.
+          continue;
+        } else {
+          const compiled = compileConditionTreeToSql(
+            policy.conditions as PolicyConditionTree,
+            columns,
+            actorContext,
+          );
+          if (compiled) {
+            tierAllows.push(compiled);
+            if ('always' in (policy.conditions as object)) hasUnconditionalAllow = true;
+          }
         }
       }
     }
+    const tierMatch = or(...tierAllows, ...tierDenies);
+    if (tierAllows.length > 0) {
+      allowClauses.push(
+        and(
+          or(...tierAllows),
+          ...tierDenies.map((clause) => not(clause)),
+          ...matchedHigherTiers.map((clause) => not(clause)),
+        )!,
+      );
+    }
+    if (tierMatch) matchedHigherTiers.push(tierMatch);
   }
 
   let finalScope: SQL | undefined;
 
-  if (hasUnconditionalAllow) {
-    // Allowed everything, except explicit conditional denies
-    if (denyClauses.length > 0) {
-      finalScope = and(...denyClauses);
-    } else {
-      finalScope = undefined; // No extra filter needed
-    }
-  } else {
-    // Only allowed matching allow conditions
-    if (allowClauses.length === 0) {
-      // No allows matched -> deny all
-      return {
-        sqlClause: sql`1 = 0`,
-        hasDenyAll: true,
-        hasUnconditionalAllow: false,
-      };
-    }
+  // Only allowed matching allow conditions
+  if (allowClauses.length === 0) {
+    // No allows matched -> deny all
+    return {
+      sqlClause: sql`1 = 0`,
+      hasDenyAll: true,
+      hasUnconditionalAllow: false,
+    };
+  }
 
-    const mergedAllows = allowClauses.length === 1 ? allowClauses[0] : or(...allowClauses);
-    if (denyClauses.length > 0) {
-      finalScope = and(mergedAllows, ...denyClauses);
-    } else {
-      finalScope = mergedAllows;
-    }
+  const mergedAllows = allowClauses.length === 1 ? allowClauses[0] : or(...allowClauses);
+  if (denyClauses.length > 0) {
+    finalScope = and(mergedAllows, ...denyClauses);
+  } else {
+    finalScope = mergedAllows;
   }
 
   return {

@@ -13,7 +13,7 @@ const schema = z.object({
   HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().int().default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  TRUST_PROXY: z.coerce.number().int().default(1),
+  TRUST_PROXY: z.coerce.number().int().min(0).max(16).default(0),
   CORS_ORIGINS: z
     .string()
     .default('http://localhost:5173,http://localhost:3000,http://localhost:3001'),
@@ -57,6 +57,9 @@ const schema = z.object({
     .default(60 * 60 * 24 * 7),
 
   EXPOSE_DEV_TOKENS: bool(false),
+  PASSWORD_HASH_WORKERS: z.coerce.number().int().min(1).max(8).default(2),
+  PASSWORD_HASH_MAX_QUEUE: z.coerce.number().int().min(1).max(512).default(64),
+  PASSWORD_HASH_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(20000),
   BOOTSTRAP_SUPERADMIN_EMAIL: z.string().email().optional(),
   BOOTSTRAP_SUPERADMIN_PASSWORD: z.string().min(8).optional(),
 

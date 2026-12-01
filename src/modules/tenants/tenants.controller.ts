@@ -47,8 +47,13 @@ export const getTenantContext = asyncHandler(async (req: Request, res: Response)
     !isOwner &&
     businessModules.leads &&
     req.tenant &&
-    req.membership?.roleIds?.length
-      ? await pbacService.getPossiblePermissions(req.tenant.id, req.membership.roleIds, 'leads')
+    (req.membership?.roleIds?.length || req.membership?.groupIds?.length)
+      ? await pbacService.getPossiblePermissions(
+          req.tenant.id,
+          req.membership?.roleIds ?? [],
+          'leads',
+          req.membership?.groupIds ?? [],
+        )
       : [];
   const finalPermissions = Array.from(
     new Set([...(isOwner ? ['*'] : []), ...basePermissions, ...policyPermissions]),

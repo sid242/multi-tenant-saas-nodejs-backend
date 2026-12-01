@@ -3,7 +3,18 @@ import { SQL } from 'drizzle-orm';
 import { PolicyEffect } from '@/db/schema/access/policies';
 
 export type ConditionOperator =
-  '$eq' | '$ne' | '$in' | '$nin' | '$gt' | '$gte' | '$lt' | '$lte' | '$contains' | '$startsWith';
+  | '$eq'
+  | '$ne'
+  | '$in'
+  | '$nin'
+  | '$gt'
+  | '$gte'
+  | '$lt'
+  | '$lte'
+  | '$contains'
+  | '$startsWith'
+  | '$isNull'
+  | '$isNotNull';
 
 export interface AttributeCondition {
   attribute: string; // e.g., 'resource.assignedMemberId', 'resource.departmentId'
@@ -17,7 +28,7 @@ export interface ConditionRule {
   none?: Array<AttributeCondition | ConditionRule>;
 }
 
-export type PolicyConditionTree = ConditionRule | AttributeCondition;
+export type PolicyConditionTree = ConditionRule | AttributeCondition | { always: true };
 
 export interface ActorContext {
   userId: string;

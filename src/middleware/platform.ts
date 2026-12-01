@@ -4,8 +4,8 @@ import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { env } from '@/config/env';
 import { AUTH_HEADERS, PLATFORM_STAFF_TOKEN_COOKIE } from '@/constants/index';
 import { AppError } from '@/lib/errors';
-import { verifySupportToken } from '@/modules/auth/tokens';
 import * as platformRepo from '@/modules/platform/platform.repository';
+import { isStaffSessionActive } from '@/modules/platform/staff-sessions.repository';
 
 export { PLATFORM_STAFF_TOKEN_COOKIE };
 
@@ -40,82 +40,61 @@ export async function requirePlatformAuth(
   }
 
   try {
-    try {
-      const decoded = jwt.verify(token, env.JWT_PLATFORM_SECRET, {
-        audience: 'platform-api',
-        algorithms: ['HS256'],
-      });
-      if (!decoded || typeof decoded !== 'object') {
-        return next(AppError.unauthorized('Malformed platform staff token'));
-      }
-
-      const payload = decoded as PlatformStaffJwtPayload & { typ?: string };
-
-      // Strict boundary enforcement: require explicit STAFF token typ.
-      if (payload.typ !== 'STAFF') {
-        return next(AppError.unauthorized('Invalid platform staff token type'));
-      }
-
-      const staffId = payload.sub;
-      if (!staffId) {
-        return next(AppError.unauthorized('Platform staff token missing subject'));
-      }
-
-      const staffMember = await platformRepo.findStaffById(staffId);
-      if (!staffMember || staffMember.status !== 'ACTIVE') {
-        return next(AppError.unauthorized('Platform staff account is deactivated or suspended'));
-      }
-
-      const permissions = await platformRepo.getEffectiveStaffPermissionKeys(
-        staffMember.id,
-        staffMember.roleId,
-      );
-      req.staff = {
-        id: staffMember.id,
-        email: staffMember.email,
-        displayName: staffMember.displayName,
-        avatarUrl: staffMember.avatarUrl,
-        department: staffMember.department,
-        jobTitle: staffMember.jobTitle,
-        roleId: staffMember.roleId,
-        roleKey: staffMember.roleKey ?? 'STAFF',
-        roleName: staffMember.roleName ?? staffMember.roleKey ?? 'Staff',
-        permissions,
-      };
-
-      return next();
-    } catch (primaryErr) {
-      // Fallback: Check if the token is a valid active support token holding staff identity
-      try {
-        const supportPayload = verifySupportToken(token);
-        if (supportPayload.typ === 'SUPPORT' && supportPayload.staffId) {
-          const staffMember = await platformRepo.findStaffById(supportPayload.staffId);
-          if (staffMember && staffMember.status === 'ACTIVE') {
-            const permissions = await platformRepo.getEffectiveStaffPermissionKeys(
-              staffMember.id,
-              staffMember.roleId,
-            );
-            req.staff = {
-              id: staffMember.id,
-              email: staffMember.email,
-              displayName: staffMember.displayName,
-              avatarUrl: staffMember.avatarUrl,
-              department: staffMember.department,
-              jobTitle: staffMember.jobTitle,
-              roleId: staffMember.roleId,
-              roleKey: staffMember.roleKey ?? 'STAFF',
-              roleName: staffMember.roleName ?? staffMember.roleKey ?? 'Staff',
-              permissions,
-            };
-            req.isSupportSession = true;
-            return next();
-          }
-        }
-      } catch {
-        // Fallback failed
-      }
-      throw primaryErr;
+    const decoded = jwt.verify(token, env.JWT_PLATFORM_SECRET, {
+      audience: ['platform-api', 'platform-enrollment'],
+      algorithms: ['HS256'],
+    });
+    if (!decoded || typeof decoded !== 'object') {
+      return next(AppError.unauthorized('Malformed platform staff token'));
     }
+
+    const payload = decoded as PlatformStaffJwtPayload & { typ?: string };
+
+    // Strict boundary enforcement: require explicit STAFF token typ.
+    const enrollment = payload.typ === 'ENROLL_2FA' && payload.aud === 'platform-enrollment';
+    const enrollmentPaths = ['/auth/2fa/setup', '/auth/2fa/enable', '/auth/logout'];
+    if (
+      (enrollment && !enrollmentPaths.includes(req.path)) ||
+      (!enrollment && (payload.typ !== 'STAFF' || payload.aud !== 'platform-api'))
+    ) {
+      return next(AppError.unauthorized('Invalid platform staff token type'));
+    }
+
+    const staffId = payload.sub;
+    if (!staffId) {
+      return next(AppError.unauthorized('Platform staff token missing subject'));
+    }
+    if (!payload.jti || !(await isStaffSessionActive(staffId, payload.jti))) {
+      return next(AppError.unauthorized('Platform staff session revoked or expired'));
+    }
+    req.staffSessionId = payload.jti;
+
+    const staffMember = await platformRepo.findStaffById(staffId);
+    if (!staffMember || staffMember.status !== 'ACTIVE') {
+      return next(AppError.unauthorized('Platform staff account is deactivated or suspended'));
+    }
+
+    if (enrollment && staffMember.twoFactorEnabledAt)
+      return next(AppError.unauthorized('Enrollment already completed'));
+    if (!enrollment && !staffMember.twoFactorEnabledAt)
+      return next(AppError.unauthorized('Two-factor authentication required'));
+    const permissions = enrollment
+      ? []
+      : await platformRepo.getEffectiveStaffPermissionKeys(staffMember.id, staffMember.roleId);
+    req.staff = {
+      id: staffMember.id,
+      email: staffMember.email,
+      displayName: staffMember.displayName,
+      avatarUrl: staffMember.avatarUrl,
+      department: staffMember.department,
+      jobTitle: staffMember.jobTitle,
+      roleId: staffMember.roleId,
+      roleKey: staffMember.roleKey ?? 'STAFF',
+      roleName: staffMember.roleName ?? staffMember.roleKey ?? 'Staff',
+      permissions,
+    };
+
+    return next();
   } catch {
     next(AppError.unauthorized('Invalid or expired platform staff token'));
   }

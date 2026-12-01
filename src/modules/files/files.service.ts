@@ -1,6 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { PresignedPost } from '@aws-sdk/s3-presigned-post';
-import bcrypt from 'bcryptjs';
 
 import { logger } from '@/config/logger';
 import type {
@@ -10,6 +9,7 @@ import type {
   FileVersionRecord,
 } from '@/db/schema/index';
 import { AppError } from '@/lib/errors';
+import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import { createDownloadUrl, createUploadPost, deleteObject, headObject } from '@/lib/s3';
 import { safeFilename } from '@/lib/utils';
 import {

@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { after, describe, it } from 'node:test';
+import { eq } from 'drizzle-orm';
 
-import { closeDb } from '@/config/db';
+import { closeDb, db } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
-import type { Policy, UserGroup } from '@/db/schema';
+import {
+  platformPermissions,
+  platformRolePermissions,
+  platformRoles,
+  platformStaff,
+  type Policy,
+  type UserGroup,
+} from '@/db/schema';
+import { authorizationCacheKey } from '@/lib/authorization-cache';
 import { cache } from '@/lib/cache';
 import { bindPolicyDto, groupPolicyParamsDto } from '@/modules/groups/groups.dto';
 import { groupsRepo } from '@/modules/groups/groups.repository';
@@ -49,7 +59,7 @@ describe('User Group Permissions & Policy Improvements', () => {
     const origFind = groupsRepo.findGroupById;
     const origArchive = groupsRepo.archiveGroup;
     const origDelPrefix = cache.delByPrefix.bind(cache);
-    const prefixes: string[] = [];
+    const priorCacheKey = await authorizationCacheKey(mockTenantId, 'regression');
 
     const baseGroup: UserGroup & { memberCount: number } = {
       id: mockGroupId,
@@ -73,15 +83,10 @@ describe('User Group Permissions & Policy Improvements', () => {
       status: 'ARCHIVED',
       archivedAt: new Date(),
     });
-    cache.delByPrefix = async (prefix: string) => {
-      prefixes.push(prefix);
-    };
 
     try {
       await groupsService.archiveTenantGroup(mockTenantId, mockGroupId, mockActorId);
-      assert.ok(prefixes.includes(`rbac:perms:${mockTenantId}:`));
-      assert.ok(prefixes.includes(`pbac:role:${mockTenantId}:`));
-      assert.ok(prefixes.includes(`pbac:group:${mockTenantId}:`));
+      assert.notEqual(await authorizationCacheKey(mockTenantId, 'regression'), priorCacheKey);
     } finally {
       groupsRepo.findGroupById = origFind;
       groupsRepo.archiveGroup = origArchive;
@@ -147,6 +152,29 @@ describe('User Group Permissions & Policy Improvements', () => {
   });
 
   it('binds and unbinds policies on tenant and platform user groups cleanly', async () => {
+    const [role] = await db
+      .insert(platformRoles)
+      .values({ key: `GROUP_TEST_${randomUUID()}`, name: 'Group policy test' })
+      .returning();
+    assert.ok(role);
+    const [permission] = await db
+      .select()
+      .from(platformPermissions)
+      .where(eq(platformPermissions.key, 'tenants:read'));
+    assert.ok(permission);
+    await db
+      .insert(platformRolePermissions)
+      .values({ roleId: role.id, permissionId: permission.id });
+    const [actor] = await db
+      .insert(platformStaff)
+      .values({
+        email: `${randomUUID()}@group-test.example`,
+        displayName: 'Group actor',
+        passwordHash: 'unused-fixture',
+        roleId: role.id,
+      })
+      .returning();
+    assert.ok(actor);
     const origFindGroup = groupsRepo.findGroupById;
     const origFindTenantPolicy = policiesRepo.findPolicyById.bind(policiesRepo);
     const origFindPlatformPolicy = policiesRepo.findPlatformPolicyById.bind(policiesRepo);
@@ -191,6 +219,8 @@ describe('User Group Permissions & Policy Improvements', () => {
       ...basePolicy,
       name: 'Platform Policy',
       tenantId: null,
+      resource: 'tenants',
+      action: 'read',
     });
     groupsRepo.bindPolicyToGroup = async (groupId: string, policyId: string, tenantId?: string) => {
       boundCalls.push({ groupId, policyId, tenantId });
@@ -200,7 +230,7 @@ describe('User Group Permissions & Policy Improvements', () => {
       await groupsService.bindTenantGroupPolicy(mockTenantId, mockGroupId, mockActorId, {
         policyIds: [mockPolicyId],
       });
-      await groupsService.bindPlatformGroupPolicy(mockGroupId, mockActorId, {
+      await groupsService.bindPlatformGroupPolicy(mockGroupId, actor.id, {
         policyIds: [mockPolicyId],
       });
       assert.equal(boundCalls.length, 2);

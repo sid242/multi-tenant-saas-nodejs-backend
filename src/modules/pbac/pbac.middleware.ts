@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 
 import { logger } from '@/config/logger';
+import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import * as platformRepo from '@/modules/platform/platform.repository';
 
@@ -96,7 +97,7 @@ export function requirePolicy(options: RequirePolicyOptions) {
           resource: targetResource,
           env: {
             currentTime: new Date(),
-            ip: req.ip,
+            ip: getClientIp(req),
           },
         };
 

@@ -512,6 +512,83 @@
       "when": 1796028129402,
       "tag": "0072_system_maintenance_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796103119710,
+      "tag": "0073_user-token-revocation",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796103486087,
+      "tag": "0074_durable-session-lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796104251519,
+      "tag": "0075_staff-credential-recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796104427685,
+      "tag": "0076_staff-session-privileges",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796106708028,
+      "tag": "0077_durable-session-revocation-triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796120823564,
+      "tag": "0078_verified-support-approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796121168813,
+      "tag": "0079_support-approval-privileges",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796122060680,
+      "tag": "0080_sso-enforcement-timestamp",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796122064709,
+      "tag": "0081_sso-enforcement-transition",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796123213278,
+      "tag": "0082_tenant-binding-integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796123312922,
+      "tag": "0083_required-member-role-tenant",
+      "breakpoints": true
     }
   ]
 }

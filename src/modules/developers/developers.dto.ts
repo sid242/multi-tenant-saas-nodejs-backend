@@ -1,11 +1,17 @@
 import { z } from 'zod';
 
+import { isValidIpRange } from '@/lib/client-ip';
+
 export const createApiKeyDto = z.object({
   name: z.string().trim().min(1, 'API key name is required').max(50),
   scopes: z.array(z.string().trim()).min(1, 'At least one permission scope is required'),
   expiresInDays: z.number().int().min(1).max(365).optional().default(90),
   rateLimitPerMin: z.number().int().min(10).max(1000).optional().default(60),
-  allowedIps: z.array(z.string().trim()).optional().default([]),
+  allowedIps: z
+    .array(z.string().trim().refine(isValidIpRange, 'Use a valid IP address or CIDR range'))
+    .max(100)
+    .optional()
+    .default([]),
 });
 
 export type CreateApiKeyDto = z.infer<typeof createApiKeyDto>;

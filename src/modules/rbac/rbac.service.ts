@@ -11,6 +11,7 @@ import {
   userGroups,
 } from '@/db/schema/index';
 import { tenantDb } from '@/db/tenancy/context';
+import { authorizationCacheKey, invalidateAuthorizationCache } from '@/lib/authorization-cache';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import * as auditRepo from '@/modules/audit/audit.repository';
@@ -161,20 +162,20 @@ export async function resolveUserPermissions(
   tenantId: string,
   userId: string,
 ): Promise<EffectivePermissionsResult> {
-  return cache.wrap(rbacCacheKey(tenantId, userId), 300, async () => {
-    return rbacRepo.getEffectivePermissions(tenantId, userId);
-  });
+  return cache.wrap(
+    await authorizationCacheKey(tenantId, rbacCacheKey(tenantId, userId)),
+    300,
+    async () => {
+      return rbacRepo.getEffectivePermissions(tenantId, userId);
+    },
+  );
 }
 
 /**
  * Invalidate cached permissions when roles or memberships change.
  */
-export async function invalidateRbacCache(tenantId: string, userId?: string): Promise<void> {
-  if (userId) {
-    await cache.del(rbacCacheKey(tenantId, userId));
-  } else {
-    await cache.delByPrefix(`rbac:perms:${tenantId}:`);
-  }
+export async function invalidateRbacCache(tenantId: string, _userId?: string): Promise<void> {
+  await invalidateAuthorizationCache(tenantId);
 }
 
 export async function createCustomTenantRole(
@@ -692,7 +693,7 @@ export async function createModule(data: dto.CreateModuleDto): Promise<ModuleWit
     );
   }
 
-  await cache.delByPrefix('tenant:modules:');
+  await invalidateAuthorizationCache();
 
   return {
     ...createdModule,
@@ -710,7 +711,7 @@ export async function updateModule(
   const updated = await rbacRepo.updateModule(moduleId, data);
   if (!updated) throw AppError.notFound('Module not found');
 
-  await cache.delByPrefix('tenant:modules:');
+  await invalidateAuthorizationCache();
   return updated;
 }
 
@@ -721,7 +722,7 @@ export async function deleteModule(moduleId: string): Promise<void> {
 
   await rbacRepo.deleteModule(moduleId);
 
-  await Promise.all([cache.delByPrefix('tenant:modules:'), cache.delByPrefix('rbac:perms:')]);
+  await invalidateAuthorizationCache();
 }
 
 export async function createPermission(
@@ -744,7 +745,7 @@ export async function createPermission(
     category: module.name,
   });
 
-  await cache.delByPrefix('rbac:perms:');
+  await invalidateAuthorizationCache();
   return created;
 }
 
@@ -764,7 +765,7 @@ export async function updatePermission(
   const updated = await rbacRepo.updatePermission(permissionId, data);
   if (!updated) throw AppError.notFound('Permission not found');
 
-  await cache.delByPrefix('rbac:perms:');
+  await invalidateAuthorizationCache();
   return updated;
 }
 
@@ -778,13 +779,17 @@ export async function deletePermission(permissionId: string): Promise<void> {
   }
 
   await rbacRepo.deletePermission(permissionId);
-  await cache.delByPrefix('rbac:perms:');
+  await invalidateAuthorizationCache();
 }
 
 export async function listTenantModules(tenantId: string) {
-  return cache.wrap(`tenant:modules:${tenantId}`, 300, async () => {
-    return rbacRepo.getTenantModules(tenantId);
-  });
+  return cache.wrap(
+    await authorizationCacheKey(tenantId, `tenant:modules:${tenantId}`),
+    300,
+    async () => {
+      return rbacRepo.getTenantModules(tenantId);
+    },
+  );
 }
 
 export async function setTenantModuleStatus(
@@ -793,7 +798,7 @@ export async function setTenantModuleStatus(
   isEnabled: boolean,
 ): Promise<{ message: string; isEnabled: boolean }> {
   await rbacRepo.setTenantModuleEnabled(tenantId, moduleId, isEnabled);
-  await Promise.all([cache.del(`tenant:modules:${tenantId}`), invalidateRbacCache(tenantId)]);
+  await invalidateRbacCache(tenantId);
   return {
     message: `Module ${isEnabled ? 'enabled' : 'disabled'} successfully for this tenant`,
     isEnabled,

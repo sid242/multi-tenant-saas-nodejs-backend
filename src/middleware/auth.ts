@@ -3,7 +3,11 @@ import type { NextFunction, Request, Response } from 'express';
 import { ACCESS_TOKEN_COOKIE, AUTH_HEADERS } from '@/constants/index';
 import { AppError } from '@/lib/errors';
 import { requireSupportOrUser } from '@/middleware/support';
-import { verifyAccessToken, verifySupportToken } from '@/modules/auth/tokens';
+import {
+  assertAccessTokenActive,
+  verifyAccessToken,
+  verifySupportToken,
+} from '@/modules/auth/tokens';
 
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   let token: string | undefined;
@@ -23,6 +27,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       if (payload?.typ !== 'USER') {
         return next(AppError.unauthorized('Invalid access token type'));
       }
+      await assertAccessTokenActive(payload);
       req.user = { id: payload.sub as string, authMethod: payload.authMethod ?? 'PASSWORD' };
       req.authMethod = payload.authMethod ?? 'PASSWORD';
       req.tokenIat = payload.iat;
@@ -69,6 +74,7 @@ export async function optionalAuth(
     if (token) {
       const payload = verifyAccessToken(token);
       if (payload?.typ === 'USER') {
+        await assertAccessTokenActive(payload);
         req.user = { id: payload.sub as string };
       }
     }

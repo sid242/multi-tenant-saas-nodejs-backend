@@ -3,11 +3,12 @@ import { PgColumn } from 'drizzle-orm/pg-core';
 
 import { db } from '@/config/db';
 import { groupPolicies, policies, Policy, rolePolicies } from '@/db/schema/access/policies';
+import { authorizationCacheKey, invalidateAuthorizationCache } from '@/lib/authorization-cache';
 import { cache } from '@/lib/cache';
 
 import { compilePoliciesToSqlScope } from './pbac.compiler';
 import { evaluatePolicies } from './pbac.evaluator';
-import { PBAC_REGISTRY } from './pbac.registry';
+import { arePolicyConditionsValid, PBAC_REGISTRY } from './pbac.registry';
 import {
   ActorContext,
   CompiledScope,
@@ -31,7 +32,10 @@ export class PbacService {
    * Utilizes Redis cache-aside with mutex stampede protection.
    */
   async getPoliciesForRole(tenantId: string, roleId: string): Promise<Policy[]> {
-    const cacheKey = getRolePoliciesCacheKey(tenantId, roleId);
+    const cacheKey = await authorizationCacheKey(
+      tenantId,
+      getRolePoliciesCacheKey(tenantId, roleId),
+    );
 
     return cache.wrap(cacheKey, PBAC_CACHE_TTL, async () => {
       const rows = await db
@@ -54,7 +58,10 @@ export class PbacService {
    * Fetches all active policies directly bound to a tenant user group.
    */
   async getPoliciesForGroup(tenantId: string, groupId: string): Promise<Policy[]> {
-    const cacheKey = getGroupPoliciesCacheKey(tenantId, groupId);
+    const cacheKey = await authorizationCacheKey(
+      tenantId,
+      getGroupPoliciesCacheKey(tenantId, groupId),
+    );
 
     return cache.wrap(cacheKey, PBAC_CACHE_TTL, async () => {
       const rows = await db
@@ -123,21 +130,40 @@ export class PbacService {
     tenantId: string,
     roleIds: string[],
     resource: string,
+    groupIds: string[] = [],
   ): Promise<string[]> {
     const definition = PBAC_REGISTRY.resources.find((entry) => entry.resource === resource);
     if (!definition) return [];
-    const allRolePolicies = await Promise.all(
-      roleIds.map((roleId) => this.getPoliciesForRole(tenantId, roleId)),
+    const bound = await Promise.all([
+      ...roleIds.map((roleId) => this.getPoliciesForRole(tenantId, roleId)),
+      ...groupIds.map((groupId) => this.getPoliciesForGroup(tenantId, groupId)),
+    ]);
+    const all = bound
+      .flat()
+      .filter(
+        (policy) => policy.isActive && (policy.resource === resource || policy.resource === '*'),
+      );
+    const allows = all.filter(
+      (policy) =>
+        policy.effect === 'allow' && arePolicyConditionsValid(policy.resource, policy.conditions),
     );
-    const allows = allRolePolicies.flat().filter((policy) => policy.effect === 'allow');
 
     return definition.actions
-      .filter((action) =>
-        allows.some(
-          (policy) =>
-            (policy.resource === resource || policy.resource === '*') &&
-            (policy.action === action || policy.action === '*'),
-        ),
+      .filter(
+        (action) =>
+          !all.some(
+            (policy) =>
+              policy.effect === 'deny' &&
+              (policy.action === action || policy.action === '*') &&
+              (!arePolicyConditionsValid(policy.resource, policy.conditions) ||
+                (policy.tenantId === null &&
+                  (policy.conditions as { always?: boolean })?.always === true)),
+          ) &&
+          allows.some(
+            (policy) =>
+              (policy.resource === resource || policy.resource === '*') &&
+              (policy.action === action || policy.action === '*'),
+          ),
       )
       .map((action) => `${resource}:${action}`);
   }
@@ -188,27 +214,22 @@ export class PbacService {
   /**
    * Invalidates cached policies for a role.
    */
-  async invalidateRolePoliciesCache(tenantId: string, roleId: string): Promise<void> {
-    const cacheKey = getRolePoliciesCacheKey(tenantId, roleId);
-    await cache.del(cacheKey);
+  async invalidateRolePoliciesCache(tenantId: string, _roleId: string): Promise<void> {
+    await invalidateAuthorizationCache(tenantId);
   }
 
   /**
    * Invalidates cached policies directly bound to a group.
    */
-  async invalidateGroupPoliciesCache(tenantId: string, groupId: string): Promise<void> {
-    const cacheKey = getGroupPoliciesCacheKey(tenantId, groupId);
-    await cache.del(cacheKey);
+  async invalidateGroupPoliciesCache(tenantId: string, _groupId: string): Promise<void> {
+    await invalidateAuthorizationCache(tenantId);
   }
 
   /**
    * Invalidates all PBAC role and group policy caches for a tenant.
    */
   async invalidateTenantCache(tenantId: string): Promise<void> {
-    await Promise.all([
-      cache.delByPrefix(`pbac:role:${tenantId}:`),
-      cache.delByPrefix(`pbac:group:${tenantId}:`),
-    ]);
+    await invalidateAuthorizationCache(tenantId);
   }
 }
 

@@ -1,14 +1,13 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { sql } from 'drizzle-orm';
-import jwt from 'jsonwebtoken';
 
 import { db } from '@/config/db';
-import { env } from '@/config/env';
 import { logger } from '@/config/logger';
+import { redis } from '@/config/redis';
 import { platformPermissions } from '@/db/schema';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
+import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import { buildS3PublicUrl, createUploadPost, ensurePublicBucketPolicies } from '@/lib/s3';
 import { safeFilename } from '@/lib/utils';
 import * as authRepo from '@/modules/auth/auth.repository';
@@ -16,6 +15,7 @@ import { buildPlatformUrl } from '@/modules/tenants/tenant-url.service';
 import { emailQueue } from '@/queues/index';
 
 import { createPlatformTwoFactorChallenge } from './platform-2fa.service';
+import { assertPlatformPermissionsGrantable, assertPlatformRoleGrantable } from './platform-grants';
 import {
   type AcceptStaffInviteDto,
   type ChangePlatformPasswordDto,
@@ -36,8 +36,10 @@ import {
   SYSTEM_PLATFORM_ROLES,
 } from './platform.permissions';
 import * as platformRepo from './platform.repository';
+import { revokeStaffSessions } from './staff-sessions.repository';
+import { issueStaffToken } from './staff-tokens';
 
-const STAFF_LOGIN_DUMMY_HASH = bcrypt.hashSync('platform-login-placeholder', 12);
+const STAFF_LOGIN_DUMMY_HASH = '$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW';
 
 // ==========================================
 // 1. Staff Management & Authentication
@@ -49,38 +51,31 @@ export async function loginStaff(
   userAgent?: string,
   requestId?: string,
 ) {
+  const accountKey = createHash('sha256').update(data.email.toLowerCase().trim()).digest('hex');
+  const attemptsKey = `platform:login:attempts:${accountKey}`;
+  const lockKey = `platform:login:locked:${accountKey}`;
+  if (await redis.get(lockKey)) throw AppError.unauthorized('Invalid email or password');
   const staff = await platformRepo.findStaffByEmail(data.email.toLowerCase().trim());
   const valid = await bcrypt.compare(data.password, staff?.passwordHash ?? STAFF_LOGIN_DUMMY_HASH);
-  if (!valid || staff?.status !== 'ACTIVE') {
+  if (!valid || staff?.status !== 'ACTIVE' || staff.passwordResetRequiredAt) {
+    const attempts = await redis.incr(attemptsKey);
+    if (attempts === 1) await redis.expire(attemptsKey, 15 * 60);
+    if (attempts >= 5)
+      await redis.set(lockKey, '1', 'EX', Math.min(60 * 60, 30 * 2 ** Math.min(attempts - 5, 7)));
     throw AppError.unauthorized('Invalid email or password');
   }
+  await redis.del(attemptsKey, lockKey);
 
   // Intercept if 2FA is active on the platform staff account
   if (staff.twoFactorEnabledAt) {
     return createPlatformTwoFactorChallenge(staff.id);
   }
 
-  await platformRepo.updateStaffLastLogin(staff.id);
-
-  const permissions = await platformRepo.getEffectiveStaffPermissionKeys(staff.id, staff.roleId);
-  const role = await platformRepo.findRoleById(staff.roleId);
-
-  const token = jwt.sign(
-    {
-      sub: staff.id,
-      email: staff.email,
-      type: 'PLATFORM_STAFF',
-      typ: 'STAFF',
-      roleKey: role?.key ?? 'STAFF',
-      roleId: staff.roleId,
-    },
-    env.JWT_PLATFORM_SECRET,
-    { audience: 'platform-api', expiresIn: '8h' },
-  );
+  const token = await issueStaffToken(staff, 'ENROLLMENT_ONLY', ipAddress, userAgent, true);
 
   await platformRepo.logPlatformAction({
     actorStaffId: staff.id,
-    action: 'platform_staff.login',
+    action: 'platform_staff.enrollment_started',
     targetType: 'staff',
     targetId: staff.id,
     metadata: { ip: ipAddress, userAgent },
@@ -89,15 +84,7 @@ export async function loginStaff(
 
   return {
     token,
-    staff: {
-      id: staff.id,
-      email: staff.email,
-      displayName: staff.displayName,
-      roleId: staff.roleId,
-      roleKey: role?.key ?? 'STAFF',
-      roleName: role?.name ?? 'Staff Member',
-      permissions,
-    },
+    enrollmentRequired: true as const,
   };
 }
 
@@ -155,6 +142,7 @@ export async function createStaff(
   requestId?: string,
 ) {
   const actorCtx = await resolveActorContext(actor);
+  await assertPlatformRoleGrantable(actorCtx.id, data.roleId);
   const existing = await platformRepo.findStaffByEmail(data.email.toLowerCase().trim());
   if (existing) throw AppError.conflict('Staff member with this email already exists');
 
@@ -232,6 +220,7 @@ export async function inviteStaff(
   requestId?: string,
 ) {
   const actorCtx = await resolveActorContext(actor);
+  await assertPlatformRoleGrantable(actorCtx.id, data.roleId);
   const cleanEmail = data.email.toLowerCase().trim();
 
   const existing = await platformRepo.findStaffByEmail(cleanEmail);
@@ -465,6 +454,7 @@ export async function updateStaff(
   if (!staff) throw AppError.notFound('Platform staff member not found');
 
   if (data.roleId) {
+    await assertPlatformRoleGrantable(actorCtx.id, data.roleId);
     const role = await platformRepo.findRoleById(data.roleId);
     if (!role || !role.isActive) {
       throw AppError.badRequest('Assigned platform role is invalid or inactive');
@@ -560,6 +550,7 @@ export async function suspendStaff(
   }
 
   const updated = await platformRepo.updateStaff(staffId, { status: 'SUSPENDED' });
+  await revokeStaffSessions(staffId);
 
   await cache.del(`platform:staff:${staffId}:permissions`);
 
@@ -592,35 +583,7 @@ export async function activateStaff(actorStaffId: string, staffId: string, reque
   return updated;
 }
 
-export async function resetStaffPassword(
-  actorStaffId: string,
-  staffId: string,
-  newPassword?: string,
-  requestId?: string,
-) {
-  const staff = await platformRepo.findStaffById(staffId);
-  if (!staff) throw AppError.notFound('Platform staff member not found');
-
-  const plainPassword = newPassword || randomUUID().slice(0, 12);
-  const passwordHash = await bcrypt.hash(plainPassword, 12);
-
-  await platformRepo.updateStaff(staffId, { passwordHash });
-
-  await cache.del(`platform:staff:${staffId}:permissions`);
-
-  await platformRepo.logPlatformAction({
-    actorStaffId,
-    action: 'platform_staff.password_reset',
-    targetType: 'staff',
-    targetId: staffId,
-    requestId,
-  });
-
-  return {
-    message: 'Staff password reset successfully',
-    temporaryPassword: newPassword ? undefined : plainPassword,
-  };
-}
+export { requestStaffPasswordReset as resetStaffPassword } from './staff-password-reset.service';
 
 export async function updateStaffProfile(
   staffId: string,
@@ -692,6 +655,7 @@ export async function changeStaffPassword(
 
   const passwordHash = await bcrypt.hash(data.newPassword, 12);
   await platformRepo.updateStaff(staffId, { passwordHash });
+  await revokeStaffSessions(staffId);
 
   await platformRepo.logPlatformAction({
     actorStaffId: staffId,
@@ -724,6 +688,7 @@ export async function createRole(
   data: CreatePlatformRoleDto,
   requestId?: string,
 ) {
+  await assertPlatformPermissionsGrantable(actorStaffId, data.permissionKeys);
   const existing = await platformRepo.findRoleByKey(data.key);
   if (existing) throw AppError.conflict(`Platform role with key "${data.key}" already exists`);
 
@@ -764,6 +729,7 @@ export async function updateRole(
   data: UpdatePlatformRoleDto,
   requestId?: string,
 ) {
+  await assertPlatformRoleGrantable(actorStaffId, roleId);
   const role = await platformRepo.findRoleById(roleId);
   if (!role) throw AppError.notFound('Platform role not found');
 
@@ -773,6 +739,7 @@ export async function updateRole(
 
   let permissionIds: string[] | undefined;
   if (data.permissionKeys) {
+    await assertPlatformPermissionsGrantable(actorStaffId, data.permissionKeys);
     const matched = await platformRepo.findPermissionsByKeys(data.permissionKeys);
     if (matched.length !== data.permissionKeys.length) {
       throw AppError.badRequest('One or more specified permission keys do not exist');

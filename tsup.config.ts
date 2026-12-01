@@ -7,6 +7,7 @@ export default defineConfig({
     'src/db/migrate.ts',
     'src/db/migrate-all.ts',
     'src/db/seed.ts',
+    'src/lib/password-worker.ts',
   ],
   format: ['esm'],
   target: 'node24',

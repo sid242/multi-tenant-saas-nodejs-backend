@@ -231,6 +231,16 @@ export const PBAC_REGISTRY: {
   commonEnvAttributes: COMMON_ENV_ATTRIBUTES,
   operators: [
     {
+      operator: '$isNull',
+      description: 'Is explicitly null',
+      supportedTypes: ['string', 'number', 'boolean', 'date', 'array'],
+    },
+    {
+      operator: '$isNotNull',
+      description: 'Is not null',
+      supportedTypes: ['string', 'number', 'boolean', 'date', 'array'],
+    },
+    {
       operator: '$eq',
       description: 'Equal to',
       supportedTypes: ['string', 'number', 'boolean', 'date'],
@@ -307,6 +317,8 @@ export function isValidAction(resource: string, action: string): boolean {
  */
 export function isValidAttributePath(resource: string, path: string): boolean {
   if (!path || typeof path !== 'string') return false;
+  if (path.split('.').some((part) => ['__proto__', 'constructor', 'prototype'].includes(part)))
+    return false;
 
   // Actor and env attributes are always valid across all resources
   if (COMMON_ACTOR_ATTRIBUTES.some((a) => a.path === path)) return true;
@@ -321,4 +333,35 @@ export function isValidAttributePath(resource: string, path: string): boolean {
   const def = PBAC_REGISTRY.resources.find((r) => r.resource === resource);
   if (!def) return false;
   return def.attributes.some((attr) => attr.path === path);
+}
+
+/** Validate saved and incoming trees before they can influence authorization. */
+export function arePolicyConditionsValid(resource: string, tree: unknown, depth = 0): boolean {
+  if (depth > 5 || !tree || typeof tree !== 'object' || Array.isArray(tree)) return false;
+  const node = tree as Record<string, unknown>;
+  if (node.always === true) return Object.keys(node).length === 1;
+  if (typeof node.attribute === 'string') {
+    if (!node.attribute.startsWith('resource.') || !isValidAttributePath(resource, node.attribute))
+      return false;
+    if (!PBAC_REGISTRY.operators.some((item) => item.operator === node.operator)) return false;
+    if (
+      typeof node.value === 'string' &&
+      /^(actor|env)\./.test(node.value) &&
+      !isValidAttributePath(resource, node.value)
+    )
+      return false;
+    return Object.keys(node).every((key) => ['attribute', 'operator', 'value'].includes(key));
+  }
+  const groups = Object.entries(node);
+  return (
+    groups.length > 0 &&
+    groups.every(
+      ([key, children]) =>
+        ['all', 'any', 'none'].includes(key) &&
+        Array.isArray(children) &&
+        children.length > 0 &&
+        children.length <= 50 &&
+        children.every((child) => arePolicyConditionsValid(resource, child, depth + 1)),
+    )
+  );
 }

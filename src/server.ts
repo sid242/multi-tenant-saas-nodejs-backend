@@ -6,6 +6,7 @@ import { env } from '@/config/env';
 import { logger } from '@/config/logger';
 import { closeRedisClients } from '@/config/redis';
 import { drainDedicatedPools, initTenantDbInvalidationSubscriber } from '@/lib/db-manager';
+import { closePasswordHashPool } from '@/lib/password-hasher';
 import { ensurePublicBucketPolicies } from '@/lib/s3';
 import { state } from '@/lib/state';
 import { initSentry } from '@/observability/sentry';
@@ -43,6 +44,7 @@ async function shutdown(signal: string): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 5_000)); // let LB deregister this target
     await sockets.close(); // closes sockets, HTTP server, and Redis adapter clients
     await closeQueues();
+    await closePasswordHashPool();
     await drainDedicatedPools();
     await closeDb();
     await closeRedisClients();

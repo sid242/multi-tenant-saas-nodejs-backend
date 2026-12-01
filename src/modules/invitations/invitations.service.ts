@@ -1,17 +1,18 @@
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { and, eq } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import { env } from '@/config/env';
 import { users, verificationTokens, type PublicUser } from '@/db/schema';
 import { AppError } from '@/lib/errors';
+import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 import * as authRepo from '@/modules/auth/auth.repository';
 import { issueTokens } from '@/modules/auth/tokens';
 import { enforceLimit } from '@/modules/billing/billing.service';
 import * as rbacRepo from '@/modules/rbac/rbac.repository';
 import * as rbacService from '@/modules/rbac/rbac.service';
+import { canonicalTenantRoleKey } from '@/modules/rbac/role-keys';
 import { assertSsoNotEnforced } from '@/modules/sso/sso.enforcement';
 import { buildTenantUrl } from '@/modules/tenants/tenant-url.service';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
@@ -83,7 +84,7 @@ export async function createTenantInvitation(
   if (actor.userId) {
     const callerPerms = await rbacRepo.getEffectivePermissions(tenantId, actor.userId);
     const isCallerOwner = callerPerms.roles.some((r) => r.toLowerCase() === 'owner');
-    const isInvitingOwner = targetRole.name.toLowerCase() === 'owner';
+    const isInvitingOwner = canonicalTenantRoleKey(targetRole) === 'OWNER';
 
     if (isInvitingOwner && !isCallerOwner) {
       throw AppError.forbidden('Only workspace owners can invite another owner');

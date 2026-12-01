@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { authorizationCacheKey } from '@/lib/authorization-cache';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import {
@@ -544,7 +545,7 @@ describe('Phase 05: Roles & Permissions (RBAC Matrix) Unit Tests', () => {
       const originalDeleteRole = rbacRepo.deleteRole;
       const originalDelByPrefix = cache.delByPrefix;
 
-      let cacheInvalidated = false;
+      const priorCacheKey = await authorizationCacheKey('tenant-123', 'regression');
 
       try {
         rbacRepo.findRoleById = async () => ({
@@ -563,14 +564,8 @@ describe('Phase 05: Roles & Permissions (RBAC Matrix) Unit Tests', () => {
         rbacRepo.countGroupsAssignedToRole = async () => 0;
         rbacRepo.deleteRole = async () => true;
 
-        cache.delByPrefix = async (prefix: string) => {
-          if (prefix.includes('tenant-123')) {
-            cacheInvalidated = true;
-          }
-        };
-
         await rbacService.deleteTenantRole('tenant-123', 'role-to-del');
-        assert.equal(cacheInvalidated, true);
+        assert.notEqual(await authorizationCacheKey('tenant-123', 'regression'), priorCacheKey);
       } finally {
         rbacRepo.findRoleById = originalFindRoleById;
         rbacRepo.countMembersAssignedToRole = originalCountMembers;

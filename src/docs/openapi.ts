@@ -6,10 +6,12 @@ import { registerAuthDocs } from '@/docs/routes/auth.docs';
 import { registerChatDocs } from '@/docs/routes/chat.docs';
 import { registerEmailTemplatesDocs } from '@/docs/routes/email-templates.docs';
 import { registerFilesDocs } from '@/docs/routes/files.docs';
+import { registerFoundationSecurityDocs } from '@/docs/routes/foundation-security.docs';
 import { registerGeoDocs } from '@/docs/routes/geo.docs';
 import { registerGroupsDocs } from '@/docs/routes/groups.docs';
 import { registerHealthDocs } from '@/docs/routes/health.docs';
 import { registerNotificationsDocs } from '@/docs/routes/notifications.docs';
+import { registerPlatformAuthDocs } from '@/docs/routes/platform-auth.docs';
 import { registerPublicApiDocs } from '@/docs/routes/public-api.docs';
 import { registerRbacDocs } from '@/docs/routes/rbac.docs';
 import { registerSearchDocs } from '@/docs/routes/search.docs';
@@ -35,6 +37,8 @@ registerSearchDocs(registry);
 registerChatDocs(registry);
 registerSsoDocs(registry);
 registerPublicApiDocs(registry);
+registerPlatformAuthDocs(registry);
+registerFoundationSecurityDocs(registry);
 
 // ---------------------------------------------------------------------------
 // OpenAPI Document Builder

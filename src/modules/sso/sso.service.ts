@@ -12,6 +12,7 @@ import { logSecurityEvent } from '@/modules/audit/audit.service';
 import * as authService from '@/modules/auth/auth.service';
 import * as billingService from '@/modules/billing/billing.service';
 import { rbacRepo } from '@/modules/rbac/rbac.repository';
+import { canonicalTenantRoleKey } from '@/modules/rbac/role-keys';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
 import { assertVerifiedSsoDomain } from './sso-domains.service';
@@ -159,15 +160,18 @@ export class SsoService {
       }
       if (targetRole.tenantId && targetRole.tenantId !== tenantId)
         throw AppError.badRequest('Default role must belong to this workspace');
-      const roleName = targetRole.name?.toUpperCase?.() ?? '';
-      const permissions = (targetRole as any).permissions ?? [];
+      const roleName = canonicalTenantRoleKey(targetRole);
+      const permissions = await rbacRepo.getRolePermissionKeys(targetRole.id);
       const hasAdminRights =
         roleName === 'OWNER' ||
         roleName === 'ADMIN' ||
         permissions.includes('*') ||
         permissions.includes('roles:manage') ||
         permissions.includes('members:manage') ||
-        permissions.includes('tenants:delete');
+        permissions.includes('tenants:delete') ||
+        permissions.some((permission) =>
+          /^(roles|members):(create|update|delete|assign|manage)$/.test(permission),
+        );
 
       if (hasAdminRights) {
         throw AppError.badRequest(

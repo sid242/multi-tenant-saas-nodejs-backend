@@ -1,4 +1,5 @@
 import type { Job } from 'bullmq';
+import { z } from 'zod';
 
 import { db } from '@/config/db';
 import { logger } from '@/config/logger';
@@ -7,7 +8,31 @@ import {
   markOutboxEventFailed,
   markOutboxEventPublished,
 } from '@/modules/audit/outbox.repository';
+import {
+  enqueueStaffPasswordResetDelivery,
+  STAFF_RESET_DELIVERY_EVENT,
+} from '@/modules/platform/staff-password-reset-delivery';
 import { emitToRoom, emitToUser, emitToWorkspaceUser } from '@/sockets/emitter';
+
+async function dispatchOutboxEvent(event: {
+  id: string;
+  tenantId: string | null;
+  eventType: string;
+  payload: unknown;
+}) {
+  if (event.eventType === STAFF_RESET_DELIVERY_EVENT) {
+    await enqueueStaffPasswordResetDelivery(event.id, event.payload);
+    return;
+  }
+  const payload = z.record(z.string(), z.unknown()).parse(event.payload ?? {});
+  if (typeof payload?.userId === 'string' && event.tenantId) {
+    emitToWorkspaceUser(event.tenantId, payload.userId, event.eventType, payload);
+  } else if (typeof payload?.userId === 'string') {
+    emitToUser(payload.userId, event.eventType, payload);
+  } else if (event.tenantId) {
+    emitToRoom(`tenant:${event.tenantId}`, event.eventType, payload);
+  }
+}
 
 /**
  * Transactional Outbox Worker:
@@ -28,26 +53,17 @@ export async function processOutboxEvents(
 
     for (const event of events) {
       try {
-        const payload = (event.payload as any) ?? {};
-
-        // Dispatch via real-time WebSocket emitter
-        if (typeof payload?.userId === 'string' && event.tenantId) {
-          emitToWorkspaceUser(event.tenantId, payload.userId, event.eventType, payload);
-        } else if (payload?.userId) {
-          emitToUser(payload.userId, event.eventType, payload);
-        } else if (event.tenantId) {
-          emitToRoom(`tenant:${event.tenantId}`, event.eventType, payload);
-        }
-
+        await dispatchOutboxEvent(event);
         await markOutboxEventPublished(event.id);
         processed++;
-      } catch (err: any) {
+      } catch (err: unknown) {
         failed++;
         logger.error(
           { err, eventId: event.id, eventType: event.eventType },
           'Failed to deliver transactional outbox event',
         );
-        await markOutboxEventFailed(event.id, err?.message ?? 'Outbox event delivery error');
+        // Delivery errors may contain provider details; keep persisted diagnostics generic.
+        await markOutboxEventFailed(event.id, 'Outbox event delivery error');
       }
     }
 

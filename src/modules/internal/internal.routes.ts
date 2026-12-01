@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 
 import { env } from '@/config/env';
 import { asyncHandler } from '@/lib/async-handler';
+import { getClientIp, isIpAllowed } from '@/lib/client-ip';
 import { safeEqual } from '@/lib/crypto';
 import { internalLimiter } from '@/middleware/rate-limit';
 import { getTenantEntitlements } from '@/modules/billing/billing.service';
@@ -34,8 +35,8 @@ router.get(
     // 1. IP Allow-list validation if configured
     if (env.INTERNAL_ALLOWED_IPS) {
       const allowed = env.INTERNAL_ALLOWED_IPS.split(',').map((ip) => ip.trim());
-      const clientIp = (req.ip || req.socket.remoteAddress || '').replace(/^.*:/, '');
-      if (allowed.length > 0 && !allowed.includes(clientIp)) {
+      const clientIp = getClientIp(req);
+      if (allowed.length > 0 && !isIpAllowed(clientIp, allowed)) {
         deny(403, 'Forbidden IP address');
         return;
       }

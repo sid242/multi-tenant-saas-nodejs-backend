@@ -29,6 +29,7 @@ export const tenantSsoConfigs = pgTable(
     oidcClientSecret: text('oidc_client_secret'),
     oidcDiscoveryUrl: text('oidc_discovery_url'),
     enforceSso: boolean('enforce_sso').notNull().default(false),
+    enforcedAt: timestamp('enforced_at', { withTimezone: true, mode: 'date' }),
     allowedDomains: text('allowed_domains').array().notNull().default([]),
     defaultRoleId: uuid('default_role_id').references(() => roles.id, {
       onDelete: 'set null',

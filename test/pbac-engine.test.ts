@@ -257,7 +257,7 @@ describe('PBAC Compiler — SQL Clause Compilation', () => {
     assert.ok(scope.sqlClause);
   });
 
-  test('compiles unconditional allow when conditions are empty', () => {
+  test('rejects legacy empty allow conditions instead of granting all rows', () => {
     const allowPolicy: Policy = {
       id: 'p-full',
       tenantId: 'tenant-1',
@@ -276,8 +276,8 @@ describe('PBAC Compiler — SQL Clause Compilation', () => {
     };
 
     const scope = compilePoliciesToSqlScope([allowPolicy], leads as any, actor);
-    assert.equal(scope.hasDenyAll, false);
-    assert.equal(scope.hasUnconditionalAllow, true);
-    assert.equal(scope.sqlClause, undefined);
+    assert.equal(scope.hasDenyAll, true);
+    assert.equal(scope.hasUnconditionalAllow, false);
+    assert.ok(scope.sqlClause);
   });
 });

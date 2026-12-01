@@ -1,0 +1,1 @@
+ALTER TABLE "tenant_sso_configs" ADD COLUMN "enforced_at" timestamp with time zone;

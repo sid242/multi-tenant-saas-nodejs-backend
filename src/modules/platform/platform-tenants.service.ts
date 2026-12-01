@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 
 import { db } from '@/config/db';
@@ -7,6 +6,7 @@ import { logger } from '@/config/logger';
 import { appModules, tenantBrandings, tenantModules } from '@/db/schema';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
+import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import { provisionDedicatedDatabase } from '@/lib/provision-db';
 import { getSecretStore } from '@/lib/secrets';
 import * as authRepo from '@/modules/auth/auth.repository';
@@ -14,6 +14,7 @@ import { createMagicLinkToken } from '@/modules/auth/tokens';
 import * as billingService from '@/modules/billing/billing.service';
 import { rbacRepo } from '@/modules/rbac/rbac.repository';
 import * as rbacService from '@/modules/rbac/rbac.service';
+import { canonicalTenantRoleKey } from '@/modules/rbac/role-keys';
 import { buildTenantUrl } from '@/modules/tenants/tenant-url.service';
 import { tenantsRepo } from '@/modules/tenants/tenants.repository';
 import { emailQueue } from '@/queues/index';
@@ -173,12 +174,14 @@ export async function provisionTenant(
 
   // 4. Look up or seed OWNER system role
   const systemRoles = await rbacRepo.findRolesByTenant(null);
-  let ownerRole = systemRoles.find((r) => r.name === rbacService.SYSTEM_ROLES.OWNER);
+  let ownerRole = systemRoles.find(
+    (r) => canonicalTenantRoleKey(r) === rbacService.SYSTEM_ROLES.OWNER,
+  );
 
   if (!ownerRole) {
     await rbacService.seedDefaultRbac();
     const refreshed = await rbacRepo.findRolesByTenant(null);
-    ownerRole = refreshed.find((r) => r.name === rbacService.SYSTEM_ROLES.OWNER);
+    ownerRole = refreshed.find((r) => canonicalTenantRoleKey(r) === rbacService.SYSTEM_ROLES.OWNER);
   }
 
   if (ownerRole) {
@@ -345,7 +348,9 @@ export async function retryTenantProvisioning(
 
   // Ensure system roles
   const systemRoles = await rbacRepo.findRolesByTenant(null);
-  const ownerRole = systemRoles.find((r) => r.name === rbacService.SYSTEM_ROLES.OWNER);
+  const ownerRole = systemRoles.find(
+    (r) => canonicalTenantRoleKey(r) === rbacService.SYSTEM_ROLES.OWNER,
+  );
   if (!ownerRole) {
     await rbacService.seedDefaultRbac();
   }

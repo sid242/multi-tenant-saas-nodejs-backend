@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, ne } from 'drizzle-orm';
+import jwt from 'jsonwebtoken';
 
 import { db } from '@/config/db';
 import { sessions, type SessionRecord } from '@/db/schema/index';
@@ -34,12 +35,18 @@ export async function createSessionRecord({
   const refreshTokenHash = hashToken(refreshToken);
   const expiresAt = new Date(Date.now() + expiresInSeconds * 1000);
   const assignedFamilyId = familyId ?? randomUUID();
+  const decoded = jwt.decode(refreshToken);
+  const tokenId =
+    decoded && typeof decoded === 'object' && typeof decoded.jti === 'string'
+      ? decoded.jti
+      : undefined;
 
   const [session] = await db
     .insert(sessions)
     .values({
       userId,
       refreshTokenHash,
+      tokenId,
       familyId: assignedFamilyId,
       userAgent,
       ipAddress,
@@ -48,6 +55,19 @@ export async function createSessionRecord({
       country,
       city,
       expiresAt,
+    })
+    .onConflictDoUpdate({
+      target: sessions.refreshTokenHash,
+      set: {
+        lastActiveAt: new Date(),
+        userAgent,
+        ipAddress,
+        deviceType,
+        deviceName,
+        country,
+        city,
+        ...(familyId ? { familyId } : {}),
+      },
     })
     .returning();
 

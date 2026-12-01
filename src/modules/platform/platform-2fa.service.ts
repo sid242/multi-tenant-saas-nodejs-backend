@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { Secret, TOTP } from 'otpauth';
 
-import { env } from '@/config/env';
 import { redis } from '@/config/redis';
 import { AUTH_MESSAGES, REDIS_PREFIXES, TOKEN_EXPIRATION } from '@/constants/index';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
+import { passwordHasher as bcrypt } from '@/lib/password-hasher';
+import { consumeTotpCode } from '@/modules/auth/totp-replay';
 
 import * as platformRepo from './platform.repository';
+import { revokeStaffSessions } from './staff-sessions.repository';
+import { issueStaffToken } from './staff-tokens';
 
 const APP_NAME = 'SaaS Platform';
 const RECOVERY_CODE_COUNT = 8;
@@ -93,7 +94,7 @@ export async function enablePlatformTwoFactor(
     secret,
   });
 
-  const delta = totp.validate({ token: code, window: 1 });
+  const delta = await consumeTotpCode(totp, code, 'staff', staff.id);
   if (delta === null) {
     throw AppError.badRequest(AUTH_MESSAGES.TWO_FACTOR_INVALID_CODE);
   }
@@ -156,12 +157,13 @@ export async function disablePlatformTwoFactor(
     secret,
   });
 
-  const delta = totp.validate({ token: code, window: 1 });
+  const delta = await consumeTotpCode(totp, code, 'staff', staff.id);
   if (delta === null) {
     throw AppError.badRequest(AUTH_MESSAGES.TWO_FACTOR_INVALID_CODE);
   }
 
   await platformRepo.disablePlatformTwoFactor(staffId);
+  await revokeStaffSessions(staffId);
 
   await platformRepo.logPlatformAction({
     actorStaffId: staffId,
@@ -257,7 +259,7 @@ export async function verifyPlatformTwoFactorChallenge(
     secret,
   });
 
-  const delta = totp.validate({ token: code.trim(), window: 1 });
+  const delta = await consumeTotpCode(totp, code, 'staff', staff.id);
   if (delta !== null) {
     isValid = true;
   } else if (staff.twoFactorRecoveryCodes && Array.isArray(staff.twoFactorRecoveryCodes)) {
@@ -275,9 +277,11 @@ export async function verifyPlatformTwoFactorChallenge(
     }
 
     if (matchedIndex !== -1) {
-      isValid = true;
-      const updatedRecoveryCodes = recoveryList.filter((_, idx) => idx !== matchedIndex);
-      await platformRepo.updatePlatformRecoveryCodes(staff.id, updatedRecoveryCodes);
+      isValid = await platformRepo.consumePlatformRecoveryCode(
+        staff.id,
+        recoveryList,
+        matchedIndex,
+      );
     }
   }
 
@@ -288,24 +292,14 @@ export async function verifyPlatformTwoFactorChallenge(
   }
 
   // Challenge succeeded, delete key
-  await redis.del(redisKey);
+  if ((await redis.getdel(redisKey)) !== rawData)
+    throw AppError.unauthorized('Challenge already used or changed');
   await platformRepo.updateStaffLastLogin(staff.id);
 
-  const permissions = await platformRepo.getRolePermissionKeys(staff.roleId);
+  const permissions = await platformRepo.getEffectiveStaffPermissionKeys(staff.id, staff.roleId);
   const role = await platformRepo.findRoleById(staff.roleId);
 
-  const token = jwt.sign(
-    {
-      sub: staff.id,
-      email: staff.email,
-      type: 'PLATFORM_STAFF',
-      typ: 'STAFF',
-      roleKey: role?.key ?? 'STAFF',
-      roleId: staff.roleId,
-    },
-    env.JWT_PLATFORM_SECRET,
-    { audience: 'platform-api', expiresIn: '8h' },
-  );
+  const token = await issueStaffToken(staff, role?.key ?? 'STAFF', ipAddress, userAgent);
 
   await platformRepo.logPlatformAction({
     actorStaffId: staff.id,

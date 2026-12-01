@@ -5,7 +5,8 @@ import { env } from '@/config/env';
 import { ACCESS_TOKEN_COOKIE, AUTH_HEADERS, PLATFORM_STAFF_TOKEN_COOKIE } from '@/constants/index';
 import { AppError } from '@/lib/errors';
 import { optionalAuth, requireAuth } from '@/middleware/auth';
-import { authLimiter, handoffRedeemLimiter } from '@/middleware/rate-limit';
+import { requirePlatformAuth } from '@/middleware/platform';
+import { authLimiter, handoffRedeemLimiter, socketTicketLimiter } from '@/middleware/rate-limit';
 import { blockInSupportSession } from '@/middleware/support';
 import { validate } from '@/middleware/validate';
 import * as controller from '@/modules/auth/auth.controller';
@@ -32,6 +33,9 @@ import {
 } from '@/modules/auth/auth.dto';
 import { verifyAccessToken } from '@/modules/auth/tokens';
 
+import { createSocketTicket } from './socket-ticket.controller';
+import { socketTicketDto } from './socket-tickets';
+
 const router = Router();
 router.use((_req, res, next) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -39,6 +43,12 @@ router.use((_req, res, next) => {
   res.setHeader('Expires', '0');
   next();
 });
+router.post(
+  '/socket-ticket',
+  socketTicketLimiter,
+  validate({ body: socketTicketDto }),
+  createSocketTicket,
+);
 router.use(authLimiter);
 
 async function requireCallerAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
@@ -60,15 +70,7 @@ async function requireCallerAuth(req: Request, _res: Response, next: NextFunctio
       algorithms: ['HS256'],
     }) as any;
     if (decoded?.typ === 'STAFF') {
-      req.staff = {
-        id: decoded.sub,
-        email: decoded.email,
-        displayName: decoded.displayName,
-        roleId: decoded.roleId,
-        roleKey: decoded.roleKey,
-        permissions: decoded.permissions ?? [],
-      };
-      return next();
+      return requirePlatformAuth(req, _res, next);
     }
   } catch {
     // Continue to user access token check
@@ -77,8 +79,7 @@ async function requireCallerAuth(req: Request, _res: Response, next: NextFunctio
   try {
     const payload = verifyAccessToken(token);
     if (payload?.typ === 'USER') {
-      req.user = { id: payload.sub as string };
-      return next();
+      return requireAuth(req, _res, next);
     }
   } catch {
     // Both checks failed

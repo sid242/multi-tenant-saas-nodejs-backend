@@ -133,7 +133,13 @@ test('Phase 1: S5 - Token separation: Customer token rejected by requirePlatform
     updatedAt: new Date(),
   };
 
-  const customerTokens = await issueTokens(customerUser);
+  const customerTokens = {
+    accessToken: jwt.sign({ typ: 'USER' }, env.JWT_ACCESS_SECRET, {
+      subject: customerUser.id,
+      audience: 'customer-api',
+      expiresIn: '15m',
+    }),
+  };
 
   // 1. Customer token sent to requirePlatformAuth -> must reject with 401
   const reqPlatform: any = {

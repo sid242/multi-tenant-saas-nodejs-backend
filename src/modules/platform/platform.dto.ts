@@ -111,10 +111,32 @@ export const suspendStaffDto = z.object({
 });
 export type SuspendStaffDto = z.infer<typeof suspendStaffDto>;
 
-export const resetStaffPasswordDto = z.object({
-  newPassword: z.string().min(8).max(100).optional(),
-});
+export const resetStaffPasswordDto = z
+  .object({
+    reason: z.string().trim().min(10).max(500),
+    code: z.string().regex(/^\d{6}$/),
+  })
+  .strict();
 export type ResetStaffPasswordDto = z.infer<typeof resetStaffPasswordDto>;
+export const staffIdParamDto = z.object({ id: z.string().uuid() });
+
+export const completeStaffPasswordResetDto = z
+  .object({
+    token: z.string().regex(/^[a-f0-9]{64}$/),
+    password: z
+      .string()
+      .min(12)
+      .max(100)
+      .refine((password) => Buffer.byteLength(password, 'utf8') <= 72, {
+        message: 'Password must be at most 72 UTF-8 bytes',
+      })
+      .regex(/[a-z]/)
+      .regex(/[A-Z]/)
+      .regex(/[0-9]/)
+      .regex(/[^a-zA-Z0-9]/),
+  })
+  .strict();
+export type CompleteStaffPasswordResetDto = z.infer<typeof completeStaffPasswordResetDto>;
 
 // ==========================================
 // Platform Roles & Permissions DTOs
@@ -141,18 +163,19 @@ export const updatePlatformRoleDto = z.object({
 });
 export type UpdatePlatformRoleDto = z.infer<typeof updatePlatformRoleDto>;
 
-export const startSupportSessionDto = z.object({
-  mode: z.enum(['TENANT_SCOPED', 'AS_MEMBER']).default('TENANT_SCOPED'),
-  scope: z.enum(['READ_ONLY', 'ASSIST', 'FULL', 'FULL_ADMIN']).default('READ_ONLY'),
-  targetMemberId: z.string().uuid().optional(),
-  targetUserId: z.string().uuid().optional(),
-  reason: z.string().trim().min(5).max(500),
-  ticketRef: z.string().trim().min(1).max(100).optional(),
-  durationMinutes: z.coerce.number().int().min(5).max(120).default(30),
-  acknowledgement: z.boolean().default(true),
-  tenantConsent: z.boolean().optional(),
-  approvedByStaffId: z.string().uuid().optional(),
-});
+export const startSupportSessionDto = z
+  .object({
+    mode: z.enum(['TENANT_SCOPED', 'AS_MEMBER']).default('TENANT_SCOPED'),
+    scope: z.enum(['READ_ONLY', 'ASSIST', 'FULL', 'FULL_ADMIN']).default('READ_ONLY'),
+    targetMemberId: z.string().uuid().optional(),
+    targetUserId: z.string().uuid().optional(),
+    reason: z.string().trim().min(5).max(500),
+    ticketRef: z.string().trim().min(1).max(100).optional(),
+    durationMinutes: z.coerce.number().int().min(5).max(120).default(30),
+    acknowledgement: z.boolean().default(true),
+    approvalId: z.string().uuid().optional(),
+  })
+  .strict();
 export type StartSupportSessionDto = z.infer<typeof startSupportSessionDto>;
 
 export const endSupportSessionDto = z.object({

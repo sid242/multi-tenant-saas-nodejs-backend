@@ -6,6 +6,7 @@ import { tenants } from '@/db/schema/tenancy/tenants';
 import { AppError } from '@/lib/errors';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 import { rbacRepo } from '@/modules/rbac/rbac.repository';
+import { canonicalTenantRoleKey } from '@/modules/rbac/role-keys';
 import { ssoRepo } from '@/modules/sso/sso.repository';
 
 export interface SsoEnforcementCheck {
@@ -98,7 +99,7 @@ export async function assertSsoNotEnforced({
 
     if (member?.ssoBypass) {
       const roles = await rbacRepo.getMemberRoles(member.id);
-      const isOwner = roles.some((r) => r.name.toLowerCase() === 'owner');
+      const isOwner = roles.some((r) => canonicalTenantRoleKey(r) === 'OWNER');
       if (isOwner) {
         // Log break-glass security audit event
         await logSecurityEvent({
