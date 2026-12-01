@@ -285,7 +285,7 @@ export async function refresh(
     throw AppError.unauthorized('Refresh token reuse detected. All sessions have been revoked.');
   }
 
-  const { userId, authMethod } = await consumeRefreshTokenDetails(refreshToken);
+  const { userId, authMethod, tokenVersion } = await consumeRefreshTokenDetails(refreshToken);
   const user = await authRepo.findPublicUserById(userId);
   if (!user) throw AppError.unauthorized();
   if (!user.emailVerifiedAt) {
@@ -295,7 +295,7 @@ export async function refresh(
     });
   }
 
-  const tokens = await issueTokens(user, authMethod);
+  const tokens = await issueTokens(user, authMethod, tokenVersion);
   const newSession = await sessionsRepo.createSessionRecord({
     userId: user.id,
     refreshToken: tokens.refreshToken,

@@ -127,8 +127,17 @@ const signAccessToken = (user: TokenUser, authMethod: string, sid: string): stri
   });
 
 /** Short-lived stateless access token + long-lived refresh token tracked in Redis (revocable). */
-export async function issueTokens(user: TokenUser, authMethod = 'PASSWORD'): Promise<AuthTokens> {
-  const tokenVersion = await currentUserTokenVersion(user.id);
+export async function issueTokens(
+  user: TokenUser,
+  authMethod = 'PASSWORD',
+  expectedTokenVersion?: number,
+): Promise<AuthTokens> {
+  const currentVersion = await currentUserTokenVersion(user.id);
+  if (expectedTokenVersion !== undefined && currentVersion !== expectedTokenVersion)
+    throw AppError.unauthorized('Session revoked');
+  // A concurrent revocation after this read still invalidates this version, including
+  // when the session insert happens after the revoke-all session update.
+  const tokenVersion = expectedTokenVersion ?? currentVersion;
   const jti = randomUUID();
   const refreshToken = jwt.sign({ authMethod, ver: tokenVersion }, env.JWT_REFRESH_SECRET, {
     subject: user.id,
@@ -151,7 +160,7 @@ export async function consumeRefreshToken(token: string): Promise<string> {
 
 export async function consumeRefreshTokenDetails(
   token: string,
-): Promise<{ userId: string; authMethod: string }> {
+): Promise<{ userId: string; authMethod: string; tokenVersion: number }> {
   const payload = jwt.verify(token, env.JWT_REFRESH_SECRET, {
     algorithms: ['HS256'],
   }) as JwtPayload;
@@ -173,6 +182,7 @@ export async function consumeRefreshTokenDetails(
   return {
     userId: payload.sub,
     authMethod: typeof payload.authMethod === 'string' ? payload.authMethod : 'PASSWORD',
+    tokenVersion: typeof payload.ver === 'number' ? payload.ver : 0,
   };
 }
 

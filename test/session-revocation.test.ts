@@ -80,6 +80,16 @@ test('durable revoke-all invalidates access across devices and allows a fresh se
   await assertAccessTokenActive(verifyAccessToken((await issueTokens(user)).accessToken));
 });
 
+test('a consumed refresh cannot issue a session after revoke-all', async () => {
+  const user = await userFixture();
+  const tokens = await issueTokens(user);
+  const consumed = await consumeRefreshTokenDetails(tokens.refreshToken);
+  await revokeAllUserTokens(user.id);
+  await assert.rejects(issueTokens(user, consumed.authMethod, consumed.tokenVersion), {
+    status: 401,
+  });
+});
+
 test('suspended accounts and ended impersonation sessions cannot reuse signed tokens', async () => {
   const user = await userFixture();
   const token = await issueTokens(user);
