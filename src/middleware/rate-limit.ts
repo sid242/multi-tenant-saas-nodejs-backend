@@ -149,6 +149,16 @@ export const authLimiter = make({
   failClosed: true,
 });
 
+// Realtime reconnects must not consume the credential/handoff budget. Ticket
+// issuance still verifies the live API session before issuing a credential.
+export const socketTicketLimiter = make({
+  name: 'socket-ticket',
+  limit: 120,
+  windowMs: 60_000,
+  byStaff: true,
+  failClosed: true,
+});
+
 export const platformAuthLimiter = make({
   name: 'platform-auth',
   limit: env.AUTH_RATE_LIMIT_MAX,

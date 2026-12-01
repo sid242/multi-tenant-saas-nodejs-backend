@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
 import { after, test } from 'node:test';
+import express from 'express';
 import jwt from 'jsonwebtoken';
 import type { Socket } from 'socket.io';
 
@@ -8,6 +10,8 @@ import { closeDb, db } from '@/config/db';
 import { env } from '@/config/env';
 import { closeRedisClients, redis } from '@/config/redis';
 import { tenantMembers, tenants, users } from '@/db/schema';
+import { errorHandler } from '@/middleware/error';
+import authRoutes from '@/modules/auth/auth.routes';
 import { consumeSocketTicket, issueSocketTicket } from '@/modules/auth/socket-tickets';
 import { issueTokens, revokeAllUserTokens, verifyAccessToken } from '@/modules/auth/tokens';
 import { authenticateSocket } from '@/sockets/auth';
@@ -73,4 +77,37 @@ test('handshakes reject API tokens and revalidate the underlying session after t
   await assert.rejects(
     issueSocketTicket(tokens.accessToken, { scope: 'tenant', workspaceSlug: tenant.slug }),
   );
+});
+
+test('realtime reconnects do not exhaust the authentication budget', async () => {
+  const { tenant, tokens } = await fixture();
+  const app = express();
+  app.use(express.json());
+  app.use('/auth', authRoutes);
+  app.use(errorHandler);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    // More than the default credential budget, while below the reconnect budget.
+    for (let request = 0; request < 25; request++) {
+      const response = await fetch(`${base}/auth/socket-ticket`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${tokens.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ scope: 'tenant', workspaceSlug: tenant.slug }),
+      });
+      assert.equal(response.status, 200, await response.text());
+    }
+    const response = await fetch(`${base}/auth/2fa/status`, {
+      headers: { Authorization: `Bearer ${tokens.accessToken}` },
+    });
+    assert.equal(response.status, 200, await response.text());
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
 });

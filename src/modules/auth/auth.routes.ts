@@ -6,7 +6,7 @@ import { ACCESS_TOKEN_COOKIE, AUTH_HEADERS, PLATFORM_STAFF_TOKEN_COOKIE } from '
 import { AppError } from '@/lib/errors';
 import { optionalAuth, requireAuth } from '@/middleware/auth';
 import { requirePlatformAuth } from '@/middleware/platform';
-import { authLimiter, handoffRedeemLimiter } from '@/middleware/rate-limit';
+import { authLimiter, handoffRedeemLimiter, socketTicketLimiter } from '@/middleware/rate-limit';
 import { blockInSupportSession } from '@/middleware/support';
 import { validate } from '@/middleware/validate';
 import * as controller from '@/modules/auth/auth.controller';
@@ -43,6 +43,12 @@ router.use((_req, res, next) => {
   res.setHeader('Expires', '0');
   next();
 });
+router.post(
+  '/socket-ticket',
+  socketTicketLimiter,
+  validate({ body: socketTicketDto }),
+  createSocketTicket,
+);
 router.use(authLimiter);
 
 async function requireCallerAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
@@ -84,7 +90,6 @@ async function requireCallerAuth(req: Request, _res: Response, next: NextFunctio
 
 router.post('/register', validate({ body: registerDto }), controller.register);
 router.post('/login', validate({ body: loginDto }), controller.login);
-router.post('/socket-ticket', validate({ body: socketTicketDto }), createSocketTicket);
 router.post(
   '/magic-link/request',
   validate({ body: requestMagicLinkDto }),

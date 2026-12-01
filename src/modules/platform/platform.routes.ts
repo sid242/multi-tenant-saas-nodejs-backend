@@ -1,7 +1,11 @@
 import { Router } from 'express';
 
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
-import { platformAuthLimiter, platformSecurityLimiter } from '@/middleware/rate-limit';
+import {
+  platformAuthLimiter,
+  platformSecurityLimiter,
+  socketTicketLimiter,
+} from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
 import {
   disableTwoFactorDto,
@@ -84,7 +88,12 @@ router.post(
   validate({ params: approvalIdParamsDto }),
   approvalController.approveAsStaff,
 );
-router.post('/auth/socket-ticket', validate({ body: socketTicketDto }), createSocketTicket);
+router.post(
+  '/auth/socket-ticket',
+  socketTicketLimiter,
+  validate({ body: socketTicketDto }),
+  createSocketTicket,
+);
 router.patch('/auth/me', validate({ body: dto.updatePlatformProfileDto }), controller.updateMe);
 router.post(
   '/auth/me/avatar-upload-url',
