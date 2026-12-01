@@ -11,6 +11,7 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     refreshTokenHash: text('refreshTokenHash').notNull().unique(),
+    tokenId: uuid('tokenId').unique(),
     familyId: uuid('familyId'),
     rotatedAt: timestamp('rotatedAt', { precision: 3, mode: 'date' }),
     replacedBy: uuid('replacedBy'),

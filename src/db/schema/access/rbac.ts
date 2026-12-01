@@ -158,7 +158,9 @@ export const tenantMemberRoles = pgTable(
     roleId: uuid('roleId')
       .notNull()
       .references(() => roles.id, { onDelete: 'cascade' }),
-    tenantId: uuid('tenantId').references(() => tenants.id, { onDelete: 'cascade' }),
+    tenantId: uuid('tenantId')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
   },
   (table) => [
     primaryKey({ columns: [table.memberId, table.roleId] }),

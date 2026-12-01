@@ -38,7 +38,8 @@
     "db:clean": "tsx --env-file=.env src/scripts/clean-db.ts",
     "db:reset": "tsx --env-file=.env src/scripts/reset-db.ts",
     "db:fresh": "npm run db:reset && npm run db:migrate && npm run db:seed",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "db:audit-tenancy": "tsx --env-file-if-exists=.env src/scripts/audit-tenant-columns.ts --markdown"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^8.5.0",
@@ -64,6 +65,7 @@
     "helmet": "^8.0.0",
     "i18next": "^27.2.9",
     "ioredis": "^6.0.0",
+    "ipaddr.js": "1.9.1",
     "jose": "^6.2.18",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^10.6.1",

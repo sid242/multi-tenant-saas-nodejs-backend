@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { redis } from '@/config/redis';
 import { REDIS_PREFIXES } from '@/constants/index';
+import { getClientIp, isIpAllowed } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import * as repo from '@/modules/developers/developers.repository';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
@@ -42,10 +43,9 @@ export async function requireApiKey(
   }
 
   // IP Allowlist Enforcement
-  const clientIp =
-    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || '';
+  const clientIp = getClientIp(req) ?? '';
   if (apiKey.allowedIps && apiKey.allowedIps.length > 0) {
-    const isAllowed = apiKey.allowedIps.some((allowed) => allowed === clientIp || allowed === '*');
+    const isAllowed = isIpAllowed(clientIp, apiKey.allowedIps);
     if (!isAllowed) {
       return next(
         AppError.forbidden(`Client IP ${clientIp} is not authorized to use this API key`),

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
+import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
 import * as tenantsService from '@/modules/tenants/tenants.service';
@@ -8,13 +9,15 @@ import * as tenantsService from '@/modules/tenants/tenants.service';
 import * as platform2FaService from './platform-2fa.service';
 import * as platformRepo from './platform.repository';
 import * as service from './platform.service';
+import { completeStaffPasswordReset as completeReset } from './staff-password-reset.service';
+import { revokeStaffSessions } from './staff-sessions.repository';
 
 // ==========================================
 // 1. Staff Authentication & Handlers
 // ==========================================
 
 export const login = asyncHandler(async (req: Request, res: Response) => {
-  const ip = req.ip || req.socket.remoteAddress;
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
   const result = await service.loginStaff(
     req.valid?.body,
@@ -32,14 +35,14 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 8 * 60 * 60 * 1000,
+    maxAge: 5 * 60 * 1000,
   });
   // Omit raw JWT token from the JSON body to prevent exposure to JavaScript
-  AppResponse.ok({ staff: result.staff }, 'Platform staff authenticated successfully').send(res);
+  AppResponse.ok({ enrollmentRequired: true }, 'Two-factor enrollment is required').send(res);
 });
 
 export const verifyTwoFactor = asyncHandler(async (req: Request, res: Response) => {
-  const ip = req.ip || req.socket.remoteAddress;
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
   const result = await platform2FaService.verifyPlatformTwoFactorChallenge(
     req.valid?.body.challengeToken,
@@ -53,7 +56,7 @@ export const verifyTwoFactor = asyncHandler(async (req: Request, res: Response) 
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 8 * 60 * 60 * 1000,
+    maxAge: 60 * 60 * 1000,
   });
   // Omit raw JWT token from the JSON body to prevent exposure to JavaScript
   AppResponse.ok({ staff: result.staff }, 'Platform staff authenticated successfully').send(res);
@@ -87,7 +90,10 @@ export const getTwoFactorStatus = asyncHandler(async (req: Request, res: Respons
 });
 
 export const getMe = asyncHandler(async (req: Request, res: Response) => {
-  AppResponse.ok(req.staff).send(res);
+  AppResponse.ok({
+    ...req.staff,
+    security: { secureStaffRecovery: true, mandatoryMfa: true },
+  }).send(res);
 });
 
 export const updateMe = asyncHandler(async (req: Request, res: Response) => {
@@ -113,7 +119,8 @@ export const changePassword = asyncHandler(async (req: Request, res: Response) =
   AppResponse.ok(result, 'Password changed successfully').send(res);
 });
 
-export const logout = asyncHandler(async (_req: Request, res: Response) => {
+export const logout = asyncHandler(async (req: Request, res: Response) => {
+  await revokeStaffSessions(req.staff!.id, req.staffSessionId);
   res.clearCookie('platform_staff_token');
   AppResponse.ok({ success: true }, 'Logged out from platform').send(res);
 });
@@ -216,9 +223,14 @@ export const resetStaffPassword = asyncHandler(async (req: Request, res: Respons
   const result = await service.resetStaffPassword(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body?.newPassword,
+    req.valid?.body,
     req.id ? String(req.id) : undefined,
   );
+  AppResponse.ok(result, result.message).send(res);
+});
+
+export const completeStaffPasswordReset = asyncHandler(async (req: Request, res: Response) => {
+  const result = await completeReset(req.valid!.body, req.id ? String(req.id) : undefined);
   AppResponse.ok(result, result.message).send(res);
 });
 

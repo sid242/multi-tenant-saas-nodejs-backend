@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
+import { getClientIp } from '@/lib/client-ip';
 import { AppResponse } from '@/lib/responses';
 
 import * as service from './privacy.service';
@@ -11,7 +12,7 @@ import * as service from './privacy.service';
 
 export const requestUserDataExport = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user!.id;
-  const ip = req.ip || (req.headers['x-forwarded-for'] as string);
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
 
   const request = await service.requestUserDataExport(userId, ip, userAgent);
@@ -34,7 +35,7 @@ export const listUserDataExports = asyncHandler(async (req: Request, res: Respon
 export const requestAccountDeletion = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const { password, reason } = req.body;
-  const ip = req.ip || (req.headers['x-forwarded-for'] as string);
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
 
   const result = await service.requestAccountDeletion(userId, { password, reason }, ip, userAgent);
@@ -50,7 +51,7 @@ export const requestAccountDeletion = asyncHandler(async (req: Request, res: Res
 
 export const cancelAccountDeletion = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user!.id;
-  const ip = req.ip || (req.headers['x-forwarded-for'] as string);
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
 
   const result = await service.cancelAccountDeletion(userId, ip, userAgent);
@@ -70,7 +71,7 @@ export const getAccountDeletionStatus = asyncHandler(async (req: Request, res: R
 export const requestTenantDataExport = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = String(req.params.tenantId);
   const actorUserId = req.user!.id;
-  const ip = req.ip || (req.headers['x-forwarded-for'] as string);
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
 
   const request = await service.requestTenantDataExport(tenantId, actorUserId, ip, userAgent);
@@ -94,7 +95,7 @@ export const requestTenantClosure = asyncHandler(async (req: Request, res: Respo
   const tenantId = String(req.params.tenantId);
   const actorUserId = req.user!.id;
   const { slugConfirmation, reason } = req.body;
-  const ip = req.ip || (req.headers['x-forwarded-for'] as string);
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
 
   const result = await service.requestTenantClosure(
@@ -118,7 +119,7 @@ export const requestTenantClosure = asyncHandler(async (req: Request, res: Respo
 export const cancelTenantClosure = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = String(req.params.tenantId);
   const actorUserId = req.user!.id;
-  const ip = req.ip || (req.headers['x-forwarded-for'] as string);
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
 
   const result = await service.cancelTenantClosure(tenantId, actorUserId, ip, userAgent);
@@ -138,7 +139,7 @@ export const getTenantClosureStatus = asyncHandler(async (req: Request, res: Res
 export const recordConsent = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const { type, version, tenantId } = req.body;
-  const ip = req.ip || (req.headers['x-forwarded-for'] as string);
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
 
   const record = await service.recordUserConsent(
@@ -164,7 +165,7 @@ export const placeLegalHold = asyncHandler(async (req: Request, res: Response) =
   const tenantId = String(req.params.tenantId);
   const staffId = req.staff!.id;
   const { reason } = req.body;
-  const ip = req.ip || (req.headers['x-forwarded-for'] as string);
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
 
   const hold = await service.placeTenantLegalHold(tenantId, staffId, reason, ip, userAgent);
@@ -175,7 +176,7 @@ export const releaseLegalHold = asyncHandler(async (req: Request, res: Response)
   const tenantId = String(req.params.tenantId);
   const staffId = req.staff!.id;
   const { reason } = req.body;
-  const ip = req.ip || (req.headers['x-forwarded-for'] as string);
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
 
   const updated = await service.releaseTenantLegalHold(tenantId, staffId, reason, ip, userAgent);

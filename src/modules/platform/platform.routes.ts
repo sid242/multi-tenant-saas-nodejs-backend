@@ -1,12 +1,15 @@
 import { Router } from 'express';
 
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
+import { platformAuthLimiter, platformSecurityLimiter } from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
 import {
   disableTwoFactorDto,
   enableTwoFactorDto,
   verifyTwoFactorChallengeDto,
 } from '@/modules/auth/auth.dto';
+import { createSocketTicket } from '@/modules/auth/socket-ticket.controller';
+import { socketTicketDto } from '@/modules/auth/socket-tickets';
 import * as groupsDto from '@/modules/groups/groups.dto';
 import * as platformGroupsController from '@/modules/groups/platform-groups.controller';
 import * as policiesController from '@/modules/policies/policies.controller';
@@ -22,19 +25,33 @@ import * as usersDto from '@/modules/users/users.dto';
 import * as controller from './platform.controller';
 import * as dto from './platform.dto';
 import { PLATFORM_PERMISSIONS } from './platform.permissions';
+import * as approvalController from './support-approvals.controller';
+import { approvalIdParamsDto, requestSupportApprovalDto } from './support-approvals.service';
 
 const router: Router = Router();
 
 // ==========================================
 // Public Platform Staff Authentication
 // ==========================================
-router.post('/auth/login', validate({ body: dto.loginStaffDto }), controller.login);
+router.post(
+  '/auth/login',
+  platformAuthLimiter,
+  validate({ body: dto.loginStaffDto }),
+  controller.login,
+);
+router.post(
+  '/auth/password-reset/complete',
+  platformAuthLimiter,
+  validate({ body: dto.completeStaffPasswordResetDto }),
+  controller.completeStaffPasswordReset,
+);
 router.post(
   '/auth/2fa/verify',
+  platformAuthLimiter,
   validate({ body: verifyTwoFactorChallengeDto }),
   controller.verifyTwoFactor,
 );
-router.post('/auth/logout', controller.logout);
+router.post('/auth/logout', requirePlatformAuth, controller.logout);
 router.post(
   '/staff/invite/accept',
   validate({ body: dto.acceptStaffInviteDto }),
@@ -45,6 +62,29 @@ router.post(
 router.use(requirePlatformAuth);
 
 router.get('/auth/me', controller.getMe);
+router.get(
+  '/support-approvals',
+  requirePlatformPermission([
+    PLATFORM_PERMISSIONS.SUPPORT_START,
+    PLATFORM_PERMISSIONS.SUPPORT_APPROVE,
+  ]),
+  approvalController.listStaffApprovals,
+);
+router.post(
+  '/tenants/:id/support-approvals',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.SUPPORT_START),
+  platformSecurityLimiter,
+  validate({ body: requestSupportApprovalDto }),
+  approvalController.requestApproval,
+);
+router.post(
+  '/support-approvals/:approvalId/approve',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.SUPPORT_APPROVE),
+  platformSecurityLimiter,
+  validate({ params: approvalIdParamsDto }),
+  approvalController.approveAsStaff,
+);
+router.post('/auth/socket-ticket', validate({ body: socketTicketDto }), createSocketTicket);
 router.patch('/auth/me', validate({ body: dto.updatePlatformProfileDto }), controller.updateMe);
 router.post(
   '/auth/me/avatar-upload-url',
@@ -53,13 +93,20 @@ router.post(
 );
 router.post(
   '/auth/change-password',
+  platformSecurityLimiter,
   validate({ body: dto.changePlatformPasswordDto }),
   controller.changePassword,
 );
-router.post('/auth/2fa/setup', controller.setupTwoFactor);
-router.post('/auth/2fa/enable', validate({ body: enableTwoFactorDto }), controller.enableTwoFactor);
+router.post('/auth/2fa/setup', platformSecurityLimiter, controller.setupTwoFactor);
+router.post(
+  '/auth/2fa/enable',
+  platformSecurityLimiter,
+  validate({ body: enableTwoFactorDto }),
+  controller.enableTwoFactor,
+);
 router.post(
   '/auth/2fa/disable',
+  platformSecurityLimiter,
   validate({ body: disableTwoFactorDto }),
   controller.disableTwoFactor,
 );
@@ -136,8 +183,9 @@ router.post(
 
 router.post(
   '/staff/:id/reset-password',
+  platformSecurityLimiter,
   requirePlatformPermission(PLATFORM_PERMISSIONS.STAFF_UPDATE),
-  validate({ body: dto.resetStaffPasswordDto }),
+  validate({ params: dto.staffIdParamDto, body: dto.resetStaffPasswordDto }),
   controller.resetStaffPassword,
 );
 

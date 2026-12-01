@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 
 import { env } from '@/config/env';
 import { redis } from '@/config/redis';
@@ -7,6 +6,7 @@ import { AUTH_MESSAGES, REDIS_PREFIXES } from '@/constants/index';
 import type { PublicUser, User } from '@/db/schema';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
+import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 import type {
   ChangePasswordDto,
@@ -21,7 +21,7 @@ import type {
 import * as authRepo from '@/modules/auth/auth.repository';
 import * as sessionsRepo from '@/modules/auth/sessions.repository';
 import {
-  consumeRefreshToken,
+  consumeRefreshTokenDetails,
   createEmailVerificationToken,
   createMagicLinkToken,
   createPasswordResetToken,
@@ -51,7 +51,7 @@ import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 import { emailQueue } from '@/queues/index';
 
 // Compared against when the user doesn't exist, so response time doesn't reveal valid emails.
-const DUMMY_HASH = bcrypt.hashSync('dummy-password', 12);
+const DUMMY_HASH = '$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW';
 
 export { getUserMembershipsWithCanonicalUrls, type UserMembershipSummary };
 
@@ -285,7 +285,7 @@ export async function refresh(
     throw AppError.unauthorized('Refresh token reuse detected. All sessions have been revoked.');
   }
 
-  const userId = await consumeRefreshToken(refreshToken);
+  const { userId, authMethod } = await consumeRefreshTokenDetails(refreshToken);
   const user = await authRepo.findPublicUserById(userId);
   if (!user) throw AppError.unauthorized();
   if (!user.emailVerifiedAt) {
@@ -295,7 +295,7 @@ export async function refresh(
     });
   }
 
-  const tokens = await issueTokens(user);
+  const tokens = await issueTokens(user, authMethod);
   const newSession = await sessionsRepo.createSessionRecord({
     userId: user.id,
     refreshToken: tokens.refreshToken,
@@ -787,7 +787,7 @@ export async function impersonateUser({
     ttlSeconds,
   );
 
-  const { accessToken, expiresInSeconds } = issueImpersonationToken(
+  const { accessToken, expiresInSeconds } = await issueImpersonationToken(
     { id: targetUserRecord.id },
     caller,
     durationMinutes,

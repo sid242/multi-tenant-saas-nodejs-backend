@@ -1,7 +1,24 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import type { CookieOptions, Response } from 'express';
 import jwt from 'jsonwebtoken';
+
+import { db } from '@/config/db';
+import { users } from '@/db/schema';
+
+async function tokenUser() {
+  const [user] = await db
+    .insert(users)
+    .values({
+      email: `${randomUUID()}@session-test.example`,
+      status: 'ACTIVE',
+      emailVerifiedAt: new Date(),
+    })
+    .returning({ id: users.id });
+  assert.ok(user);
+  return user;
+}
 
 const TEST_ACCESS_SECRET = 'a'.repeat(32);
 const TEST_REFRESH_SECRET = 'b'.repeat(32);
@@ -211,10 +228,10 @@ test('changePasswordDto validates currentPassword and newPassword rules', async 
   assert.equal(missingCurrent.success, false);
 });
 
-test('issueTokens generates valid access and refresh tokens and stores in Redis', async () => {
+test('issueTokens generates valid tokens with a durable single-use session', async () => {
   const { issueTokens, verifyAccessToken, consumeRefreshToken } =
     await import('../src/modules/auth/tokens.js');
-  const user = { id: 'test-usr-1' };
+  const user = await tokenUser();
   const tokens = await issueTokens(user);
 
   assert.ok(tokens.accessToken);
@@ -234,10 +251,10 @@ test('issueTokens generates valid access and refresh tokens and stores in Redis'
   );
 });
 
-test('revokeRefreshToken explicitly revokes refresh token from Redis', async () => {
+test('revokeRefreshToken explicitly revokes the durable refresh session', async () => {
   const { issueTokens, revokeRefreshToken, consumeRefreshToken } =
     await import('../src/modules/auth/tokens.js');
-  const user = { id: 'test-usr-2' };
+  const user = await tokenUser();
   const tokens = await issueTokens(user);
 
   await revokeRefreshToken(tokens.refreshToken);
@@ -251,7 +268,7 @@ test('revokeRefreshToken explicitly revokes refresh token from Redis', async () 
 test('revokeAllUserTokens revokes all active refresh tokens for that user', async () => {
   const { issueTokens, revokeAllUserTokens, consumeRefreshToken } =
     await import('../src/modules/auth/tokens.js');
-  const user = { id: 'test-usr-3' };
+  const user = await tokenUser();
   const t1 = await issueTokens(user);
   const t2 = await issueTokens(user);
 

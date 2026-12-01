@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { Secret, TOTP } from 'otpauth';
 
 import { redis } from '@/config/redis';
@@ -8,9 +7,11 @@ import type { PublicUser } from '@/db/schema/index';
 import { cache } from '@/lib/cache';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
+import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import * as authRepo from '@/modules/auth/auth.repository';
 import * as sessionsRepo from '@/modules/auth/sessions.repository';
 import { issueTokens, type AuthTokens } from '@/modules/auth/tokens';
+import { consumeTotpCode } from '@/modules/auth/totp-replay';
 import * as loginEventsRepo from '@/modules/auth/user-login-events.repository';
 import {
   createHashedVerificationToken,
@@ -103,7 +104,7 @@ export async function enableTwoFactor(
     secret,
   });
 
-  const delta = totp.validate({ token: code, window: 1 });
+  const delta = await consumeTotpCode(totp, code, 'user', user.id);
   if (delta === null) {
     throw AppError.badRequest(AUTH_MESSAGES.TWO_FACTOR_INVALID_CODE);
   }
@@ -170,7 +171,7 @@ export async function disableTwoFactor(
     secret,
   });
 
-  const delta = totp.validate({ token: code, window: 1 });
+  const delta = await consumeTotpCode(totp, code, 'user', user.id);
   if (delta === null) {
     throw AppError.badRequest(AUTH_MESSAGES.TWO_FACTOR_INVALID_CODE);
   }
@@ -266,7 +267,7 @@ export async function verifyTwoFactorChallenge(
     secret,
   });
 
-  const delta = totp.validate({ token: code, window: 1 });
+  const delta = await consumeTotpCode(totp, code, 'user', user.id);
 
   if (delta !== null) {
     // Valid TOTP code — issue tokens
@@ -325,9 +326,8 @@ export async function verifyTwoFactorChallenge(
   }
 
   // Consume the recovery code (remove from array)
-  const updatedCodes = [...recoveryCodes];
-  updatedCodes.splice(matchedIndex, 1);
-  await authRepo.updateRecoveryCodes(userId, updatedCodes);
+  if (!(await authRepo.consumeRecoveryCode(userId, recoveryCodes, matchedIndex)))
+    throw AppError.unauthorized('Recovery code was already used or replaced');
 
   await loginEventsRepo.recordLoginEvent({
     userId: user.id,
@@ -420,7 +420,7 @@ export async function regenerateRecoveryCodes(
       period: 30,
       secret,
     });
-    const delta = totp.validate({ token: verification.code, window: 1 });
+    const delta = await consumeTotpCode(totp, verification.code, 'user', user.id);
     if (delta !== null) {
       verified = true;
     }

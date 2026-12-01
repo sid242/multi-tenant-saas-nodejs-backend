@@ -1,0 +1,1 @@
+ALTER TABLE "TenantMemberRole" ALTER COLUMN "tenantId" SET NOT NULL;

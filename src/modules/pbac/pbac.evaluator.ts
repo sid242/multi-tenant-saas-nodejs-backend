@@ -1,5 +1,6 @@
 import { Policy } from '@/db/schema/access/policies';
 
+import { arePolicyConditionsValid } from './pbac.registry';
 import {
   AttributeCondition,
   EvaluationResult,
@@ -15,12 +16,18 @@ import {
 export function resolvePath(path: string, context: PolicyEvaluationContext): unknown {
   if (!path) return undefined;
   const parts = path.split('.');
+  if (
+    !['actor', 'resource', 'env'].includes(parts[0] ?? '') ||
+    parts.some((part) => ['__proto__', 'prototype', 'constructor'].includes(part))
+  )
+    return undefined;
   let current: unknown = context;
 
   for (const part of parts) {
     if (current === null || current === undefined) {
       return undefined;
     }
+    if (typeof current !== 'object' || !Object.hasOwn(current, part)) return undefined;
     current = (current as Record<string, unknown>)?.[part];
   }
 
@@ -59,7 +66,8 @@ function compareValues(a: unknown, b: unknown): number | null {
     // Check if both are valid ISO date strings
     const actDate = Date.parse(a);
     const tgtDate = Date.parse(b);
-    if (!isNaN(actDate) && !isNaN(tgtDate) && a.includes('-') && b.includes('-')) {
+    const isoDate = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+    if (!isNaN(actDate) && !isNaN(tgtDate) && isoDate.test(a) && isoDate.test(b)) {
       return actDate < tgtDate ? -1 : actDate > tgtDate ? 1 : 0;
     }
     return a.localeCompare(b);
@@ -77,19 +85,24 @@ export function evaluateAttributeCondition(
 ): boolean {
   const actualRaw = resolvePath(cond?.attribute, context);
   const targetRaw = resolveDynamicValue(cond?.value, context);
+  const dynamic = typeof cond?.value === 'string' && /^(actor|env)\./.test(cond.value);
+  if (dynamic && (targetRaw === null || targetRaw === undefined)) return false;
+  if (cond?.operator === '$isNull') return actualRaw === null;
+  if (cond?.operator === '$isNotNull') return actualRaw !== null && actualRaw !== undefined;
+  if (
+    actualRaw === null ||
+    actualRaw === undefined ||
+    targetRaw === null ||
+    targetRaw === undefined
+  )
+    return false;
 
   switch (cond?.operator) {
     case '$eq': {
-      if (targetRaw === null || targetRaw === undefined) {
-        return actualRaw === null || actualRaw === undefined;
-      }
       return actualRaw === targetRaw;
     }
 
     case '$ne': {
-      if (targetRaw === null || targetRaw === undefined) {
-        return actualRaw !== null && actualRaw !== undefined;
-      }
       return actualRaw !== targetRaw;
     }
 
@@ -104,7 +117,7 @@ export function evaluateAttributeCondition(
     }
 
     case '$nin': {
-      if (!Array.isArray(targetRaw)) return true;
+      if (!Array.isArray(targetRaw)) return false;
       return !targetRaw.some((item) => {
         if (item === null || item === undefined) {
           return actualRaw === null || actualRaw === undefined;
@@ -229,10 +242,37 @@ export function evaluatePolicies(
 ): EvaluationResult {
   const traces: MatchedPolicyTrace[] = [];
 
+  // Invalid saved denies fail closed; platform compliance denies are enforced at every tier.
+  for (const policy of policies ?? []) {
+    if (!policy?.isActive || policy.effect !== 'deny') continue;
+    const valid = arePolicyConditionsValid(policy.resource, policy.conditions);
+    if (
+      !valid ||
+      (policy.tenantId === null &&
+        evaluateConditionTree(policy.conditions as PolicyConditionTree, context))
+    ) {
+      return {
+        allowed: false,
+        effect: 'deny',
+        traces: [
+          {
+            policyId: policy.id,
+            policyName: policy.name,
+            effect: 'deny',
+            priority: policy.priority,
+            matched: true,
+            reason: valid ? 'Enforced platform deny' : 'Invalid deny policy',
+          },
+        ],
+      };
+    }
+  }
+
   // Group policies by priority descending
   const priorityMap = new Map<number, Policy[]>();
   for (const policy of policies ?? []) {
-    if (!policy?.isActive) continue;
+    if (!policy?.isActive || !arePolicyConditionsValid(policy.resource, policy.conditions))
+      continue;
     const prio = policy.priority ?? 0;
     const list = priorityMap.get(prio) ?? [];
     list.push(policy);

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 
-import { db } from '@/config/db';
+import { db, type DbExecutor } from '@/config/db';
 import {
   plans,
   platformAuditLogs,
@@ -39,6 +39,24 @@ import type {
   QueryPlatformAuditLogsDto,
   UpdateStaffDto,
 } from './platform.dto';
+
+export async function consumePlatformRecoveryCode(
+  staffId: string,
+  expectedCodes: string[],
+  usedIndex: number,
+): Promise<boolean> {
+  const [updated] = await db
+    .update(platformStaff)
+    .set({ twoFactorRecoveryCodes: expectedCodes.filter((_, index) => index !== usedIndex) })
+    .where(
+      and(
+        eq(platformStaff.id, staffId),
+        sql`${platformStaff.twoFactorRecoveryCodes}::jsonb = ${JSON.stringify(expectedCodes)}::jsonb`,
+      ),
+    )
+    .returning({ id: platformStaff.id });
+  return Boolean(updated);
+}
 
 // ==========================================
 // 1. Platform Staff Queries
@@ -434,8 +452,11 @@ export async function updateRole(
 // 3. Support Sessions
 // ==========================================
 
-export async function createSupportSession(data: NewPlatformSupportSession) {
-  const [session] = await db.insert(platformSupportSessions).values(data).returning();
+export async function createSupportSession(
+  data: NewPlatformSupportSession,
+  executor: DbExecutor = db,
+) {
+  const [session] = await executor.insert(platformSupportSessions).values(data).returning();
   if (!session) throw new Error('Failed to create support session record');
   return session;
 }

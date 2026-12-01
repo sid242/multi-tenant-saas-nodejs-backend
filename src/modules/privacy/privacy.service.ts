@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { and, desc, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 
 import { logger } from '@/config/logger';
@@ -21,6 +20,7 @@ import {
 import { platformDb } from '@/db/tenancy/context';
 import { withPlatformTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
+import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import { createDownloadUrl, putObject } from '@/lib/s3';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 import { maintenanceQueue } from '@/queues/index';

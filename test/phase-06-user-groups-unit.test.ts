@@ -3,6 +3,7 @@ import { after, describe, it } from 'node:test';
 
 import { closeDb } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
+import { authorizationCacheKey } from '@/lib/authorization-cache';
 import { cache } from '@/lib/cache';
 import {
   bindRoleDto,
@@ -227,7 +228,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
       const origDelPrefix = cache.delByPrefix;
 
       let boundRoleCall: { groupId: string; roleId: string } | null = null;
-      let invalidatedPrefix = '';
+      const priorCacheKey = await authorizationCacheKey(mockTenantId, 'regression');
 
       groupsRepo.findGroupById = async () =>
         ({
@@ -250,10 +251,6 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
         boundRoleCall = { groupId: gId, roleId: rId };
       };
 
-      cache.delByPrefix = async (prefix: string) => {
-        invalidatedPrefix = prefix;
-      };
-
       try {
         const result = await groupsService.bindTenantGroupRole(
           mockTenantId,
@@ -270,7 +267,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
         assert.equal(result.roleId, mockRoleId);
         assert.equal(result.roleName, 'Finance Manager');
         assert.deepEqual(boundRoleCall, { groupId: mockGroupId, roleId: mockRoleId });
-        assert.ok(invalidatedPrefix.includes(`rbac:perms:${mockTenantId}:`));
+        assert.notEqual(await authorizationCacheKey(mockTenantId, 'regression'), priorCacheKey);
       } finally {
         groupsRepo.findGroupById = origFindGroup;
         rbacRepo.findRoleById = origFindRole;
@@ -287,7 +284,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
 
       const mockRole2 = '66666666-6666-4666-8666-666666666666';
       const boundRoleCalls: Array<{ groupId: string; roleId: string }> = [];
-      let invalidatedPrefix = '';
+      const priorCacheKey = await authorizationCacheKey(mockTenantId, 'regression');
 
       groupsRepo.findGroupById = async () =>
         ({
@@ -322,10 +319,6 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
         boundRoleCalls.push({ groupId: gId, roleId: rId });
       };
 
-      cache.delByPrefix = async (prefix: string) => {
-        invalidatedPrefix = prefix;
-      };
-
       try {
         const result = await groupsService.bindTenantGroupRole(
           mockTenantId,
@@ -343,7 +336,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
         assert.equal(boundRoleCalls.length, 2);
         assert.deepEqual(boundRoleCalls[0], { groupId: mockGroupId, roleId: mockRoleId });
         assert.deepEqual(boundRoleCalls[1], { groupId: mockGroupId, roleId: mockRole2 });
-        assert.ok(invalidatedPrefix.includes(`rbac:perms:${mockTenantId}:`));
+        assert.notEqual(await authorizationCacheKey(mockTenantId, 'regression'), priorCacheKey);
       } finally {
         groupsRepo.findGroupById = origFindGroup;
         rbacRepo.findRoleById = origFindRole;
@@ -406,7 +399,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
       const origDelPrefix = cache.delByPrefix;
 
       let unbindCall: { groupId: string; roleId: string } | null = null;
-      let invalidatedPrefix = '';
+      const priorCacheKey = await authorizationCacheKey(mockTenantId, 'regression');
 
       groupsRepo.findGroupById = async () =>
         ({
@@ -428,10 +421,6 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
         return true;
       };
 
-      cache.delByPrefix = async (prefix: string) => {
-        invalidatedPrefix = prefix;
-      };
-
       try {
         const result = await groupsService.unbindTenantGroupRole(
           mockTenantId,
@@ -442,7 +431,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
 
         assert.equal(result.success, true);
         assert.deepEqual(unbindCall, { groupId: mockGroupId, roleId: mockRoleId });
-        assert.ok(invalidatedPrefix.includes(`rbac:perms:${mockTenantId}:`));
+        assert.notEqual(await authorizationCacheKey(mockTenantId, 'regression'), priorCacheKey);
       } finally {
         groupsRepo.findGroupById = origFindGroup;
         rbacRepo.findRoleById = origFindRole;
@@ -559,7 +548,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
       const origRemove = groupsRepo.removeGroupMember;
       const origDel = cache.del;
 
-      let invalidatedKey = '';
+      const priorCacheKey = await authorizationCacheKey(mockTenantId, 'regression');
 
       groupsRepo.findGroupById = async () =>
         ({
@@ -571,10 +560,6 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
 
       groupsRepo.removeGroupMember = async () => true;
 
-      cache.del = async (key: string): Promise<void> => {
-        invalidatedKey = key;
-      };
-
       try {
         const result = await groupsService.removeTenantGroupMember(
           mockTenantId,
@@ -584,8 +569,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
         );
 
         assert.equal(result.success, true);
-        assert.ok(invalidatedKey.includes(mockTenantId));
-        assert.ok(invalidatedKey.includes(mockUserId));
+        assert.notEqual(await authorizationCacheKey(mockTenantId, 'regression'), priorCacheKey);
       } finally {
         groupsRepo.findGroupById = origFindGroup;
         groupsRepo.removeGroupMember = origRemove;
@@ -602,7 +586,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
       const origAdd = groupsRepo.addGroupMembers;
       const origDelPrefix = cache.delByPrefix;
 
-      let invalidatedTenant = '';
+      const priorCacheKey = await authorizationCacheKey(mockTenantId, 'regression');
 
       groupsRepo.findGroupById = async () =>
         ({
@@ -616,10 +600,6 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
       groupsRepo.findExistingMemberIds = async () => [];
       groupsRepo.addGroupMembers = async () => [{ id: 'ugm-1', userId: mockUserId } as any];
 
-      cache.delByPrefix = async (prefix: string) => {
-        invalidatedTenant = prefix;
-      };
-
       try {
         const result = await groupsService.addTenantGroupMembers(
           mockTenantId,
@@ -629,7 +609,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
         );
 
         assert.equal(result.addedCount, 1);
-        assert.ok(invalidatedTenant.includes(`rbac:perms:${mockTenantId}:`));
+        assert.notEqual(await authorizationCacheKey(mockTenantId, 'regression'), priorCacheKey);
       } finally {
         groupsRepo.findGroupById = origFindGroup;
         groupsRepo.validateActiveTenantMembers = origValidateActive;

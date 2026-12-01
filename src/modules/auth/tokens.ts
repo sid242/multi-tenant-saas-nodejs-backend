@@ -1,21 +1,24 @@
 import { randomUUID } from 'node:crypto';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 
+import { db } from '@/config/db';
 import { env } from '@/config/env';
 import { redis } from '@/config/redis';
-import { REDIS_PREFIXES, TOKEN_EXPIRATION } from '@/constants/index';
+import { TOKEN_EXPIRATION } from '@/constants/index';
+import { sessions, users } from '@/db/schema';
 import { AppError } from '@/lib/errors';
 
+import { createSessionRecord } from './sessions.repository';
 import {
   createHashedVerificationToken,
+  hashToken,
   verifyAndConsumeHashedToken,
 } from './verification.repository';
 
-const refreshKey = (userId: string, jti: string): string =>
-  `${REDIS_PREFIXES.REFRESH_TOKEN}${userId}:${jti}`;
-
 export interface TokenUser {
   id: string;
+  tokenVersion?: number | null;
 }
 
 export interface AccessTokenPayload extends JwtPayload {
@@ -23,6 +26,8 @@ export interface AccessTokenPayload extends JwtPayload {
   typ?: string;
   aud?: string | string[];
   authMethod?: string;
+  ver?: number;
+  sid?: string;
 }
 
 export interface SupportTokenPayload extends JwtPayload {
@@ -88,12 +93,12 @@ export function verifySupportToken(token: string): SupportTokenPayload {
   return payload;
 }
 
-export function issueImpersonationToken(
+export async function issueImpersonationToken(
   targetUser: TokenUser,
   impersonator: { id: string; type: 'USER' | 'STAFF'; role?: string },
   durationMinutes = 30,
   sessionId: string,
-): { accessToken: string; expiresInSeconds: number } {
+): Promise<{ accessToken: string; expiresInSeconds: number }> {
   const ttlSeconds = Math.max(60, Math.floor(durationMinutes * 60));
   const accessToken = jwt.sign(
     {
@@ -102,6 +107,7 @@ export function issueImpersonationToken(
       impersonatorId: impersonator.id,
       impersonatorType: impersonator.type,
       sessionId,
+      ver: await currentUserTokenVersion(targetUser.id),
     },
     env.JWT_ACCESS_SECRET,
     {
@@ -113,8 +119,8 @@ export function issueImpersonationToken(
   return { accessToken, expiresInSeconds: ttlSeconds };
 }
 
-const signAccessToken = (user: TokenUser, authMethod = 'PASSWORD'): string =>
-  jwt.sign({ typ: 'USER', authMethod }, env.JWT_ACCESS_SECRET, {
+const signAccessToken = (user: TokenUser, authMethod: string, sid: string): string =>
+  jwt.sign({ typ: 'USER', authMethod, sid, ver: user.tokenVersion ?? 0 }, env.JWT_ACCESS_SECRET, {
     subject: user.id,
     audience: 'customer-api',
     expiresIn: env.JWT_ACCESS_TTL as jwt.SignOptions['expiresIn'],
@@ -122,14 +128,19 @@ const signAccessToken = (user: TokenUser, authMethod = 'PASSWORD'): string =>
 
 /** Short-lived stateless access token + long-lived refresh token tracked in Redis (revocable). */
 export async function issueTokens(user: TokenUser, authMethod = 'PASSWORD'): Promise<AuthTokens> {
+  const tokenVersion = await currentUserTokenVersion(user.id);
   const jti = randomUUID();
-  const refreshToken = jwt.sign({ authMethod }, env.JWT_REFRESH_SECRET, {
+  const refreshToken = jwt.sign({ authMethod, ver: tokenVersion }, env.JWT_REFRESH_SECRET, {
     subject: user.id,
     jwtid: jti,
     expiresIn: env.JWT_REFRESH_TTL_SECONDS,
   });
-  await redis.set(refreshKey(user.id, jti), '1', 'EX', env.JWT_REFRESH_TTL_SECONDS);
-  return { accessToken: signAccessToken(user, authMethod), refreshToken };
+  await createSessionRecord({
+    userId: user.id,
+    refreshToken,
+    expiresInSeconds: env.JWT_REFRESH_TTL_SECONDS,
+  });
+  return { accessToken: signAccessToken({ ...user, tokenVersion }, authMethod, jti), refreshToken };
 }
 
 /** One-time use: deleting the key makes replaying an old refresh token fail. */
@@ -145,33 +156,111 @@ export async function consumeRefreshTokenDetails(
     algorithms: ['HS256'],
   }) as JwtPayload;
   if (!payload.sub || !payload.jti) throw AppError.unauthorized('Invalid refresh token');
-  const deleted = await redis.del(refreshKey(payload.sub, payload.jti));
-  if (!deleted) throw AppError.unauthorized('Refresh token revoked or already used');
-  return { userId: payload.sub, authMethod: (payload as any).authMethod || 'PASSWORD' };
+  await assertAccessTokenActive(payload);
+  const [consumed] = await db
+    .update(sessions)
+    .set({ isRevoked: true })
+    .where(
+      and(
+        eq(sessions.refreshTokenHash, hashToken(token)),
+        eq(sessions.userId, payload.sub),
+        eq(sessions.isRevoked, false),
+        gt(sessions.expiresAt, new Date()),
+      ),
+    )
+    .returning({ id: sessions.id });
+  if (!consumed) throw AppError.unauthorized('Refresh token revoked or already used');
+  return {
+    userId: payload.sub,
+    authMethod: typeof payload.authMethod === 'string' ? payload.authMethod : 'PASSWORD',
+  };
 }
 
 export async function revokeRefreshToken(token: string): Promise<void> {
+  let payload: JwtPayload;
   try {
-    const payload = jwt.verify(token, env.JWT_REFRESH_SECRET, {
+    payload = jwt.verify(token, env.JWT_REFRESH_SECRET, {
       algorithms: ['HS256'],
     }) as JwtPayload;
-    if (payload.sub && payload.jti) {
-      await redis.del(refreshKey(payload.sub, payload.jti));
-    }
   } catch {
-    /* already invalid: nothing to revoke */
+    return; // Invalid signatures cannot identify a session to revoke.
   }
+  if (payload.sub && payload.jti)
+    await db
+      .update(sessions)
+      .set({ isRevoked: true })
+      .where(
+        and(eq(sessions.userId, payload.sub), eq(sessions.refreshTokenHash, hashToken(token))),
+      );
 }
 
 /** Revoke all active refresh tokens for a user (e.g. on password reset). */
 export async function revokeAllUserTokens(userId: string): Promise<void> {
-  try {
-    const stream = redis.scanStream({ match: `rt:${userId}:*`, count: 100 });
-    for await (const keys of stream) {
-      if (keys.length) await redis.unlink(keys);
-    }
-  } catch {
-    /* ignore redis scan failures during revocation */
+  // Durable version is authoritative for both access and refresh tokens. No keyspace scan.
+  await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({ tokenVersion: sql`COALESCE(${users.tokenVersion}, 0) + 1` })
+      .where(eq(users.id, userId));
+    await tx.update(sessions).set({ isRevoked: true }).where(eq(sessions.userId, userId));
+  });
+}
+
+async function currentUserTokenVersion(userId: string): Promise<number> {
+  const [user] = await db
+    .select({ tokenVersion: users.tokenVersion })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (!user) throw AppError.unauthorized('User account unavailable');
+  return user.tokenVersion ?? 0;
+}
+
+/** Database state, rather than JWT expiry alone, decides whether a session is active. */
+export async function assertAccessTokenActive(payload: AccessTokenPayload): Promise<void> {
+  if (!payload.sub) throw AppError.unauthorized('Invalid token subject');
+  const [user] = await db
+    .select({ status: users.status, deletedAt: users.deletedAt, tokenVersion: users.tokenVersion })
+    .from(users)
+    .where(eq(users.id, payload.sub))
+    .limit(1);
+  if (
+    !user ||
+    user.deletedAt ||
+    user.status !== 'ACTIVE' ||
+    (payload.ver ?? 0) !== (user.tokenVersion ?? 0)
+  )
+    throw AppError.unauthorized('Session revoked or account inactive');
+  if (payload.sid) {
+    const [session] = await db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.tokenId, payload.sid),
+          eq(sessions.userId, payload.sub),
+          eq(sessions.isRevoked, false),
+          gt(sessions.expiresAt, new Date()),
+        ),
+      )
+      .limit(1);
+    if (!session) throw AppError.unauthorized('Session revoked or expired');
+  }
+  if (payload.impersonated) {
+    if (typeof payload.sessionId !== 'string')
+      throw AppError.unauthorized('Invalid impersonation session');
+    const raw = await redis.get(`auth:impersonation:${payload.sessionId}`);
+    if (!raw) throw AppError.unauthorized('Impersonation session ended');
+    const session: unknown = JSON.parse(raw);
+    if (
+      !session ||
+      typeof session !== 'object' ||
+      !('targetUserId' in session) ||
+      session.targetUserId !== payload.sub ||
+      !('impersonatorId' in session) ||
+      session.impersonatorId !== payload.impersonatorId
+    )
+      throw AppError.unauthorized('Invalid impersonation session');
   }
 }
 

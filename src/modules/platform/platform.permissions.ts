@@ -38,6 +38,7 @@ export const PLATFORM_PERMISSIONS = {
 
   // Audited Customer Support Delegation
   SUPPORT_START: 'tenant_support:start',
+  SUPPORT_APPROVE: 'tenant_support:approve',
   SUPPORT_END: 'tenant_support:end',
   SUPPORT_WRITE: 'tenant_support:write',
   SUPPORT_IMPERSONATE: 'tenant_support:impersonate',
@@ -218,6 +219,13 @@ export const PLATFORM_PERMISSION_CATALOGUE: PlatformPermissionDefinition[] = [
     description: 'Start a time-bound, purpose-limited, audited customer support session',
     resource: 'tenant_support',
     action: 'start',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.SUPPORT_APPROVE,
+    name: 'Approve Tenant Support Access',
+    description: 'Approve another operator’s time-bound support request',
+    resource: 'tenant_support',
+    action: 'approve',
   },
   {
     key: PLATFORM_PERMISSIONS.SUPPORT_END,

@@ -4,6 +4,7 @@ import { NextFunction, Request, Response } from 'express';
 import { logger } from '@/config/logger';
 import { runWithTenantDb } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
+import { getClientIp, isIpAllowed } from '@/lib/client-ip';
 import { ssoRepo } from '@/modules/sso/sso.repository';
 
 export async function requireScimAuth(
@@ -45,12 +46,12 @@ export async function requireScimAuth(
     return;
   }
 
-  const clientIp = (req.ip || req.socket.remoteAddress || '').replace(/^.*:/, '');
+  const clientIp = getClientIp(req) ?? '';
 
   // IP Allow-List Enforcement
-  const allowedIps = (tokenRecord as any).allowedIps as string[] | undefined;
+  const allowedIps = tokenRecord.allowedIps;
   if (allowedIps && allowedIps.length > 0) {
-    const isAllowed = allowedIps.some((allowed) => allowed.trim() === clientIp);
+    const isAllowed = isIpAllowed(clientIp, allowedIps);
     if (!isAllowed) {
       logger.warn(
         { tokenId: tokenRecord.id, tenantId: tokenRecord.tenantId, clientIp, allowedIps },
@@ -66,16 +67,12 @@ export async function requireScimAuth(
   }
 
   // Detect IP change and audit
-  if (
-    tokenRecord.lastUsedAt &&
-    (tokenRecord as any).lastUsedIp &&
-    (tokenRecord as any).lastUsedIp !== clientIp
-  ) {
+  if (tokenRecord.lastUsedAt && tokenRecord.lastUsedIp && tokenRecord.lastUsedIp !== clientIp) {
     logger.info(
       {
         tokenId: tokenRecord.id,
         tenantId: tokenRecord.tenantId,
-        oldIp: (tokenRecord as any).lastUsedIp,
+        oldIp: tokenRecord.lastUsedIp,
         newIp: clientIp,
       },
       'SCIM bearer token used from new IP address',

@@ -1,8 +1,10 @@
 import { logger } from '@/config/logger';
 import { Policy } from '@/db/schema/access/policies';
+import { invalidateAuthorizationCache } from '@/lib/authorization-cache';
 import { AppError } from '@/lib/errors';
 import { createAuditLog } from '@/modules/audit/audit.repository';
 import { evaluateConditionTree, evaluatePolicies } from '@/modules/pbac/pbac.evaluator';
+import { arePolicyConditionsValid, isValidAction } from '@/modules/pbac/pbac.registry';
 import { pbacService } from '@/modules/pbac/pbac.service';
 import {
   ActorContext,
@@ -19,6 +21,14 @@ import {
   UpdatePolicyDto,
 } from './policies.dto';
 import { policiesRepo } from './policies.repository';
+
+function validatePolicy(resource: string, action: string, conditions: unknown): void {
+  if (!isValidAction(resource, action) || !arePolicyConditionsValid(resource, conditions)) {
+    throw AppError.badRequest(
+      'Policy contains an invalid action, attribute, operator or condition tree',
+    );
+  }
+}
 
 async function safeAuditLog(data: {
   tenantId?: string | null;
@@ -66,6 +76,7 @@ export class PoliciesService {
   }
 
   async createPolicy(tenantId: string, data: CreatePolicyDto, userId?: string): Promise<Policy> {
+    validatePolicy(data.resource, data.action, data.conditions);
     const existing = await policiesRepo.findPolicyByName(tenantId, data.name);
     if (existing) {
       throw AppError.conflict(`Policy with name '${data.name}' already exists in this workspace`);
@@ -91,6 +102,11 @@ export class PoliciesService {
     userId?: string,
   ): Promise<Policy> {
     const before = await this.getPolicyById(tenantId, policyId);
+    validatePolicy(
+      data.resource ?? before.resource,
+      data.action ?? before.action,
+      data.conditions ?? before.conditions,
+    );
 
     if (data.name) {
       const existing = await policiesRepo.findPolicyByName(tenantId, data.name);
@@ -286,6 +302,7 @@ export class PoliciesService {
   }
 
   async createPlatformPolicy(data: CreatePolicyDto, staffId?: string): Promise<Policy> {
+    validatePolicy(data.resource, data.action, data.conditions);
     const existing = await policiesRepo.findPlatformPolicyByName(data.name);
     if (existing) {
       throw AppError.conflict(`Platform policy with name '${data.name}' already exists`);
@@ -299,7 +316,12 @@ export class PoliciesService {
     data: UpdatePolicyDto,
     _staffId?: string,
   ): Promise<Policy> {
-    await this.getPlatformPolicyById(policyId);
+    const before = await this.getPlatformPolicyById(policyId);
+    validatePolicy(
+      data.resource ?? before.resource,
+      data.action ?? before.action,
+      data.conditions ?? before.conditions,
+    );
 
     if (data.name) {
       const existing = await policiesRepo.findPlatformPolicyByName(data.name);
@@ -312,6 +334,7 @@ export class PoliciesService {
     if (!updated) {
       throw AppError.notFound('Platform policy not found');
     }
+    await invalidateAuthorizationCache();
 
     return updated;
   }
@@ -323,6 +346,7 @@ export class PoliciesService {
     if (!deleted) {
       throw AppError.notFound('Platform policy not found');
     }
+    await invalidateAuthorizationCache();
   }
 
   async attachPolicyToPlatformRole(policyId: string, roleId: string): Promise<{ message: string }> {

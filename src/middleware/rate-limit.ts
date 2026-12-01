@@ -5,6 +5,7 @@ import { RedisStore } from 'rate-limit-redis';
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
 import { redis } from '@/config/redis';
+import { getClientIp } from '@/lib/client-ip';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 
 export interface RateLimiterOptions {
@@ -12,6 +13,7 @@ export interface RateLimiterOptions {
   windowMs?: number;
   limit: number;
   byUser?: boolean;
+  byStaff?: boolean;
   byTenant?: boolean;
   compositeAuth?: boolean;
   failClosed?: boolean;
@@ -23,13 +25,14 @@ export interface RateLimiterOptions {
  *   - failClosed: true (auth, SSO, handoff) -> passOnStoreError is false (fails closed if Redis is down).
  *   - failClosed: false (general APIs) -> passOnStoreError is true (fails open rather than taking read API down).
  */
-const getClientIpKey = (req: Request): string => (req.ip ? ipKeyGenerator(req.ip) : 'anonymous');
+const getClientIpKey = (req: Request): string => ipKeyGenerator(getClientIp(req) ?? '0.0.0.0');
 
 const make = ({
   name,
   windowMs = env.RATE_LIMIT_WINDOW_MS,
   limit,
   byUser = false,
+  byStaff = false,
   byTenant = false,
   compositeAuth = false,
   failClosed = false,
@@ -41,6 +44,7 @@ const make = ({
     legacyHeaders: false,
     passOnStoreError: !failClosed,
     keyGenerator: (req: Request) => {
+      if (byStaff && req.staff?.id) return `staff:${req.staff.id}`;
       // 1. Composite Auth: IP + normalized email to prevent office NAT lockout and targeted account attacks
       if (compositeAuth) {
         const rawEmail =
@@ -88,7 +92,7 @@ const make = ({
       logger.warn(
         {
           limiter: name,
-          ip: req.ip,
+          ip: getClientIp(req),
           path: req.originalUrl || req.path,
           method: req.method,
           tenantId: req.tenant?.id,
@@ -104,7 +108,7 @@ const make = ({
         entityType: 'RateLimiter',
         metadata: {
           limiter: name,
-          ip: req.ip,
+          ip: getClientIp(req),
           path: req.originalUrl || req.path,
           method: req.method,
         },
@@ -142,6 +146,21 @@ export const authLimiter = make({
   limit: env.AUTH_RATE_LIMIT_MAX,
   windowMs: 15 * 60_000,
   compositeAuth: true,
+  failClosed: true,
+});
+
+export const platformAuthLimiter = make({
+  name: 'platform-auth',
+  limit: env.AUTH_RATE_LIMIT_MAX,
+  windowMs: 15 * 60_000,
+  compositeAuth: true,
+  failClosed: true,
+});
+export const platformSecurityLimiter = make({
+  name: 'platform-security',
+  limit: 10,
+  windowMs: 60_000,
+  byStaff: true,
   failClosed: true,
 });
 

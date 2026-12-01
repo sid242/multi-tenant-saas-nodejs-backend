@@ -1,6 +1,10 @@
 import { AppError } from '@/lib/errors';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 import { pbacService } from '@/modules/pbac/pbac.service';
+import {
+  assertPlatformPermissionsGrantable,
+  assertPlatformRoleGrantable,
+} from '@/modules/platform/platform-grants';
 import * as platformRepo from '@/modules/platform/platform.repository';
 import { logPlatformAction } from '@/modules/platform/platform.repository';
 import { policiesRepo } from '@/modules/policies/policies.repository';
@@ -600,6 +604,7 @@ export async function updatePlatformGroup(
   actorStaffId: string,
   input: UpdateGroupInput,
 ) {
+  await assertPlatformGroupManageable(groupId, actorStaffId);
   const existing = await groupsRepo.findGroupById(groupId, 'PLATFORM');
   if (!existing) {
     throw AppError.notFound('Platform group not found');
@@ -649,6 +654,7 @@ export async function updatePlatformGroup(
 }
 
 export async function archivePlatformGroup(groupId: string, actorStaffId: string) {
+  await assertPlatformGroupManageable(groupId, actorStaffId);
   const existing = await groupsRepo.findGroupById(groupId, 'PLATFORM');
   if (!existing) {
     throw AppError.notFound('Platform group not found');
@@ -682,6 +688,7 @@ export async function addPlatformGroupMembers(
   actorStaffId: string,
   input: AddPlatformGroupMembersInput,
 ) {
+  await assertPlatformGroupManageable(groupId, actorStaffId);
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
   if (!group) {
     throw AppError.notFound('Platform group not found');
@@ -746,6 +753,7 @@ export async function removePlatformGroupMember(
   actorStaffId: string,
   targetStaffId: string,
 ) {
+  await assertPlatformGroupManageable(groupId, actorStaffId);
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
   if (!group) {
     throw AppError.notFound('Platform group not found');
@@ -796,6 +804,10 @@ export async function bindPlatformGroupRole(
   actorStaffId: string,
   input: BindRoleInput,
 ) {
+  await assertPlatformGroupManageable(groupId, actorStaffId);
+  await Promise.all(
+    input.roleIds.map((roleId) => assertPlatformRoleGrantable(actorStaffId, roleId)),
+  );
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
   if (!group) {
     throw AppError.notFound('Platform group not found');
@@ -843,6 +855,7 @@ export async function unbindPlatformGroupRole(
   actorStaffId: string,
   roleId: string,
 ) {
+  await assertPlatformGroupManageable(groupId, actorStaffId);
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
   if (!group) {
     throw AppError.notFound('Platform group not found');
@@ -896,6 +909,12 @@ export async function bindPlatformGroupPolicy(
   actorStaffId: string,
   input: BindPolicyInput,
 ) {
+  await assertPlatformGroupManageable(groupId, actorStaffId);
+  for (const policyId of input.policyIds) {
+    const policy = await policiesRepo.findPlatformPolicyById(policyId);
+    if (!policy) throw AppError.notFound('Platform policy not found');
+    await assertPlatformPermissionsGrantable(actorStaffId, [`${policy.resource}:${policy.action}`]);
+  }
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
   if (!group) {
     throw AppError.notFound('Platform group not found');
@@ -941,6 +960,7 @@ export async function unbindPlatformGroupPolicy(
   actorStaffId: string,
   policyId: string,
 ) {
+  await assertPlatformGroupManageable(groupId, actorStaffId);
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
   if (!group) {
     throw AppError.notFound('Platform group not found');
@@ -964,4 +984,22 @@ export async function unbindPlatformGroupPolicy(
   });
 
   return { success: true };
+}
+
+/** Membership edits and deny removal can grant access just as role attachment can. */
+async function assertPlatformGroupManageable(groupId: string, actorStaffId: string): Promise<void> {
+  const roles = await groupsRepo.listPlatformGroupRoles(groupId);
+  for (const role of roles) {
+    if (role.isActive) await assertPlatformRoleGrantable(actorStaffId, role.id);
+  }
+  const policies = await groupsRepo.listGroupPolicies(groupId, 'PLATFORM');
+  for (const policy of [
+    ...policies.directPolicies,
+    ...policies.inheritedRolePolicies.map((entry) => entry.policy),
+  ]) {
+    if (policy.isActive)
+      await assertPlatformPermissionsGrantable(actorStaffId, [
+        `${policy.resource}:${policy.action}`,
+      ]);
+  }
 }

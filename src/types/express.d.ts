@@ -80,6 +80,7 @@ declare global {
       id?: string;
       user?: AuthenticatedUser;
       staff?: AuthenticatedStaff;
+      staffSessionId?: string;
       apiKey?: AuthenticatedApiKey;
       supportSession?: PlatformSupportSessionContext;
       isSupportSession?: boolean;

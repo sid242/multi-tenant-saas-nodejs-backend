@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import { closeDb, db } from '../src/config/db';
 import { closeRedisClients } from '../src/config/redis';
@@ -24,6 +24,10 @@ import { issueSupportToken } from '../src/modules/auth/tokens';
 import { PLATFORM_PERMISSIONS } from '../src/modules/platform/platform.permissions';
 import * as platformRepo from '../src/modules/platform/platform.repository';
 import * as platformService from '../src/modules/platform/platform.service';
+import {
+  approveSupportAccess,
+  requestSupportApproval,
+} from '../src/modules/platform/support-approvals.service';
 import { SYSTEM_ROLES } from '../src/modules/rbac/rbac.service';
 import * as tenantsRepo from '../src/modules/tenants/tenants.repository';
 
@@ -150,14 +154,12 @@ before(async () => {
 
   // 6. Ensure default OWNER and MEMBER roles exist in tenant
   const [ownerRole] = await db
-    .insert(roles)
-    .values({
-      tenantId: testTenantId,
-      name: SYSTEM_ROLES.OWNER,
-      code: SYSTEM_ROLES.OWNER,
-      description: 'Owner role',
-    })
-    .returning();
+    .select()
+    .from(roles)
+    .where(
+      and(eq(roles.code, SYSTEM_ROLES.OWNER), eq(roles.isSystem, true), isNull(roles.tenantId)),
+    )
+    .limit(1);
   assert.ok(ownerRole);
 
   const [memberRole] = await db
@@ -197,6 +199,7 @@ before(async () => {
   ownerMemberId = ownerMem.id;
 
   await db.insert(tenantMemberRoles).values({
+    tenantId: testTenantId,
     memberId: ownerMemberId,
     roleId: ownerRole.id,
   });
@@ -227,6 +230,7 @@ before(async () => {
   targetMemberId = targetMem.id;
 
   await db.insert(tenantMemberRoles).values({
+    tenantId: testTenantId,
     memberId: targetMemberId,
     roleId: memberRole.id,
   });
@@ -257,6 +261,7 @@ before(async () => {
   inactiveMemberId = inactiveMem.id;
 
   await db.insert(tenantMemberRoles).values({
+    tenantId: testTenantId,
     memberId: inactiveMemberId,
     roleId: memberRole.id,
   });
@@ -582,9 +587,30 @@ test('Test 7: Terminated session immediately denies subsequent requests', async 
 // Test 8: Audit dual-actor attribution preserves staff actor, target user, and source: IMPERSONATION
 test('Test 8: Audit dual-actor attribution preserves actorStaffId, targetUserId, and source: IMPERSONATION', async () => {
   // Start an AS_MEMBER session targeting targetUserId
+  const [approver] = await db
+    .insert(platformStaff)
+    .values({
+      email: `approver-${Date.now()}@example.test`,
+      displayName: 'Support approver',
+      roleId: superAdminRoleId,
+      passwordHash: 'fixture',
+    })
+    .returning();
+  assert.ok(approver);
+  const approval = await requestSupportApproval(superAdminStaffId, testTenantId, {
+    kind: 'STAFF',
+    mode: 'AS_MEMBER',
+    scope: 'FULL',
+    targetUserId,
+    reason: 'Diagnose user permissions issue',
+    durationMinutes: 45,
+    acknowledgement: true,
+  });
+  await approveSupportAccess(approval.id, { staffId: approver.id });
   const session = await platformService.startSupportSession(superAdminStaffId, testTenantId, {
     mode: 'AS_MEMBER',
     scope: 'FULL',
+    approvalId: approval.id,
     targetUserId,
     reason: 'Diagnose user permissions issue',
     ticketRef: 'TICKET-7731',

@@ -1,12 +1,13 @@
 import type { Request, Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
+import { getClientIp } from '@/lib/client-ip';
 import { AppResponse } from '@/lib/responses';
 
 import * as otpService from '../services/whatsapp-otp.service';
 
 export const sendOtp = asyncHandler(async (req: Request, res: Response) => {
-  const result = await otpService.sendOtp(req.body, req.ip);
+  const result = await otpService.sendOtp(req.body, getClientIp(req));
   AppResponse.ok(result, 'OTP sent successfully').send(res);
 });
 

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import { publicUser, users, type PublicUser, type User } from '@/db/schema/index';
@@ -50,10 +50,32 @@ export async function findById(id: string): Promise<User | null> {
 export async function updatePassword(id: string, passwordHash: string): Promise<PublicUser | null> {
   const [user] = await db
     .update(users)
-    .set({ passwordHash, passwordChangedAt: new Date() })
+    .set({
+      passwordHash,
+      passwordChangedAt: new Date(),
+      tokenVersion: sql`COALESCE(${users.tokenVersion}, 0) + 1`,
+    })
     .where(eq(users.id, id))
     .returning(publicUser);
   return (user as PublicUser) ?? null;
+}
+
+export async function consumeRecoveryCode(
+  userId: string,
+  expectedCodes: string[],
+  usedIndex: number,
+): Promise<boolean> {
+  const [updated] = await db
+    .update(users)
+    .set({ twoFactorRecoveryCodes: expectedCodes.filter((_, index) => index !== usedIndex) })
+    .where(
+      and(
+        eq(users.id, userId),
+        sql`${users.twoFactorRecoveryCodes}::jsonb = ${JSON.stringify(expectedCodes)}::jsonb`,
+      ),
+    )
+    .returning({ id: users.id });
+  return Boolean(updated);
 }
 
 export async function markEmailVerified(id: string): Promise<PublicUser | null> {

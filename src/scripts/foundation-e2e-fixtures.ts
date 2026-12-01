@@ -37,7 +37,8 @@ const { cacheRedis, closeRedisClients, redis } = await import('@/config/redis');
 const { runFleetMigrations } = await import('@/db/migrate-all');
 const { seedDemo } = await import('@/db/seed/demo');
 const { closeQueues } = await import('@/queues');
-const { users, tenants, tenantMembers } = await import('@/db/schema/index');
+const { users, tenants, tenantMembers, platformStaff } = await import('@/db/schema/index');
+const { encrypt } = await import('@/lib/crypto');
 const { rbacRepo } = await import('@/modules/rbac/rbac.repository');
 
 try {
@@ -53,6 +54,11 @@ try {
   await Promise.all([redis.ping(), cacheRedis.ping()]);
   await runFleetMigrations();
   await seedDemo({ reset: false });
+  // Synthetic authenticator seed is valid only in these guarded loopback fixtures.
+  await db
+    .update(platformStaff)
+    .set({ twoFactorEnabledAt: new Date(), twoFactorSecret: encrypt('JBSWY3DPEHPK3PXP') })
+    .where(eq(platformStaff.email, 'sid.superadmin@yopmail.com'));
   const [owner] = await db
     .select({ id: users.id })
     .from(users)

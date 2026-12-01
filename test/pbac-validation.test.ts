@@ -96,14 +96,14 @@ describe('Step 05: PBAC Policy Validation & Hardening', () => {
         expected: true,
       },
       {
-        name: '$eq null matches null property',
+        name: '$eq null does not grant access to a null property',
         condition: { attribute: 'resource.notes', operator: '$eq', value: null },
-        expected: true,
+        expected: false,
       },
       {
-        name: '$eq null matches undefined property',
+        name: '$eq null does not grant access to an absent property',
         condition: { attribute: 'resource.nonexistent', operator: '$eq', value: null },
-        expected: true,
+        expected: false,
       },
       {
         name: '$eq null fails for defined property',
@@ -128,9 +128,9 @@ describe('Step 05: PBAC Policy Validation & Hardening', () => {
         expected: false,
       },
       {
-        name: '$ne null succeeds for defined property',
+        name: '$ne null requires an explicit null operator',
         condition: { attribute: 'resource.departmentId', operator: '$ne', value: null },
-        expected: true,
+        expected: false,
       },
 
       // $in & $nin
@@ -153,9 +153,9 @@ describe('Step 05: PBAC Policy Validation & Hardening', () => {
         expected: false,
       },
       {
-        name: '$in null matches array containing null',
+        name: '$in never grants access from a null array item',
         condition: { attribute: 'resource.notes', operator: '$in', value: ['random', null] },
-        expected: true,
+        expected: false,
       },
       {
         name: '$nin succeeding when not in array',

@@ -6,7 +6,10 @@
   "memory": "1024",
   "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole",
   "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/app-task-role",
-  "runtimePlatform": { "cpuArchitecture": "X86_64", "operatingSystemFamily": "LINUX" },
+  "runtimePlatform": {
+    "cpuArchitecture": "X86_64",
+    "operatingSystemFamily": "LINUX"
+  },
   "containerDefinitions": [
     {
       "name": "api",
@@ -15,18 +18,56 @@
       "user": "node",
       "readonlyRootFilesystem": false,
       "stopTimeout": 60,
-      "portMappings": [{ "containerPort": 3000 }],
+      "portMappings": [
+        {
+          "containerPort": 3000
+        }
+      ],
       "environment": [
-        { "name": "NODE_ENV", "value": "production" },
-        { "name": "APP_NAME", "value": "api" },
-        { "name": "AWS_REGION", "value": "ap-south-1" },
-        { "name": "S3_BUCKET", "value": "my-app-prod-uploads" },
-        { "name": "SES_FROM_EMAIL", "value": "no-reply@example.com" },
-        { "name": "CORS_ORIGINS", "value": "https://app.example.com" },
-        { "name": "APP_BASE_DOMAIN", "value": "example.com" },
-        { "name": "APP_PROTOCOL", "value": "https" },
-        { "name": "PLATFORM_HOST", "value": "app.example.com" },
-        { "name": "DB_POOL_MAX", "value": "10" }
+        {
+          "name": "NODE_ENV",
+          "value": "production"
+        },
+        {
+          "name": "APP_NAME",
+          "value": "api"
+        },
+        {
+          "name": "AWS_REGION",
+          "value": "ap-south-1"
+        },
+        {
+          "name": "S3_BUCKET",
+          "value": "my-app-prod-uploads"
+        },
+        {
+          "name": "SES_FROM_EMAIL",
+          "value": "no-reply@example.com"
+        },
+        {
+          "name": "CORS_ORIGINS",
+          "value": "https://app.example.com"
+        },
+        {
+          "name": "APP_BASE_DOMAIN",
+          "value": "example.com"
+        },
+        {
+          "name": "APP_PROTOCOL",
+          "value": "https"
+        },
+        {
+          "name": "PLATFORM_HOST",
+          "value": "app.example.com"
+        },
+        {
+          "name": "DB_POOL_MAX",
+          "value": "10"
+        },
+        {
+          "name": "TRUST_PROXY",
+          "value": "1"
+        }
       ],
       "secrets": [
         {

@@ -1,7 +1,9 @@
 import type { Server, Socket } from 'socket.io';
 
 import { logger } from '@/config/logger';
+import { assertAccessTokenActive } from '@/modules/auth/tokens';
 import * as platformRepo from '@/modules/platform/platform.repository';
+import { isStaffSessionActive } from '@/modules/platform/staff-sessions.repository';
 import { loadActiveSupportAccess } from '@/modules/platform/support-access';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
@@ -16,8 +18,15 @@ import { attachSocketEventRateLimiter } from './rate-limit';
 import { getSocketAuthState } from './types';
 
 function startAccessMonitorTimer(socket: Socket): ReturnType<typeof setInterval> | undefined {
-  const { actorType, user, workspaceTenantId, supportSession, supportClaims } =
-    getSocketAuthState(socket);
+  const {
+    actorType,
+    user,
+    workspaceTenantId,
+    supportSession,
+    supportClaims,
+    staffSessionId,
+    accessClaims,
+  } = getSocketAuthState(socket);
   const userId = user?.id;
   if (!userId) return undefined;
 
@@ -25,7 +34,12 @@ function startAccessMonitorTimer(socket: Socket): ReturnType<typeof setInterval>
     return setInterval(() => {
       void (async () => {
         const staff = await platformRepo.findStaffById(userId);
-        if (!staff || staff.status !== 'ACTIVE') {
+        if (
+          !staff ||
+          staff.status !== 'ACTIVE' ||
+          !staffSessionId ||
+          !(await isStaffSessionActive(userId, staffSessionId))
+        ) {
           socket.disconnect(true);
           return;
         }
@@ -41,6 +55,7 @@ function startAccessMonitorTimer(socket: Socket): ReturnType<typeof setInterval>
           await loadActiveSupportAccess(supportClaims);
           return;
         }
+        if (accessClaims) await assertAccessTokenActive(accessClaims);
         const [tenant, member] = await Promise.all([
           tenantsRepo.findTenantById(workspaceTenantId),
           tenantsRepo.findTenantMember(workspaceTenantId, userId),
@@ -59,6 +74,10 @@ function startAccessMonitorTimer(socket: Socket): ReturnType<typeof setInterval>
     }, 30_000);
   }
 
+  if (accessClaims)
+    return setInterval(() => {
+      void assertAccessTokenActive(accessClaims).catch(() => socket.disconnect(true));
+    }, 30_000);
   return undefined;
 }
 

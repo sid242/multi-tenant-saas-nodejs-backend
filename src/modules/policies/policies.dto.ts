@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { isValidAction, isValidResource } from '@/modules/pbac/pbac.registry';
+import {
+  arePolicyConditionsValid,
+  isValidAction,
+  isValidResource,
+} from '@/modules/pbac/pbac.registry';
 
 export const policyEffectSchema = z.enum(['allow', 'deny']);
 
@@ -15,6 +19,8 @@ export const conditionOperatorSchema = z.enum([
   '$lte',
   '$contains',
   '$startsWith',
+  '$isNull',
+  '$isNotNull',
 ]);
 
 export const alwaysConditionSchema = z
@@ -139,6 +145,10 @@ export const createPolicyDto = z
   .refine((data) => isValidAction(data.resource, data.action), {
     message: 'Action is not valid for the specified resource',
     path: ['action'],
+  })
+  .refine((data) => arePolicyConditionsValid(data.resource, data.conditions), {
+    message: 'Condition attributes or operators are not valid for this resource',
+    path: ['conditions'],
   });
 
 export type CreatePolicyDto = z.infer<typeof createPolicyDto>;

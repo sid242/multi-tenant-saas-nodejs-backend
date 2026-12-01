@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import bcrypt from 'bcryptjs';
 
 import { db } from '@/config/db';
 import { env } from '@/config/env';
 import { userGroupMembers, type PublicUser, type TenantMember } from '@/db/schema/index';
 import { AppError } from '@/lib/errors';
+import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import * as auditRepo from '@/modules/audit/audit.repository';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 import * as authRepo from '@/modules/auth/auth.repository';
@@ -17,6 +17,7 @@ import * as billingService from '@/modules/billing/billing.service';
 import * as filesRepo from '@/modules/files/files.repository';
 import { rbacRepo } from '@/modules/rbac/rbac.repository';
 import * as rbacService from '@/modules/rbac/rbac.service';
+import { canonicalTenantRoleKey } from '@/modules/rbac/role-keys';
 import { emailQueue } from '@/queues/index';
 import { disconnectWorkspaceMember } from '@/sockets/emitter';
 
@@ -197,7 +198,7 @@ export async function addMemberToTenant(
   ) {
     throw AppError.badRequest('Invalid workspace role specified for member');
   }
-  const roleCode = (matchedRole.code ?? matchedRole.name).toUpperCase();
+  const roleCode = canonicalTenantRoleKey(matchedRole);
   if (roleCode === rbacService.SYSTEM_ROLES.OWNER) {
     throw AppError.forbidden('Assign ownership through the workspace ownership transfer');
   }
@@ -431,7 +432,7 @@ export async function removeMemberFromTenant(
 
   // Edge Case safeguard: Cannot remove member if they are the last remaining OWNER
   const existingRoles = await rbacRepo.getMemberRoles(member.id);
-  const isOwner = existingRoles.some((r) => r.name.toLowerCase() === 'owner');
+  const isOwner = existingRoles.some((r) => canonicalTenantRoleKey(r) === 'OWNER');
   if (isOwner) {
     const ownerCount = await rbacRepo.countTenantOwners(tenantId);
     if (ownerCount <= 1) {
@@ -444,7 +445,7 @@ export async function removeMemberFromTenant(
     const operatorMember = await tenantsRepo.findTenantMember(tenantId, operatorUserId);
     if (operatorMember) {
       const operatorRoles = await rbacRepo.getMemberRoles(operatorMember.id);
-      const operatorIsOwner = operatorRoles.some((r) => r.name.toLowerCase() === 'owner');
+      const operatorIsOwner = operatorRoles.some((r) => canonicalTenantRoleKey(r) === 'OWNER');
       if (!operatorIsOwner) {
         throw AppError.forbidden('Only an Owner can remove another Owner');
       }
@@ -478,8 +479,14 @@ export async function updateMemberRole(
   }
 
   const existingRoles = await rbacRepo.getMemberRoles(member.id);
-  const wasOwner = existingRoles.some((r) => r.name.toLowerCase() === 'owner');
-  const willBeOwner = newRoleName.toLowerCase() === 'owner';
+  const wasOwner = existingRoles.some((r) => canonicalTenantRoleKey(r) === 'OWNER');
+  const availableRoles = await rbacRepo.findRolesByTenant(tenantId);
+  const matchedRole =
+    availableRoles.find(
+      (role) => canonicalTenantRoleKey(role).toLowerCase() === newRoleName.toLowerCase(),
+    ) ?? availableRoles.find((role) => role.name.toLowerCase() === newRoleName.toLowerCase());
+  if (!matchedRole) throw AppError.badRequest(`Role "${newRoleName}" is not valid for this tenant`);
+  const willBeOwner = canonicalTenantRoleKey(matchedRole) === 'OWNER';
 
   // Edge Case 1: Last Owner Invariant (Cannot demote the only remaining Owner)
   if (wasOwner && !willBeOwner) {
@@ -495,19 +502,11 @@ export async function updateMemberRole(
   const operatorMember = await tenantsRepo.findTenantMember(tenantId, operatorUserId);
   if (operatorMember) {
     const operatorRoles = await rbacRepo.getMemberRoles(operatorMember.id);
-    const operatorIsOwner = operatorRoles.some((r) => r.name.toLowerCase() === 'owner');
+    const operatorIsOwner = operatorRoles.some((r) => canonicalTenantRoleKey(r) === 'OWNER');
 
     if (!operatorIsOwner && (willBeOwner || wasOwner)) {
       throw AppError.forbidden('Only an Owner can grant or revoke the Owner role');
     }
-  }
-
-  const availableRoles = await rbacRepo.findRolesByTenant(tenantId);
-  const matchedRole = availableRoles.find(
-    (r) => r.name.toLowerCase() === newRoleName.toLowerCase(),
-  );
-  if (!matchedRole) {
-    throw AppError.badRequest(`Role "${newRoleName}" is not valid for this tenant`);
   }
 
   for (const r of existingRoles) {
@@ -552,7 +551,7 @@ export async function updateTenantMemberStatus(
 
   if (status === 'SUSPENDED') {
     const existingRoles = await rbacRepo.getMemberRoles(member.id);
-    const isOwner = existingRoles.some((r) => r.name.toLowerCase() === 'owner');
+    const isOwner = existingRoles.some((r) => canonicalTenantRoleKey(r) === 'OWNER');
     if (isOwner) {
       const ownerCount = await rbacRepo.countTenantOwners(tenantId);
       if (ownerCount <= 1) {
@@ -608,7 +607,7 @@ export async function offboardTenantMember(
 
   // Last Owner guard: Cannot offboard if member is the last remaining OWNER
   const existingRoles = await rbacRepo.getMemberRoles(member.id);
-  const isOwner = existingRoles.some((r) => r.name.toLowerCase() === 'owner');
+  const isOwner = existingRoles.some((r) => canonicalTenantRoleKey(r) === 'OWNER');
   if (isOwner) {
     const ownerCount = await rbacRepo.countTenantOwners(tenantId);
     if (ownerCount <= 1) {
@@ -748,14 +747,14 @@ export async function transferTenantOwnership(
   }
 
   const operatorRoles = await rbacRepo.getMemberRoles(operatorMember.id);
-  const operatorIsOwner = operatorRoles.some((r) => r.name.toLowerCase() === 'owner');
+  const operatorIsOwner = operatorRoles.some((r) => canonicalTenantRoleKey(r) === 'OWNER');
   if (!operatorIsOwner) {
     throw AppError.forbidden('Only an existing Owner can transfer workspace ownership');
   }
 
   // 3. Resolve OWNER role and demotion role (e.g. ADMIN)
   const availableRoles = await rbacRepo.findRolesByTenant(tenantId);
-  const ownerRole = availableRoles.find((r) => r.name.toLowerCase() === 'owner');
+  const ownerRole = availableRoles.find((r) => canonicalTenantRoleKey(r) === 'OWNER');
   const demotedRole = availableRoles.find(
     (r) => r.name.toLowerCase() === newRoleForFormerOwner.toLowerCase(),
   );
@@ -914,9 +913,7 @@ export async function validateMemberImport(
   const allowedRoles = new Set(
     (await rbacRepo.findRolesByTenant(tenantId))
       .filter(
-        (role) =>
-          role.isActive &&
-          (role.code ?? role.name).toUpperCase() !== rbacService.SYSTEM_ROLES.OWNER,
+        (role) => role.isActive && canonicalTenantRoleKey(role) !== rbacService.SYSTEM_ROLES.OWNER,
       )
       .map((role) => role.name.toLowerCase()),
   );

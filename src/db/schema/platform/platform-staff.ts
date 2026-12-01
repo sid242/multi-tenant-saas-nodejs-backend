@@ -1,6 +1,7 @@
 import { isNotNull } from 'drizzle-orm';
 import { index, json, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { platformStaffStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { platformRoles } from './platform-roles';
@@ -13,6 +14,7 @@ export const platformStaff = pgTable(
     userId: uuid('userId').references(() => users.id, { onDelete: 'set null' }),
     email: text('email').notNull(),
     passwordHash: text('passwordHash').notNull(),
+    passwordResetRequiredAt: ts('passwordResetRequiredAt'),
     displayName: text('displayName').notNull(),
     avatarUrl: text('avatarUrl'),
     employeeCode: text('employeeCode'),

@@ -39,6 +39,7 @@ import {
 } from '@/db/tenancy/context';
 
 import type { DomainModuleDefinition } from './modules.types';
+import { canonicalTenantRoleKey } from './role-keys';
 
 export type { AppModule, NewAppModule, Permission, NewPermission, RoleRecord, NewRoleRecord };
 
@@ -370,9 +371,8 @@ export async function assignRoleToMember(
       .limit(1);
     resolvedTenantId = member?.tenantId;
   }
-  if (resolvedTenantId) {
-    assertTenantScope(resolvedTenantId);
-  }
+  if (!resolvedTenantId) throw new Error('Member must belong to a tenant before assigning a role');
+  assertTenantScope(resolvedTenantId);
   await target
     .insert(tenantMemberRoles)
     .values({ memberId, roleId, tenantId: resolvedTenantId })
@@ -616,7 +616,10 @@ export async function countTenantOwners(tenantId: string): Promise<number> {
       and(
         eq(tenantMembers.tenantId, tenantId),
         eq(tenantMembers.status, 'ACTIVE'),
-        eq(roles.name, 'OWNER'),
+        eq(roles.code, 'OWNER'),
+        eq(roles.isSystem, true),
+        eq(roles.scope, 'TENANT'),
+        isNull(roles.tenantId),
       ),
     );
   return result?.count ?? 0;
@@ -735,7 +738,7 @@ export async function getEffectivePermissions(
   }
 
   const roleIds = allAssignedRoles.map((r) => r.id);
-  const roleNames = Array.from(new Set(allAssignedRoles.map((r) => r.name)));
+  const roleNames = Array.from(new Set(allAssignedRoles.map(canonicalTenantRoleKey)));
 
   // Filter out permissions belonging to modules that have been explicitly disabled for this tenant
   const disabledModules = await exec

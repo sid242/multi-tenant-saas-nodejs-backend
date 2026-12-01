@@ -332,8 +332,10 @@ test('Release Checklist 9: Last-Owner Invariant Blocks Demotion or Removal', asy
     (rbacRepo as any).getMemberRoles = async () => [
       {
         id: randomUUID(),
-        tenantId,
+        tenantId: null,
         name: 'OWNER',
+        code: 'OWNER',
+        scope: 'TENANT',
         isSystem: true,
       },
     ];

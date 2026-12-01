@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
 
@@ -9,6 +8,7 @@ import { redis } from '@/config/redis';
 import { getLatestSchemaTag, isSchemaVersionCurrent } from '@/db/schema-version';
 import { runWithTenantDb } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
+import { hasValidBffSecret } from '@/lib/bff-secret';
 import { AppError } from '@/lib/errors';
 import { resolveLocale } from '@/lib/i18n';
 import { setRequestLocale } from '@/lib/request-context';
@@ -51,33 +51,7 @@ export function isRlsPilotEnabled(
   return false;
 }
 
-function safeCompareSecrets(input: string, expected?: string): boolean {
-  if (!expected || !input) return false;
-  try {
-    const hashA = crypto.createHash('sha256').update(input).digest();
-    const hashB = crypto.createHash('sha256').update(expected).digest();
-    return crypto.timingSafeEqual(hashA, hashB);
-  } catch {
-    return false;
-  }
-}
-
-export function hasValidBffSecret(req: Request): boolean {
-  const secretHeader = req.headers?.['x-bff-secret'];
-  const raw = Array.isArray(secretHeader) ? secretHeader[0] : secretHeader;
-  if (!raw || typeof raw !== 'string') return false;
-
-  // Accept active secret or previous secret during key rollover
-  if (safeCompareSecrets(raw, env.BFF_SHARED_SECRET)) {
-    return true;
-  }
-
-  if (env.BFF_SHARED_SECRET_PREVIOUS && safeCompareSecrets(raw, env.BFF_SHARED_SECRET_PREVIOUS)) {
-    return true;
-  }
-
-  return false;
-}
+export { hasValidBffSecret } from '@/lib/bff-secret';
 
 export async function resolveTenantContext(
   req: Request,
@@ -258,7 +232,7 @@ export async function resolveTenantContext(
         if (member.ssoBypass && isOwner) {
           // Break-glass owner allowed
         } else {
-          const enforcedAt = ssoConfig.updatedAt ? new Date(ssoConfig.updatedAt).getTime() : 0;
+          const enforcedAt = ssoConfig.enforcedAt ? new Date(ssoConfig.enforcedAt).getTime() : 0;
           const now = Date.now();
           const isPastGracePeriod = now - enforcedAt > 24 * 60 * 60 * 1000;
           const tokenIat = (req.tokenIat ?? 0) * 1000;

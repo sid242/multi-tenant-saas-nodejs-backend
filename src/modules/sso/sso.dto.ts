@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isValidIpRange } from '@/lib/client-ip';
+
 export const updateTenantSsoConfigDto = z.object({
   providerType: z.enum(['SAML', 'OIDC']).default('SAML'),
   status: z.enum(['DISABLED', 'ACTIVE']).default('DISABLED'),
@@ -56,7 +58,11 @@ export const testSsoConnectionDto = z.object({
 export const createScimTokenDto = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
   expiresInDays: z.number().int().min(1).max(365).optional().default(365),
-  allowedIps: z.array(z.string().trim()).optional().default([]),
+  allowedIps: z
+    .array(z.string().trim().refine(isValidIpRange, 'Use a valid IP address or CIDR range'))
+    .max(100)
+    .optional()
+    .default([]),
 });
 
 export const rotateScimTokenDto = z.object({

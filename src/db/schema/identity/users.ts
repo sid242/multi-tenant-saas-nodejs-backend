@@ -34,6 +34,7 @@ export const users = pgTable(
 
     // Security & Lockout
     passwordChangedAt: timestamp('passwordChangedAt', { precision: 3, mode: 'date' }),
+    tokenVersion: integer('tokenVersion').default(0),
     failedLoginAttempts: integer('failedLoginAttempts').notNull().default(0),
     lockedUntil: timestamp('lockedUntil', { precision: 3, mode: 'date' }),
     lastLoginAt: timestamp('lastLoginAt', { precision: 3, mode: 'date' }),

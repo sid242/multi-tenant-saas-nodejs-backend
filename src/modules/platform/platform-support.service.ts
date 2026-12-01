@@ -1,3 +1,7 @@
+import { db } from '@/config/db';
+import { platformAuditLogs } from '@/db/schema';
+import { withTenantTransaction } from '@/db/tenancy/rls';
+import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { AppError } from '@/lib/errors';
 import * as authRepo from '@/modules/auth/auth.repository';
 import { issueSupportToken } from '@/modules/auth/tokens';
@@ -13,6 +17,7 @@ import {
 } from './platform.dto';
 import { PLATFORM_PERMISSIONS, PLATFORM_ROLES } from './platform.permissions';
 import * as platformRepo from './platform.repository';
+import { consumeSupportApproval } from './support-approvals.service';
 
 export async function startSupportSession(
   actor: string | StaffActorContext,
@@ -34,7 +39,7 @@ export async function startSupportSession(
   }
 
   const tenant = await tenantsRepo.findTenantById(tenantId);
-  if (!tenant || tenant.deletedAt) {
+  if (!tenant || tenant.deletedAt || !['ACTIVE', 'TRIALING'].includes(tenant.status)) {
     throw AppError.notFound('Tenant organization not found');
   }
 
@@ -49,7 +54,7 @@ export async function startSupportSession(
 
   // 1. Permission checks for scope & mode
   if (
-    data.scope === 'FULL' &&
+    data.scope !== 'READ_ONLY' &&
     !actorCtx.permissions.includes(PLATFORM_PERMISSIONS.SUPPORT_WRITE) &&
     actorCtx.roleKey !== PLATFORM_ROLES.SUPER_ADMIN
   ) {
@@ -73,11 +78,31 @@ export async function startSupportSession(
 
   // 2. Validate target member if AS_MEMBER mode
   if (data.mode === 'AS_MEMBER') {
+    const requestedMemberId = targetMemberId;
+    const requestedUserId = targetUserId;
     let member = null;
-    if (targetMemberId) {
-      member = await tenantsRepo.findTenantMemberById(targetMemberId);
-    } else if (targetUserId) {
-      member = await tenantsRepo.findTenantMember(tenantId, targetUserId);
+    if (requestedMemberId) {
+      member = await withTenantTransaction(
+        tenantId,
+        () => tenantsRepo.findTenantMemberById(requestedMemberId),
+        await getTenantDb({
+          id: tenant.id,
+          databaseMode: tenant.databaseMode,
+          databaseKey: tenant.databaseKey,
+          databaseSecretRef: tenant.databaseSecretRef,
+        }),
+      );
+    } else if (requestedUserId) {
+      member = await withTenantTransaction(
+        tenantId,
+        () => tenantsRepo.findTenantMember(tenantId, requestedUserId),
+        await getTenantDb({
+          id: tenant.id,
+          databaseMode: tenant.databaseMode,
+          databaseKey: tenant.databaseKey,
+          databaseSecretRef: tenant.databaseSecretRef,
+        }),
+      );
     }
 
     if (!member || member.status !== 'ACTIVE' || member.tenantId !== tenantId) {
@@ -93,7 +118,16 @@ export async function startSupportSession(
     targetUserId = member.userId;
 
     // Target is not OWNER unless caller is SUPER_ADMIN
-    const resolvedTarget = await rbacService.resolveUserPermissions(tenantId, targetUserId);
+    const resolvedTarget = await withTenantTransaction(
+      tenantId,
+      () => rbacService.resolveUserPermissions(tenantId, member.userId),
+      await getTenantDb({
+        id: tenant.id,
+        databaseMode: tenant.databaseMode,
+        databaseKey: tenant.databaseKey,
+        databaseSecretRef: tenant.databaseSecretRef,
+      }),
+    );
     const isOwner = resolvedTarget.roles.some(
       (r) => r.toUpperCase() === rbacService.SYSTEM_ROLES.OWNER,
     );
@@ -104,31 +138,53 @@ export async function startSupportSession(
     }
   }
 
-  if (
-    (data.scope === 'FULL_ADMIN' || data.scope === 'FULL') &&
-    !data.tenantConsent &&
-    !data.approvedByStaffId &&
-    actorCtx.roleKey !== PLATFORM_ROLES.SUPER_ADMIN
-  ) {
-    throw AppError.forbidden(
-      'FULL_ADMIN support session scope requires verified tenant consent or secondary staff approval (four-eyes principle).',
-    );
-  }
-
   const durationMinutes = Math.min(120, Math.max(5, data.durationMinutes ?? 30));
   const expiresAt = new Date(Date.now() + durationMinutes * 60 * 1000);
 
-  const session = await platformRepo.createSupportSession({
-    staffId: actorCtx.id,
-    tenantId,
-    mode: data.mode,
-    scope: data.scope,
-    targetUserId: targetUserId ?? null,
-    targetMemberId: targetMemberId ?? null,
-    reason: data.reason,
-    ticketRef: data.ticketRef,
-    status: 'ACTIVE',
-    expiresAt,
+  const session = await db.transaction(async (tx) => {
+    if (data.scope !== 'READ_ONLY') {
+      await consumeSupportApproval(tx, data.approvalId, {
+        staffId: actorCtx.id,
+        tenantId,
+        mode: data.mode,
+        scope: data.scope,
+        targetMemberId,
+        durationMinutes,
+      });
+    }
+    const session = await platformRepo.createSupportSession(
+      {
+        staffId: actorCtx.id,
+        tenantId,
+        mode: data.mode,
+        scope: data.scope,
+        targetUserId: targetUserId ?? null,
+        targetMemberId: targetMemberId ?? null,
+        reason: data.reason,
+        ticketRef: data.ticketRef,
+        status: 'ACTIVE',
+        expiresAt,
+      },
+      tx,
+    );
+    await tx.insert(platformAuditLogs).values({
+      actorStaffId: actorCtx.id,
+      action: 'tenant_support.started',
+      targetType: 'tenant',
+      targetId: tenantId,
+      tenantId,
+      requestId,
+      metadata: {
+        sessionId: session.id,
+        mode: data.mode,
+        scope: data.scope,
+        reason: data.reason,
+        durationMinutes,
+        targetMemberId,
+        approvalId: data.approvalId,
+      },
+    });
+    return session;
   });
 
   const { token, expiresInSeconds } = issueSupportToken(
@@ -142,26 +198,6 @@ export async function startSupportSession(
     },
     durationMinutes,
   );
-
-  await platformRepo.logPlatformAction({
-    actorStaffId: actorCtx.id,
-    action: 'tenant_support.started',
-    targetType: 'tenant',
-    targetId: tenantId,
-    tenantId,
-    metadata: {
-      sessionId: session.id,
-      mode: data.mode,
-      scope: data.scope,
-      ticketRef: data.ticketRef,
-      reason: data.reason,
-      durationMinutes,
-      targetUserId,
-      targetMemberId,
-      expiresAt: expiresAt.toISOString(),
-    },
-    requestId,
-  });
 
   return {
     sessionId: session.id,
@@ -223,7 +259,7 @@ export async function enterSupportSession(
 
   const tenant = await tenantsRepo.findTenantById(session.tenantId);
 
-  await platformRepo.logPlatformAction({
+  await db.insert(platformAuditLogs).values({
     actorStaffId,
     action: 'tenant_support.entered',
     targetType: 'tenant',
@@ -274,7 +310,7 @@ export async function endSupportSession(
     status: 'TERMINATED',
   });
 
-  await platformRepo.logPlatformAction({
+  await db.insert(platformAuditLogs).values({
     actorStaffId: actorCtx.id,
     action: 'tenant_support.ended',
     targetType: 'tenant',

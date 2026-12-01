@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 
 import { REFRESH_TOKEN_COOKIE } from '@/constants/index';
 import { asyncHandler } from '@/lib/async-handler';
+import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
 import * as service from '@/modules/auth/auth.service';
@@ -11,8 +12,7 @@ import { revokeRefreshToken } from '@/modules/auth/tokens';
 import * as twoFactorService from '@/modules/auth/two-factor.service';
 
 function extractClientContext(req: Request): service.ClientContext {
-  const forwarded = req.headers['x-forwarded-for'];
-  const ip = typeof forwarded === 'string' ? forwarded.split(',')[0]?.trim() : req.ip;
+  const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
   return {
     ip: ip || undefined,

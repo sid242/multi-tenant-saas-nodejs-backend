@@ -71,8 +71,10 @@ test('updateMemberRole enforces Last-Owner invariant when demoting an owner', as
   (rbacRepo as any).getMemberRoles = async () => [
     {
       id: randomUUID(),
-      tenantId,
+      tenantId: null,
       name: 'OWNER',
+      code: 'OWNER',
+      scope: 'TENANT',
       isSystem: true,
     },
   ];
@@ -162,7 +164,14 @@ test('removeMemberFromTenant blocks removing the last remaining OWNER', async ()
 
   // Member being removed is an OWNER
   (rbacRepo as any).getMemberRoles = async () => [
-    { id: randomUUID(), tenantId, name: 'OWNER', isSystem: true },
+    {
+      id: randomUUID(),
+      tenantId: null,
+      name: 'OWNER',
+      code: 'OWNER',
+      scope: 'TENANT',
+      isSystem: true,
+    },
   ];
 
   // Only 1 owner remains in tenant
@@ -293,13 +302,29 @@ test('transferTenantOwnership transfers OWNER role and demotes former owner to A
 
   (rbacRepo as any).getMemberRoles = async (memberId: string) => {
     if (memberId === formerOwnerMemberId) {
-      return [{ id: ownerRoleId, name: 'OWNER' }];
+      return [
+        {
+          id: ownerRoleId,
+          name: 'OWNER',
+          code: 'OWNER',
+          scope: 'TENANT',
+          tenantId: null,
+          isSystem: true,
+        },
+      ];
     }
     return [{ id: adminRoleId, name: 'ADMIN' }];
   };
 
   (rbacRepo as any).findRolesByTenant = async () => [
-    { id: ownerRoleId, name: 'OWNER' },
+    {
+      id: ownerRoleId,
+      name: 'OWNER',
+      code: 'OWNER',
+      scope: 'TENANT',
+      tenantId: null,
+      isSystem: true,
+    },
     { id: adminRoleId, name: 'ADMIN' },
   ];
 

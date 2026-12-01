@@ -18,6 +18,8 @@ import * as invitationsController from '@/modules/invitations/invitations.contro
 import * as invitationsDto from '@/modules/invitations/invitations.dto';
 import { invitationsRouter } from '@/modules/invitations/invitations.routes';
 import { onboardingRouter } from '@/modules/onboarding/onboarding.routes';
+import * as supportApprovals from '@/modules/platform/support-approvals.controller';
+import { approvalIdParamsDto } from '@/modules/platform/support-approvals.service';
 import * as privacyController from '@/modules/privacy/privacy.controller';
 import * as privacyDto from '@/modules/privacy/privacy.dto';
 import { tenantScimManagementRouter, tenantSsoRouter } from '@/modules/sso/sso.routes';
@@ -68,6 +70,20 @@ router.get('/', requireAuth, controller.getMyTenants);
 // Tenant context & user entitlement endpoints
 router.get('/:tenantId/context', requireSupportOrUser, requireTenant, controller.getTenantContext);
 router.get('/:tenantId/me', requireSupportOrUser, requireTenant, controller.getTenantMe);
+router.get(
+  '/:tenantId/support-approvals',
+  requireAuth,
+  requireTenant,
+  supportApprovals.listTenantApprovals,
+);
+router.post(
+  '/:tenantId/support-approvals/:approvalId/approve',
+  requireAuth,
+  requireTenant,
+  authLimiter,
+  validate({ params: approvalIdParamsDto }),
+  supportApprovals.approveAsTenant,
+);
 
 router.get(
   '/:tenantId/support-access',

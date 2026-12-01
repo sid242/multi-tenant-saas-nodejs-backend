@@ -54,19 +54,3 @@ export function requireAnyPermission(permissionsList: string[]): RequestHandler 
     next();
   };
 }
-
-export function requireTenantRole(roleName: string): RequestHandler {
-  return (req: Request, _res: Response, next: NextFunction): void => {
-    if (!req.membership?.roles) {
-      return next(AppError.forbidden('Tenant membership roles not established'));
-    }
-
-    const hasRole = req.membership.roles.some((r) => r.toLowerCase() === roleName.toLowerCase());
-    const isOwner = req.membership.roles.some((r) => r.toLowerCase() === 'owner');
-    if (!hasRole && !isOwner) {
-      return next(AppError.forbidden(`Requires tenant role: ${roleName}`));
-    }
-
-    next();
-  };
-}

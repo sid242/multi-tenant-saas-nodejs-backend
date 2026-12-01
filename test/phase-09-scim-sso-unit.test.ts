@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import dns from 'node:dns/promises';
 import { after, before, describe, it } from 'node:test';
+import { eq } from 'drizzle-orm';
 
 import { closeDb, db } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
-import { tenantSsoDomains } from '@/db/schema';
+import { tenantSsoDomains, users } from '@/db/schema';
 import * as authRepo from '@/modules/auth/auth.repository';
 import { consumeRefreshTokenDetails, issueTokens } from '@/modules/auth/tokens';
 import * as billingRepo from '@/modules/billing/billing.repository';
@@ -364,6 +365,10 @@ describe('SCIM 2.0 Directory Sync & Enterprise SSO Unit Tests', () => {
       firstName: 'Original',
       lastName: 'Identity',
     });
+    await db
+      .update(users)
+      .set({ status: 'ACTIVE', emailVerifiedAt: new Date() })
+      .where(eq(users.id, user.id));
     await tenantsRepo.addTenantMember({
       tenantId: enterpriseTenant.id,
       userId: user.id,

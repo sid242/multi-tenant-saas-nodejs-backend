@@ -181,7 +181,10 @@ export async function getUserSoleOwnerTenants(userId: string) {
       and(
         eq(schema.tenantMembers.userId, userId),
         eq(schema.tenantMembers.status, 'ACTIVE'),
-        sql`lower(${schema.roles.name}) = 'owner'`,
+        eq(schema.roles.code, 'OWNER'),
+        eq(schema.roles.isSystem, true),
+        eq(schema.roles.scope, 'TENANT'),
+        isNull(schema.roles.tenantId),
         isNull(tenants.deletedAt),
       ),
     );
@@ -201,7 +204,10 @@ export async function getUserSoleOwnerTenants(userId: string) {
         and(
           eq(schema.tenantMembers.tenantId, m.tenantId),
           eq(schema.tenantMembers.status, 'ACTIVE'),
-          sql`lower(${schema.roles.name}) = 'owner'`,
+          eq(schema.roles.code, 'OWNER'),
+          eq(schema.roles.isSystem, true),
+          eq(schema.roles.scope, 'TENANT'),
+          isNull(schema.roles.tenantId),
         ),
       );
 

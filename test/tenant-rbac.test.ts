@@ -4,7 +4,7 @@ import { after, test } from 'node:test';
 import { closeDb } from '../src/config/db';
 import { closeRedisClients } from '../src/config/redis';
 import { AppError } from '../src/lib/errors';
-import { requirePermission, requireTenantRole } from '../src/middleware/rbac';
+import { requirePermission } from '../src/middleware/rbac';
 import { hashToken } from '../src/modules/auth/verification.repository';
 import { SYSTEM_MODULE_DEFINITIONS } from '../src/modules/rbac/modules.registry';
 import * as rbacDto from '../src/modules/rbac/rbac.dto';
@@ -98,41 +98,6 @@ test('requirePermission middleware blocks unauthorized user with 403 Forbidden',
   assert.ok(caughtError instanceof AppError);
   assert.equal(caughtError.status, 403);
   assert.match(caughtError.message, /Missing required permission: files:delete/);
-});
-
-test('requireTenantRole blocks user without matching tenant role', () => {
-  const req: any = {
-    membership: { roles: ['VIEWER'] },
-    user: { id: 'usr-1' },
-  };
-  let caughtError: any = null;
-  const next = (err?: any) => {
-    caughtError = err;
-  };
-
-  const handler = requireTenantRole(SYSTEM_ROLES.OWNER);
-  handler(req, {} as any, next);
-
-  assert.ok(caughtError instanceof AppError);
-  assert.equal(caughtError.status, 403);
-  assert.match(caughtError.message, /Requires tenant role: OWNER/);
-});
-
-test('requireTenantRole allows user with matching tenant role', () => {
-  const req: any = {
-    membership: { roles: ['OWNER'] },
-    user: { id: 'usr-1' },
-  };
-  let called = false;
-  const next = (err?: any) => {
-    assert.ifError(err);
-    called = true;
-  };
-
-  const handler = requireTenantRole(SYSTEM_ROLES.OWNER);
-  handler(req, {} as any, next);
-
-  assert.equal(called, true);
 });
 
 test('RBAC module and permission DTO validation contracts', () => {
