@@ -127,6 +127,9 @@ export const completeStaffPasswordResetDto = z
       .string()
       .min(12)
       .max(100)
+      .refine((password) => Buffer.byteLength(password, 'utf8') <= 72, {
+        message: 'Password must be at most 72 UTF-8 bytes',
+      })
       .regex(/[a-z]/)
       .regex(/[A-Z]/)
       .regex(/[0-9]/)

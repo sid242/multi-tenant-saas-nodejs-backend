@@ -3,26 +3,30 @@ import { and, eq, gt, isNull } from 'drizzle-orm';
 import { Secret, TOTP } from 'otpauth';
 
 import { db } from '@/config/db';
-import { platformStaff, staffPasswordResets, staffSessions } from '@/db/schema';
-import { decrypt } from '@/lib/crypto';
+import {
+  outboxEvents,
+  platformAuditLogs,
+  platformStaff,
+  staffPasswordResets,
+  staffSessions,
+} from '@/db/schema';
+import { decrypt, encrypt } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
 import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import { consumeTotpCode } from '@/modules/auth/totp-replay';
 import { buildPlatformUrl } from '@/modules/tenants/tenant-url.service';
-import { emailQueue } from '@/queues';
 
 import { assertPlatformPermissionsGrantable, assertPlatformRoleGrantable } from './platform-grants';
 import type { CompleteStaffPasswordResetDto, ResetStaffPasswordDto } from './platform.dto';
 import * as platformRepo from './platform.repository';
+import {
+  STAFF_RESET_DELIVERY_CONTEXT,
+  STAFF_RESET_DELIVERY_EVENT,
+} from './staff-password-reset-delivery';
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
-export async function requestStaffPasswordReset(
-  actorStaffId: string,
-  staffId: string,
-  input: ResetStaffPasswordDto,
-  requestId?: string,
-) {
+async function verifyResetAuthorization(actorStaffId: string, staffId: string, code: string) {
   if (actorStaffId === staffId) throw AppError.forbidden('Use your own account password settings');
   const staff = await platformRepo.findStaffById(staffId);
   const actor = await platformRepo.findStaffById(actorStaffId);
@@ -54,10 +58,44 @@ export async function requestStaffPasswordReset(
     digits: 6,
     period: 30,
   });
-  const delta = await consumeTotpCode(totp, input.code, 'staff', actorStaffId);
+  const delta = await consumeTotpCode(totp, code, 'staff', actorStaffId);
   if (delta === null)
     throw AppError.badRequest('Invalid or already used authenticator code. Enter a fresh code.');
+  return staff;
+}
+
+export async function requestStaffPasswordReset(
+  actorStaffId: string,
+  staffId: string,
+  input: ResetStaffPasswordDto,
+  requestId?: string,
+) {
+  const staff = await verifyResetAuthorization(actorStaffId, staffId, input.code);
+  await persistStaffPasswordReset(actorStaffId, staff, input.reason, requestId);
+  return {
+    message: 'A single-use reset link is queued for delivery. Existing sessions have been revoked.',
+  };
+}
+
+async function persistStaffPasswordReset(
+  actorStaffId: string,
+  staff: NonNullable<Awaited<ReturnType<typeof platformRepo.findStaffById>>>,
+  reason: string,
+  requestId?: string,
+) {
+  const staffId = staff.id;
   const token = randomBytes(32).toString('hex');
+  const resetUrl = new URL(buildPlatformUrl('/platform/reset-password'));
+  resetUrl.hash = new URLSearchParams({ token }).toString();
+  const encryptedDelivery = encrypt(
+    JSON.stringify({
+      to: staff.email,
+      name: staff.displayName,
+      token,
+      resetUrl: resetUrl.toString(),
+    }),
+    { context: STAFF_RESET_DELIVERY_CONTEXT },
+  );
   await db.transaction(async (tx) => {
     await tx
       .update(staffPasswordResets)
@@ -66,7 +104,7 @@ export async function requestStaffPasswordReset(
     await tx.insert(staffPasswordResets).values({
       staffId,
       requestedByStaffId: actorStaffId,
-      reason: input.reason,
+      reason,
       tokenHash: hash(token),
       expiresAt: new Date(Date.now() + 15 * 60_000),
     });
@@ -78,26 +116,20 @@ export async function requestStaffPasswordReset(
       .update(staffSessions)
       .set({ revokedAt: new Date() })
       .where(eq(staffSessions.staffId, staffId));
+    await tx.insert(platformAuditLogs).values({
+      actorStaffId,
+      action: 'platform_staff.password_reset_requested',
+      targetType: 'staff',
+      targetId: staffId,
+      requestId,
+      metadata: { reason },
+    });
+    await tx.insert(outboxEvents).values({
+      eventType: STAFF_RESET_DELIVERY_EVENT,
+      maxRetries: 100,
+      payload: { encryptedDelivery },
+    });
   });
-  await platformRepo.logPlatformAction({
-    actorStaffId,
-    action: 'platform_staff.password_reset_requested',
-    targetType: 'staff',
-    targetId: staffId,
-    requestId,
-    metadata: { reason: input.reason },
-  });
-  const resetUrl = new URL(buildPlatformUrl('/platform/reset-password'));
-  resetUrl.hash = new URLSearchParams({ token }).toString();
-  await emailQueue.add(
-    'password-reset',
-    { to: staff.email, name: staff.displayName, token, resetUrl: resetUrl.toString() },
-    { jobId: `staff-password-reset-${hash(token)}` },
-  );
-  return {
-    message:
-      'A single-use reset link was sent to the staff member. Existing sessions have been revoked.',
-  };
 }
 
 export async function completeStaffPasswordReset(

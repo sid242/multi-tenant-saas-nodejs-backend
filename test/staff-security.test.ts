@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
 import bcrypt from 'bcryptjs';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { Secret, TOTP } from 'otpauth';
@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { closeDb, db } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
 import {
+  outboxEvents,
   platformPermissions,
   platformRolePermissions,
   platformRoles,
@@ -30,6 +31,7 @@ import {
 } from '@/modules/platform/platform-2fa.service';
 import { assertPlatformRoleGrantable } from '@/modules/platform/platform-grants';
 import { loginStaff } from '@/modules/platform/platform-staff.service';
+import { STAFF_RESET_DELIVERY_EVENT } from '@/modules/platform/staff-password-reset-delivery';
 import {
   completeStaffPasswordReset,
   requestStaffPasswordReset,
@@ -37,6 +39,7 @@ import {
 import { isStaffSessionActive } from '@/modules/platform/staff-sessions.repository';
 import { issueStaffToken } from '@/modules/platform/staff-tokens';
 import { closeQueues, emailQueue } from '@/queues';
+import { processOutboxEvents } from '@/queues/workers/outbox.worker';
 
 const password = 'LocalFixture@123456';
 after(async () => {
@@ -161,14 +164,18 @@ test('joining a stronger platform group cannot bypass role grantability', async 
   );
 });
 
-test('staff reset emails a single-use link, revokes sessions, and never reveals a password', async (t) => {
+test('staff reset retries email queue failure durably, revokes sessions, and consumes the link once', async (t) => {
   const actor = await staffFixture(['platform_staff:update'], true);
   const target = await staffFixture([], true);
   const rawSession = jwt.decode(await issueStaffToken(target.staff, target.role.key));
   assert.ok(rawSession && typeof rawSession === 'object' && rawSession.jti);
-  let delivered: { token: string; resetUrl: string; to: string } | undefined;
+  const deliveries: { token: string; resetUrl: string; to: string }[] = [];
+  let queueUnavailable = true;
   t.mock.method(emailQueue, 'add', async (_name: string, data: unknown) => {
-    delivered = z.object({ token: z.string(), resetUrl: z.string(), to: z.string() }).parse(data);
+    if (queueUnavailable) throw new Error('Fixture queue unavailable');
+    deliveries.push(
+      z.object({ token: z.string(), resetUrl: z.string(), to: z.string() }).parse(data),
+    );
     return {} as Awaited<ReturnType<typeof emailQueue.add>>;
   });
   const code = new TOTP({ secret: Secret.fromBase32(actor.secret) }).generate();
@@ -178,6 +185,40 @@ test('staff reset emails a single-use link, revokes sessions, and never reveals 
   });
   assert.deepEqual(Object.keys(result), ['message']);
   assert.equal(await isStaffSessionActive(target.staff.id, rawSession.jti), false);
+  assert.equal(deliveries.length, 0);
+  const [delivery] = await db
+    .select()
+    .from(outboxEvents)
+    .where(eq(outboxEvents.eventType, STAFF_RESET_DELIVERY_EVENT))
+    .orderBy(desc(outboxEvents.createdAt))
+    .limit(1);
+  assert.ok(delivery);
+  t.after(async () => {
+    await db.delete(outboxEvents).where(eq(outboxEvents.id, delivery.id));
+  });
+  assert.equal(delivery.status, 'PENDING');
+  assert.ok(!JSON.stringify(delivery.payload).includes(target.staff.email));
+  // Put this fixture first even when other tests have produced a backlog of realtime events.
+  await db
+    .update(outboxEvents)
+    .set({ createdAt: new Date('2000-01-01') })
+    .where(eq(outboxEvents.id, delivery.id));
+  await processOutboxEvents();
+  const [failedDelivery] = await db
+    .select()
+    .from(outboxEvents)
+    .where(eq(outboxEvents.id, delivery.id));
+  assert.equal(failedDelivery?.status, 'PENDING');
+  assert.equal(failedDelivery?.retryCount, 1);
+  assert.equal(deliveries.length, 0);
+  queueUnavailable = false;
+  await processOutboxEvents();
+  const [publishedDelivery] = await db
+    .select()
+    .from(outboxEvents)
+    .where(eq(outboxEvents.id, delivery.id));
+  assert.equal(publishedDelivery?.status, 'PUBLISHED');
+  const delivered = deliveries[0];
   assert.ok(delivered);
   assert.equal(delivered.to, target.staff.email);
   assert.equal(new URL(delivered.resetUrl).search, '');

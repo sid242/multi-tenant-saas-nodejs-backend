@@ -1,11 +1,53 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
+import { Worker } from 'node:worker_threads';
 import bcrypt from 'bcryptjs';
 
 import { closePasswordHashPool, passwordHasher, PasswordHashPool } from '@/lib/password-hasher';
 
 after(closePasswordHashPool);
+
+test('timeout recovery waits for the old worker to exit before starting a replacement', async (t) => {
+  let releaseTermination: (() => void) | undefined;
+  const terminationGate = new Promise<void>((resolve) => {
+    releaseTermination = resolve;
+  });
+  let spawnedWorkers = 0;
+  const pool = new PasswordHashPool(1, 2, 1000, () => {
+    spawnedWorkers++;
+    if (spawnedWorkers > 1)
+      return new Worker(new URL('../src/lib/password-worker.ts', import.meta.url), {
+        execArgv: [],
+      });
+    const worker = new Worker('setInterval(() => {}, 1000)', { eval: true });
+    const terminate = worker.terminate.bind(worker);
+    t.mock.method(worker, 'terminate', async () => {
+      await terminationGate;
+      return terminate();
+    });
+    return worker;
+  });
+  try {
+    const timeout = assert.rejects(
+      pool.run({ operation: 'hash', value: 'TimedOutFixture', rounds: 4 }),
+      { status: 503 },
+    );
+    const recovery = pool.run({ operation: 'hash', value: 'RecoveredFixture', rounds: 4 });
+    await timeout;
+    assert.deepEqual(pool.getStats(), { workers: 1, active: 0, queued: 1, capacity: 1 });
+    assert.equal(spawnedWorkers, 1);
+    releaseTermination?.();
+    const hash = await recovery;
+    assert.equal(typeof hash, 'string');
+    assert.ok(await bcrypt.compare('RecoveredFixture', String(hash)));
+    assert.equal(spawnedWorkers, 2);
+  } finally {
+    releaseTermination?.();
+    await pool.close();
+  }
+  assert.equal(pool.getStats().workers, 0);
+});
 
 test('worker hashing preserves bcrypt credentials and verifies legacy hashes', async () => {
   const legacy = await bcrypt.hash('LegacyPassword@123', 4);

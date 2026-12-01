@@ -7,6 +7,8 @@ import { closeDb, db } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
 import {
   platformAuditLogs,
+  platformPermissions,
+  platformRolePermissions,
   platformRoles,
   platformStaff,
   roles,
@@ -36,6 +38,48 @@ const request = {
   durationMinutes: 30,
   acknowledgement: true,
 } as const;
+
+test('ASSIST approval requests and session starts both require write permission', async () => {
+  const { requester, approver, tenant } = await fixture();
+  const [limitedRole] = await db
+    .insert(platformRoles)
+    .values({
+      key: `ASSIST_${randomUUID()}`,
+      name: 'Limited support fixture',
+    })
+    .returning();
+  assert.ok(limitedRole);
+  await db
+    .update(platformStaff)
+    .set({ roleId: limitedRole.id })
+    .where(eq(platformStaff.id, requester.id));
+  const grant = async (key: string) => {
+    const [permission] = await db
+      .select()
+      .from(platformPermissions)
+      .where(eq(platformPermissions.key, key));
+    assert.ok(permission);
+    await db
+      .insert(platformRolePermissions)
+      .values({ roleId: limitedRole.id, permissionId: permission.id });
+  };
+  await grant('tenant_support:start');
+  const assistRequest = { ...request, scope: 'ASSIST' } as const;
+  await assert.rejects(requestSupportApproval(requester.id, tenant.id, assistRequest), {
+    status: 403,
+  });
+  await assert.rejects(startSupportSession(requester.id, tenant.id, assistRequest), {
+    status: 403,
+  });
+  await grant('tenant_support:write');
+  const approval = await requestSupportApproval(requester.id, tenant.id, assistRequest);
+  await approveSupportAccess(approval.id, { staffId: approver.id });
+  const session = await startSupportSession(requester.id, tenant.id, {
+    ...assistRequest,
+    approvalId: approval.id,
+  });
+  assert.equal(session.scope, 'ASSIST');
+});
 
 async function fixture() {
   const [role] = await db.select().from(platformRoles).where(eq(platformRoles.key, 'SUPER_ADMIN'));

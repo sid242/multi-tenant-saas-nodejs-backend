@@ -65,83 +65,114 @@ async function fixture() {
 }
 
 test('member role bindings reject foreign roles and forged tenant ownership, including privileged callers', async () => {
-  const a = await fixture();
-  const b = await fixture();
+  const bindingTenant = await fixture();
+  const foreignTenant = await fixture();
   await assert.rejects(
-    db
-      .insert(tenantMemberRoles)
-      .values({ tenantId: a.tenant.id, memberId: a.member.id, roleId: b.role.id }),
+    db.insert(tenantMemberRoles).values({
+      tenantId: bindingTenant.tenant.id,
+      memberId: bindingTenant.member.id,
+      roleId: foreignTenant.role.id,
+    }),
   );
   await assert.rejects(
-    db
-      .insert(tenantMemberRoles)
-      .values({ tenantId: b.tenant.id, memberId: a.member.id, roleId: a.role.id }),
+    db.insert(tenantMemberRoles).values({
+      tenantId: foreignTenant.tenant.id,
+      memberId: bindingTenant.member.id,
+      roleId: bindingTenant.role.id,
+    }),
   );
-  await withTenantTransaction(a.tenant.id, async (tx) => {
-    await tx
-      .insert(tenantMemberRoles)
-      .values({ tenantId: a.tenant.id, memberId: a.member.id, roleId: a.role.id });
+  await withTenantTransaction(bindingTenant.tenant.id, async (tx) => {
+    await tx.insert(tenantMemberRoles).values({
+      tenantId: bindingTenant.tenant.id,
+      memberId: bindingTenant.member.id,
+      roleId: bindingTenant.role.id,
+    });
   });
 });
 
 test('role and group policy bindings cannot cross tenants', async () => {
-  const a = await fixture();
-  const b = await fixture();
+  const bindingTenant = await fixture();
+  const foreignTenant = await fixture();
   await assert.rejects(
-    db
-      .insert(rolePolicies)
-      .values({ tenantId: a.tenant.id, roleId: a.role.id, policyId: b.policy.id }),
+    db.insert(rolePolicies).values({
+      tenantId: bindingTenant.tenant.id,
+      roleId: bindingTenant.role.id,
+      policyId: foreignTenant.policy.id,
+    }),
+  );
+  await assert.rejects(
+    db.insert(groupPolicies).values({
+      tenantId: bindingTenant.tenant.id,
+      groupId: bindingTenant.group.id,
+      policyId: foreignTenant.policy.id,
+    }),
   );
   await assert.rejects(
     db
-      .insert(groupPolicies)
-      .values({ tenantId: a.tenant.id, groupId: a.group.id, policyId: b.policy.id }),
+      .insert(userGroupRoles)
+      .values({ groupId: bindingTenant.group.id, roleId: foreignTenant.role.id }),
   );
-  await assert.rejects(
-    db.insert(userGroupRoles).values({ groupId: a.group.id, roleId: b.role.id }),
-  );
-  await db
-    .insert(rolePolicies)
-    .values({ tenantId: a.tenant.id, roleId: a.role.id, policyId: a.policy.id });
-  await db
-    .insert(groupPolicies)
-    .values({ tenantId: a.tenant.id, groupId: a.group.id, policyId: a.policy.id });
+  await db.insert(rolePolicies).values({
+    tenantId: bindingTenant.tenant.id,
+    roleId: bindingTenant.role.id,
+    policyId: bindingTenant.policy.id,
+  });
+  await db.insert(groupPolicies).values({
+    tenantId: bindingTenant.tenant.id,
+    groupId: bindingTenant.group.id,
+    policyId: bindingTenant.policy.id,
+  });
 });
 
 test('group membership requires an existing member of the same workspace', async () => {
-  const a = await fixture();
-  const b = await fixture();
+  const bindingTenant = await fixture();
+  const foreignTenant = await fixture();
   await assert.rejects(
-    db
-      .insert(userGroupMembers)
-      .values({ tenantId: a.tenant.id, groupId: a.group.id, userId: b.user.id }),
+    db.insert(userGroupMembers).values({
+      tenantId: bindingTenant.tenant.id,
+      groupId: bindingTenant.group.id,
+      userId: foreignTenant.user.id,
+    }),
   );
   await assert.rejects(
-    db
-      .insert(userGroupMembers)
-      .values({ tenantId: b.tenant.id, groupId: a.group.id, userId: a.user.id }),
+    db.insert(userGroupMembers).values({
+      tenantId: foreignTenant.tenant.id,
+      groupId: bindingTenant.group.id,
+      userId: bindingTenant.user.id,
+    }),
   );
-  await db
-    .insert(userGroupMembers)
-    .values({ tenantId: a.tenant.id, groupId: a.group.id, userId: a.user.id });
+  await db.insert(userGroupMembers).values({
+    tenantId: bindingTenant.tenant.id,
+    groupId: bindingTenant.group.id,
+    userId: bindingTenant.user.id,
+  });
 });
 
 test('changing parent ownership cannot invalidate existing binding guarantees', async () => {
-  const a = await fixture();
-  const b = await fixture();
+  const bindingTenant = await fixture();
+  const foreignTenant = await fixture();
   await assert.rejects(
-    db.update(roles).set({ tenantId: b.tenant.id }).where(eq(roles.id, a.role.id)),
+    db
+      .update(roles)
+      .set({ tenantId: foreignTenant.tenant.id })
+      .where(eq(roles.id, bindingTenant.role.id)),
   );
   await assert.rejects(
     db
       .update(tenantMembers)
-      .set({ tenantId: b.tenant.id })
-      .where(eq(tenantMembers.id, a.member.id)),
+      .set({ tenantId: foreignTenant.tenant.id })
+      .where(eq(tenantMembers.id, bindingTenant.member.id)),
   );
   await assert.rejects(
-    db.update(policies).set({ tenantId: b.tenant.id }).where(eq(policies.id, a.policy.id)),
+    db
+      .update(policies)
+      .set({ tenantId: foreignTenant.tenant.id })
+      .where(eq(policies.id, bindingTenant.policy.id)),
   );
   await assert.rejects(
-    db.update(userGroups).set({ tenantId: b.tenant.id }).where(eq(userGroups.id, a.group.id)),
+    db
+      .update(userGroups)
+      .set({ tenantId: foreignTenant.tenant.id })
+      .where(eq(userGroups.id, bindingTenant.group.id)),
   );
 });

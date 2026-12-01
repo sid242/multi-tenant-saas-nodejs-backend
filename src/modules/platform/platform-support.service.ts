@@ -18,6 +18,7 @@ import {
 import { PLATFORM_PERMISSIONS, PLATFORM_ROLES } from './platform.permissions';
 import * as platformRepo from './platform.repository';
 import { consumeSupportApproval } from './support-approvals.service';
+import { requiresSupportWriteAccess } from './support-scope';
 
 export async function startSupportSession(
   actor: string | StaffActorContext,
@@ -54,12 +55,12 @@ export async function startSupportSession(
 
   // 1. Permission checks for scope & mode
   if (
-    data.scope !== 'READ_ONLY' &&
+    requiresSupportWriteAccess(data.scope) &&
     !actorCtx.permissions.includes(PLATFORM_PERMISSIONS.SUPPORT_WRITE) &&
     actorCtx.roleKey !== PLATFORM_ROLES.SUPER_ADMIN
   ) {
     throw AppError.forbidden(
-      'Requires tenant_support:write permission for FULL scope support sessions',
+      'Requires tenant_support:write permission for write-enabled support sessions',
     );
   }
 
@@ -142,7 +143,7 @@ export async function startSupportSession(
   const expiresAt = new Date(Date.now() + durationMinutes * 60 * 1000);
 
   const session = await db.transaction(async (tx) => {
-    if (data.scope !== 'READ_ONLY') {
+    if (requiresSupportWriteAccess(data.scope)) {
       await consumeSupportApproval(tx, data.approvalId, {
         staffId: actorCtx.id,
         tenantId,

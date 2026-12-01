@@ -13,6 +13,7 @@ import { tenantsRepo } from '@/modules/tenants/tenants.repository';
 import { startSupportSessionDto } from './platform.dto';
 import { PLATFORM_PERMISSIONS, PLATFORM_ROLES } from './platform.permissions';
 import * as platformRepo from './platform.repository';
+import { requiresSupportWriteAccess } from './support-scope';
 
 export const requestSupportApprovalDto = startSupportSessionDto
   .omit({ approvalId: true })
@@ -34,6 +35,34 @@ async function requireStaffPermission(staffId: string, permission: string | stri
   return staff;
 }
 
+async function resolveSupportTargetMember(
+  tenant: NonNullable<Awaited<ReturnType<typeof tenantsRepo.findTenantById>>>,
+  data: z.infer<typeof requestSupportApprovalDto>,
+  mode: 'TENANT_SCOPED' | 'AS_MEMBER',
+): Promise<string | null> {
+  const tenantId = tenant.id;
+  if (mode !== 'AS_MEMBER') return null;
+  return withTenantTransaction(
+    tenantId,
+    async () => {
+      const member = data.targetMemberId
+        ? await tenantsRepo.findTenantMemberById(data.targetMemberId)
+        : data.targetUserId
+          ? await tenantsRepo.findTenantMember(tenantId, data.targetUserId)
+          : null;
+      if (!member || member.tenantId !== tenantId || member.status !== 'ACTIVE')
+        throw AppError.badRequest('Active target member required');
+      return member.id;
+    },
+    await getTenantDb({
+      id: tenant.id,
+      databaseMode: tenant.databaseMode,
+      databaseKey: tenant.databaseKey,
+      databaseSecretRef: tenant.databaseSecretRef,
+    }),
+  );
+}
+
 export async function requestSupportApproval(
   staffId: string,
   tenantId: string,
@@ -42,7 +71,7 @@ export async function requestSupportApproval(
 ) {
   await requireStaffPermission(staffId, PLATFORM_PERMISSIONS.SUPPORT_START);
   const data = requestSupportApprovalDto.parse(input);
-  if (data.scope === 'FULL' || data.scope === 'FULL_ADMIN')
+  if (requiresSupportWriteAccess(data.scope))
     await requireStaffPermission(staffId, PLATFORM_PERMISSIONS.SUPPORT_WRITE);
   if (data.mode === 'AS_MEMBER' || data.targetMemberId || data.targetUserId)
     await requireStaffPermission(staffId, PLATFORM_PERMISSIONS.SUPPORT_IMPERSONATE);
@@ -54,29 +83,8 @@ export async function requestSupportApproval(
     !['ACTIVE', 'TRIALING'].includes(tenant.status)
   )
     throw AppError.notFound('Workspace unavailable for support');
-  let targetMemberId: string | null = null;
   const mode = data.targetMemberId || data.targetUserId ? 'AS_MEMBER' : data.mode;
-  if (mode === 'AS_MEMBER') {
-    targetMemberId = await withTenantTransaction(
-      tenantId,
-      async () => {
-        const member = data.targetMemberId
-          ? await tenantsRepo.findTenantMemberById(data.targetMemberId)
-          : data.targetUserId
-            ? await tenantsRepo.findTenantMember(tenantId, data.targetUserId)
-            : null;
-        if (!member || member.tenantId !== tenantId || member.status !== 'ACTIVE')
-          throw AppError.badRequest('Active target member required');
-        return member.id;
-      },
-      await getTenantDb({
-        id: tenant.id,
-        databaseMode: tenant.databaseMode,
-        databaseKey: tenant.databaseKey,
-        databaseSecretRef: tenant.databaseSecretRef,
-      }),
-    );
-  }
+  const targetMemberId = await resolveSupportTargetMember(tenant, data, mode);
   return db.transaction(async (tx) => {
     const [approval] = await tx
       .insert(supportAccessApprovals)
@@ -177,16 +185,12 @@ export async function listTenantSupportApprovals(tenantId: string, userId: strin
     .limit(100);
 }
 
-export async function approveSupportAccess(
-  approvalId: string,
-  actor: { staffId: string } | { tenantId: string; userId: string },
-  requestId?: string,
+type ApprovalActor = { staffId: string } | { tenantId: string; userId: string };
+
+async function resolveApprovalActor(
+  request: typeof supportAccessApprovals.$inferSelect,
+  actor: ApprovalActor,
 ) {
-  const [request] = await db
-    .select()
-    .from(supportAccessApprovals)
-    .where(eq(supportAccessApprovals.id, approvalId));
-  if (!request) throw AppError.notFound('Support approval not found');
   let approvedByStaffId: string | undefined;
   let approvedByMemberId: string | undefined;
   if ('staffId' in actor) {
@@ -206,6 +210,20 @@ export async function approveSupportAccess(
       throw AppError.forbidden('A different person must consent to support access');
     approvedByMemberId = await requireOwner(actor.tenantId, actor.userId);
   }
+  return { approvedByStaffId, approvedByMemberId };
+}
+
+export async function approveSupportAccess(
+  approvalId: string,
+  actor: ApprovalActor,
+  requestId?: string,
+) {
+  const [request] = await db
+    .select()
+    .from(supportAccessApprovals)
+    .where(eq(supportAccessApprovals.id, approvalId));
+  if (!request) throw AppError.notFound('Support approval not found');
+  const { approvedByStaffId, approvedByMemberId } = await resolveApprovalActor(request, actor);
   return db.transaction(async (tx) => {
     const [approved] = await tx
       .update(supportAccessApprovals)

@@ -16,7 +16,7 @@ type Job = {
   reject: (error: Error) => void;
   timer?: ReturnType<typeof setTimeout>;
 };
-type Slot = { worker: Worker; job?: Job };
+type Slot = { worker: Worker; job?: Job; stopping?: boolean; termination?: Promise<number> };
 const responseSchema = z.union([
   z.object({ id: z.number().int(), result: z.union([z.string(), z.boolean()]) }).strict(),
   z.object({ id: z.number().int(), error: z.literal('PASSWORD_HASH_FAILED') }).strict(),
@@ -46,12 +46,16 @@ export class PasswordHashPool {
   constructor(
     private readonly concurrency = env.PASSWORD_HASH_WORKERS,
     private readonly maxQueue = env.PASSWORD_HASH_MAX_QUEUE,
+    private readonly timeoutMs = env.PASSWORD_HASH_TIMEOUT_MS,
+    private readonly createWorker = () => new Worker(workerEntry(), { execArgv: [] }),
   ) {
     if (
       !Number.isInteger(concurrency) ||
       concurrency < 1 ||
       !Number.isInteger(maxQueue) ||
-      maxQueue < 1
+      maxQueue < 1 ||
+      !Number.isInteger(timeoutMs) ||
+      timeoutMs < 1
     )
       throw new Error('Invalid password pool bounds');
   }
@@ -76,7 +80,7 @@ export class PasswordHashPool {
 
   private dispatch(): void {
     while (this.queue.length > 0 && !this.closed) {
-      let slot = Array.from(this.slots).find((entry) => !entry.job);
+      let slot = Array.from(this.slots).find((entry) => !entry.job && !entry.stopping);
       if (!slot) {
         if (this.slots.size >= this.concurrency) return;
         try {
@@ -95,7 +99,7 @@ export class PasswordHashPool {
       slot.job = job;
       slot.worker.ref();
       const activeSlot = slot;
-      job.timer = setTimeout(() => this.fail(activeSlot), env.PASSWORD_HASH_TIMEOUT_MS);
+      job.timer = setTimeout(() => this.fail(activeSlot), this.timeoutMs);
       job.timer.unref();
       try {
         slot.worker.postMessage({ ...job.input, id: job.id });
@@ -106,7 +110,7 @@ export class PasswordHashPool {
   }
 
   private spawn(): Slot {
-    const slot: Slot = { worker: new Worker(workerEntry(), { execArgv: [] }) };
+    const slot: Slot = { worker: this.createWorker() };
     this.slots.add(slot);
     slot.worker.on('message', (message: unknown) => {
       const result = responseSchema.safeParse(message);
@@ -127,13 +131,28 @@ export class PasswordHashPool {
       this.dispatch();
     });
     slot.worker.on('error', () => this.fail(slot));
-    slot.worker.on('exit', () => this.fail(slot));
+    slot.worker.on('exit', () => {
+      this.rejectJob(slot);
+      this.slots.delete(slot);
+      this.dispatch();
+    });
     slot.worker.unref();
     return slot;
   }
 
   private fail(slot: Slot): void {
-    if (!this.slots.delete(slot)) return;
+    if (!this.slots.has(slot) || slot.stopping) return;
+    slot.stopping = true;
+    this.rejectJob(slot);
+    // Keep this slot in capacity until the exit event confirms the worker has stopped.
+    slot.termination = slot.worker.terminate();
+    void slot.termination.catch(() => {
+      // An unsuccessful termination must not free capacity while the worker could still run.
+      slot.worker.ref();
+    });
+  }
+
+  private rejectJob(slot: Slot): void {
     if (slot.job) {
       clearTimeout(slot.job.timer);
       slot.job.reject(
@@ -141,8 +160,6 @@ export class PasswordHashPool {
       );
       slot.job = undefined;
     }
-    void slot.worker.terminate();
-    this.dispatch();
   }
 
   getStats() {
@@ -164,8 +181,7 @@ export class PasswordHashPool {
       slot.job?.reject(AppError.serviceUnavailable('Authentication service is stopping'));
       slot.job = undefined;
     }
-    this.slots.clear();
-    await Promise.allSettled(workers.map((slot) => slot.worker.terminate()));
+    await Promise.allSettled(workers.map((slot) => slot.termination ?? slot.worker.terminate()));
   }
 }
 

@@ -95,6 +95,15 @@ export async function issueSocketTicket(
     .sign(signingKey());
 }
 
+/**
+ * Atomically consume a single-use socket ticket bound to the requested connection surface.
+ * @param ticket Signed socket-only ticket issued by issueSocketTicket.
+ * @param scope Expected tenant or platform surface; platform tickets have no workspace slug.
+ * @param workspaceSlug Expected workspace binding; omit only for an unbound connection.
+ * @returns The decrypted API credential for subsequent durable-session authentication.
+ * @throws For invalid signatures, expiry, missing/reused Redis records, mismatched bindings,
+ * invalid stored payloads, decryption failures or Redis errors. Consumption is never rolled back.
+ */
 export async function consumeSocketTicket(
   ticket: string,
   scope: 'tenant' | 'platform',

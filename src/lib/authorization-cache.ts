@@ -6,7 +6,7 @@ import { AppError } from '@/lib/errors';
 
 const versionKey = (scope: string) => `authz:ver:${scope}`;
 
-async function generation(scope: string): Promise<string> {
+async function getOrCreateCacheGeneration(scope: string): Promise<string> {
   const key = versionKey(scope);
   const existing = await cacheRedis.get(key);
   if (existing !== null) return existing;
@@ -21,7 +21,10 @@ async function generation(scope: string): Promise<string> {
 export async function authorizationCacheKey(tenantId: string, key: string): Promise<string> {
   try {
     // Independent commands work across Redis Cluster hash slots.
-    const [global, tenant] = await Promise.all([generation('global'), generation(tenantId)]);
+    const [global, tenant] = await Promise.all([
+      getOrCreateCacheGeneration('global'),
+      getOrCreateCacheGeneration(tenantId),
+    ]);
     return `authz:${global}:${tenant}:${key}`;
   } catch (err) {
     logger.error({ err, tenantId }, 'Authorization cache generation unavailable');
