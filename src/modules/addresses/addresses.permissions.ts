@@ -8,6 +8,22 @@ export const addressesModuleDefinition: DomainModuleDefinition = {
   sortOrder: 60,
   permissions: [
     {
+      key: 'member-addresses:read',
+      name: 'View Member Private Addresses',
+      action: 'read',
+      resource: 'member-addresses',
+      description: 'Read private member location and contact details',
+      riskLevel: 'HIGH',
+    },
+    {
+      key: 'member-addresses:update',
+      name: 'Manage Member Private Addresses',
+      action: 'update',
+      resource: 'member-addresses',
+      description: 'Create, edit and remove private member addresses',
+      riskLevel: 'HIGH',
+    },
+    {
       key: 'addresses:read',
       name: 'View Addresses',
       action: 'read',

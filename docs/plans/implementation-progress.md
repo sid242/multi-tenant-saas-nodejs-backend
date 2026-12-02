@@ -1,19 +1,19 @@
 # Foundation implementation progress
 
-Updated: 1 December 2026. Shared status for both repositories. The root
+Updated: 2 December 2026. Shared status for both repositories. The root
 `IMPLEMENTATION_PLAN.md` defines acceptance criteria. Implemented code does not
 mean every wave is complete.
 
-| Wave                       | Status       | Implemented                                                                                                                                                                                                                                                         | Remaining                                                                                                      |
-| -------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 0 — evidence               | In progress  | Isolated PostgreSQL/Redis fixtures and migration/security regressions                                                                                                                                                                                               | Deployed role/ingress evidence and production-like restore/release rehearsal                                   |
-| 1 — security and isolation | In progress  | SSO ownership/identity, safe fetch/BFF boundaries, durable revocation, mandatory staff MFA, verified support approvals, PBAC hardening, trusted client IPs, socket-only tickets, stable SSO enforcement epoch, bounded password workers and database binding checks | Short transaction units, universal RLS, privacy fleet erasure/retention and remaining input/credential hygiene |
-| 2 — data foundations       | Not complete | Additive security tables with explicit ownership                                                                                                                                                                                                                    | Legacy timestamp/actor/API transitions, member privacy and polymorphic ownership                               |
-| 3 — organisation           | Not started  | Existing member metadata and groups only                                                                                                                                                                                                                            | Departments/shifts, member scopes, hierarchy, assignments, richer actor context and policy operators           |
-| 4 — policy rollout         | Not complete | Hardened evaluator/compiler and reference module                                                                                                                                                                                                                    | Systematic list scoping, file visibility/sharing permissions and remaining module coverage                     |
-| 5 — scale and operations   | Not complete | Existing operational scaffolding and additional security tests                                                                                                                                                                                                      | Queue/runtime/release hardening, quotas/pacing, isolation/coverage matrix and performance evidence             |
-| 6 — frontend               | In progress  | Staff enrollment/recovery, support request page and owner consent, permission gates, workspace hydration guard and accessible shared select                                                                                                                         | Organisation UI, wider permission-aware actions and remaining form/component cleanup                           |
-| 7 — documentation/release  | In progress  | Authorization/session contracts, migrations and OpenAPI for new security endpoints                                                                                                                                                                                  | Remaining ADRs, task acceptance evidence and release rehearsals                                                |
+| Wave                       | Status       | Implemented                                                                                                                                                                                                                                                         | Remaining                                                                                            |
+| -------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 0 — evidence               | In progress  | Isolated PostgreSQL/Redis fixtures and migration/security regressions                                                                                                                                                                                               | Deployed role/ingress evidence and production-like restore/release rehearsal                         |
+| 1 — security and isolation | In progress  | SSO ownership/identity, safe fetch/BFF boundaries, durable revocation, mandatory staff MFA, verified support approvals, PBAC hardening, trusted client IPs, socket-only tickets, stable SSO enforcement epoch, bounded password workers and database binding checks | Universal RLS, privacy fleet erasure/retention and remaining input/credential hygiene                |
+| 2 — data foundations       | Not complete | Additive security tables with explicit ownership                                                                                                                                                                                                                    | Legacy timestamp/actor/API transitions and polymorphic ownership                                     |
+| 3 — organisation           | Not started  | Existing member metadata and groups only                                                                                                                                                                                                                            | Departments/shifts, member scopes, hierarchy, assignments, richer actor context and policy operators |
+| 4 — policy rollout         | Not complete | Hardened evaluator/compiler and reference module                                                                                                                                                                                                                    | Systematic list scoping, file visibility/sharing permissions and remaining module coverage           |
+| 5 — scale and operations   | Not complete | Existing operational scaffolding and additional security tests                                                                                                                                                                                                      | Queue/runtime/release hardening, quotas/pacing, isolation/coverage matrix and performance evidence   |
+| 6 — frontend               | In progress  | Staff enrollment/recovery, support request page and owner consent, permission gates, workspace hydration guard and accessible shared select                                                                                                                         | Organisation UI, wider permission-aware actions and remaining form/component cleanup                 |
+| 7 — documentation/release  | In progress  | Authorization/session contracts, migrations and OpenAPI for new security endpoints                                                                                                                                                                                  | Remaining ADRs, task acceptance evidence and release rehearsals                                      |
 
 ## Security continuation
 
@@ -79,8 +79,8 @@ X-Forwarded-For and assumes nginx is the public edge.
 
 | Check                                                                | Latest result                                                                                                                                                                         |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend tests on isolated non-superuser PostgreSQL runtime and Redis | 708 passed, none skipped                                                                                                                                                              |
-| Frontend formatting, strict types, lint and unit tests               | 381 tests across 68 files; no lint errors, existing warnings remain                                                                                                                   |
+| Backend tests on isolated non-superuser PostgreSQL runtime and Redis | 709 passed, none skipped (previous published baseline)                                                                                                                                |
+| Frontend formatting, strict types, lint and unit tests               | 382 tests across 68 files (previous published baseline); no lint errors, existing warnings remain                                                                                     |
 | Core paired browser journeys                                         | 12 passed; the new approval/socket journey passed separately after shared-select repair                                                                                               |
 | Leads-enabled complete browser matrix                                | 14 passed, covering all browser test files                                                                                                                                            |
 | Builds/schema checks                                                 | Frontend production build, backend build, Drizzle checks and OpenAPI generation passed; final staff and tenant browser smoke checks also passed against the backend production bundle |
@@ -97,3 +97,70 @@ remain environment acceptance checks.
 2. Complete compatible legacy data/API migrations on populated fixtures.
 3. Implement organisation modules and their permission-aware frontend pages.
 4. Complete policy rollout, scale/operations, UI and release documentation acceptance.
+
+## 2 December continuation — implementation in progress
+
+The consolidated root plan contains **105 task headings** across eight waves. This is
+the total scope, not a count of outstanding tasks. A reliable completion percentage
+requires task-by-task acceptance evidence; none of the eight waves is yet fully accepted.
+Older four-phase plans describe the earlier baseline, not completion of the expanded plan.
+
+| Item                           | Current result                                                                                                                                                                                                                                       | Remaining acceptance                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1.5: short tenant transactions | HTTP middleware holds context only. Awaited Drizzle queries use short RLS transactions; explicit transactions retain atomic writes and configuration. `req.db` retains the scoped executor.                                                          | Full-suite and final paired-browser validation for this revision.          |
+| 1.4: policy scope application  | Shared `applyPolicyScope` helper and a pre-response guard protect list handlers. Leads consumes the helper; non-owner updates reject absent actor context.                                                                                           | Broader module rollout remains Wave 4.                                     |
+| Isolation regression coverage  | Real PostgreSQL tests cover unfiltered tenant reads, cross-tenant writes, rollback, commit visibility, prepared/raw queries, subqueries, read-only mode and pool reuse. HTTP guard tests block missing or mismatched scoping before sending records. | Full shared/dedicated matrix and universal RLS acceptance remain separate. |
+
+Applications have not been started for final browser acceptance during this continuation.
+That verification follows implementation, as requested. Production ingress, provider and
+restore acceptance require the corresponding staging environment; local fixtures do not
+prove those deployment properties.
+
+### SCIM routing continuation
+
+SCIM credentials now use one primary registry for creation, lookup, listing, rotation, revocation and usage updates, independently of the active tenant database context. Provisioning checks workspace availability and uses short RLS transactions on its configured database. Unknown workspaces and unconfigured dedicated databases fail closed. A bounded, idempotent legacy backfill preserves central revocations, imports legacy revocations and rejects identity/hash conflicts. The rollout guide requires a token-management freeze and drained old replicas during transfer. Registry and backfill regression tests pass; real dedicated-provider browser acceptance and production transfer remain open. See backend `docs/engineering/SCIM-TOKEN-REGISTRY-ROLLOUT.md`.
+
+### Latest continuation verification
+
+- Backend full isolated suite: **721 passed, 0 failed, 0 skipped**. Type checking and lint passed.
+- Frontend latest quality check: **409 tests across 73 files**, with formatting, types and lint passed before the documentation-only SCIM status update.
+- Registry regressions verify dedicated-context management, rotation invalidation, revocation, cross-tenant denial, idempotent transfer, missing-row copying and conflict rejection.
+- Unknown-workspace worker jobs reject routing rather than reaching shared files.
+- No final local application/browser acceptance has been run for this continuation; the remaining waves are still open.
+
+### Member address privacy — I3
+
+- Added separate `member-addresses:read` and `member-addresses:update` permissions.
+  `members:read` / `members:update` alone no longer expose or mutate private addresses.
+- Migration `0084_member_address_privacy` registers the permissions and grants them
+  only to canonical global system OWNER/ADMIN roles. Custom roles need explicit grants.
+- Every member-address API route checks the dedicated permission. Personal `/me`
+  and workspace address permissions retain their separate contracts.
+- The team drawer only offers address navigation to authorized readers. Member
+  addresses now have a dedicated page, with mutation controls gated independently.
+- The real HTTP regression verifies directory-only denial, authorized reading and
+  read-only mutation denial. Frontend check passed 409 tests. The full backend suite passed 722 tests, and both production builds passed for the member-address page. Workspace address controls also now respect separate write/delete permissions; the final frontend checks cover that follow-up.
+
+Deploy migration 0084 and the backend before enabling the dependent frontend route.
+Allow existing authorization caches to expire or invalidate them during deployment;
+custom-role grants are an explicit administrator decision. Final browser acceptance
+and the remaining foundation waves remain open.
+
+### Wave 1 — retention batching and object inventory
+
+- Legal-held workspaces are excluded in SQL before each 500-row limit for webhook
+  delivery, notification and email retention. Batches are ordered deterministically.
+- Expired export links are cleared once; retained object keys remain available for
+  the pending object-erasure workflow. The sweep no longer discards the storage
+  inventory before deleting the actual object.
+- Workspace legal holds and user membership in a held workspace exclude export
+  link expiry. Dry-run makes no changes.
+- A PostgreSQL regression covers 501 held rows preceding an eligible record,
+  dry-run behavior, user/workspace holds and preservation of file keys.
+
+Wave 1 remains open: dedicated-database fleet erasure/retention, object/version
+removal, concurrent hold/erasure coordination, strict fleet RLS and the remaining
+credential/input acceptance criteria still require implementation. This update
+records a completed retention correction, not completion of the entire wave.
+
+Retention correction verification: **723 backend tests passed, none skipped**; backend types, lint (existing warnings, no errors) and production build passed. Frontend changes in this increment are documentation only.

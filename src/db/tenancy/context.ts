@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { sql } from 'drizzle-orm';
 
 import {
   db as primaryDb,
@@ -8,11 +9,15 @@ import {
 } from '@/config/db';
 import { AppError } from '@/lib/errors';
 
+import { createScopedDatabase } from './scoped-database';
+
 export interface TenantExecutionContext {
   tenantId: string;
   db: Database;
   databaseMode?: 'shared' | 'dedicated' | string;
-  tx?: any;
+  tx?: DatabaseTransaction;
+  enforceRls?: boolean;
+  scopedDb?: Database;
 }
 
 const tenantAsyncStorage = new AsyncLocalStorage<TenantExecutionContext>();
@@ -47,7 +52,16 @@ export function currentTenantCtx(): TenantExecutionContext | undefined {
  */
 export function tenantDb(): Database {
   const store = tenantAsyncStorage.getStore();
-  return store?.tx ?? store?.db ?? primaryDb;
+  if (store?.tx) return store.tx as unknown as Database;
+  if (!store?.enforceRls) return store?.db ?? primaryDb;
+  store.scopedDb ??= createScopedDatabase(store.db, async (callback, config) =>
+    store.db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE tenant_app_role`);
+      await tx.execute(sql`SELECT set_config('app.tenant_id', ${store.tenantId}, true)`);
+      return runWithTenantDb({ ...store, tx }, () => callback(tx));
+    }, config),
+  );
+  return store.scopedDb;
 }
 
 /**

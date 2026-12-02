@@ -5,7 +5,7 @@ import { Database } from '@/config/db';
 import { Lead, leads } from '@/db/schema/crm/leads';
 import { AppError } from '@/lib/errors';
 import { pbacService } from '@/modules/pbac/pbac.service';
-import { ActorContext } from '@/modules/pbac/pbac.types';
+import { ActorContext, type CompiledScope } from '@/modules/pbac/pbac.types';
 
 import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadsRepo } from './leads.repository';
@@ -20,6 +20,7 @@ export class LeadsService {
     isSupportSession: boolean = false,
     supportSessionScope?: string,
     targetDb?: Database,
+    appliedScope?: CompiledScope,
   ): Promise<{ items: Lead[]; total: number; page: number; limit: number }> {
     let pbacScopeClause = undefined;
 
@@ -38,14 +39,16 @@ export class LeadsService {
         };
       }
 
-      const compiledScope = await pbacService.compileQueryScope(
-        tenantId,
-        roleIds ?? [],
-        'leads',
-        'read',
-        leads as unknown as Record<string, PgColumn>,
-        actorContext,
-      );
+      const compiledScope =
+        appliedScope ??
+        (await pbacService.compileQueryScope(
+          tenantId,
+          roleIds ?? [],
+          'leads',
+          'read',
+          leads as unknown as Record<string, PgColumn>,
+          actorContext,
+        ));
 
       // If actor has unconditional deny or no allows match
       if (
@@ -102,6 +105,8 @@ export class LeadsService {
       (roleIds && roleIds.length > 0) ||
       (actorContext?.groupIds && actorContext.groupIds.length > 0),
     );
+    if (!isOwnerOrSupport && (!actorContext || !hasRolesOrGroups))
+      throw AppError.forbidden('Policy actor context is required to update a lead');
     if (!isOwnerOrSupport && actorContext && hasRolesOrGroups) {
       const effectiveRoleIds = roleIds ?? [];
       // 1. Separate sensitive action checks

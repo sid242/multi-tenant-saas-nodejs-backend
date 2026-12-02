@@ -12,9 +12,11 @@ import {
 import {
   assertTenantScope,
   currentTenantCtx,
+  platformDb,
   primaryDbHandle,
   tenantDb,
 } from '@/db/tenancy/context';
+import { withPlatformTransaction } from '@/db/tenancy/rls';
 
 export class SsoRepository {
   async findConfigByTenantId(tenantId: string): Promise<TenantSsoConfig | null> {
@@ -128,47 +130,55 @@ export class SsoRepository {
 
   async createScimToken(data: NewTenantScimToken): Promise<TenantScimToken> {
     assertTenantScope(data.tenantId);
-    const [token] = await tenantDb().insert(tenantScimTokens).values(data).returning();
+    const [token] = await withPlatformTransaction((tx) =>
+      tx.insert(tenantScimTokens).values(data).returning(),
+    );
     return token!;
   }
 
   async findScimTokenByHash(tokenHash: string): Promise<TenantScimToken | null> {
-    const target = currentTenantCtx()?.tenantId ? tenantDb() : primaryDbHandle();
-    const [token] = await target
-      .select()
-      .from(tenantScimTokens)
-      .where(eq(tenantScimTokens.tokenHash, tokenHash))
-      .limit(1);
+    return withPlatformTransaction(async () => {
+      const [token] = await platformDb()
+        .select()
+        .from(tenantScimTokens)
+        .where(eq(tenantScimTokens.tokenHash, tokenHash))
+        .limit(1);
 
-    return token ?? null;
+      return token ?? null;
+    });
   }
 
   async findScimTokenById(tenantId: string, id: string): Promise<TenantScimToken | null> {
-    assertTenantScope(tenantId);
-    const [token] = await tenantDb()
-      .select()
-      .from(tenantScimTokens)
-      .where(and(eq(tenantScimTokens.tenantId, tenantId), eq(tenantScimTokens.id, id)))
-      .limit(1);
-    return token ?? null;
+    return withPlatformTransaction(async () => {
+      assertTenantScope(tenantId);
+      const [token] = await platformDb()
+        .select()
+        .from(tenantScimTokens)
+        .where(and(eq(tenantScimTokens.tenantId, tenantId), eq(tenantScimTokens.id, id)))
+        .limit(1);
+      return token ?? null;
+    });
   }
 
   async listScimTokens(tenantId: string): Promise<TenantScimToken[]> {
-    assertTenantScope(tenantId);
-    return tenantDb()
-      .select()
-      .from(tenantScimTokens)
-      .where(eq(tenantScimTokens.tenantId, tenantId))
-      .orderBy(desc(tenantScimTokens.createdAt));
+    return withPlatformTransaction(async () => {
+      assertTenantScope(tenantId);
+      return platformDb()
+        .select()
+        .from(tenantScimTokens)
+        .where(eq(tenantScimTokens.tenantId, tenantId))
+        .orderBy(desc(tenantScimTokens.createdAt));
+    });
   }
 
   async updateScimTokenLastUsed(id: string, ip?: string): Promise<void> {
-    const target = currentTenantCtx()?.tenantId ? tenantDb() : primaryDbHandle();
-    const payload: Record<string, any> = { lastUsedAt: new Date() };
-    if (ip) {
-      payload.lastUsedIp = ip;
-    }
-    await target.update(tenantScimTokens).set(payload).where(eq(tenantScimTokens.id, id));
+    return withPlatformTransaction(async () => {
+      const payload: { lastUsedAt: Date; lastUsedIp?: string } = { lastUsedAt: new Date() };
+      if (ip) {
+        payload.lastUsedIp = ip;
+      }
+      await platformDb().update(tenantScimTokens).set(payload).where(eq(tenantScimTokens.id, id));
+    });
   }
 
   async rotateScimToken(
@@ -178,30 +188,34 @@ export class SsoRepository {
     tokenPrefix: string,
     expiresAt: Date | null,
   ): Promise<TenantScimToken | null> {
-    assertTenantScope(tenantId);
-    const [rotated] = await tenantDb()
-      .update(tenantScimTokens)
-      .set({
-        tokenHash,
-        tokenPrefix,
-        expiresAt,
-        status: 'ACTIVE',
-        updatedAt: new Date(),
-      })
-      .where(and(eq(tenantScimTokens.tenantId, tenantId), eq(tenantScimTokens.id, id)))
-      .returning();
-    return rotated ?? null;
+    return withPlatformTransaction(async () => {
+      assertTenantScope(tenantId);
+      const [rotated] = await platformDb()
+        .update(tenantScimTokens)
+        .set({
+          tokenHash,
+          tokenPrefix,
+          expiresAt,
+          status: 'ACTIVE',
+          updatedAt: new Date(),
+        })
+        .where(and(eq(tenantScimTokens.tenantId, tenantId), eq(tenantScimTokens.id, id)))
+        .returning();
+      return rotated ?? null;
+    });
   }
 
   async revokeScimToken(tenantId: string, id: string): Promise<boolean> {
-    assertTenantScope(tenantId);
-    const result = await tenantDb()
-      .update(tenantScimTokens)
-      .set({ status: 'REVOKED', updatedAt: new Date() })
-      .where(and(eq(tenantScimTokens.tenantId, tenantId), eq(tenantScimTokens.id, id)))
-      .returning({ id: tenantScimTokens.id });
+    return withPlatformTransaction(async () => {
+      assertTenantScope(tenantId);
+      const result = await platformDb()
+        .update(tenantScimTokens)
+        .set({ status: 'REVOKED', updatedAt: new Date() })
+        .where(and(eq(tenantScimTokens.tenantId, tenantId), eq(tenantScimTokens.id, id)))
+        .returning({ id: tenantScimTokens.id });
 
-    return (result?.length ?? 0) > 0;
+      return (result?.length ?? 0) > 0;
+    });
   }
 }
 

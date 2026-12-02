@@ -309,7 +309,7 @@ test('tenant migration lifecycle: migrate to dedicated and rollback to shared', 
   assert.equal(dbAfterRollback, primaryDb);
 });
 
-test('processFile background worker resolves tenant database routing', async (t) => {
+test('processFile background worker rejects an unknown workspace before accessing shared files', async (t) => {
   if (!testStaffId) {
     t.skip('Live Postgres container not available on port 5433');
     return;
@@ -319,13 +319,12 @@ test('processFile background worker resolves tenant database routing', async (t)
     data: {
       fileId: randomUUID(),
       ownerId: testUserId,
-      tenantId: randomUUID(), // non-existent file ID -> skipped
+      tenantId: randomUUID(), // Unknown workspace must not fall back to shared storage.
     },
     updateProgress: async () => {},
   } as any;
 
-  const result = await processFile(jobMock);
-  assert.deepEqual(result, { skipped: true });
+  await assert.rejects(processFile(jobMock), { status: 404 });
 });
 
 test('schema topology check: every pgTable has a scope tag comment (// scope: primary | tenant)', async () => {

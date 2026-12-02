@@ -25,7 +25,6 @@ import {
   createEmailVerificationToken,
   createMagicLinkToken,
   createPasswordResetToken,
-  issueImpersonationToken,
   issueTokens,
   revokeAllUserTokens,
   verifyAndConsumeEmailVerificationToken,
@@ -39,7 +38,6 @@ import {
 } from '@/modules/auth/two-factor.service';
 import * as loginEventsRepo from '@/modules/auth/user-login-events.repository';
 import { hashToken } from '@/modules/auth/verification.repository';
-import { rbacRepo } from '@/modules/rbac/rbac.repository';
 import { assertSsoNotEnforced } from '@/modules/sso/sso.enforcement';
 import {
   buildPlatformUrl,
@@ -693,12 +691,7 @@ export async function redeemHandoff({
   };
 }
 
-export async function impersonateUser({
-  caller,
-  targetUserId,
-  reason,
-  durationMinutes = 30,
-}: {
+export async function impersonateUser(_input: {
   caller: { id: string; type: 'USER' | 'STAFF'; email?: string };
   targetUserId: string;
   reason: string;
@@ -710,116 +703,9 @@ export async function impersonateUser({
   expiresInMinutes: number;
   targetUser: { id: string; firstName: string; lastName?: string | null; email: string };
 }> {
-  if (caller.id === targetUserId) {
-    throw AppError.badRequest('Cannot impersonate yourself');
-  }
-
-  const targetUserRecord = await authRepo.findById(targetUserId);
-  if (!targetUserRecord || targetUserRecord.deletedAt) {
-    throw AppError.notFound('Target user not found');
-  }
-
-  if (targetUserRecord.status === 'SUSPENDED' || targetUserRecord.status === 'DEACTIVATED') {
-    throw AppError.forbidden(
-      `Cannot impersonate an account that is ${targetUserRecord.status.toLowerCase()}`,
-    );
-  }
-
-  if (caller.type === 'USER') {
-    const callerMemberships = await tenantsRepo.findMembershipsByUserId(caller.id);
-    const targetMemberships = await tenantsRepo.findMembershipsByUserId(targetUserId);
-
-    const sharedTenantIds = callerMemberships
-      .filter((cm: { status: string; tenantId: string }) => cm.status === 'ACTIVE')
-      .map((cm: { tenantId: string }) => cm.tenantId)
-      .filter((tid: string) =>
-        targetMemberships.some(
-          (tm: { tenantId: string; status: string }) =>
-            tm.tenantId === tid && tm.status === 'ACTIVE',
-        ),
-      );
-
-    if (sharedTenantIds.length === 0) {
-      throw AppError.forbidden('Cannot impersonate a user outside of your organizations');
-    }
-
-    let hasImpersonateAccess = false;
-
-    for (const tenantId of sharedTenantIds) {
-      const callerPerms = await rbacRepo.getEffectivePermissions(tenantId, caller.id);
-      const isCallerOwnerOrAdmin =
-        callerPerms.roles.includes('OWNER') ||
-        callerPerms.roles.includes('ADMIN') ||
-        callerPerms.permissions.includes('users:impersonate');
-
-      if (isCallerOwnerOrAdmin) {
-        const targetPerms = await rbacRepo.getEffectivePermissions(tenantId, targetUserId);
-        const targetIsOwner = targetPerms.roles.includes('OWNER');
-        const callerIsOwner = callerPerms.roles.includes('OWNER');
-
-        if (!targetIsOwner || callerIsOwner) {
-          hasImpersonateAccess = true;
-          break;
-        }
-      }
-    }
-
-    if (!hasImpersonateAccess) {
-      throw AppError.forbidden('Insufficient permissions to impersonate users in this workspace');
-    }
-  }
-
-  const sessionId = crypto.randomUUID();
-  const ttlSeconds = Math.max(60, Math.floor(durationMinutes * 60));
-
-  await redis.set(
-    `auth:impersonation:${sessionId}`,
-    JSON.stringify({
-      sessionId,
-      targetUserId,
-      impersonatorId: caller.id,
-      impersonatorType: caller.type,
-      reason,
-      durationMinutes,
-      createdAt: new Date().toISOString(),
-    }),
-    'EX',
-    ttlSeconds,
+  throw AppError.forbidden(
+    'Global impersonation is disabled. Use workspace-scoped support with verified approval.',
   );
-
-  const { accessToken, expiresInSeconds } = await issueImpersonationToken(
-    { id: targetUserRecord.id },
-    caller,
-    durationMinutes,
-    sessionId,
-  );
-
-  await logSecurityEvent({
-    userId: targetUserRecord.id,
-    action: 'IMPERSONATION_STARTED',
-    entityType: 'user',
-    entityId: targetUserRecord.id,
-    metadata: {
-      impersonatorId: caller.id,
-      impersonatorType: caller.type,
-      sessionId,
-      reason,
-      durationMinutes,
-    },
-  });
-
-  return {
-    accessToken,
-    sessionId,
-    expiresInSeconds,
-    expiresInMinutes: durationMinutes,
-    targetUser: {
-      id: targetUserRecord.id,
-      firstName: targetUserRecord.firstName,
-      lastName: targetUserRecord.lastName,
-      email: targetUserRecord.email,
-    },
-  };
 }
 
 export async function stopImpersonation({

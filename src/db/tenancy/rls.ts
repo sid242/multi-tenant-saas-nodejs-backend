@@ -22,10 +22,13 @@ import {
  */
 export async function withTenantTransaction<T>(
   tenantId: string,
-  callback: (tx: any) => Promise<T>,
+  callback: (tx: DatabaseTransaction) => Promise<T>,
   dbInstance?: Database,
 ): Promise<T> {
   const currentCtx = currentTenantCtx();
+  if (currentCtx && currentCtx.tenantId !== tenantId)
+    throw new Error('Cannot change tenants inside an active tenant context');
+  if (currentCtx?.tx) return callback(currentCtx.tx);
   const targetDb = dbInstance ?? (currentCtx?.tenantId === tenantId ? tenantDb() : defaultDb);
 
   return targetDb.transaction(async (tx) => {

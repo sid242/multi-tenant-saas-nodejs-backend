@@ -5,6 +5,7 @@ import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import * as platformRepo from '@/modules/platform/platform.repository';
 
+import { requireAppliedPolicyScope } from './pbac.scope';
 import { pbacService } from './pbac.service';
 import { ActorContext, PolicyEvaluationContext } from './pbac.types';
 
@@ -85,6 +86,8 @@ export function requirePolicy(options: RequirePolicyOptions) {
       };
 
       req.actorContext = actorContext;
+      if (!options.getTargetResource)
+        requireAppliedPolicyScope(req, res, options.resource, options.action);
 
       if (options.getTargetResource) {
         const targetResource = await options.getTargetResource(req);

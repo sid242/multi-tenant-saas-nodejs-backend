@@ -589,6 +589,13 @@
       "when": 1796123312922,
       "tag": "0083_required-member-role-tenant",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796192823874,
+      "tag": "0084_member_address_privacy",
+      "breakpoints": true
     }
   ]
 }

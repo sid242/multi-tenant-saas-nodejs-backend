@@ -60,3 +60,12 @@
   - `npx tsx --env-file=.env --test --test-force-exit test/razorpay-webhook-security.test.ts`: **8/8 tests passed**.
   - `npm run typecheck`: **0 errors**.
   - `npm run lint`: **0 errors**.
+
+## 2 December 2026 — short tenant work units and policy scope guard
+
+- Replace request-lifetime tenant transactions with lazy, query-bound RLS execution.
+- Preserve explicit transaction rollback/configuration and scoped `req.db` callers.
+- Add a shared list-policy helper and block missing application before JSON responses.
+- Deny non-owner Leads updates without actor context.
+- Focused PostgreSQL and HTTP regressions pass; full-suite and final browser acceptance
+  are pending for this working revision. Universal RLS is not claimed.

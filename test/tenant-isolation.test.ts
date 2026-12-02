@@ -667,7 +667,7 @@ test('Multi-Tenant Edge Case 10: RLS Pilot Enforcement in Tenant Request Pipelin
     const res: any = new EventEmitter();
     res.headersSent = false;
 
-    let queryRanInsideTransaction = false;
+    let queryContextEstablished = false;
     let crossTenantDataVisible = true;
     let writeViolationBlocked = false;
 
@@ -675,11 +675,13 @@ test('Multi-Tenant Edge Case 10: RLS Pilot Enforcement in Tenant Request Pipelin
       resolveTenantContext(req, res, async (err?: any) => {
         if (err) return reject(err);
         try {
-          // Verify request is executing inside the RLS-enforced transaction
+          // Request context carries a lazy RLS executor, never an open transaction.
           const ctx = currentTenantCtx();
           assert.equal(ctx?.tenantId, tenantB.id);
-          assert.ok(ctx?.tx, 'Active database transaction tx must be present in pilot context');
-          queryRanInsideTransaction = true;
+          assert.equal(ctx?.tx, undefined, 'HTTP middleware must not reserve a transaction');
+          assert.equal(ctx?.enforceRls, true);
+          assert.equal(req.db, tenantDb(), 'Explicit repository executors must retain RLS');
+          queryContextEstablished = true;
 
           // Execute query WITHOUT ANY WHERE filter on tenantDb()
           const rows = await tenantDb().select().from(files);
@@ -714,7 +716,7 @@ test('Multi-Tenant Edge Case 10: RLS Pilot Enforcement in Tenant Request Pipelin
       });
     });
 
-    assert.ok(queryRanInsideTransaction, 'Middleware must wrap pilot request in transaction');
+    assert.ok(queryContextEstablished, 'Middleware must establish short-transaction RLS context');
     assert.equal(
       crossTenantDataVisible,
       false,

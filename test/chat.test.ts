@@ -367,7 +367,7 @@ describe('Chat Module — Tenant & Platform Full Chat Suite', () => {
         .insert(platformStaff)
         .values({
           email: `staff2-${suffix}@platform.local`,
-          displayName: 'Sam SRE',
+          displayName: `Sam SRE ${suffix}`,
           passwordHash: 'hash',
           roleId: role!.id,
           status: 'ACTIVE',
@@ -388,7 +388,7 @@ describe('Chat Module — Tenant & Platform Full Chat Suite', () => {
         canManage: false,
       };
 
-      const contacts = await chatService.listContacts(s1Ctx, { q: 'Sam SRE' });
+      const contacts = await chatService.listContacts(s1Ctx, { q: `Sam SRE ${suffix}` });
       assert.equal(contacts.length, 1);
       assert.equal(contacts[0]?.id, staff2!.id);
 
@@ -416,7 +416,7 @@ describe('Chat Module — Tenant & Platform Full Chat Suite', () => {
         mentions: [],
         attachments: [],
       });
-      assert.equal(msg.sender.displayName, 'Sam SRE');
+      assert.equal(msg.sender.displayName, `Sam SRE ${suffix}`);
 
       const dm = await chatService.createOrGetDirectChannel(s1Ctx, {
         targetActorId: staff2!.id,

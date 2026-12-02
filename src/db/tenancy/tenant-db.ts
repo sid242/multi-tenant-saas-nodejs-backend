@@ -79,16 +79,18 @@ export async function getTenantDb(tenantOrId?: TenantRoutingInput): Promise<Data
       .limit(1);
 
     if (!record) {
-      return primaryDb;
+      throw AppError.notFound('Workspace database routing record not found');
     }
     tenant = record as TenantRoutingContext;
   } else {
     tenant = tenantOrId;
   }
 
-  if (tenant.databaseMode !== 'dedicated' || !tenant.databaseKey) {
+  if (tenant.databaseMode !== 'dedicated') {
     return primaryDb;
   }
+  if (!tenant.databaseKey)
+    throw AppError.serviceUnavailable('Dedicated workspace database is not configured');
 
   const poolKey = tenant.databaseKey;
   const existing = dedicatedPools.get(poolKey);
