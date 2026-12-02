@@ -93,6 +93,8 @@ declare global {
       authMethod?: string;
       tokenIat?: number;
       actorContext?: import('@/modules/pbac/pbac.types').ActorContext;
+      policyScopeRequired?: { resource: string; action: string };
+      policyScopeApplied?: boolean;
       db?: import('@/config/db').Database;
       valid?: ValidatedRequestData;
       rawBody?: Buffer;

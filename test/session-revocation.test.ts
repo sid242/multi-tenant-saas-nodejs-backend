@@ -114,7 +114,12 @@ test('suspended accounts and ended impersonation sessions cannot reuse signed to
     1,
     sessionId,
   );
-  await assertAccessTokenActive(verifyAccessToken(impersonation.accessToken));
+  await assert.rejects(assertAccessTokenActive(verifyAccessToken(impersonation.accessToken)), {
+    status: 401,
+  });
+  await assertAccessTokenActive(verifyAccessToken(impersonation.accessToken), {
+    legacyImpersonationCleanup: true,
+  });
   await redis.del(`auth:impersonation:${sessionId}`);
   await assert.rejects(assertAccessTokenActive(verifyAccessToken(impersonation.accessToken)), {
     status: 401,

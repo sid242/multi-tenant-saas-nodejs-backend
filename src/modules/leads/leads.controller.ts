@@ -1,7 +1,10 @@
+import type { PgColumn } from 'drizzle-orm/pg-core';
 import { Request, Response } from 'express';
 
+import { leads } from '@/db/schema/crm/leads';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
+import { applyPolicyScope } from '@/modules/pbac/pbac.scope';
 
 import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadsService } from './leads.service';
@@ -10,6 +13,14 @@ export const listLeads = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
   const filters = (req.valid?.query ?? req.query) as ListLeadsQueryDto;
   const isOwnerOrSupport = !!req.membership?.roles?.includes('OWNER') || !!req.isSupportSession;
+  const scope = isOwnerOrSupport
+    ? undefined
+    : await applyPolicyScope({
+        req,
+        resource: 'leads',
+        action: 'read',
+        columns: leads as unknown as Record<string, PgColumn>,
+      });
 
   const result = await leadsService.listLeads(
     tenantId,
@@ -20,6 +31,7 @@ export const listLeads = asyncHandler(async (req: Request, res: Response) => {
     !!req.isSupportSession,
     req.supportSession?.scope,
     req.db,
+    scope,
   );
 
   res.json(

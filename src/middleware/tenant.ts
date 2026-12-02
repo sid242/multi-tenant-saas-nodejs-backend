@@ -1,12 +1,10 @@
-import { sql } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
 
-import type { Database } from '@/config/db';
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
 import { redis } from '@/config/redis';
 import { getLatestSchemaTag, isSchemaVersionCurrent } from '@/db/schema-version';
-import { runWithTenantDb } from '@/db/tenancy/context';
+import { runWithTenantDb, tenantDb } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { hasValidBffSecret } from '@/lib/bff-secret';
 import { AppError } from '@/lib/errors';
@@ -324,64 +322,17 @@ export async function resolveTenantContext(
     });
     setRequestLocale(resolvedLocale);
 
-    if (isRlsPilotEnabled(req.tenant, req)) {
-      return req.db
-        .transaction(async (tx) => {
-          await tx.execute(sql`SET LOCAL ROLE tenant_app_role`);
-          await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenant.id}, true)`);
-
-          return new Promise<void>((resolve, reject) => {
-            let settled = false;
-            const done = () => {
-              if (!settled) {
-                settled = true;
-                resolve();
-              }
-            };
-
-            if (typeof res?.once === 'function') {
-              res.once('finish', done);
-              res.once('close', done);
-              res.once('error', (err) => {
-                if (!settled) {
-                  settled = true;
-                  reject(err);
-                }
-              });
-            }
-
-            runWithTenantDb(
-              {
-                tenantId: tenant.id,
-                db: tx as unknown as Database,
-                tx,
-                databaseMode: req.tenant?.databaseMode ?? 'shared',
-              },
-              () => {
-                next();
-                if (typeof res?.once !== 'function') {
-                  done();
-                }
-              },
-            );
-          });
-        })
-        .catch((err) => {
-          if (!res.headersSent) {
-            next(err);
-          } else {
-            logger.error({ err, tenantId: tenant.id }, 'Error in RLS pilot transaction');
-          }
-        });
-    }
-
     return runWithTenantDb(
       {
         tenantId: tenant.id,
         db: req.db,
+        enforceRls: isRlsPilotEnabled(req.tenant, req),
         databaseMode: (tenant as any).databaseMode ?? 'shared',
       },
-      () => next(),
+      () => {
+        req.db = tenantDb();
+        next();
+      },
     );
   } catch (error) {
     next(error);
@@ -405,64 +356,17 @@ export async function requireTenant(
       });
     }
 
-    if (isRlsPilotEnabled(req.tenant, req)) {
-      return req.db
-        .transaction(async (tx) => {
-          await tx.execute(sql`SET LOCAL ROLE tenant_app_role`);
-          await tx.execute(sql`SELECT set_config('app.tenant_id', ${req.tenant!.id}, true)`);
-
-          return new Promise<void>((resolve, reject) => {
-            let settled = false;
-            const done = () => {
-              if (!settled) {
-                settled = true;
-                resolve();
-              }
-            };
-
-            if (typeof res?.once === 'function') {
-              res.once('finish', done);
-              res.once('close', done);
-              res.once('error', (err) => {
-                if (!settled) {
-                  settled = true;
-                  reject(err);
-                }
-              });
-            }
-
-            runWithTenantDb(
-              {
-                tenantId: req.tenant!.id,
-                db: tx as unknown as Database,
-                tx,
-                databaseMode: req.tenant?.databaseMode ?? 'shared',
-              },
-              () => {
-                next();
-                if (typeof res?.once !== 'function') {
-                  done();
-                }
-              },
-            );
-          });
-        })
-        .catch((err) => {
-          if (!res.headersSent) {
-            next(err);
-          } else {
-            logger.error({ err, tenantId: req.tenant?.id }, 'Error in RLS pilot transaction');
-          }
-        });
-    }
-
     return runWithTenantDb(
       {
         tenantId: req.tenant.id,
         db: req.db,
+        enforceRls: isRlsPilotEnabled(req.tenant, req),
         databaseMode: req.tenant.databaseMode ?? 'shared',
       },
-      () => next(),
+      () => {
+        req.db = tenantDb();
+        next();
+      },
     );
   }
 

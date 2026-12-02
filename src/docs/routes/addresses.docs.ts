@@ -65,4 +65,20 @@ export function registerAddressesDocs(registry: OpenAPIRegistry): void {
       403: errorResponse('Forbidden'),
     },
   });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/addresses/members/{memberId}',
+    summary: 'List private member addresses',
+    description:
+      'Requires member-addresses:read. Ordinary members:read grants no access. Address mutations require member-addresses:update.',
+    tags: ['Addresses'],
+    security: [{ [bearerAuth.name]: [] }],
+    request: { params: z.object({ memberId: z.string().uuid() }) },
+    responses: {
+      200: successResponse(z.array(AddressSchema), 'Private member addresses'),
+      401: errorResponse('Unauthorized'),
+      403: errorResponse('Missing member-addresses:read permission'),
+      404: errorResponse('Tenant member not found'),
+    },
+  });
 }

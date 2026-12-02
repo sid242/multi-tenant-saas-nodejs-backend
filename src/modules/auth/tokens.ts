@@ -227,7 +227,14 @@ async function currentUserTokenVersion(userId: string): Promise<number> {
 }
 
 /** Database state, rather than JWT expiry alone, decides whether a session is active. */
-export async function assertAccessTokenActive(payload: AccessTokenPayload): Promise<void> {
+export async function assertAccessTokenActive(
+  payload: AccessTokenPayload,
+  options?: { legacyImpersonationCleanup?: boolean },
+): Promise<void> {
+  if (payload.impersonated && !options?.legacyImpersonationCleanup)
+    throw AppError.unauthorized(
+      'Global impersonation has been retired. Use approved workspace support.',
+    );
   if (!payload.sub) throw AppError.unauthorized('Invalid token subject');
   const [user] = await db
     .select({ status: users.status, deletedAt: users.deletedAt, tokenVersion: users.tokenVersion })

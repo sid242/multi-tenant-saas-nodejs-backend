@@ -107,14 +107,14 @@ router.post(
 router.get(
   '/members/:memberId',
   resolveTenantContext,
-  requirePermission('members:read'),
+  requirePermission('member-addresses:read'),
   validate({ params: memberIdParamDto }),
   controller.listMemberAddresses,
 );
 router.post(
   '/members/:memberId',
   resolveTenantContext,
-  requirePermission('members:update'),
+  requirePermission('member-addresses:update'),
   addressLimiter,
   blockInSupportSession('Creating member address'),
   validate({ params: memberIdParamDto, body: addressBodyDto }),
@@ -123,14 +123,14 @@ router.post(
 router.get(
   '/members/:memberId/:id',
   resolveTenantContext,
-  requirePermission('members:read'),
+  requirePermission('member-addresses:read'),
   validate({ params: memberAddressParamDto }),
   controller.getMemberAddress,
 );
 router.patch(
   '/members/:memberId/:id',
   resolveTenantContext,
-  requirePermission('members:update'),
+  requirePermission('member-addresses:update'),
   addressLimiter,
   blockInSupportSession('Updating member address'),
   validate({ params: memberAddressParamDto, body: addressPatchDto }),
@@ -139,7 +139,7 @@ router.patch(
 router.delete(
   '/members/:memberId/:id',
   resolveTenantContext,
-  requirePermission('members:update'),
+  requirePermission('member-addresses:update'),
   addressLimiter,
   blockInSupportSession('Deleting member address'),
   validate({ params: memberAddressParamDto }),
@@ -148,7 +148,7 @@ router.delete(
 router.post(
   '/members/:memberId/:id/default',
   resolveTenantContext,
-  requirePermission('members:update'),
+  requirePermission('member-addresses:update'),
   addressLimiter,
   blockInSupportSession('Setting default member address'),
   validate({ params: memberAddressParamDto }),

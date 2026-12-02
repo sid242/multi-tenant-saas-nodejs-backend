@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto';
 import { NextFunction, Request, Response } from 'express';
 
 import { logger } from '@/config/logger';
-import { runWithTenantDb } from '@/db/tenancy/context';
+import { runWithTenantDb, tenantDb } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { getClientIp, isIpAllowed } from '@/lib/client-ip';
+import { AppError } from '@/lib/errors';
 import { ssoRepo } from '@/modules/sso/sso.repository';
+import { findTenantById } from '@/modules/tenants/tenants.repository';
 
 export async function requireScimAuth(
   req: Request,
@@ -87,9 +89,26 @@ export async function requireScimAuth(
 
   // Resolve tenant database connection
   try {
+    const tenant = await findTenantById(tokenRecord.tenantId);
+    if (!tenant || tenant.deletedAt || !['ACTIVE', 'TRIALING'].includes(tenant.status)) {
+      res.status(403).json({
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
+        status: '403',
+        detail: 'Workspace is unavailable',
+      });
+      return;
+    }
+    if (tenant.databaseMode === 'dedicated' && !tenant.databaseKey)
+      throw AppError.serviceUnavailable('Workspace database is not configured');
     const tenantDbHandle = await getTenantDb({
-      id: tokenRecord.tenantId,
-      databaseMode: 'shared',
+      id: tenant.id,
+      databaseMode: tenant.databaseMode,
+      databaseKey: tenant.databaseKey ?? undefined,
+      databaseSecretRef: tenant.databaseSecretRef,
+      metadata:
+        tenant.metadata && typeof tenant.metadata === 'object' && !Array.isArray(tenant.metadata)
+          ? Object.fromEntries(Object.entries(tenant.metadata))
+          : null,
     });
     req.db = tenantDbHandle;
 
@@ -97,9 +116,13 @@ export async function requireScimAuth(
       {
         tenantId: tokenRecord.tenantId,
         db: tenantDbHandle,
-        databaseMode: 'shared',
+        databaseMode: tenant.databaseMode,
+        enforceRls: true,
       },
-      () => next(),
+      () => {
+        req.db = tenantDb();
+        next();
+      },
     );
   } catch (err) {
     next(err);

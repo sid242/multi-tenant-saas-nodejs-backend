@@ -198,25 +198,13 @@ export function registerAuthDocs(registry: OpenAPIRegistry): void {
     },
   });
 
-  const ImpersonationResponseData = registry.register(
-    'ImpersonationResponseData',
-    z.object({
-      accessToken: z
-        .string()
-        .openapi({ description: 'Short-lived JWT impersonation access token' }),
-      sessionId: z.string().openapi({ description: 'Active Redis impersonation session ID' }),
-      expiresInSeconds: z.number(),
-      expiresInMinutes: z.number(),
-      targetUser: UserSchema,
-    }),
-  );
-
   registry.registerPath({
     method: 'post',
     path: '/api/v1/auth/impersonate',
-    summary: 'Impersonate a user (Admin only)',
+    summary: 'Retired global impersonation endpoint',
+    deprecated: true,
     description:
-      'Allows a system administrator to assume the identity of a target user for support/investigation with time-boxing and full audit logging.',
+      'Always denies global impersonation. Use workspace-scoped support with verified approval instead.',
     tags: ['Auth'],
     security: [{ bearerAuth: [] }],
     request: {
@@ -226,10 +214,9 @@ export function registerAuthDocs(registry: OpenAPIRegistry): void {
       },
     },
     responses: {
-      200: successResponse(ImpersonationResponseData, 'Impersonation session started successfully'),
       400: errorResponse('Cannot impersonate yourself or invalid parameters'),
       401: errorResponse('Unauthorized'),
-      403: errorResponse('Forbidden: cannot impersonate an administrator'),
+      403: errorResponse('Global impersonation is disabled'),
       404: errorResponse('Target user not found'),
     },
   });

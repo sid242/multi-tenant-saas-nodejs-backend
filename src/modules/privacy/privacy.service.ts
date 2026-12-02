@@ -1,5 +1,17 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 import { logger } from '@/config/logger';
 import * as schema from '@/db/schema';
@@ -991,7 +1003,13 @@ async function sweepRetentionRows(options?: { dryRun?: boolean }) {
   const oldWebhooks = await platformDb()
     .select({ id: webhookDeliveries.id, tenantId: webhookDeliveries.tenantId })
     .from(webhookDeliveries)
-    .where(lt(webhookDeliveries.createdAt, webhookCutoff))
+    .where(
+      and(
+        lt(webhookDeliveries.createdAt, webhookCutoff),
+        holdTenantIds.size ? notInArray(webhookDeliveries.tenantId, [...holdTenantIds]) : undefined,
+      ),
+    )
+    .orderBy(webhookDeliveries.createdAt, webhookDeliveries.id)
     .limit(500);
 
   const webhooksToDelete = oldWebhooks
@@ -1010,7 +1028,18 @@ async function sweepRetentionRows(options?: { dryRun?: boolean }) {
   const oldNotifications = await platformDb()
     .select({ id: notifications.id, tenantId: notifications.tenantId })
     .from(notifications)
-    .where(lt(notifications.createdAt, notificationCutoff))
+    .where(
+      and(
+        lt(notifications.createdAt, notificationCutoff),
+        holdTenantIds.size
+          ? or(
+              isNull(notifications.tenantId),
+              notInArray(notifications.tenantId, [...holdTenantIds]),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(notifications.createdAt, notifications.id)
     .limit(500);
 
   const notifsToDelete = oldNotifications
@@ -1027,7 +1056,13 @@ async function sweepRetentionRows(options?: { dryRun?: boolean }) {
   const oldEmails = await platformDb()
     .select({ id: emailMessages.id, tenantId: emailMessages.tenantId })
     .from(emailMessages)
-    .where(lt(emailMessages.createdAt, emailCutoff))
+    .where(
+      and(
+        lt(emailMessages.createdAt, emailCutoff),
+        holdTenantIds.size ? notInArray(emailMessages.tenantId, [...holdTenantIds]) : undefined,
+      ),
+    )
+    .orderBy(emailMessages.createdAt, emailMessages.id)
     .limit(500);
 
   const emailsToDelete = oldEmails.filter((e) => !holdTenantIds.has(e.tenantId)).map((e) => e.id);
@@ -1046,14 +1081,23 @@ async function sweepRetentionRows(options?: { dryRun?: boolean }) {
       and(
         lt(dataExportRequests.createdAt, exportCutoff),
         inArray(dataExportRequests.status, ['COMPLETED', 'FAILED']),
+        isNotNull(dataExportRequests.downloadUrl),
+        holdTenantIds.size
+          ? or(
+              isNull(dataExportRequests.tenantId),
+              notInArray(dataExportRequests.tenantId, [...holdTenantIds]),
+            )
+          : undefined,
+        sql`NOT EXISTS (SELECT 1 FROM "TenantMember" member JOIN "TenantLegalHold" hold ON hold."tenantId" = member."tenantId" WHERE member."userId" = ${dataExportRequests.userId} AND hold."releasedAt" IS NULL)`,
       ),
     )
+    .orderBy(dataExportRequests.createdAt, dataExportRequests.id)
     .limit(100);
 
   if (staleExports.length > 0 && !options?.dryRun) {
     await platformDb()
       .update(dataExportRequests)
-      .set({ downloadUrl: null, fileKey: null })
+      .set({ downloadUrl: null })
       .where(
         inArray(
           dataExportRequests.id,

@@ -27,7 +27,9 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       if (payload?.typ !== 'USER') {
         return next(AppError.unauthorized('Invalid access token type'));
       }
-      await assertAccessTokenActive(payload);
+      await assertAccessTokenActive(payload, {
+        legacyImpersonationCleanup: req.baseUrl + req.path === '/api/v1/auth/stop-impersonate',
+      });
       req.user = { id: payload.sub as string, authMethod: payload.authMethod ?? 'PASSWORD' };
       req.authMethod = payload.authMethod ?? 'PASSWORD';
       req.tokenIat = payload.iat;
@@ -75,7 +77,9 @@ export async function optionalAuth(
       const payload = verifyAccessToken(token);
       if (payload?.typ === 'USER') {
         await assertAccessTokenActive(payload);
-        req.user = { id: payload.sub as string };
+        req.user = { id: payload.sub as string, authMethod: payload.authMethod ?? 'PASSWORD' };
+        req.authMethod = payload.authMethod ?? 'PASSWORD';
+        req.tokenIat = payload.iat;
       }
     }
   } catch {
