@@ -73,7 +73,7 @@
     "otpauth": "^9.6.0",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
-    "postgres": "^3.4.9",
+    "postgres": "^4.2.0",
     "rate-limit-redis": "^6.0.2",
     "razorpay": "^2.9.8",
     "sanitize-html": "^2.18.2",
