@@ -2,7 +2,9 @@ import { Router } from 'express';
 
 import { requireAuth } from '@/middleware/auth';
 import { authLimiter } from '@/middleware/rate-limit';
+import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
+import { getMyCapabilities } from '@/modules/pbac/capabilities.service';
 import * as privacyController from '@/modules/privacy/privacy.controller';
 import * as privacyDto from '@/modules/privacy/privacy.dto';
 import * as controller from '@/modules/users/users.controller';
@@ -18,6 +20,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/me', controller.getMe);
+router.get('/me/capabilities', requireTenant, getMyCapabilities);
 router.patch('/me', validate({ body: updateMeDto }), controller.updateMe);
 router.get('/me/memberships', controller.getMemberships);
 router.get(

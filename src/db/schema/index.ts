@@ -17,3 +17,4 @@ export * from './analytics';
 export * from './onboarding';
 export * from './chat';
 export * from './whatsapp';
+export * from './org';

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '@/config/db';
 import { env } from '@/config/env';
 import { userGroupMembers, type PublicUser, type TenantMember } from '@/db/schema/index';
+import { withTenantTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
 import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import * as auditRepo from '@/modules/audit/audit.repository';
@@ -15,6 +16,9 @@ import {
 } from '@/modules/auth/tokens';
 import * as billingService from '@/modules/billing/billing.service';
 import * as filesRepo from '@/modules/files/files.repository';
+import * as assignmentsService from '@/modules/org/assignments.service';
+import * as hierarchyService from '@/modules/org/hierarchy.service';
+import * as orgService from '@/modules/org/org.service';
 import { rbacRepo } from '@/modules/rbac/rbac.repository';
 import * as rbacService from '@/modules/rbac/rbac.service';
 import { canonicalTenantRoleKey } from '@/modules/rbac/role-keys';
@@ -134,12 +138,26 @@ export async function updateMemberDetails(
     throw AppError.notFound('Member not found in this tenant');
   }
 
+  if (data.primaryDepartmentId) {
+    await orgService.validateDepartmentBelongsToTenant(tenantId, data.primaryDepartmentId);
+  }
+  if (data.shiftId) {
+    await orgService.validateShiftBelongsToTenant(tenantId, data.shiftId);
+  }
+
+  if (data.managerMemberId !== undefined) {
+    await hierarchyService.setManager(tenantId, memberId, data.managerMemberId);
+  }
+
   const updated = await tenantsRepo.updateTenantMemberMetadata(tenantId, memberId, {
     ...(data.phone !== undefined ? { phone: data.phone } : {}),
     ...(data.memberCode !== undefined ? { memberCode: data.memberCode } : {}),
     ...(data.jobTitle !== undefined ? { jobTitle: data.jobTitle } : {}),
     ...(data.department !== undefined ? { department: data.department } : {}),
-    ...(data.managerMemberId !== undefined ? { managerMemberId: data.managerMemberId } : {}),
+    ...(data.primaryDepartmentId !== undefined
+      ? { primaryDepartmentId: data.primaryDepartmentId }
+      : {}),
+    ...(data.shiftId !== undefined ? { shiftId: data.shiftId } : {}),
     ...(data.location !== undefined ? { location: data.location } : {}),
     ...(data.employmentType !== undefined ? { employmentType: data.employmentType } : {}),
     ...(data.startDate !== undefined ? { startDate: data.startDate } : {}),
@@ -147,6 +165,10 @@ export async function updateMemberDetails(
     ...(data.workEmail !== undefined ? { workEmail: data.workEmail } : {}),
     ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
   });
+
+  if (data.primaryDepartmentId !== undefined || data.shiftId !== undefined) {
+    await hierarchyService.bumpTenantActorContextVersion(tenantId);
+  }
 
   await logSecurityEvent({
     tenantId,
@@ -641,12 +663,26 @@ export async function offboardTenantMember(
     );
   }
 
-  // Update member status to SUSPENDED with offboarding metadata
-  const updated = await tenantsRepo.updateTenantMemberMetadata(tenantId, memberId, {
-    status: 'SUSPENDED',
-    offboardedAt: new Date(),
-    offboardedByMemberId: operatorMember?.id ?? null,
-    reassignedToMemberId: dto.reassignToMemberId ?? null,
+  // Update member status to SUSPENDED, reparent direct reports, and reassign entity assignments atomically
+  const updated = await withTenantTransaction(tenantId, async (tx) => {
+    if (dto.reassignToMemberId) {
+      await assignmentsService.reassignAllEntities(
+        tenantId,
+        memberId,
+        dto.reassignToMemberId,
+        operatorMember?.id ?? null,
+        tx,
+      );
+    }
+
+    await hierarchyService.reparentDirectReportsOnOffboard(tenantId, memberId, tx);
+
+    return tenantsRepo.updateTenantMemberMetadata(tenantId, memberId, {
+      status: 'SUSPENDED',
+      offboardedAt: new Date(),
+      offboardedByMemberId: operatorMember?.id ?? null,
+      reassignedToMemberId: dto.reassignToMemberId ?? null,
+    });
   });
 
   if (!updated) {

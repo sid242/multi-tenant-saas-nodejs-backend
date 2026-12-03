@@ -133,6 +133,8 @@ export const updateMemberDto = z.object({
   memberCode: z.string().trim().max(50).optional().nullable(),
   jobTitle: z.string().trim().max(100).optional().nullable(),
   department: z.string().trim().max(100).optional().nullable(),
+  primaryDepartmentId: z.string().uuid().optional().nullable(),
+  shiftId: z.string().uuid().optional().nullable(),
   managerMemberId: z.string().uuid().optional().nullable(),
   location: z.string().trim().max(100).optional().nullable(),
   employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'INTERN']).optional().nullable(),

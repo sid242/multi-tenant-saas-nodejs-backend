@@ -1,8 +1,18 @@
-import { boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { membershipStatusEnum } from '../enums';
 import { users } from '../identity/users';
+import { departments, shifts } from '../org/structures';
 import { tenants } from './tenants';
 
 // scope: tenant
@@ -30,6 +40,8 @@ export const tenantMembers = pgTable(
     jobTitle: text('jobTitle'),
     department: text('department'),
     departmentId: text('departmentId'),
+    primaryDepartmentId: uuid('primaryDepartmentId'),
+    shiftId: uuid('shiftId'),
     managerMemberId: uuid('managerMemberId'),
     location: text('location'),
     regionId: text('regionId'),
@@ -70,8 +82,36 @@ export const tenantMembers = pgTable(
     index('TenantMember_memberCode_idx').on(table.memberCode),
     index('TenantMember_department_idx').on(table.department),
     index('TenantMember_departmentId_idx').on(table.departmentId),
+    index('TenantMember_primaryDepartmentId_idx').on(table.tenantId, table.primaryDepartmentId),
+    index('TenantMember_shiftId_idx').on(table.tenantId, table.shiftId),
+    index('TenantMember_managerMemberId_idx').on(table.tenantId, table.managerMemberId),
     index('TenantMember_regionId_idx').on(table.regionId),
     index('TenantMember_deletedAt_idx').on(table.deletedAt),
+    foreignKey({
+      name: 'TenantMember_tenantId_primaryDepartmentId_fk',
+      columns: [table.tenantId, table.primaryDepartmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'TenantMember_tenantId_shiftId_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'TenantMember_tenantId_managerMemberId_fk',
+      columns: [table.tenantId, table.managerMemberId],
+      foreignColumns: [table.tenantId, table.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'TenantMember_tenantId_offboardedByMemberId_fk',
+      columns: [table.tenantId, table.offboardedByMemberId],
+      foreignColumns: [table.tenantId, table.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'TenantMember_tenantId_reassignedToMemberId_fk',
+      columns: [table.tenantId, table.reassignedToMemberId],
+      foreignColumns: [table.tenantId, table.id],
+    }).onDelete('set null'),
   ],
 );
 
@@ -88,6 +128,8 @@ export const publicTenantMember = {
   jobTitle: tenantMembers.jobTitle,
   department: tenantMembers.department,
   departmentId: tenantMembers.departmentId,
+  primaryDepartmentId: tenantMembers.primaryDepartmentId,
+  shiftId: tenantMembers.shiftId,
   managerMemberId: tenantMembers.managerMemberId,
   location: tenantMembers.location,
   regionId: tenantMembers.regionId,

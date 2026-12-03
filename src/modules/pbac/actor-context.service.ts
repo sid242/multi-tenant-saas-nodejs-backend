@@ -1,0 +1,274 @@
+import { and, eq, gt, sql } from 'drizzle-orm';
+import type { Request } from 'express';
+
+import { db } from '@/config/db';
+import { logger } from '@/config/logger';
+import { cacheRedis } from '@/config/redis';
+import { memberDataScopes, memberHierarchy, tenantGeoAccess, tenantMembers } from '@/db/schema';
+import { withTenantTransaction } from '@/db/tenancy/rls';
+import { actorContextVersionKey } from '@/modules/org/hierarchy.service';
+
+import type { ActorContext } from './pbac.types';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const ACTOR_CONTEXT_TTL_SECONDS = 300;
+const TEAM_MEMBER_CAP = 5000;
+
+export interface BuildActorContextInput {
+  tenantId: string;
+  userId: string;
+  memberId?: string;
+  roleKeys: string[];
+  groupIds?: string[];
+  groupSlugs?: string[];
+  legacyDepartmentId?: string | null;
+  legacyRegionId?: string | null;
+}
+
+async function expandGeoDescendants(
+  seeds: Array<{ geoEntityId: number; includeChildren: boolean }>,
+): Promise<Set<string>> {
+  const result = new Set<string>();
+  if (seeds.length === 0) return result;
+
+  for (const s of seeds) {
+    result.add(String(s.geoEntityId));
+  }
+
+  const expandIds = seeds.filter((s) => s.includeChildren).map((s) => s.geoEntityId);
+  if (expandIds.length === 0) return result;
+
+  try {
+    const idList = sql.join(
+      expandIds.map((id) => sql`${id}::bigint`),
+      sql`, `,
+    );
+    const rows = await db.execute(sql`
+      WITH RECURSIVE tree AS (
+        SELECT id FROM geo.geo_entities WHERE id IN (${idList})
+        UNION ALL
+        SELECT e.id FROM geo.geo_entities e JOIN tree t ON e.parent_id = t.id
+      )
+      SELECT id::text AS id FROM tree
+    `);
+    for (const row of rows) {
+      const id = (row as { id?: string })?.id;
+      if (id) result.add(id);
+    }
+  } catch (err) {
+    // Dedicated/test DBs without geo schema or seeded rows gracefully keep explicit IDs
+    logger.debug({ err }, 'Geo descendant expansion skipped; using explicit geo IDs');
+  }
+
+  return result;
+}
+
+async function getActorContextVersion(tenantId: string): Promise<string> {
+  try {
+    return (await cacheRedis.get(actorContextVersionKey(tenantId))) ?? '0';
+  } catch {
+    return '0';
+  }
+}
+
+export async function buildActorContextForMember(
+  input: BuildActorContextInput,
+): Promise<ActorContext> {
+  const baseContext: ActorContext = {
+    userId: input.userId,
+    tenantId: input.tenantId,
+    memberId: input.memberId,
+    roleKeys: input.roleKeys,
+    groupIds: input.groupIds ?? [],
+    groupSlugs: input.groupSlugs ?? [],
+    departmentId: input.legacyDepartmentId ?? null,
+    primaryDepartmentId: null,
+    departmentIds: input.legacyDepartmentId ? [input.legacyDepartmentId] : [],
+    shiftId: null,
+    shiftIds: [],
+    regionId: input.legacyRegionId ?? null,
+    geoIds: input.legacyRegionId ? [input.legacyRegionId] : [],
+    teamMemberIds: input.memberId ? [input.memberId] : [],
+  };
+
+  if (!input.memberId || !UUID_RE.test(input.tenantId) || !UUID_RE.test(input.memberId)) {
+    return baseContext;
+  }
+
+  const version = await getActorContextVersion(input.tenantId);
+  const cacheKey = `pbac:actor_ctx:${input.tenantId}:${version}:${input.memberId}`;
+
+  try {
+    const cached = await cacheRedis.get(cacheKey);
+    if (cached) {
+      const parsed = JSON.parse(cached) as Partial<ActorContext>;
+      return {
+        ...baseContext,
+        ...parsed,
+        userId: input.userId,
+        tenantId: input.tenantId,
+        memberId: input.memberId,
+        roleKeys: input.roleKeys,
+        groupIds: input.groupIds ?? [],
+        groupSlugs: input.groupSlugs ?? [],
+      };
+    }
+  } catch {
+    // Cache read failure falls through to DB query
+  }
+
+  const [memberRows, scopeRows, hierarchyRows, tenantGeoRows] = await withTenantTransaction(
+    input.tenantId,
+    async (exec) =>
+      Promise.all([
+        exec
+          .select({
+            primaryDepartmentId: tenantMembers.primaryDepartmentId,
+            shiftId: tenantMembers.shiftId,
+            departmentId: tenantMembers.departmentId,
+            regionId: tenantMembers.regionId,
+          })
+          .from(tenantMembers)
+          .where(
+            and(eq(tenantMembers.tenantId, input.tenantId), eq(tenantMembers.id, input.memberId!)),
+          )
+          .limit(1),
+        exec
+          .select()
+          .from(memberDataScopes)
+          .where(
+            and(
+              eq(memberDataScopes.tenantId, input.tenantId),
+              eq(memberDataScopes.memberId, input.memberId!),
+            ),
+          ),
+        exec
+          .select({ descendantId: memberHierarchy.descendantId })
+          .from(memberHierarchy)
+          .where(
+            and(
+              eq(memberHierarchy.tenantId, input.tenantId),
+              eq(memberHierarchy.ancestorId, input.memberId!),
+              gt(memberHierarchy.depth, 0),
+            ),
+          )
+          .limit(TEAM_MEMBER_CAP + 1),
+        exec
+          .select({
+            geoEntityId: tenantGeoAccess.geoEntityId,
+            includeChildren: tenantGeoAccess.includeChildren,
+          })
+          .from(tenantGeoAccess)
+          .where(eq(tenantGeoAccess.tenantId, input.tenantId)),
+      ]),
+  );
+
+  const memberRow = memberRows[0];
+  const primaryDepartmentId = memberRow?.primaryDepartmentId ?? null;
+  const shiftId = memberRow?.shiftId ?? null;
+  const legacyDeptId = memberRow?.departmentId ?? input.legacyDepartmentId ?? null;
+  const legacyRegionId = memberRow?.regionId ?? input.legacyRegionId ?? null;
+
+  const deptSet = new Set<string>();
+  if (primaryDepartmentId) deptSet.add(primaryDepartmentId);
+  if (legacyDeptId) deptSet.add(legacyDeptId);
+  for (const s of scopeRows) {
+    if (s.dimension === 'DEPARTMENT' && s.departmentId) {
+      deptSet.add(s.departmentId);
+    }
+  }
+
+  const shiftSet = new Set<string>();
+  if (shiftId) shiftSet.add(shiftId);
+  for (const s of scopeRows) {
+    if (s.dimension === 'SHIFT' && s.shiftId) {
+      shiftSet.add(s.shiftId);
+    }
+  }
+
+  const memberGeoSeeds = scopeRows
+    .filter((s) => s.dimension === 'GEO' && s.geoEntityId !== null)
+    .map((s) => ({
+      geoEntityId: s.geoEntityId!,
+      includeChildren: s.includeChildren,
+    }));
+
+  const expandedMemberGeo = await expandGeoDescendants(memberGeoSeeds);
+  if (tenantGeoRows.length > 0 && expandedMemberGeo.size > 0) {
+    const allowedTenantGeo = await expandGeoDescendants(tenantGeoRows);
+    for (const id of Array.from(expandedMemberGeo)) {
+      if (!allowedTenantGeo.has(id)) {
+        expandedMemberGeo.delete(id);
+      }
+    }
+  }
+  if (legacyRegionId) {
+    expandedMemberGeo.add(legacyRegionId);
+  }
+
+  let teamMemberIds: string[] | null;
+  if (hierarchyRows.length > TEAM_MEMBER_CAP) {
+    logger.warn(
+      { tenantId: input.tenantId, memberId: input.memberId, cap: TEAM_MEMBER_CAP },
+      'Member hierarchy subtree exceeds cap; deferring to PBAC $inTeamOf SQL subquery',
+    );
+    teamMemberIds = null;
+  } else {
+    teamMemberIds = Array.from(
+      new Set([input.memberId, ...hierarchyRows.map((r) => r.descendantId)]),
+    );
+  }
+
+  const resolved: ActorContext = {
+    userId: input.userId,
+    tenantId: input.tenantId,
+    memberId: input.memberId,
+    roleKeys: input.roleKeys,
+    groupIds: input.groupIds ?? [],
+    groupSlugs: input.groupSlugs ?? [],
+    departmentId: primaryDepartmentId ?? legacyDeptId,
+    primaryDepartmentId,
+    departmentIds: Array.from(deptSet),
+    shiftId,
+    shiftIds: Array.from(shiftSet),
+    regionId: legacyRegionId,
+    geoIds: Array.from(expandedMemberGeo),
+    teamMemberIds,
+  };
+
+  try {
+    await cacheRedis.set(
+      cacheKey,
+      JSON.stringify({
+        departmentId: resolved.departmentId,
+        primaryDepartmentId: resolved.primaryDepartmentId,
+        departmentIds: resolved.departmentIds,
+        shiftId: resolved.shiftId,
+        shiftIds: resolved.shiftIds,
+        regionId: resolved.regionId,
+        geoIds: resolved.geoIds,
+        teamMemberIds: resolved.teamMemberIds,
+      }),
+      'EX',
+      ACTOR_CONTEXT_TTL_SECONDS,
+    );
+  } catch {
+    // Non-fatal cache write error
+  }
+
+  return resolved;
+}
+
+export async function buildActorContext(req: Request): Promise<ActorContext> {
+  return buildActorContextForMember({
+    tenantId: req.tenant?.id ?? '',
+    userId: req.user?.id ?? '',
+    memberId: req.membership?.id,
+    roleKeys: req.membership?.roles ?? [],
+    groupIds: req.membership?.groupIds ?? [],
+    groupSlugs: req.membership?.groupSlugs ?? [],
+    legacyDepartmentId: req.membership?.departmentId ?? null,
+    legacyRegionId: req.membership?.regionId ?? null,
+  });
+}

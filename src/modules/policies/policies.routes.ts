@@ -31,6 +31,14 @@ router.post(
 // PBAC Registry (for dynamic UI builder)
 router.get('/registry', requirePermission('roles:read'), controller.getPolicyRegistry);
 
+// Policy Templates (expands into normal Policy rows)
+router.post(
+  '/from-template',
+  requirePermission('roles:update'),
+  validate({ body: dto.createPolicyFromTemplateDto }),
+  controller.createPolicyFromTemplate,
+);
+
 // PBAC Dry-Run Evaluation (for UI test panel)
 router.post(
   '/evaluate',

@@ -617,6 +617,13 @@
       "when": 1796280404768,
       "tag": "0087_wave2_data_foundations",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796281264649,
+      "tag": "0088_org_hierarchy_assignments",
+      "breakpoints": true
     }
   ]
 }

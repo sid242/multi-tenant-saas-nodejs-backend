@@ -233,5 +233,18 @@ export async function processMaintenance(job: Job): Promise<{ removed: number; f
     return { removed: 1, failed: 0 };
   }
 
+  if (job.name === 'rebuild-member-hierarchy') {
+    const tenantId = (job.data as { tenantId?: string })?.tenantId;
+    if (!tenantId) {
+      throw new Error('rebuild-member-hierarchy requires tenantId');
+    }
+    const { withTenantTransaction } = await import('@/db/tenancy/rls');
+    const { rebuildTenantHierarchy } = await import('@/modules/org/hierarchy.service');
+    const count = await withTenantTransaction(tenantId, async (tx) =>
+      rebuildTenantHierarchy(tenantId, tx),
+    );
+    return { removed: count, failed: 0 };
+  }
+
   throw new Error(`Unknown maintenance job: ${job.name}`);
 }

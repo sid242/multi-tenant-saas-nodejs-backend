@@ -14,7 +14,9 @@ export type ConditionOperator =
   | '$contains'
   | '$startsWith'
   | '$isNull'
-  | '$isNotNull';
+  | '$isNotNull'
+  | '$assignedTo'
+  | '$inTeamOf';
 
 export interface AttributeCondition {
   attribute: string; // e.g., 'resource.assignedMemberId', 'resource.departmentId'
@@ -32,12 +34,19 @@ export type PolicyConditionTree = ConditionRule | AttributeCondition | { always:
 
 export interface ActorContext {
   userId: string;
+  tenantId?: string;
   memberId?: string;
   roleKeys: string[];
   groupIds?: string[];
   groupSlugs?: string[];
   departmentId?: string | null;
+  primaryDepartmentId?: string | null;
+  departmentIds?: string[];
+  shiftId?: string | null;
+  shiftIds?: string[];
   regionId?: string | null;
+  geoIds?: string[];
+  teamMemberIds?: string[] | null;
   attributes?: Record<string, unknown>;
 }
 
