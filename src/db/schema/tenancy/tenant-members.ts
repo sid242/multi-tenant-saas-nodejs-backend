@@ -1,14 +1,6 @@
-import {
-  boolean,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { membershipStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { tenants } from './tenants';
@@ -29,7 +21,7 @@ export const tenantMembers = pgTable(
     // SCIM 2.0 & Identity synchronization
     externalId: text('externalId'),
     tokenVersion: integer('tokenVersion').notNull().default(1),
-    statusChangedAt: timestamp('statusChangedAt', { precision: 3, mode: 'date' }),
+    statusChangedAt: ts('statusChangedAt'),
     ssoBypass: boolean('ssoBypass').notNull().default(false),
 
     // Tenant-specific member metadata (isolated from global identity)
@@ -42,29 +34,30 @@ export const tenantMembers = pgTable(
     location: text('location'),
     regionId: text('regionId'),
     employmentType: text('employmentType'),
-    startDate: timestamp('startDate', { precision: 3, mode: 'date' }),
-    endDate: timestamp('endDate', { precision: 3, mode: 'date' }),
+    startDate: ts('startDate'),
+    endDate: ts('endDate'),
     workEmail: text('workEmail'),
     displayName: text('displayName'),
     avatarUrl: text('avatarUrl'),
 
     // Offboarding lifecycle
-    offboardedAt: timestamp('offboardedAt', { precision: 3, mode: 'date' }),
+    offboardedAt: ts('offboardedAt'),
     offboardedByMemberId: uuid('offboardedByMemberId'),
     reassignedToMemberId: uuid('reassignedToMemberId'),
 
-    invitedAt: timestamp('invitedAt', { precision: 3, mode: 'date' }),
-    joinedAt: timestamp('joinedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    lastLoginAt: timestamp('lastLoginAt', { precision: 3, mode: 'date' }),
-    deletedAt: timestamp('deletedAt', { precision: 3, mode: 'date' }),
+    invitedAt: ts('invitedAt'),
+    joinedAt: ts('joinedAt').notNull().defaultNow(),
+    lastLoginAt: ts('lastLoginAt'),
+    deletedAt: ts('deletedAt'),
 
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    uniqueIndex('TenantMember_tenantId_id_unique').on(table.tenantId, table.id),
     uniqueIndex('TenantMember_tenantId_userId_unique').on(table.tenantId, table.userId),
     index('TenantMember_userId_status_idx').on(table.userId, table.status),
     index('TenantMember_tenantId_status_idx').on(table.tenantId, table.status),

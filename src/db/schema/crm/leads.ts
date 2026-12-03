@@ -1,14 +1,15 @@
 import {
   boolean,
+  foreignKey,
   index,
   integer,
   pgEnum,
   pgTable,
   text,
-  timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { users } from '../identity/users';
 import { tenantMembers, tenants } from '../tenancy/index';
 
@@ -44,8 +45,10 @@ export const leads = pgTable(
     notes: text('notes'),
     createdBy: uuid('createdBy').references(() => users.id, { onDelete: 'set null' }),
     updatedBy: uuid('updatedBy').references(() => users.id, { onDelete: 'set null' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdByMemberId: uuid('createdByMemberId'),
+    updatedByMemberId: uuid('updatedByMemberId'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -55,6 +58,16 @@ export const leads = pgTable(
     index('Lead_tenantId_assignedMemberId_idx').on(table.tenantId, table.assignedMemberId),
     index('Lead_tenantId_departmentId_idx').on(table.tenantId, table.departmentId),
     index('Lead_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),
+    foreignKey({
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'Lead_tenantId_createdByMemberId_fk',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.tenantId, table.updatedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'Lead_tenantId_updatedByMemberId_fk',
+    }).onDelete('set null'),
   ],
 );
 

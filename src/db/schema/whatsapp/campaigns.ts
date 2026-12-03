@@ -1,8 +1,9 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { whatsAppCampaignStatusEnum } from '../enums';
 import { users } from '../identity/users';
-import { tenants } from '../tenancy/tenants';
+import { tenantMembers, tenants } from '../tenancy/index';
 import { whatsAppTemplates } from './templates';
 
 // scope: tenant
@@ -19,15 +20,16 @@ export const whatsAppCampaigns = pgTable(
       .references(() => whatsAppTemplates.id, { onDelete: 'cascade' }),
     phoneNumberId: text('phoneNumberId').notNull(),
     status: whatsAppCampaignStatusEnum('status').notNull().default('DRAFT'),
-    scheduledAt: timestamp('scheduledAt', { precision: 3, mode: 'date' }),
+    scheduledAt: ts('scheduledAt'),
     totalRecipients: integer('totalRecipients').notNull().default(0),
     acceptedCount: integer('acceptedCount').notNull().default(0),
     deliveredCount: integer('deliveredCount').notNull().default(0),
     readCount: integer('readCount').notNull().default(0),
     failedCount: integer('failedCount').notNull().default(0),
     createdBy: uuid('createdBy').references(() => users.id, { onDelete: 'set null' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdByMemberId: uuid('createdByMemberId'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     index('WhatsAppCampaign_tenant_status_created_idx').on(
@@ -36,6 +38,11 @@ export const whatsAppCampaigns = pgTable(
       table.createdAt,
     ),
     index('WhatsAppCampaign_tenantId_idx').on(table.tenantId),
+    foreignKey({
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'WhatsAppCampaign_tenantId_createdByMemberId_fk',
+    }).onDelete('set null'),
   ],
 );
 

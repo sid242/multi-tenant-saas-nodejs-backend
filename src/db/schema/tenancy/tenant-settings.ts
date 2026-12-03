@@ -1,15 +1,7 @@
 import { sql } from 'drizzle-orm';
-import {
-  boolean,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { roles } from '../access/rbac';
 import { addresses } from '../location/addresses';
 import { tenants } from './tenants';
@@ -50,8 +42,8 @@ export const tenantSettings = pgTable(
       .default(sql`'{}'::text[]`),
     autoJoinDomains: boolean('autoJoinDomains').notNull().default(false),
     memberLimitNotified: boolean('memberLimitNotified').notNull().default(false),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('TenantSetting_tenantId_idx').on(table.tenantId),

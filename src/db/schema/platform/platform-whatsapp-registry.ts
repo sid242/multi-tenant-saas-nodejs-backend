@@ -1,5 +1,6 @@
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { whatsAppAccountStatusEnum } from '../enums';
 import { tenants } from '../tenancy/tenants';
 
@@ -15,8 +16,8 @@ export const platformWhatsAppAccountRegistry = pgTable(
     phoneNumberId: text('phoneNumberId').notNull(),
     databaseRoutingKey: text('databaseRoutingKey'),
     connectionStatus: whatsAppAccountStatusEnum('connectionStatus').notNull().default('CONNECTED'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('PlatformWhatsApp_phoneNumberId_idx').on(table.phoneNumberId),

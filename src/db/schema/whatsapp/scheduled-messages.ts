@@ -1,5 +1,6 @@
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { whatsAppScheduledMessageStatusEnum } from '../enums';
 import { tenants } from '../tenancy/tenants';
 import { whatsAppMessages } from './messages';
@@ -15,13 +16,13 @@ export const whatsAppScheduledMessages = pgTable(
     messageId: uuid('messageId')
       .notNull()
       .references(() => whatsAppMessages.id, { onDelete: 'cascade' }),
-    scheduledAt: timestamp('scheduledAt', { precision: 3, mode: 'date' }).notNull(),
+    scheduledAt: ts('scheduledAt').notNull(),
     timezone: text('timezone').notNull().default('UTC'),
     status: whatsAppScheduledMessageStatusEnum('status').notNull().default('SCHEDULED'),
     queueJobId: text('queueJobId'),
-    cancelledAt: timestamp('cancelledAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    cancelledAt: ts('cancelledAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     index('WhatsAppScheduled_tenant_status_sched_idx').on(

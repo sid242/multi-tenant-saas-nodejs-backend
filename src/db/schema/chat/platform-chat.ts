@@ -7,18 +7,14 @@ import {
   integer,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
 
+import { createdAt, ts, updatedAt } from '../_columns';
 import { chatChannelTypeEnum, chatMessageTypeEnum, chatParticipantRoleEnum } from '../enums';
 import { platformStaff } from '../platform/platform-staff';
-
-const ts = (name: string) => timestamp(name, { withTimezone: true, precision: 3, mode: 'date' });
-const createdAt = () => ts('createdAt').notNull().defaultNow();
-const updatedAt = () => ts('updatedAt').notNull().defaultNow();
 
 /** Internal platform chat is isolated in the primary database and uses platformStaff IDs. */
 

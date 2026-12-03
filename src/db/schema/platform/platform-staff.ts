@@ -1,5 +1,5 @@
 import { isNotNull } from 'drizzle-orm';
-import { index, json, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, json, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { platformStaffStatusEnum } from '../enums';
@@ -26,19 +26,19 @@ export const platformStaff = pgTable(
       .references(() => platformRoles.id, { onDelete: 'restrict' }),
 
     // Invitation lifecycle
-    invitedAt: timestamp('invitedAt', { precision: 3, mode: 'date' }),
+    invitedAt: ts('invitedAt'),
     inviteTokenHash: text('inviteTokenHash'),
-    inviteExpiresAt: timestamp('inviteExpiresAt', { precision: 3, mode: 'date' }),
+    inviteExpiresAt: ts('inviteExpiresAt'),
     invitationMessage: text('invitationMessage'),
 
     // Two-Factor Authentication
     twoFactorSecret: text('twoFactorSecret'), // AES-256-GCM encrypted TOTP secret
-    twoFactorEnabledAt: timestamp('twoFactorEnabledAt', { precision: 3, mode: 'date' }),
+    twoFactorEnabledAt: ts('twoFactorEnabledAt'),
     twoFactorRecoveryCodes: json('twoFactorRecoveryCodes').$type<string[]>(), // bcrypt-hashed recovery codes
 
-    lastLoginAt: timestamp('lastLoginAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    lastLoginAt: ts('lastLoginAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

@@ -311,6 +311,9 @@ describe('Step 05: PBAC Policy Validation & Hardening', () => {
       isActive: true,
       createdBy: null,
       updatedBy: null,
+      createdByMemberId: null,
+      updatedByMemberId: null,
+      createdByStaffId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     });

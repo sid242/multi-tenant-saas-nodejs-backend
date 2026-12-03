@@ -1,5 +1,6 @@
-import { index, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, numeric, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 
 // scope: tenant
@@ -16,16 +17,14 @@ export const whatsAppUsageRecords = pgTable(
     templateCategory: text('templateCategory').notNull(),
     providerMessageId: text('providerMessageId'),
     deliveryStatus: text('deliveryStatus').notNull().default('QUEUED'),
-    messageTimestamp: timestamp('messageTimestamp', { precision: 3, mode: 'date' })
-      .notNull()
-      .defaultNow(),
+    messageTimestamp: ts('messageTimestamp').notNull().defaultNow(),
     pricingRateCardVersion: text('pricingRateCardVersion').notNull().default('2025-07'),
     estimatedCost: numeric('estimatedCost', { precision: 10, scale: 4 })
       .notNull()
       .default('0.0000'),
     actualCost: numeric('actualCost', { precision: 10, scale: 4 }),
     currency: text('currency').notNull().default('INR'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('WhatsAppUsage_tenant_timestamp_idx').on(table.tenantId, table.messageTimestamp),

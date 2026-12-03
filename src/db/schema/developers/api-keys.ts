@@ -1,5 +1,6 @@
-import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
 
@@ -18,14 +19,14 @@ export const apiKeys = pgTable(
     createdByMemberId: uuid('createdByMemberId').references(() => tenantMembers.id, {
       onDelete: 'set null',
     }),
-    lastUsedAt: timestamp('lastUsedAt', { precision: 3, mode: 'date' }),
+    lastUsedAt: ts('lastUsedAt'),
     lastUsedIp: text('lastUsedIp'),
-    expiresAt: timestamp('expiresAt', { precision: 3, mode: 'date' }),
-    revokedAt: timestamp('revokedAt', { precision: 3, mode: 'date' }),
+    expiresAt: ts('expiresAt'),
+    revokedAt: ts('revokedAt'),
     rateLimitPerMin: integer('rateLimitPerMin').notNull().default(60),
     allowedIps: text('allowedIps').array().notNull().$type<string[]>().default([]), // Optional CIDR or IP allowlist
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

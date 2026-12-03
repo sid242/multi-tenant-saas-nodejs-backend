@@ -5,11 +5,11 @@ import {
   jsonb,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { featureFlagTargetEnum, featureFlagTypeEnum } from '../enums';
 import { platformStaff } from '../platform/platform-staff';
 
@@ -28,9 +28,9 @@ export const featureFlags = pgTable(
     }),
     killSwitch: boolean('killSwitch').notNull().default(false),
     tags: text('tags').array(),
-    lastEvaluatedAt: timestamp('lastEvaluatedAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    lastEvaluatedAt: ts('lastEvaluatedAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -58,8 +58,8 @@ export const featureFlagRules = pgTable(
     target: featureFlagTargetEnum('target').notNull(),
     matchCriteria: jsonb('matchCriteria'),
     value: jsonb('value').notNull(),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

@@ -1,5 +1,6 @@
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { whatsAppConsentPurposeEnum, whatsAppConsentStatusEnum } from '../enums';
 import { tenants } from '../tenancy/tenants';
 import { whatsAppContacts } from './contacts';
@@ -19,10 +20,10 @@ export const whatsAppContactConsents = pgTable(
     status: whatsAppConsentStatusEnum('status').notNull().default('OPTED_IN'),
     consentSource: text('consentSource').notNull().default('DIRECT'),
     policyVersion: text('policyVersion').default('v1.0'),
-    consentedAt: timestamp('consentedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    revokedAt: timestamp('revokedAt', { precision: 3, mode: 'date' }),
+    consentedAt: ts('consentedAt').notNull().defaultNow(),
+    revokedAt: ts('revokedAt'),
     evidenceReference: text('evidenceReference'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('WhatsAppContactConsent_contact_purpose_idx').on(

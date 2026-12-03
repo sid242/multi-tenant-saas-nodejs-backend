@@ -9,6 +9,7 @@ const client = postgres(env.DATABASE_URL, {
   connect_timeout: env.DB_CONNECT_TIMEOUT_SECONDS,
   idle_timeout: env.DB_IDLE_TIMEOUT_SECONDS,
   max_lifetime: env.DB_MAX_LIFETIME_SECONDS,
+  connection: { TimeZone: 'UTC' },
 });
 
 export const db = drizzle({ client });

@@ -7,11 +7,11 @@ import {
   jsonb,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import {
   notificationCategoryEnum,
   notificationDigestEnum,
@@ -44,10 +44,10 @@ export const notifications = pgTable(
     data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
     actorUserId: uuid('actorUserId').references(() => users.id, { onDelete: 'set null' }),
     dedupeKey: text('dedupeKey'),
-    readAt: timestamp('readAt', { precision: 3, mode: 'date' }),
-    archivedAt: timestamp('archivedAt', { precision: 3, mode: 'date' }),
-    expiresAt: timestamp('expiresAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    readAt: ts('readAt'),
+    archivedAt: ts('archivedAt'),
+    expiresAt: ts('expiresAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('Notification_recipient_tenant_read_created_idx').on(
@@ -84,8 +84,8 @@ export const notificationPreferences = pgTable(
     quietHoursStart: text('quietHoursStart'),
     quietHoursEnd: text('quietHoursEnd'),
     timezone: text('timezone').default('UTC'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('NotificationPref_user_tenant_category_idx').on(
@@ -116,9 +116,9 @@ export const pushSubscriptions = pgTable(
     appVersion: text('appVersion'),
     userAgent: text('userAgent'),
     failureCount: integer('failureCount').notNull().default(0),
-    disabledAt: timestamp('disabledAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    lastUsedAt: timestamp('lastUsedAt', { precision: 3, mode: 'date' }),
+    disabledAt: ts('disabledAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    lastUsedAt: ts('lastUsedAt'),
   },
   (table) => [
     index('PushSub_userId_idx').on(table.userId),

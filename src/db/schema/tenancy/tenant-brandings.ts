@@ -1,5 +1,6 @@
-import { boolean, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { customDomainStatusEnum } from '../enums';
 import { tenants } from './tenants';
 
@@ -31,11 +32,11 @@ export const tenantBrandings = pgTable(
     hideWatermark: boolean('hideWatermark').notNull().default(false),
     customDomain: text('customDomain'),
     customDomainStatus: customDomainStatusEnum('customDomainStatus').notNull().default('PENDING'),
-    customDomainVerifiedAt: timestamp('customDomainVerifiedAt', { precision: 3, mode: 'date' }),
+    customDomainVerifiedAt: ts('customDomainVerifiedAt'),
     customDomainTlsStatus: text('customDomainTlsStatus'),
     supportEmail: text('supportEmail'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

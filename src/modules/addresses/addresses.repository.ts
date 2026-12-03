@@ -81,7 +81,14 @@ export async function findById(
 
 export async function createAddress(data: NewAddress, executor?: DbExecutor): Promise<Address> {
   const exec = resolveAddressExecutor(undefined, data.tenantId, executor);
-  const [created] = await exec.insert(addresses).values(data).returning();
+  const payload: NewAddress = {
+    ...data,
+    ...(data.ownerType === 'USER' && data.userId === undefined ? { userId: data.ownerId } : {}),
+    ...(data.ownerType === 'MEMBER' && data.memberId === undefined
+      ? { memberId: data.ownerId }
+      : {}),
+  };
+  const [created] = await exec.insert(addresses).values(payload).returning();
   if (!created) {
     throw new Error('Failed to insert address');
   }

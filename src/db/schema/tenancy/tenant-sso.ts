@@ -1,6 +1,7 @@
 import { relations } from 'drizzle-orm';
-import { boolean, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, pgEnum, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { roles } from '../access/rbac';
 import { users } from '../identity/users';
 import { tenants } from './tenants';
@@ -29,17 +30,17 @@ export const tenantSsoConfigs = pgTable(
     oidcClientSecret: text('oidc_client_secret'),
     oidcDiscoveryUrl: text('oidc_discovery_url'),
     enforceSso: boolean('enforce_sso').notNull().default(false),
-    enforcedAt: timestamp('enforced_at', { withTimezone: true, mode: 'date' }),
+    enforcedAt: ts('enforced_at'),
     allowedDomains: text('allowed_domains').array().notNull().default([]),
     defaultRoleId: uuid('default_role_id').references(() => roles.id, {
       onDelete: 'set null',
     }),
     jitProvisioning: boolean('jit_provisioning').notNull().default(true),
     trustUnverifiedEmail: boolean('trust_unverified_email').default(false),
-    lastConnectionTestAt: timestamp('last_connection_test_at', { withTimezone: true }),
+    lastConnectionTestAt: ts('last_connection_test_at'),
     lastConnectionTestSucceeded: boolean('last_connection_test_succeeded'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -61,14 +62,14 @@ export const tenantScimTokens = pgTable('tenant_scim_tokens', {
   tokenPrefix: text('token_prefix').notNull(),
   status: scimTokenStatusEnum('status').notNull().default('ACTIVE'),
   allowedIps: text('allowed_ips').array().notNull().default([]),
-  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  lastUsedAt: ts('last_used_at'),
   lastUsedIp: text('last_used_ip'),
-  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  expiresAt: ts('expires_at'),
   createdByUserId: uuid('created_by_user_id').references(() => users.id, {
     onDelete: 'set null',
   }),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true })
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at')
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),

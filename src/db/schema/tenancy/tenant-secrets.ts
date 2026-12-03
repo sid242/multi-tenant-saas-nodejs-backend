@@ -1,6 +1,7 @@
 import { relations } from 'drizzle-orm';
-import { pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from './tenants';
 
 /**
@@ -18,8 +19,8 @@ export const tenantSecrets = pgTable(
     name: text('name').notNull(),
     ciphertext: text('ciphertext').notNull(),
     keyId: text('key_id').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

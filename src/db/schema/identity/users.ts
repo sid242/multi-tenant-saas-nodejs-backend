@@ -6,11 +6,11 @@ import {
   json,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { userStatusEnum } from '../enums';
 
 // scope: primary
@@ -27,37 +27,37 @@ export const users = pgTable(
     authMethod: text('authMethod').notNull().default('PASSWORD'),
 
     // Verification details
-    emailVerifiedAt: timestamp('emailVerifiedAt', { precision: 3, mode: 'date' }),
+    emailVerifiedAt: ts('emailVerifiedAt'),
     pendingEmail: text('pendingEmail'),
     phoneNumber: text('phoneNumber'),
-    phoneVerifiedAt: timestamp('phoneVerifiedAt', { precision: 3, mode: 'date' }),
+    phoneVerifiedAt: ts('phoneVerifiedAt'),
 
     // Security & Lockout
-    passwordChangedAt: timestamp('passwordChangedAt', { precision: 3, mode: 'date' }),
+    passwordChangedAt: ts('passwordChangedAt'),
     tokenVersion: integer('tokenVersion').default(0),
     failedLoginAttempts: integer('failedLoginAttempts').notNull().default(0),
-    lockedUntil: timestamp('lockedUntil', { precision: 3, mode: 'date' }),
-    lastLoginAt: timestamp('lastLoginAt', { precision: 3, mode: 'date' }),
+    lockedUntil: ts('lockedUntil'),
+    lastLoginAt: ts('lastLoginAt'),
 
     // Two-Factor Authentication
     twoFactorSecret: text('twoFactorSecret'), // AES-256-GCM encrypted TOTP secret (null = 2FA disabled)
-    twoFactorEnabledAt: timestamp('twoFactorEnabledAt', { precision: 3, mode: 'date' }),
+    twoFactorEnabledAt: ts('twoFactorEnabledAt'),
     twoFactorRecoveryCodes: json('twoFactorRecoveryCodes').$type<string[]>(), // bcrypt-hashed single-use recovery codes
 
     // Profile & Preferences
     locale: text('locale').default('en'),
     timezone: text('timezone').default('UTC'),
     dateFormat: text('dateFormat').default('YYYY-MM-DD'),
-    lastPasswordResetAt: timestamp('lastPasswordResetAt', { precision: 3, mode: 'date' }),
-    termsAcceptedAt: timestamp('termsAcceptedAt', { precision: 3, mode: 'date' }),
+    lastPasswordResetAt: ts('lastPasswordResetAt'),
+    termsAcceptedAt: ts('termsAcceptedAt'),
     termsVersion: text('termsVersion'),
     marketingOptIn: boolean('marketingOptIn').default(false),
-    lastSeenAt: timestamp('lastSeenAt', { precision: 3, mode: 'date' }),
+    lastSeenAt: ts('lastSeenAt'),
 
     // Soft delete & timestamps
-    deletedAt: timestamp('deletedAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    deletedAt: ts('deletedAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

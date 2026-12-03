@@ -1,5 +1,6 @@
-import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { actorTypeEnum } from '../enums';
 import { users } from '../identity/users';
 import { tenants } from '../tenancy/index';
@@ -35,7 +36,7 @@ export const auditLogs = pgTable(
     metadataAfter: jsonb('metadataAfter'),
     prevHash: text('prevHash'),
     rowHash: text('rowHash'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('AuditLog_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),

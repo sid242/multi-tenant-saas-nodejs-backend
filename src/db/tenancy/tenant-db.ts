@@ -136,6 +136,7 @@ export async function getTenantDb(tenantOrId?: TenantRoutingInput): Promise<Data
       max: DEDICATED_POOL_SIZE,
       idle_timeout: 30,
       connect_timeout: 5,
+      connection: { TimeZone: 'UTC' },
     });
 
     const dedicatedDrizzle = drizzle({ client: dedicatedClient, schema }) as unknown as Database;

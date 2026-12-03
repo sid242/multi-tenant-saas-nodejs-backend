@@ -1,14 +1,6 @@
-import {
-  bigint,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { bigint, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
 
@@ -23,7 +15,7 @@ export const usageEvents = pgTable(
     meter: text('meter').notNull(), // 'members.active' | 'storage.bytes' | 'api.requests' | 'emails.sent' | 'webhooks.deliveries' | 'sso.logins'
     quantity: bigint('quantity', { mode: 'number' }).notNull().default(1),
     unit: text('unit').notNull().default('count'),
-    occurredAt: timestamp('occurredAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    occurredAt: ts('occurredAt').notNull().defaultNow(),
     actorMemberId: uuid('actorMemberId').references(() => tenantMembers.id, {
       onDelete: 'set null',
     }),
@@ -53,7 +45,7 @@ export const usageDaily = pgTable(
     date: text('date').notNull(), // 'YYYY-MM-DD'
     quantity: bigint('quantity', { mode: 'number' }).notNull().default(0),
     unit: text('unit').notNull().default('count'),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

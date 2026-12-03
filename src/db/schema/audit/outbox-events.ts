@@ -1,5 +1,6 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { outboxStatusEnum } from '../enums';
 import { tenants } from '../tenancy/tenants';
 
@@ -15,9 +16,9 @@ export const outboxEvents = pgTable(
     retryCount: integer('retryCount').notNull().default(0),
     maxRetries: integer('maxRetries').notNull().default(5),
     lastError: text('lastError'),
-    processedAt: timestamp('processedAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    processedAt: ts('processedAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

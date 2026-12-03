@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { roles } from '../access/rbac';
 import { invitationStatusEnum } from '../enums';
 import { users } from '../identity/users';
@@ -18,7 +19,7 @@ export const tenantInvitations = pgTable(
     email: text('email').notNull(),
     roleId: uuid('roleId')
       .notNull()
-      .references(() => roles.id),
+      .references(() => roles.id, { onDelete: 'restrict' }),
     invitedByUserId: uuid('invitedByUserId').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -37,13 +38,13 @@ export const tenantInvitations = pgTable(
     department: text('department'),
     message: text('message'),
 
-    expiresAt: timestamp('expiresAt', { precision: 3, mode: 'date' }).notNull(),
-    acceptedAt: timestamp('acceptedAt', { precision: 3, mode: 'date' }),
+    expiresAt: ts('expiresAt').notNull(),
+    acceptedAt: ts('acceptedAt'),
     acceptedByUserId: uuid('acceptedByUserId').references(() => users.id, {
       onDelete: 'set null',
     }),
-    revokedAt: timestamp('revokedAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    revokedAt: ts('revokedAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('TenantInvitation_tenantId_email_pending_unique')

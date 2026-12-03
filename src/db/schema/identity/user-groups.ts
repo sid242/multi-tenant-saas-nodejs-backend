@@ -1,6 +1,7 @@
 import { isNotNull, sql } from 'drizzle-orm';
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { userGroupScopeEnum, userGroupStatusEnum } from '../enums';
 import { platformStaff } from '../platform/platform-staff';
 import { tenants } from '../tenancy/tenants';
@@ -19,9 +20,11 @@ export const userGroups = pgTable(
     status: userGroupStatusEnum('status').notNull().default('ACTIVE'),
     createdBy: uuid('createdBy'),
     updatedBy: uuid('updatedBy'),
-    archivedAt: timestamp('archivedAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdByMemberId: uuid('createdByMemberId'),
+    updatedByMemberId: uuid('updatedByMemberId'),
+    archivedAt: ts('archivedAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -55,7 +58,7 @@ export const userGroupMembers = pgTable(
     staffId: uuid('staffId').references(() => platformStaff.id, { onDelete: 'cascade' }),
     tenantId: uuid('tenantId').references(() => tenants.id, { onDelete: 'cascade' }),
     addedBy: uuid('addedBy'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('UserGroupMember_group_user_unique')

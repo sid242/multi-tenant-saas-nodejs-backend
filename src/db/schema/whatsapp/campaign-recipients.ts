@@ -1,5 +1,6 @@
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { whatsAppCampaignRecipientStatusEnum } from '../enums';
 import { tenants } from '../tenancy/tenants';
 import { whatsAppCampaigns } from './campaigns';
@@ -23,8 +24,8 @@ export const whatsAppCampaignRecipients = pgTable(
     messageId: uuid('messageId').references(() => whatsAppMessages.id, { onDelete: 'set null' }),
     status: whatsAppCampaignRecipientStatusEnum('status').notNull().default('PENDING'),
     errorCode: text('errorCode'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     index('WhatsAppCampaignRecipient_campaign_status_idx').on(table.campaignId, table.status),

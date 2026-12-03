@@ -1,5 +1,6 @@
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { accountDeletionStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { platformStaff } from '../platform/platform-staff';
@@ -16,10 +17,10 @@ export const accountDeletionRequests = pgTable(
     status: accountDeletionStatusEnum('status').notNull().default('COOLING_PERIOD'),
     reason: text('reason'),
     cancellationSecretHash: text('cancellationSecretHash'),
-    graceEndsAt: timestamp('graceEndsAt', { precision: 3, mode: 'date' }).notNull(),
-    requestedAt: timestamp('requestedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    completedAt: timestamp('completedAt', { precision: 3, mode: 'date' }),
-    canceledAt: timestamp('canceledAt', { precision: 3, mode: 'date' }),
+    graceEndsAt: ts('graceEndsAt').notNull(),
+    requestedAt: ts('requestedAt').notNull().defaultNow(),
+    completedAt: ts('completedAt'),
+    canceledAt: ts('canceledAt'),
   },
   (table) => [
     index('AccountDeletionRequest_userId_idx').on(table.userId),
@@ -40,8 +41,8 @@ export const tenantTombstones = pgTable(
     slug: text('slug').notNull(),
     name: text('name').notNull(),
     reason: text('reason').notNull().default('REQUESTED_BY_OWNER'),
-    closedAt: timestamp('closedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    purgedAt: timestamp('purgedAt', { precision: 3, mode: 'date' }),
+    closedAt: ts('closedAt').notNull().defaultNow(),
+    purgedAt: ts('purgedAt'),
     closedByUserId: uuid('closedByUserId'),
   },
   (table) => [
@@ -65,10 +66,12 @@ export const tenantLegalHolds = pgTable(
     reason: text('reason').notNull(),
     placedByStaffId: uuid('placedByStaffId')
       .notNull()
-      .references(() => platformStaff.id),
-    placedAt: timestamp('placedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    releasedAt: timestamp('releasedAt', { precision: 3, mode: 'date' }),
-    releasedByStaffId: uuid('releasedByStaffId').references(() => platformStaff.id),
+      .references(() => platformStaff.id, { onDelete: 'restrict' }),
+    placedAt: ts('placedAt').notNull().defaultNow(),
+    releasedAt: ts('releasedAt'),
+    releasedByStaffId: uuid('releasedByStaffId').references(() => platformStaff.id, {
+      onDelete: 'set null',
+    }),
     releaseReason: text('releaseReason'),
   },
   (table) => [

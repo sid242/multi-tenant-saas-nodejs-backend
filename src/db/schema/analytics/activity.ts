@@ -1,5 +1,6 @@
-import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 
 // scope: tenant
@@ -18,7 +19,7 @@ export const activityFeed = pgTable(
     entityId: text('entityId'),
     summary: text('summary').notNull(),
     metadata: jsonb('metadata'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('ActivityFeed_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),

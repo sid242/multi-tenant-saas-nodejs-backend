@@ -29,6 +29,25 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/db/schema/**/*.ts'],
+    ignores: ['src/db/schema/_columns.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'drizzle-orm/pg-core',
+              importNames: ['timestamp'],
+              message:
+                'Use ts, createdAt, updatedAt, or deletedAt from src/db/schema/_columns.ts instead of raw timestamp().',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     ignores: ['node_modules', 'dist', 'drizzle', 'coverage', 'tmp'],
   },
 );

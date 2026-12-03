@@ -158,6 +158,9 @@ describe('PBAC Evaluator — Attribute & Tree Evaluation', () => {
       },
       createdBy: null,
       updatedBy: null,
+      createdByMemberId: null,
+      updatedByMemberId: null,
+      createdByStaffId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -179,6 +182,9 @@ describe('PBAC Evaluator — Attribute & Tree Evaluation', () => {
       },
       createdBy: null,
       updatedBy: null,
+      createdByMemberId: null,
+      updatedByMemberId: null,
+      createdByStaffId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -213,6 +219,9 @@ describe('PBAC Evaluator — Attribute & Tree Evaluation', () => {
       },
       createdBy: null,
       updatedBy: null,
+      createdByMemberId: null,
+      updatedByMemberId: null,
+      createdByStaffId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -271,6 +280,9 @@ describe('PBAC Compiler — SQL Clause Compilation', () => {
       conditions: {},
       createdBy: null,
       updatedBy: null,
+      createdByMemberId: null,
+      updatedByMemberId: null,
+      createdByStaffId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };

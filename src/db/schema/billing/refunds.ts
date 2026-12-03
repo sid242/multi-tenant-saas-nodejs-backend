@@ -1,14 +1,6 @@
-import {
-  index,
-  integer,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { payments } from './payments';
 
@@ -35,10 +27,10 @@ export const refunds = pgTable(
     // 'INITIATED' | 'PROCESSING' | 'PROCESSED' | 'FAILED'
     reason: text('reason'),
     requestedBy: text('requestedBy').notNull(), // Staff ID who requested the refund
-    processedAt: timestamp('processedAt', { precision: 3, mode: 'date' }),
+    processedAt: ts('processedAt'),
     metadata: jsonb('metadata'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

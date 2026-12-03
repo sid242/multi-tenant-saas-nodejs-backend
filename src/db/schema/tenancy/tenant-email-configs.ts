@@ -1,5 +1,6 @@
-import { boolean, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from './tenants';
 
 // scope: tenant
@@ -19,13 +20,13 @@ export const tenantEmailConfigs = pgTable(
     fromName: text('fromName'),
     replyTo: text('replyTo'),
     isEnabled: boolean('isEnabled').notNull().default(true),
-    lastTestedAt: timestamp('lastTestedAt', { precision: 3, mode: 'date' }),
+    lastTestedAt: ts('lastTestedAt'),
     lastTestStatus: text('lastTestStatus'),
     dkimVerified: boolean('dkimVerified').notNull().default(false),
     spfVerified: boolean('spfVerified').notNull().default(false),
     dailyLimit: integer('dailyLimit').notNull().default(1000),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
