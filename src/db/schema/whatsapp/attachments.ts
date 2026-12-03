@@ -1,5 +1,6 @@
-import { bigint, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { whatsAppMessages } from './messages';
 
@@ -19,7 +20,7 @@ export const whatsAppMessageAttachments = pgTable(
     mimeType: text('mimeType').notNull(),
     filename: text('filename').notNull(),
     sizeBytes: bigint('sizeBytes', { mode: 'number' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('WhatsAppAttachment_messageId_idx').on(table.messageId),

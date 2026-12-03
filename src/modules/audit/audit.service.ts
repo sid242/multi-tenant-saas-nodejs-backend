@@ -251,6 +251,7 @@ export async function getTenantAuditPolicy(tenantId: string): Promise<TenantAudi
     complianceFramework: 'SOC2',
     lastArchivedAt: null,
     updatedBy: null,
+    updatedByMemberId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

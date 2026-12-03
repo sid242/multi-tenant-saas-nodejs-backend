@@ -7,18 +7,14 @@ import {
   integer,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
 
+import { createdAt, ts, updatedAt } from '../_columns';
 import { chatChannelTypeEnum, chatMessageTypeEnum, chatParticipantRoleEnum } from '../enums';
 import { tenants } from '../tenancy/tenants';
-
-const ts = (name: string) => timestamp(name, { withTimezone: true, precision: 3, mode: 'date' });
-const createdAt = () => ts('createdAt').notNull().defaultNow();
-const updatedAt = () => ts('updatedAt').notNull().defaultNow();
 
 /**
  * Tenant-scoped chat tables (RLS + dedicated DB compatible).

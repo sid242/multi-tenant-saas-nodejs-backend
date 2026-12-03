@@ -1,6 +1,7 @@
 import { isNotNull, isNull } from 'drizzle-orm';
 import {
   boolean,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -8,15 +9,16 @@ import {
   pgTable,
   primaryKey,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { userGroups } from '../identity/user-groups';
 import { users } from '../identity/users';
 import { platformRoles } from '../platform/platform-roles';
-import { tenants } from '../tenancy/index';
+import { platformStaff } from '../platform/platform-staff';
+import { tenantMembers, tenants } from '../tenancy/index';
 import { roles } from './rbac';
 
 export const policyEffectEnum = pgEnum('policy_effect', ['allow', 'deny']);
@@ -37,8 +39,13 @@ export const policies = pgTable(
     priority: integer('priority').notNull().default(0),
     createdBy: uuid('createdBy').references(() => users.id, { onDelete: 'set null' }),
     updatedBy: uuid('updatedBy').references(() => users.id, { onDelete: 'set null' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdByMemberId: uuid('createdByMemberId'),
+    updatedByMemberId: uuid('updatedByMemberId'),
+    createdByStaffId: uuid('createdByStaffId').references(() => platformStaff.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -50,6 +57,16 @@ export const policies = pgTable(
       .on(table.tenantId, table.name)
       .where(isNotNull(table.tenantId)),
     uniqueIndex('Policy_platform_name_unique').on(table.name).where(isNull(table.tenantId)),
+    foreignKey({
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'Policy_tenantId_createdByMemberId_fk',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.tenantId, table.updatedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'Policy_tenantId_updatedByMemberId_fk',
+    }).onDelete('set null'),
   ],
 );
 
@@ -68,7 +85,7 @@ export const rolePolicies = pgTable(
       .notNull()
       .references(() => policies.id, { onDelete: 'cascade' }),
     tenantId: uuid('tenantId').references(() => tenants.id, { onDelete: 'cascade' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.roleId, table.policyId] }),
@@ -91,7 +108,7 @@ export const platformRolePolicies = pgTable(
     policyId: uuid('policyId')
       .notNull()
       .references(() => policies.id, { onDelete: 'cascade' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.roleId, table.policyId] }),
@@ -113,7 +130,7 @@ export const userGroupPlatformRoles = pgTable(
     roleId: uuid('roleId')
       .notNull()
       .references(() => platformRoles.id, { onDelete: 'cascade' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.groupId, table.roleId] }),
@@ -136,7 +153,7 @@ export const groupPolicies = pgTable(
       .notNull()
       .references(() => policies.id, { onDelete: 'cascade' }),
     tenantId: uuid('tenantId').references(() => tenants.id, { onDelete: 'cascade' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.groupId, table.policyId] }),

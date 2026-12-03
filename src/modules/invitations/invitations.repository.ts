@@ -14,6 +14,7 @@ import {
 } from '@/db/schema';
 import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
 import { attachUsers } from '@/lib/attach-users';
+import { AppError } from '@/lib/errors';
 
 export interface InvitationWithDetails extends TenantInvitation {
   roleName?: string;
@@ -274,6 +275,27 @@ export async function executeAcceptanceTransaction(
 ): Promise<{ memberId: string }> {
   assertTenantScope(data.tenantId);
   return (executor as any).transaction(async (tx: DbExecutor) => {
+    // 0. Atomically consume PENDING invitation first to prevent concurrent acceptance races
+    const [consumed] = await tx
+      .update(tenantInvitations)
+      .set({
+        status: 'ACCEPTED',
+        acceptedAt: new Date(),
+        acceptedByUserId: data.userId,
+      })
+      .where(
+        and(
+          eq(tenantInvitations.id, data.invitationId),
+          eq(tenantInvitations.tenantId, data.tenantId),
+          eq(tenantInvitations.status, 'PENDING'),
+        ),
+      )
+      .returning();
+
+    if (!consumed) {
+      throw AppError.badRequest('This invitation has already been accepted or revoked');
+    }
+
     // 1. Check if membership exists
     const [existingMember] = await tx
       .select()
@@ -298,7 +320,9 @@ export async function executeAcceptanceTransaction(
             ? { department: data.memberMetadata.department }
             : {}),
         })
-        .where(eq(tenantMembers.id, existingMember.id));
+        .where(
+          and(eq(tenantMembers.tenantId, data.tenantId), eq(tenantMembers.id, existingMember.id)),
+        );
       memberId = existingMember.id;
     } else {
       const [newMember] = await tx
@@ -321,16 +345,6 @@ export async function executeAcceptanceTransaction(
       .insert(tenantMemberRoles)
       .values({ memberId, roleId: data.roleId, tenantId: data.tenantId })
       .onConflictDoNothing();
-
-    // 3. Mark invitation as ACCEPTED
-    await tx
-      .update(tenantInvitations)
-      .set({
-        status: 'ACCEPTED',
-        acceptedAt: new Date(),
-        acceptedByUserId: data.userId,
-      })
-      .where(eq(tenantInvitations.id, data.invitationId));
 
     return { memberId };
   });

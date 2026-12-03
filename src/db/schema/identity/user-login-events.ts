@@ -1,6 +1,7 @@
 import { desc } from 'drizzle-orm';
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { users } from './users';
 
@@ -17,7 +18,7 @@ export const userLoginEvents = pgTable(
     userAgent: text('userAgent'),
     country: text('country'),
     city: text('city'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('UserLoginEvent_userId_createdAt_idx').on(table.userId, desc(table.createdAt)),

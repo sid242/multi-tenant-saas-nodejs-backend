@@ -1,14 +1,6 @@
-import {
-  index,
-  integer,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { subscriptions } from './subscriptions';
 
@@ -40,10 +32,10 @@ export const payments = pgTable(
     paymentMethod: text('paymentMethod'), // 'card', 'upi', 'netbanking', 'wallet', etc.
     failureCode: text('failureCode'),
     failureDescription: text('failureDescription'),
-    paidAt: timestamp('paidAt', { precision: 3, mode: 'date' }),
+    paidAt: ts('paidAt'),
     metadata: jsonb('metadata'), // Additional data (plan snapshot, billing identity, etc.)
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

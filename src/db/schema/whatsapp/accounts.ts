@@ -1,5 +1,6 @@
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { whatsAppAccountStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { tenants } from '../tenancy/tenants';
@@ -17,15 +18,15 @@ export const whatsAppBusinessAccounts = pgTable(
     displayName: text('displayName').notNull(),
     encryptedAccessToken: text('encryptedAccessToken').notNull(),
     tokenKeyVersion: text('tokenKeyVersion').notNull().default('default'),
-    tokenExpiresAt: timestamp('tokenExpiresAt', { precision: 3, mode: 'date' }),
+    tokenExpiresAt: ts('tokenExpiresAt'),
     connectionStatus: whatsAppAccountStatusEnum('connectionStatus')
       .notNull()
       .default('NOT_CONNECTED'),
     connectedBy: uuid('connectedBy').references(() => users.id, { onDelete: 'set null' }),
-    connectedAt: timestamp('connectedAt', { precision: 3, mode: 'date' }),
-    disconnectedAt: timestamp('disconnectedAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    connectedAt: ts('connectedAt'),
+    disconnectedAt: ts('disconnectedAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('WhatsAppBusinessAccount_tenant_waba_idx').on(table.tenantId, table.wabaId),

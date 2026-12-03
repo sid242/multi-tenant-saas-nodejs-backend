@@ -1,5 +1,6 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
 
@@ -19,8 +20,8 @@ export const webhookEndpoints = pgTable(
     createdByMemberId: uuid('createdByMemberId').references(() => tenantMembers.id, {
       onDelete: 'set null',
     }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -53,9 +54,9 @@ export const webhookDeliveries = pgTable(
     responseStatus: integer('responseStatus'),
     responseBodySnippet: text('responseBodySnippet'),
     durationMs: integer('durationMs'),
-    nextAttemptAt: timestamp('nextAttemptAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    nextAttemptAt: ts('nextAttemptAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

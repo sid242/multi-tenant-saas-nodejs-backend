@@ -6,6 +6,7 @@ import { PBAC_REGISTRY } from '@/modules/pbac/pbac.registry';
 
 import {
   CreatePolicyDto,
+  CreatePolicyFromTemplateDto,
   EvaluatePolicyDto,
   ListPoliciesQueryDto,
   UpdatePolicyDto,
@@ -14,6 +15,13 @@ import { policiesService } from './policies.service';
 
 export const getPolicyRegistry = asyncHandler(async (_req: Request, res: Response) => {
   res.json(AppResponse.ok(PBAC_REGISTRY));
+});
+
+export const createPolicyFromTemplate = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant!.id;
+  const body = (req.valid?.body ?? req.body) as CreatePolicyFromTemplateDto;
+  const created = await policiesService.createPolicyFromTemplate(tenantId, body, req.user?.id);
+  res.status(201).json(AppResponse.created(created, 'Policy created from template'));
 });
 
 export const evaluateDryRun = asyncHandler(async (req: Request, res: Response) => {

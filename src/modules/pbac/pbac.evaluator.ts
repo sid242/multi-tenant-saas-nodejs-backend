@@ -86,9 +86,28 @@ export function evaluateAttributeCondition(
   const actualRaw = resolvePath(cond?.attribute, context);
   const targetRaw = resolveDynamicValue(cond?.value, context);
   const dynamic = typeof cond?.value === 'string' && /^(actor|env)\./.test(cond.value);
-  if (dynamic && (targetRaw === null || targetRaw === undefined)) return false;
   if (cond?.operator === '$isNull') return actualRaw === null;
   if (cond?.operator === '$isNotNull') return actualRaw !== null && actualRaw !== undefined;
+  if (cond?.operator === '$assignedTo') {
+    const memberId = context.actor?.memberId;
+    if (!memberId) return false;
+    const assignedIds = context.resource?.assignedMemberIds;
+    if (Array.isArray(assignedIds) && assignedIds.includes(memberId)) {
+      return true;
+    }
+    return context.resource?.assignedMemberId === memberId;
+  }
+  if (cond?.operator === '$inTeamOf') {
+    if (actualRaw === null || actualRaw === undefined) return false;
+    const actor = context.actor;
+    if (!actor?.memberId) return false;
+    if (String(actualRaw) === actor.memberId) return true;
+    if (Array.isArray(actor.teamMemberIds)) {
+      return actor.teamMemberIds.includes(String(actualRaw));
+    }
+    return false;
+  }
+  if (dynamic && (targetRaw === null || targetRaw === undefined)) return false;
   if (
     actualRaw === null ||
     actualRaw === undefined ||

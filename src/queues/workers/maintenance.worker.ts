@@ -197,7 +197,7 @@ export async function processMaintenance(job: Job): Promise<{ removed: number; f
 
   if (job.name === 'retention-sweep') {
     const { executeRetentionSweep } = await import('@/modules/privacy/privacy.service');
-    const results = await executeRetentionSweep();
+    const results = await executeRetentionSweep({ eraseObjects: true });
     return {
       removed:
         results.webhookDeliveriesCleaned +
@@ -206,6 +206,12 @@ export async function processMaintenance(job: Job): Promise<{ removed: number; f
         results.staleExportsCleaned,
       failed: 0,
     };
+  }
+
+  if (job.name === 'erase-expired-export-objects') {
+    const { eraseExpiredExportObjects } = await import('@/modules/privacy/privacy.service');
+    const results = await eraseExpiredExportObjects();
+    return { removed: results.erased, failed: results.failed };
   }
 
   if (job.name === 'process-account-deletions') {
@@ -225,6 +231,19 @@ export async function processMaintenance(job: Job): Promise<{ removed: number; f
       await import('@/modules/analytics/analytics.service');
     const result = await aggregateDailyPlatformSnapshot();
     return { removed: 1, failed: 0 };
+  }
+
+  if (job.name === 'rebuild-member-hierarchy') {
+    const tenantId = (job.data as { tenantId?: string })?.tenantId;
+    if (!tenantId) {
+      throw new Error('rebuild-member-hierarchy requires tenantId');
+    }
+    const { withTenantTransaction } = await import('@/db/tenancy/rls');
+    const { rebuildTenantHierarchy } = await import('@/modules/org/hierarchy.service');
+    const count = await withTenantTransaction(tenantId, async (tx) =>
+      rebuildTenantHierarchy(tenantId, tx),
+    );
+    return { removed: count, failed: 0 };
   }
 
   throw new Error(`Unknown maintenance job: ${job.name}`);

@@ -212,6 +212,9 @@ describe('Phase 15: Policy-Based Authorization (PBAC) Unit Tests', () => {
         },
         createdBy: null,
         updatedBy: null,
+        createdByMemberId: null,
+        updatedByMemberId: null,
+        createdByStaffId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -249,6 +252,9 @@ describe('Phase 15: Policy-Based Authorization (PBAC) Unit Tests', () => {
         },
         createdBy: null,
         updatedBy: null,
+        createdByMemberId: null,
+        updatedByMemberId: null,
+        createdByStaffId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -270,6 +276,9 @@ describe('Phase 15: Policy-Based Authorization (PBAC) Unit Tests', () => {
         },
         createdBy: null,
         updatedBy: null,
+        createdByMemberId: null,
+        updatedByMemberId: null,
+        createdByStaffId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };

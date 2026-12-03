@@ -1,8 +1,9 @@
-import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { whatsAppConversationStatusEnum } from '../enums';
 import { users } from '../identity/users';
-import { tenants } from '../tenancy/tenants';
+import { tenantMembers, tenants } from '../tenancy/index';
 import { whatsAppContacts } from './contacts';
 
 // scope: tenant
@@ -18,16 +19,14 @@ export const whatsAppConversations = pgTable(
       .notNull()
       .references(() => whatsAppContacts.id, { onDelete: 'cascade' }),
     assignedStaffId: uuid('assignedStaffId').references(() => users.id, { onDelete: 'set null' }),
+    assignedMemberId: uuid('assignedMemberId'),
     status: whatsAppConversationStatusEnum('status').notNull().default('OPEN'),
-    lastInboundMessageAt: timestamp('lastInboundMessageAt', { precision: 3, mode: 'date' }),
-    customerServiceWindowExpiresAt: timestamp('customerServiceWindowExpiresAt', {
-      precision: 3,
-      mode: 'date',
-    }),
-    lastMessageAt: timestamp('lastMessageAt', { precision: 3, mode: 'date' }),
+    lastInboundMessageAt: ts('lastInboundMessageAt'),
+    customerServiceWindowExpiresAt: ts('customerServiceWindowExpiresAt'),
+    lastMessageAt: ts('lastMessageAt'),
     unreadCount: integer('unreadCount').notNull().default(0),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('WhatsAppConversation_tenant_phone_contact_idx').on(
@@ -39,6 +38,11 @@ export const whatsAppConversations = pgTable(
     index('WhatsAppConversation_contactId_idx').on(table.contactId),
     index('WhatsAppConversation_status_idx').on(table.tenantId, table.status),
     index('WhatsAppConversation_lastMessageAt_idx').on(table.tenantId, table.lastMessageAt),
+    foreignKey({
+      columns: [table.tenantId, table.assignedMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'WhatsAppConversation_tenantId_assignedMemberId_fk',
+    }).onDelete('set null'),
   ],
 );
 

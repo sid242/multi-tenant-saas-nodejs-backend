@@ -2,16 +2,20 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { PresignedPost } from '@aws-sdk/s3-presigned-post';
 
 import { logger } from '@/config/logger';
+import { redis } from '@/config/redis';
 import type {
   FileFolderRecord,
   FileRecord,
   FileShareRecord,
   FileVersionRecord,
 } from '@/db/schema/index';
+import { withPlatformTransaction, withTenantTransaction } from '@/db/tenancy/rls';
+import { incrementFixedWindow } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import { createDownloadUrl, createUploadPost, deleteObject, headObject } from '@/lib/s3';
 import { safeFilename } from '@/lib/utils';
+import * as auditService from '@/modules/audit/audit.service';
 import {
   ALLOWED_TYPES,
   type CreateFolderDto,
@@ -433,22 +437,33 @@ export async function revokeShare(
   await fileRepo.deleteShare(shareId, tenantId);
 }
 
+const SHARE_FAILURE_LOCK_THRESHOLD = 5;
+const SHARE_FAILURE_LOCK_SECONDS = 15 * 60;
+
 export async function accessShare(
   token: string,
   password?: string,
 ): Promise<PublicShareAccessResult> {
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const share = await fileRepo.findShareByTokenHash(tokenHash);
+  const lockKey = `share:lock:${tokenHash}`;
+  const failKey = `share:fail:${tokenHash}`;
+
+  const isLocked = await redis.get(lockKey);
+  if (isLocked) {
+    throw AppError.notFound('Shared file link not found or expired');
+  }
+
+  const share = await withPlatformTransaction((tx) => fileRepo.findShareByTokenHash(tokenHash, tx));
   if (!share) {
     throw AppError.notFound('Shared file link not found or expired');
   }
 
   if (share.expiresAt && new Date() > share.expiresAt) {
-    throw AppError.badRequest('Shared file link has expired');
+    throw AppError.notFound('Shared file link not found or expired');
   }
 
   if (share.maxDownloads && share.downloadCount >= share.maxDownloads) {
-    throw AppError.badRequest('Maximum download limit reached for this share link');
+    throw AppError.notFound('Shared file link not found or expired');
   }
 
   if (share.passwordHash) {
@@ -457,20 +472,44 @@ export async function accessShare(
     }
     const valid = await bcrypt.compare(password, share.passwordHash);
     if (!valid) {
-      throw AppError.unauthorized('Invalid password');
+      const failures = await incrementFixedWindow(redis, failKey, SHARE_FAILURE_LOCK_SECONDS);
+      if (failures >= SHARE_FAILURE_LOCK_THRESHOLD) {
+        await redis.set(lockKey, '1', 'EX', SHARE_FAILURE_LOCK_SECONDS);
+      }
+      throw AppError.unauthorized('Invalid share credentials or expired link');
     }
+    await redis.del(failKey);
   }
 
   requireAvailableFile(share.file);
+
+  const reserved = await withTenantTransaction(share.tenantId, async (tx) => {
+    const consumed = await fileRepo.consumeShareDownloadSlot(share.id, share.tenantId, tx);
+    if (!consumed) {
+      return null;
+    }
+    await fileRepo.incrementDownloadCount(share.file.id, share.tenantId, tx);
+    await auditService.logSecurityEvent({
+      tenantId: share.tenantId,
+      action: 'FILE_SHARE.ACCESSED',
+      entityType: 'FileShare',
+      entityId: share.id,
+      metadata: {
+        fileId: share.file.id,
+        downloadCount: consumed.downloadCount,
+      },
+    });
+    return consumed;
+  });
+
+  if (!reserved) {
+    throw AppError.notFound('Shared file link not found or expired');
+  }
+
   const downloadUrl = await createDownloadUrl(share.file.key, 300, {
     filename: share.file.filename,
     disposition: 'attachment',
   });
-
-  await Promise.allSettled([
-    fileRepo.incrementShareDownloadCount(share.id),
-    fileRepo.incrementDownloadCount(share.file.id, share.tenantId),
-  ]);
 
   return {
     file: {

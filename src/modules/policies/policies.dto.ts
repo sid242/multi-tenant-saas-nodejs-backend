@@ -21,6 +21,8 @@ export const conditionOperatorSchema = z.enum([
   '$startsWith',
   '$isNull',
   '$isNotNull',
+  '$assignedTo',
+  '$inTeamOf',
 ]);
 
 export const alwaysConditionSchema = z
@@ -240,3 +242,27 @@ export const listPoliciesQueryDto = z.object({
 });
 
 export type ListPoliciesQueryDto = z.infer<typeof listPoliciesQueryDto>;
+
+export const policyTemplateKeySchema = z.enum([
+  'OWN',
+  'ASSIGNED',
+  'OWN_OR_ASSIGNED',
+  'TEAM',
+  'DEPARTMENT',
+  'SHIFT',
+  'GEO',
+  'DEPARTMENT_AND_SHIFT',
+  'ALL',
+]);
+export type PolicyTemplateKey = z.infer<typeof policyTemplateKeySchema>;
+
+export const createPolicyFromTemplateDto = z.object({
+  templateKey: policyTemplateKeySchema,
+  resource: z.string().min(1).max(50).default('leads'),
+  action: z.string().min(1).max(50).default('read'),
+  name: z.string().trim().min(2).max(100).optional(),
+  description: z.string().trim().max(500).optional(),
+  priority: z.number().int().min(-1000).max(1000).default(10),
+  roleId: z.string().uuid().optional(),
+});
+export type CreatePolicyFromTemplateDto = z.infer<typeof createPolicyFromTemplateDto>;

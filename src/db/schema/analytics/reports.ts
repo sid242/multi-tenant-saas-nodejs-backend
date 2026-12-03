@@ -1,7 +1,8 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { users } from '../identity/users';
-import { tenants } from '../tenancy/tenants';
+import { tenantMembers, tenants } from '../tenancy/index';
 
 // scope: tenant
 export const reportDefinitions = pgTable(
@@ -19,8 +20,9 @@ export const reportDefinitions = pgTable(
     schedule: text('schedule'), // optional cron expression
     recipients: jsonb('recipients').$type<string[]>().default([]),
     createdBy: uuid('createdBy').references(() => users.id, { onDelete: 'set null' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdByMemberId: uuid('createdByMemberId'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -28,6 +30,11 @@ export const reportDefinitions = pgTable(
   (table) => [
     index('ReportDefinition_tenantId_idx').on(table.tenantId),
     index('ReportDefinition_type_idx').on(table.type),
+    foreignKey({
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'ReportDefinition_tenantId_createdByMemberId_fk',
+    }).onDelete('set null'),
   ],
 );
 
@@ -50,10 +57,10 @@ export const reportRuns = pgTable(
     downloadUrl: text('downloadUrl'),
     rowCount: integer('rowCount').notNull().default(0),
     fileSizeBytes: integer('fileSizeBytes').notNull().default(0),
-    startedAt: timestamp('startedAt', { precision: 3, mode: 'date' }),
-    finishedAt: timestamp('finishedAt', { precision: 3, mode: 'date' }),
+    startedAt: ts('startedAt'),
+    finishedAt: ts('finishedAt'),
     error: text('error'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('ReportRun_tenantId_idx').on(table.tenantId),

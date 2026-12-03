@@ -16,8 +16,10 @@ import { rbacRepo } from '@/modules/rbac/rbac.repository';
 
 import {
   CreatePolicyDto,
+  CreatePolicyFromTemplateDto,
   EvaluatePolicyDto,
   ListPoliciesQueryDto,
+  PolicyTemplateKey,
   UpdatePolicyDto,
 } from './policies.dto';
 import { policiesRepo } from './policies.repository';
@@ -59,6 +61,75 @@ async function safeAuditLog(data: {
   }
 }
 
+function buildTemplateConditionTree(
+  templateKey: PolicyTemplateKey,
+  resource: string,
+): PolicyConditionTree {
+  const entityType = resource === 'leads' ? 'Lead' : resource;
+  const ownCond = {
+    attribute: 'resource.createdByMemberId',
+    operator: '$eq' as const,
+    value: 'actor.memberId',
+  };
+  const assignedCond = {
+    any: [
+      {
+        attribute: 'resource.assignedMemberId',
+        operator: '$eq' as const,
+        value: 'actor.memberId',
+      },
+      {
+        attribute: 'resource.id',
+        operator: '$assignedTo' as const,
+        value: entityType,
+      },
+    ],
+  };
+  const deptCond = {
+    attribute: 'resource.departmentId',
+    operator: '$in' as const,
+    value: 'actor.departmentIds',
+  };
+  const shiftCond = {
+    attribute: 'resource.shiftId',
+    operator: '$in' as const,
+    value: 'actor.shiftIds',
+  };
+
+  switch (templateKey) {
+    case 'OWN':
+      return ownCond;
+    case 'ASSIGNED':
+      return assignedCond;
+    case 'OWN_OR_ASSIGNED':
+      return { any: [ownCond, assignedCond] };
+    case 'TEAM':
+      return {
+        attribute: 'resource.assignedMemberId',
+        operator: '$inTeamOf',
+        value: 'actor.memberId',
+      };
+    case 'DEPARTMENT':
+      return deptCond;
+    case 'SHIFT':
+      return shiftCond;
+    case 'GEO':
+      return {
+        attribute: 'resource.regionId',
+        operator: '$in',
+        value: 'actor.geoIds',
+      };
+    case 'DEPARTMENT_AND_SHIFT':
+      return { all: [deptCond, shiftCond] };
+    case 'ALL':
+      return {
+        attribute: 'resource.tenantId',
+        operator: '$eq',
+        value: 'actor.tenantId',
+      };
+  }
+}
+
 export class PoliciesService {
   async listPolicies(
     tenantId: string,
@@ -91,6 +162,35 @@ export class PoliciesService {
       entityId: created.id,
       metadata: { before: null, after: created },
     });
+
+    return created;
+  }
+
+  async createPolicyFromTemplate(
+    tenantId: string,
+    data: CreatePolicyFromTemplateDto,
+    userId?: string,
+  ): Promise<Policy> {
+    const conditions = buildTemplateConditionTree(data.templateKey, data.resource);
+    const name = data.name ?? `${data.templateKey} (${data.resource}:${data.action})`;
+    const created = await this.createPolicy(
+      tenantId,
+      {
+        name,
+        description: data.description ?? `Generated from ${data.templateKey} template`,
+        resource: data.resource,
+        action: data.action,
+        effect: 'allow',
+        conditions,
+        isActive: true,
+        priority: data.priority,
+      },
+      userId,
+    );
+
+    if (data.roleId) {
+      await this.attachPolicyToRole(tenantId, created.id, data.roleId, userId);
+    }
 
     return created;
   }

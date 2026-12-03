@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { and, desc, eq, ilike } from 'drizzle-orm';
+import sanitizeHtml from 'sanitize-html';
 
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
@@ -15,6 +16,7 @@ import {
   type EmailTemplateVersion,
 } from '@/db/schema/index';
 import { primaryDbHandle, tenantDb } from '@/db/tenancy/context';
+import { incrementFixedWindow } from '@/lib/cache';
 import { safeEqual } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
 import { sendEmail } from '@/lib/mailer';
@@ -64,6 +66,50 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+const SAFE_EMAIL_HTML_TAGS = [
+  'a',
+  'b',
+  'blockquote',
+  'br',
+  'code',
+  'div',
+  'em',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'hr',
+  'i',
+  'img',
+  'li',
+  'ol',
+  'p',
+  'pre',
+  's',
+  'span',
+  'strong',
+  'table',
+  'tbody',
+  'td',
+  'th',
+  'thead',
+  'tr',
+  'u',
+  'ul',
+];
+
+function isSafeEmailUrl(url: string): boolean {
+  const lower = url.trim().toLowerCase();
+  return (
+    lower.startsWith('#') ||
+    lower.startsWith('/') ||
+    /^https?:/.test(lower) ||
+    /^mailto:/.test(lower)
+  );
+}
+
 export function sanitizeHtmlContent(html: string): string {
   if (!html) return '';
 
@@ -74,17 +120,33 @@ export function sanitizeHtmlContent(html: string): string {
     );
   }
 
-  // Strip <script> tags and their contents
-  let sanitized = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-
-  // Strip inline JavaScript event handlers (e.g. onload=, onclick=, onerror=)
-  sanitized = sanitized.replace(/\son[a-zA-Z]+\s*=\s*(['"]).*?\1/gi, '');
-  sanitized = sanitized.replace(/\son[a-zA-Z]+\s*=\s*[^\s>]+/gi, '');
-
-  // Strip javascript: pseudo-protocols in href and src attributes
-  sanitized = sanitized.replace(/(href|src)\s*=\s*(['"])\s*javascript:[^'"]*\2/gi, '$1="#"');
-
-  return sanitized;
+  return sanitizeHtml(html, {
+    allowedTags: SAFE_EMAIL_HTML_TAGS,
+    allowedAttributes: {
+      '*': ['class', 'title', 'align', 'valign'],
+      a: ['href', 'name', 'target', 'rel'],
+      img: ['src', 'alt', 'width', 'height'],
+      table: ['width', 'cellpadding', 'cellspacing', 'border'],
+      td: ['width', 'colspan', 'rowspan'],
+      th: ['width', 'colspan', 'rowspan'],
+    },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    allowedSchemesAppliedToAttributes: ['href', 'src'],
+    allowProtocolRelative: false,
+    disallowedTagsMode: 'discard',
+    transformTags: {
+      a: (_tagName, attribs) => {
+        const href = attribs.href;
+        if (href && !isSafeEmailUrl(href)) {
+          return {
+            tagName: 'a',
+            attribs: { ...attribs, href: '#' },
+          };
+        }
+        return { tagName: 'a', attribs };
+      },
+    },
+  });
 }
 
 export function extractVariables(html: string, subject = ''): string[] {
@@ -359,10 +421,7 @@ export async function testSendTemplate(
 
   // 2. Daily rate limit per tenant + user
   const rateLimitKey = `rate:email-test-send:${tenantId}:${caller.id}`;
-  const currentCount = await redis.incr(rateLimitKey);
-  if (currentCount === 1) {
-    await redis.expire(rateLimitKey, 86400); // 24 hours
-  }
+  const currentCount = await incrementFixedWindow(redis, rateLimitKey, 86400);
   if (currentCount > MAX_TEST_SENDS_PER_DAY) {
     throw AppError.tooManyRequests(
       `Daily test email limit reached (${MAX_TEST_SENDS_PER_DAY}/day). Try again tomorrow.`,
@@ -372,7 +431,9 @@ export async function testSendTemplate(
   const template = await getTemplate(id, tenantId);
 
   const renderedSubject = `[TEST] ${renderVariables(template.subject, data.variables || {})}`;
-  const renderedHtml = renderVariables(template.htmlContent, data.variables || {});
+  const renderedHtml = sanitizeHtmlContent(
+    renderVariables(template.htmlContent, data.variables || {}),
+  );
 
   const sendResult = await sendEmail({
     to: targetEmail,

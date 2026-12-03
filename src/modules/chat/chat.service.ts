@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { env } from '@/config/env';
+import { redis } from '@/config/redis';
 import { AppError } from '@/lib/errors';
 import { getClientHost } from '@/lib/request-context';
 import { createDownloadUrl, createUploadPost } from '@/lib/s3';
@@ -8,22 +9,23 @@ import { generateSlug, safeFilename } from '@/lib/utils';
 import { notify, notifyStaffPush } from '@/modules/notifications/notifications.service';
 import { emitToChatActor, emitToChatChannel, emitToChatScope } from '@/sockets/emitter';
 
-import type {
-  AddChannelMembersInput,
-  CreateChannelInput,
-  CreateDirectChannelInput,
-  DownloadAttachmentQuery,
-  ListChannelsQuery,
-  ListContactsQuery,
-  ListMessagesQuery,
-  MarkReadInput,
-  PresignAttachmentInput,
-  SendMessageInput,
-  ToggleReactionInput,
-  UpdateChannelInput,
-  UpdateChannelMemberRoleInput,
-  UpdateChannelPreferencesInput,
-  UpdateMessageInput,
+import {
+  CHAT_SAFE_INLINE_IMAGE_TYPES,
+  type AddChannelMembersInput,
+  type CreateChannelInput,
+  type CreateDirectChannelInput,
+  type DownloadAttachmentQuery,
+  type ListChannelsQuery,
+  type ListContactsQuery,
+  type ListMessagesQuery,
+  type MarkReadInput,
+  type PresignAttachmentInput,
+  type SendMessageInput,
+  type ToggleReactionInput,
+  type UpdateChannelInput,
+  type UpdateChannelMemberRoleInput,
+  type UpdateChannelPreferencesInput,
+  type UpdateMessageInput,
 } from './chat.dto';
 import * as chatRepo from './chat.repository';
 import type {
@@ -629,6 +631,16 @@ export async function sendMessage(
     if (!att.key.startsWith(expectedPrefix)) {
       throw AppError.forbidden('Attachment key does not belong to this channel');
     }
+    const grantKey = `chat:presign:${att.key}`;
+    const grantRaw = await redis.get(grantKey);
+    if (!grantRaw) {
+      throw AppError.badRequest('Attachment upload grant expired or not found; re-upload required');
+    }
+    const grant = JSON.parse(grantRaw) as { mimeType: string; sizeBytes: number };
+    if (grant.mimeType !== att.mimeType || grant.sizeBytes !== att.sizeBytes) {
+      throw AppError.badRequest('Attachment metadata does not match presigned upload');
+    }
+    await redis.del(grantKey);
   }
 
   const uniqueMentions = Array.from(new Set(input.mentions));
@@ -915,6 +927,13 @@ export async function presignAttachmentUpload(ctx: ChatContext, input: PresignAt
     clientHost: getClientHost(),
   });
 
+  await redis.set(
+    `chat:presign:${key}`,
+    JSON.stringify({ mimeType: input.mimeType, sizeBytes: input.sizeBytes }),
+    'EX',
+    900,
+  );
+
   return {
     id: fileId,
     key,
@@ -934,13 +953,19 @@ export async function getAttachmentDownloadUrl(ctx: ChatContext, query: Download
     throw AppError.forbidden('Attachment key does not belong to this channel');
   }
 
-  if (await chatRepo.isAttachmentMessageDeleted(ctx, query.channelId, query.key)) {
+  const attachment = await chatRepo.findChannelAttachment(ctx, query.channelId, query.key);
+  if (!attachment || attachment.deletedAt) {
     throw AppError.notFound('Attachment is no longer available');
   }
 
+  const safeDisposition = CHAT_SAFE_INLINE_IMAGE_TYPES.has(attachment.mimeType)
+    ? query.disposition
+    : 'attachment';
+
   const downloadUrl = await createDownloadUrl(query.key, 300, {
-    filename: query.filename,
-    disposition: query.disposition,
+    filename: attachment.filename || query.filename,
+    contentType: attachment.mimeType,
+    disposition: safeDisposition,
     clientHost: getClientHost(),
   });
 

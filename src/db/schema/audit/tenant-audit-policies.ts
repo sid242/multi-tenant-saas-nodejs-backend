@@ -1,8 +1,9 @@
 import { relations } from 'drizzle-orm';
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, foreignKey, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { users } from '../identity/users';
-import { tenants } from '../tenancy/tenants';
+import { tenantMembers, tenants } from '../tenancy/index';
 
 // scope: tenant
 export const tenantAuditPolicies = pgTable(
@@ -16,15 +17,23 @@ export const tenantAuditPolicies = pgTable(
     retentionDays: integer('retentionDays').notNull().default(90),
     exportAllowed: boolean('exportAllowed').notNull().default(true),
     complianceFramework: text('complianceFramework').notNull().default('SOC2'), // SOC2 | HIPAA | GDPR | ISO27001 | CUSTOM
-    lastArchivedAt: timestamp('lastArchivedAt', { precision: 3, mode: 'date' }),
+    lastArchivedAt: ts('lastArchivedAt'),
     updatedBy: uuid('updatedBy').references(() => users.id, { onDelete: 'set null' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    updatedByMemberId: uuid('updatedByMemberId'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (table) => [index('TenantAuditPolicy_tenantId_idx').on(table.tenantId)],
+  (table) => [
+    index('TenantAuditPolicy_tenantId_idx').on(table.tenantId),
+    foreignKey({
+      columns: [table.tenantId, table.updatedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'TenantAuditPolicy_tenantId_updatedByMemberId_fk',
+    }).onDelete('set null'),
+  ],
 );
 
 export const tenantAuditPoliciesRelations = relations(tenantAuditPolicies, ({ one }) => ({

@@ -1,5 +1,6 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { plans } from './plans';
 import { subscriptions } from './subscriptions';
@@ -22,14 +23,14 @@ export const subscriptionChanges = pgTable(
     fromPlanId: uuid('fromPlanId').references(() => plans.id, { onDelete: 'set null' }),
     toPlanId: uuid('toPlanId').references(() => plans.id, { onDelete: 'set null' }),
     changeType: text('changeType').notNull(), // 'UPGRADE' | 'DOWNGRADE' | 'CANCELLATION' | 'RENEWAL'
-    effectiveAt: timestamp('effectiveAt', { precision: 3, mode: 'date' }),
+    effectiveAt: ts('effectiveAt'),
     prorationAmountMinor: integer('prorationAmountMinor'), // Proration difference (if applicable)
     status: text('status').notNull().default('PENDING'),
     // 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
     requestedBy: text('requestedBy').notNull(), // User or Staff ID
     metadata: jsonb('metadata'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

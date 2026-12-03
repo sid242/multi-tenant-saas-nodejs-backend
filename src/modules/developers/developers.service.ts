@@ -1,9 +1,12 @@
 import crypto from 'node:crypto';
 
+import { cache } from '@/lib/cache';
 import { encrypt } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
 import { assertSafeWebhookUrl } from '@/lib/ssrf';
 import * as auditService from '@/modules/audit/audit.service';
+import { resolveUserPermissions } from '@/modules/rbac/rbac.service';
+import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 import { webhookQueue } from '@/queues/index';
 
 import type {
@@ -15,6 +18,42 @@ import type {
 } from './developers.dto';
 import * as repo from './developers.repository';
 
+async function resolveActorIdentity(
+  tenantId: string,
+  actorId: string | undefined,
+): Promise<{ userId?: string; memberId?: string }> {
+  if (!actorId) return {};
+  const byUser = await tenantsRepo.findTenantMember(tenantId, actorId);
+  if (byUser) {
+    return { userId: actorId, memberId: byUser.id };
+  }
+  const byMember = await tenantsRepo.findTenantMemberById(actorId);
+  if (byMember && byMember.tenantId === tenantId) {
+    return { userId: byMember.userId, memberId: byMember.id };
+  }
+  return { userId: actorId, memberId: undefined };
+}
+
+async function assertGrantableApiKeyScopes(
+  tenantId: string,
+  actorUserId: string | undefined,
+  scopes: readonly string[],
+): Promise<void> {
+  if (!actorUserId) return;
+  const granted = await resolveUserPermissions(tenantId, actorUserId);
+  const isOwnerOrWildcard = granted.roles.includes('OWNER') || granted.permissions.includes('*');
+
+  if (scopes.includes('*') && !isOwnerOrWildcard) {
+    throw AppError.forbidden('Only workspace owners can create wildcard (*) API keys');
+  }
+
+  for (const scope of scopes) {
+    if (scope !== '*' && !isOwnerOrWildcard && !granted.permissions.includes(scope)) {
+      throw AppError.forbidden(`Cannot grant API key scope without holding permission: ${scope}`);
+    }
+  }
+}
+
 // ─── API Keys Services ──────────────────────────────────────────────────────
 
 export async function createApiKey(
@@ -22,6 +61,8 @@ export async function createApiKey(
   actorMemberId: string | undefined,
   dto: CreateApiKeyDto,
 ) {
+  const actor = await resolveActorIdentity(tenantId, actorMemberId);
+  await assertGrantableApiKeyScopes(tenantId, actor.userId, dto.scopes);
   // Key format: sk_live_<prefix8>_<random32>
   const prefix = crypto.randomBytes(4).toString('hex');
   const randomSuffix = crypto.randomBytes(16).toString('hex');
@@ -37,7 +78,7 @@ export async function createApiKey(
     prefix,
     keyHash,
     scopes: dto.scopes,
-    createdByMemberId: actorMemberId,
+    createdByMemberId: actor.memberId,
     expiresAt,
     rateLimitPerMin: dto.rateLimitPerMin ?? 60,
     allowedIps: dto.allowedIps ?? [],
@@ -45,7 +86,7 @@ export async function createApiKey(
 
   await auditService.logSecurityEvent({
     tenantId,
-    userId: actorMemberId,
+    userId: actor.userId,
     action: 'API_KEY.CREATED',
     entityType: 'ApiKey',
     entityId: created.id,
@@ -76,6 +117,9 @@ export async function getApiKey(tenantId: string, keyId: string) {
 
 export async function revokeApiKey(tenantId: string, keyId: string, actorMemberId?: string) {
   const revoked = await repo.revokeApiKey(tenantId, keyId);
+  if (revoked?.keyHash) {
+    await cache.del(`apikey:hash:${revoked.keyHash}`);
+  }
   if (!revoked) throw AppError.notFound('API key not found');
 
   await auditService.logSecurityEvent({
@@ -94,7 +138,10 @@ export async function rotateApiKey(tenantId: string, keyId: string, actorMemberI
   const oldKey = await repo.findApiKeyById(tenantId, keyId);
   if (!oldKey) throw AppError.notFound('API key not found');
 
+  const actor = await resolveActorIdentity(tenantId, actorMemberId);
+  await assertGrantableApiKeyScopes(tenantId, actor.userId, oldKey.scopes ?? []);
   await repo.revokeApiKey(tenantId, keyId);
+  await cache.del(`apikey:hash:${oldKey.keyHash}`);
 
   const prefix = crypto.randomBytes(4).toString('hex');
   const randomSuffix = crypto.randomBytes(16).toString('hex');
@@ -107,7 +154,7 @@ export async function rotateApiKey(tenantId: string, keyId: string, actorMemberI
     prefix,
     keyHash,
     scopes: oldKey.scopes,
-    createdByMemberId: actorMemberId,
+    createdByMemberId: actor.memberId,
     expiresAt: oldKey.expiresAt,
     rateLimitPerMin: oldKey.rateLimitPerMin,
     allowedIps: oldKey.allowedIps,
@@ -115,7 +162,7 @@ export async function rotateApiKey(tenantId: string, keyId: string, actorMemberI
 
   await auditService.logSecurityEvent({
     tenantId,
-    userId: actorMemberId,
+    userId: actor.userId,
     action: 'API_KEY.ROTATED',
     entityType: 'ApiKey',
     entityId: created.id,

@@ -5,6 +5,8 @@ import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import * as platformRepo from '@/modules/platform/platform.repository';
 
+import { buildActorContext } from './actor-context.service';
+import { requireAppliedPolicyScope } from './pbac.scope';
 import { requireAppliedPolicyScope } from './pbac.scope';
 import { pbacService } from './pbac.service';
 import { ActorContext, PolicyEvaluationContext } from './pbac.types';
@@ -75,15 +77,7 @@ export function requirePolicy(options: RequirePolicyOptions) {
         return next();
       }
 
-      const actorContext: ActorContext = {
-        userId: req.user?.id ?? '',
-        memberId: req.membership?.id,
-        roleKeys: req.membership?.roles ?? [],
-        groupIds: req.membership?.groupIds ?? [],
-        groupSlugs: req.membership?.groupSlugs ?? [],
-        departmentId: req.membership?.departmentId ?? null,
-        regionId: req.membership?.regionId ?? null,
-      };
+      const actorContext: ActorContext = await buildActorContext(req);
 
       req.actorContext = actorContext;
       if (!options.getTargetResource)

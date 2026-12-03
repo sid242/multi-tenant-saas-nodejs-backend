@@ -392,7 +392,7 @@ export async function deleteTenantRole(tenantId: string, roleId: string): Promis
     );
   }
 
-  await rbacRepo.deleteRole(roleId);
+  await rbacRepo.deleteRole(roleId, tenantId);
   await invalidateRbacCache(tenantId);
   if (tenantId) {
     await pbacService.invalidateRolePoliciesCache(tenantId, roleId);

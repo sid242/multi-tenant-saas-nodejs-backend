@@ -1,15 +1,16 @@
 import {
   boolean,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import {
   emailDeliveryStatusEnum,
   emailSuppressionReasonEnum,
@@ -17,7 +18,7 @@ import {
   emailTemplateStatusEnum,
 } from '../enums';
 import { users } from '../identity/users';
-import { tenants } from '../tenancy/index';
+import { tenantMembers, tenants } from '../tenancy/index';
 
 // scope: tenant
 export const emailTemplates = pgTable(
@@ -35,7 +36,7 @@ export const emailTemplates = pgTable(
     locale: text('locale').notNull().default('en'),
     currentVersion: integer('currentVersion').notNull().default(1),
     isSystemOverride: boolean('isSystemOverride').notNull().default(false),
-    lastPublishedAt: timestamp('lastPublishedAt', { precision: 3, mode: 'date' }),
+    lastPublishedAt: ts('lastPublishedAt'),
     description: text('description'),
     senderName: text('senderName'),
     fromEmail: text('fromEmail'),
@@ -44,8 +45,9 @@ export const emailTemplates = pgTable(
     designJson: jsonb('designJson'),
     variables: jsonb('variables').$type<string[]>().notNull().default([]),
     createdById: uuid('createdById').references(() => users.id, { onDelete: 'set null' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdByMemberId: uuid('createdByMemberId'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -67,6 +69,11 @@ export const emailTemplates = pgTable(
       table.category,
       table.createdAt,
     ),
+    foreignKey({
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'EmailTemplate_tenantId_createdByMemberId_fk',
+    }).onDelete('set null'),
   ],
 );
 
@@ -90,7 +97,8 @@ export const emailTemplateVersions = pgTable(
     designJson: jsonb('designJson'),
     variables: jsonb('variables').$type<string[]>().notNull().default([]),
     createdById: uuid('createdById').references(() => users.id, { onDelete: 'set null' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdByMemberId: uuid('createdByMemberId'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('EmailTemplateVersion_tenantId_templateId_version_unique').on(
@@ -103,6 +111,11 @@ export const emailTemplateVersions = pgTable(
       table.templateId,
       table.createdAt,
     ),
+    foreignKey({
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'EmailTemplateVersion_tenantId_createdByMemberId_fk',
+    }).onDelete('set null'),
   ],
 );
 
@@ -126,12 +139,12 @@ export const emailMessages = pgTable(
     providerMessageId: text('providerMessageId'),
     attempts: integer('attempts').notNull().default(1),
     lastError: text('lastError'),
-    sentAt: timestamp('sentAt', { precision: 3, mode: 'date' }),
-    deliveredAt: timestamp('deliveredAt', { precision: 3, mode: 'date' }),
-    openedAt: timestamp('openedAt', { precision: 3, mode: 'date' }),
+    sentAt: ts('sentAt'),
+    deliveredAt: ts('deliveredAt'),
+    openedAt: ts('openedAt'),
     relatedEntityType: text('relatedEntityType'),
     relatedEntityId: text('relatedEntityId'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('EmailMessage_tenantId_status_createdAt_idx').on(
@@ -158,7 +171,7 @@ export const emailSuppressions = pgTable(
     email: text('email').notNull(),
     reason: emailSuppressionReasonEnum('reason').notNull().default('BOUNCE'),
     details: text('details'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('EmailSuppression_tenantId_email_unique').on(table.tenantId, table.email),

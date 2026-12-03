@@ -1,4 +1,6 @@
-import { integer, pgTable, primaryKey, timestamp } from 'drizzle-orm/pg-core';
+import { integer, pgTable, primaryKey } from 'drizzle-orm/pg-core';
+
+import { ts } from '../_columns';
 
 // scope: primary
 export const invoiceSequences = pgTable(
@@ -6,7 +8,7 @@ export const invoiceSequences = pgTable(
   {
     year: integer('year').notNull(),
     nextSeq: integer('nextSeq').notNull().default(1),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

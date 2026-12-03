@@ -8,6 +8,27 @@ import { sleep } from '@/lib/utils';
 const PREFIX = 'cache:';
 const RELEASE_LOCK_IF_OWNER =
   'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0';
+const INCR_FIXED_WINDOW_LUA =
+  'local c = redis.call("INCR", KEYS[1]); if c == 1 or redis.call("TTL", KEYS[1]) < 0 then redis.call("EXPIRE", KEYS[1], tonumber(ARGV[1])) end; return c';
+
+/**
+ * Atomically increments a Redis fixed-window counter and guarantees a TTL is applied.
+ */
+export async function incrementFixedWindow(
+  redisClient: {
+    eval: (script: string, numkeys: number, ...args: string[]) => Promise<unknown>;
+  },
+  key: string,
+  windowSeconds: number,
+): Promise<number> {
+  const result = await redisClient.eval(
+    INCR_FIXED_WINDOW_LUA,
+    1,
+    key,
+    String(Math.max(1, Math.floor(windowSeconds))),
+  );
+  return Number(result);
+}
 
 /**
  * Cache-aside helper on Redis.

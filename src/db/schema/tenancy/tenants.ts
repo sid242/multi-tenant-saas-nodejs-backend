@@ -1,15 +1,16 @@
-import { isNotNull } from 'drizzle-orm';
+import { isNotNull, sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   index,
   jsonb,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenantStatusEnum } from '../enums';
 
 // scope: primary
@@ -41,9 +42,9 @@ export const tenants = pgTable(
     provisioningStatus: text('provisioningStatus').notNull().default('ACTIVE'), // PENDING | PROVISIONING | ACTIVE | FAILED | SUSPENDED | DEACTIVATED
     provisioningStep: text('provisioningStep'),
     provisioningError: text('provisioningError'),
-    trialEndsAt: timestamp('trialEndsAt', { precision: 3, mode: 'date' }),
-    closedAt: timestamp('closedAt', { precision: 3, mode: 'date' }),
-    purgeScheduledAt: timestamp('purgeScheduledAt', { precision: 3, mode: 'date' }),
+    trialEndsAt: ts('trialEndsAt'),
+    closedAt: ts('closedAt'),
+    purgeScheduledAt: ts('purgeScheduledAt'),
     dataRegion: text('dataRegion').notNull().default('ap-south-1'),
 
     // Growth, Referral & Attribution
@@ -59,12 +60,12 @@ export const tenants = pgTable(
     schemaVersion: text('schemaVersion').notNull().default('1.0.0'),
 
     metadata: jsonb('metadata'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
-    deletedAt: timestamp('deletedAt', { precision: 3, mode: 'date' }),
+    deletedAt: ts('deletedAt'),
   },
   (table) => [
     uniqueIndex('Tenant_tenantCode_idx').on(table.tenantCode).where(isNotNull(table.tenantCode)),
@@ -76,6 +77,8 @@ export const tenants = pgTable(
     index('Tenant_purgeScheduledAt_idx').on(table.purgeScheduledAt),
     index('Tenant_createdAt_idx').on(table.createdAt),
     index('Tenant_deletedAt_idx').on(table.deletedAt),
+    check('Tenant_databaseMode_check', sql`${table.databaseMode} IN ('shared', 'dedicated')`),
+    check('Tenant_urlStyle_check', sql`${table.urlStyle} IN ('path', 'subdomain', 'customDomain')`),
   ],
 );
 

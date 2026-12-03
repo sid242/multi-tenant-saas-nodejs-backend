@@ -1,5 +1,6 @@
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import {
   supportSessionModeEnum,
   supportSessionScopeEnum,
@@ -31,14 +32,14 @@ export const platformSupportSessions = pgTable(
     ticketRef: text('ticketRef'),
     reason: text('reason').notNull(),
     status: supportSessionStatusEnum('status').notNull().default('ACTIVE'),
-    expiresAt: timestamp('expiresAt', { precision: 3, mode: 'date' }).notNull(),
-    startedAt: timestamp('startedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    endedAt: timestamp('endedAt', { precision: 3, mode: 'date' }),
+    expiresAt: ts('expiresAt').notNull(),
+    startedAt: ts('startedAt').notNull().defaultNow(),
+    endedAt: ts('endedAt'),
     endedByStaffId: uuid('endedByStaffId').references(() => platformStaff.id, {
       onDelete: 'set null',
     }),
     endOutcome: text('endOutcome'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('PlatformSupportSession_staffId_status_idx').on(table.staffId, table.status),

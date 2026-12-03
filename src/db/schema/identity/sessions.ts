@@ -1,5 +1,6 @@
-import { boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { users } from './users';
 
 // scope: primary
@@ -13,7 +14,7 @@ export const sessions = pgTable(
     refreshTokenHash: text('refreshTokenHash').notNull().unique(),
     tokenId: uuid('tokenId').unique(),
     familyId: uuid('familyId'),
-    rotatedAt: timestamp('rotatedAt', { precision: 3, mode: 'date' }),
+    rotatedAt: ts('rotatedAt'),
     replacedBy: uuid('replacedBy'),
     deviceName: text('deviceName'),
     country: text('country'),
@@ -22,9 +23,9 @@ export const sessions = pgTable(
     ipAddress: text('ipAddress'),
     deviceType: text('deviceType'),
     isRevoked: boolean('isRevoked').notNull().default(false),
-    lastActiveAt: timestamp('lastActiveAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    expiresAt: timestamp('expiresAt', { precision: 3, mode: 'date' }).notNull(),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    lastActiveAt: ts('lastActiveAt').notNull().defaultNow(),
+    expiresAt: ts('expiresAt').notNull(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('Session_userId_isRevoked_idx').on(table.userId, table.isRevoked),

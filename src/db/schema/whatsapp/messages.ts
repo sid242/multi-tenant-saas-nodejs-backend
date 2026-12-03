@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import {
   whatsAppMessageDirectionEnum,
   whatsAppMessageInternalStatusEnum,
@@ -39,14 +40,14 @@ export const whatsAppMessages = pgTable(
     internalStatus: whatsAppMessageInternalStatusEnum('internalStatus').notNull().default('QUEUED'),
     errorCode: text('errorCode'),
     errorMessage: text('errorMessage'),
-    scheduledAt: timestamp('scheduledAt', { precision: 3, mode: 'date' }),
-    acceptedAt: timestamp('acceptedAt', { precision: 3, mode: 'date' }),
-    sentAt: timestamp('sentAt', { precision: 3, mode: 'date' }),
-    deliveredAt: timestamp('deliveredAt', { precision: 3, mode: 'date' }),
-    readAt: timestamp('readAt', { precision: 3, mode: 'date' }),
-    failedAt: timestamp('failedAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    scheduledAt: ts('scheduledAt'),
+    acceptedAt: ts('acceptedAt'),
+    sentAt: ts('sentAt'),
+    deliveredAt: ts('deliveredAt'),
+    readAt: ts('readAt'),
+    failedAt: ts('failedAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('WhatsAppMessage_tenant_idempotency_idx')

@@ -107,6 +107,12 @@ export function generateTenantRlsDdl(
     const personalOwner = `("${tenantIdColumn}" IS NULL AND "ownerType" = 'USER' AND "ownerId" = NULLIF(current_setting('app.user_id', true), '')::uuid)`;
     readCondition = `(${tenantOwner} OR ${personalOwner})`;
     writeCondition = readCondition;
+  } else if (tableName === 'RolePermission') {
+    readCondition = `EXISTS (SELECT 1 FROM "AppRole" r WHERE r.id = "roleId" AND (r."tenantId" IS NULL OR r."tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid))`;
+    writeCondition = `EXISTS (SELECT 1 FROM "AppRole" r WHERE r.id = "roleId" AND r."tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
+  } else if (tableName === 'UserGroupRole') {
+    readCondition = `EXISTS (SELECT 1 FROM "UserGroup" g WHERE g.id = "groupId" AND g."tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
+    writeCondition = readCondition;
   }
 
   return `
@@ -142,7 +148,7 @@ CREATE POLICY "platform_bypass_policy" ON "${tableName}"
  */
 export async function applyTenantRlsPolicies(
   client: any,
-  tenantTables: { name: string; tenantColumn: string }[],
+  tenantTables: { name: string; table?: unknown; tenantColumn: string }[],
 ): Promise<void> {
   // Ensure roles exist
   await client.unsafe(`
@@ -160,10 +166,13 @@ export async function applyTenantRlsPolicies(
     END $$;
   `);
 
-  for (const { name, tenantColumn } of tenantTables) {
+  for (const { name, table, tenantColumn } of tenantTables) {
     try {
       const allowNullTenant = name === 'AppRole';
-      const ddl = generateTenantRlsDdl(name, tenantColumn, allowNullTenant);
+      const sqlColumn =
+        (table as Record<string, { name?: string }> | undefined)?.[tenantColumn]?.name ??
+        tenantColumn;
+      const ddl = generateTenantRlsDdl(name, sqlColumn, allowNullTenant);
       await client.unsafe(ddl);
 
       // Narrow explicit grants on this table

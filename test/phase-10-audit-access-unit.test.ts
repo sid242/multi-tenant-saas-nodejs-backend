@@ -306,14 +306,14 @@ describe('Phase 09: Enterprise Audit Logging, Retention & Effective Access Simul
       const targetMember = members.find((m) => m.userId === targetUser.id);
       assert.ok(targetMember);
 
-      await tenantsRepo.updateTenantMemberStatus(targetMember.id, 'SUSPENDED');
+      await tenantsRepo.updateTenantMemberStatus(enterpriseTenant.id, targetMember.id, 'SUSPENDED');
 
       const access = await accessService.getEffectiveAccess(enterpriseTenant.id, targetUser.id);
       assert.strictEqual(access.isEffectiveActive, false);
       assert.ok(access.overallDenialReason?.includes('SUSPENDED'));
 
       // Restore membership to ACTIVE
-      await tenantsRepo.updateTenantMemberStatus(targetMember.id, 'ACTIVE');
+      await tenantsRepo.updateTenantMemberStatus(enterpriseTenant.id, targetMember.id, 'ACTIVE');
     });
   });
 
@@ -348,7 +348,7 @@ describe('Phase 09: Enterprise Audit Logging, Retention & Effective Access Simul
       // Find member and suspend
       const members = await tenantsRepo.findTenantMembers(enterpriseTenant.id);
       const targetMember = members.find((m) => m.userId === targetUser.id)!;
-      await tenantsRepo.updateTenantMemberStatus(targetMember.id, 'SUSPENDED');
+      await tenantsRepo.updateTenantMemberStatus(enterpriseTenant.id, targetMember.id, 'SUSPENDED');
 
       const sim = await accessService.simulateAccess(enterpriseTenant.id, {
         userId: targetUser.id,
@@ -359,7 +359,7 @@ describe('Phase 09: Enterprise Audit Logging, Retention & Effective Access Simul
       assert.ok(sim.reason.includes('SUSPENDED'));
 
       // Restore membership
-      await tenantsRepo.updateTenantMemberStatus(targetMember.id, 'ACTIVE');
+      await tenantsRepo.updateTenantMemberStatus(enterpriseTenant.id, targetMember.id, 'ACTIVE');
     });
   });
 });

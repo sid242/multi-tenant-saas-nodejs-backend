@@ -1,5 +1,6 @@
-import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { whatsAppBusinessAccounts } from './accounts';
 
@@ -22,8 +23,8 @@ export const whatsAppPhoneNumbers = pgTable(
     isDefault: boolean('isDefault').notNull().default(false),
     isEnabled: boolean('isEnabled').notNull().default(true),
     registrationStatus: text('registrationStatus').notNull().default('CONNECTED'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('WhatsAppPhoneNumber_tenant_phoneId_idx').on(table.tenantId, table.phoneNumberId),

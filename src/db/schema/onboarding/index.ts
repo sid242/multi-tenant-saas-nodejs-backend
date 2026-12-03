@@ -5,11 +5,11 @@ import {
   jsonb,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { users } from '../identity/users';
 import { platformStaff } from '../platform/platform-staff';
 import { tenants } from '../tenancy/tenants';
@@ -28,10 +28,10 @@ export const onboardingProgress = pgTable(
     userId: uuid('userId').references(() => users.id, { onDelete: 'set null' }),
     stepKey: text('stepKey').notNull(),
     status: text('status').notNull().default('PENDING'), // 'PENDING' | 'COMPLETED' | 'SKIPPED'
-    completedAt: timestamp('completedAt', { precision: 3, mode: 'date' }),
+    completedAt: ts('completedAt'),
     data: jsonb('data').default({}),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('OnboardingProgress_tenantId_stepKey_key').on(table.tenantId, table.stepKey),
@@ -63,9 +63,9 @@ export const supportTickets = pgTable(
       onDelete: 'set null',
     }),
     metadata: jsonb('metadata').default({}),
-    resolvedAt: timestamp('resolvedAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    resolvedAt: ts('resolvedAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('SupportTicket_ticketRef_key').on(table.ticketRef),
@@ -95,7 +95,7 @@ export const supportTicketMessages = pgTable(
     message: text('message').notNull(),
     attachments: jsonb('attachments').default([]),
     isInternal: boolean('isInternal').notNull().default(false),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('SupportTicketMessage_ticketId_createdAt_idx').on(table.ticketId, table.createdAt),
@@ -117,7 +117,7 @@ export const feedbackItems = pgTable(
     category: text('category').notNull().default('GENERAL'), // 'GENERAL' | 'BUG' | 'FEATURE' | 'UI'
     comment: text('comment').notNull(),
     metadata: jsonb('metadata').default({}),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('FeedbackItem_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),

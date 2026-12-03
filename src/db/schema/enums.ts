@@ -340,3 +340,13 @@ export type WhatsAppCampaignRecipientStatus =
 export type WhatsAppScheduledMessageStatus =
   (typeof whatsAppScheduledMessageStatusEnum.enumValues)[number];
 export type WhatsAppOtpPurpose = (typeof whatsAppOtpPurposeEnum.enumValues)[number];
+
+export const localityKindEnum = pgEnum('LocalityKind', ['CITY', 'VILLAGE']);
+export type LocalityKind = (typeof localityKindEnum.enumValues)[number];
+
+export const memberScopeDimensionEnum = pgEnum('MemberScopeDimension', [
+  'DEPARTMENT',
+  'SHIFT',
+  'GEO',
+]);
+export type MemberScopeDimension = (typeof memberScopeDimensionEnum.enumValues)[number];

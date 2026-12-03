@@ -1,15 +1,7 @@
 import { sql } from 'drizzle-orm';
-import {
-  boolean,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from './tenants';
 
 // scope: tenant
@@ -37,8 +29,8 @@ export const tenantSecurityPolicies = pgTable(
     allowSupportAccess: boolean('allowSupportAccess').notNull().default(true),
     inviteExpiryDays: integer('inviteExpiryDays').notNull().default(7),
     allowPersonalEmails: boolean('allowPersonalEmails').notNull().default(true),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('TenantSecurityPolicy_tenantId_idx').on(table.tenantId),

@@ -1,10 +1,28 @@
 import { z } from 'zod';
 
+import { env } from '@/config/env';
 import { isValidIpRange } from '@/lib/client-ip';
+
+export const API_KEY_SCOPES = [
+  '*',
+  'tenants:read',
+  'members:read',
+  'files:read',
+  'files:write',
+  'analytics:read',
+  'usage:read',
+  'reports:read',
+  'leads:read',
+  'leads:write',
+  'webhooks:read',
+  'webhooks:write',
+  'webhooks:manage',
+  'audit:read',
+] as const;
 
 export const createApiKeyDto = z.object({
   name: z.string().trim().min(1, 'API key name is required').max(50),
-  scopes: z.array(z.string().trim()).min(1, 'At least one permission scope is required'),
+  scopes: z.array(z.enum(API_KEY_SCOPES)).min(1, 'At least one permission scope is required'),
   expiresInDays: z.number().int().min(1).max(365).optional().default(90),
   rateLimitPerMin: z.number().int().min(10).max(1000).optional().default(60),
   allowedIps: z
@@ -44,8 +62,22 @@ export const WEBHOOK_SUPPORTED_EVENTS = [
   'domain.verified',
 ] as const;
 
+const webhookUrlSchema = z
+  .string()
+  .trim()
+  .url('Must be a valid HTTPS URL')
+  .refine((value) => {
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol === 'https:') return true;
+      return env.NODE_ENV !== 'production' && parsed.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  }, 'Webhook URL must use HTTPS in production');
+
 export const createWebhookEndpointDto = z.object({
-  url: z.string().trim().url('Must be a valid HTTPS URL'),
+  url: webhookUrlSchema,
   description: z.string().trim().max(200).optional(),
   events: z.array(z.string().trim()).min(1, 'Select at least one event type'),
 });
@@ -53,7 +85,7 @@ export const createWebhookEndpointDto = z.object({
 export type CreateWebhookEndpointDto = z.infer<typeof createWebhookEndpointDto>;
 
 export const updateWebhookEndpointDto = z.object({
-  url: z.string().trim().url('Must be a valid HTTPS URL').optional(),
+  url: webhookUrlSchema.optional(),
   description: z.string().trim().max(200).optional(),
   events: z.array(z.string().trim()).min(1).optional(),
   status: z.enum(['ACTIVE', 'DISABLED']).optional(),

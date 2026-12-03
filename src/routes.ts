@@ -4,6 +4,8 @@ import { env } from '@/config/env';
 import { AppError } from '@/lib/errors';
 import { LOCALES_METADATA } from '@/lib/i18n';
 import { AppResponse } from '@/lib/responses';
+import { requireAuth } from '@/middleware/auth';
+import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
 import addressRoutes from '@/modules/addresses/addresses.routes';
 import { platformMetricsRouter } from '@/modules/analytics/analytics.routes';
@@ -30,6 +32,8 @@ import {
   optionalModules,
   type OptionalModuleKey,
 } from '@/modules/optional-modules/registry';
+import orgRoutes from '@/modules/org/org.routes';
+import { getMyCapabilities } from '@/modules/pbac/capabilities.service';
 import platformRoutes from '@/modules/platform/platform.routes';
 import policiesRoutes from '@/modules/policies/policies.routes';
 import { consentRouter, platformPrivacyRouter } from '@/modules/privacy/privacy.routes';
@@ -51,9 +55,11 @@ router.use('/auth/sso', ssoAuthRouter);
 router.use('/auth', authRoutes);
 router.use('/scim/v2', scimRouter);
 router.use('/users', userRoutes);
+router.get('/me/capabilities', requireAuth, requireTenant, getMyCapabilities);
 router.use('/files', fileRoutes);
 router.use('/tenants', tenantRoutes);
 router.use('/groups', groupRoutes);
+router.use('/org', orgRoutes);
 router.use('/rbac', rbacRoutes);
 router.use('/policies', policiesRoutes);
 for (const key of optionalModuleKeys.filter(isModuleInstalled)) {

@@ -47,3 +47,6 @@ export const generateSlug = (value: string): string => {
 };
 
 export const slugify = generateSlug;
+
+/** Escape LIKE/ILIKE pattern wildcards (`\`, `%`, `_`) so user text matches literally. */
+export const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');

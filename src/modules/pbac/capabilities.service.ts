@@ -1,0 +1,122 @@
+import type { Request, Response } from 'express';
+
+import { asyncHandler } from '@/lib/async-handler';
+import { AppResponse } from '@/lib/responses';
+import { PBAC_REGISTRY } from '@/modules/pbac/pbac.registry';
+import { pbacService } from '@/modules/pbac/pbac.service';
+import * as rbacService from '@/modules/rbac/rbac.service';
+
+export type PbacCapabilityLevel =
+  boolean | 'ALL' | 'OWN' | 'ASSIGNED' | 'TEAM' | 'DEPARTMENT' | 'SHIFT' | 'GEO' | 'SCOPED';
+
+export interface MyCapabilitiesPayload {
+  tenantId: string;
+  memberId: string | null;
+  roles: string[];
+  permissions: string[];
+  pbac: Record<string, Record<string, PbacCapabilityLevel>>;
+}
+
+function summarizeConditionsScope(conditionsJson: string): PbacCapabilityLevel {
+  if (conditionsJson.includes('"always":true') || conditionsJson.includes('"actor.tenantId"')) {
+    return true;
+  }
+  if (conditionsJson.includes('"$inTeamOf"') || conditionsJson.includes('"actor.teamMemberIds"')) {
+    return 'TEAM';
+  }
+  if (
+    conditionsJson.includes('"$assignedTo"') ||
+    conditionsJson.includes('"resource.assignedMemberId"')
+  ) {
+    return 'ASSIGNED';
+  }
+  if (conditionsJson.includes('"resource.createdByMemberId"')) {
+    return 'OWN';
+  }
+  if (
+    conditionsJson.includes('"actor.departmentIds"') ||
+    conditionsJson.includes('"actor.primaryDepartmentId"')
+  ) {
+    return 'DEPARTMENT';
+  }
+  if (conditionsJson.includes('"actor.shiftIds"') || conditionsJson.includes('"actor.shiftId"')) {
+    return 'SHIFT';
+  }
+  if (conditionsJson.includes('"actor.geoIds"') || conditionsJson.includes('"actor.regionId"')) {
+    return 'GEO';
+  }
+  return 'SCOPED';
+}
+
+export async function resolveMyCapabilities(req: Request): Promise<MyCapabilitiesPayload> {
+  const tenantId = req.tenant!.id;
+  const userId = req.user!.id;
+  const effectiveRbac = await rbacService.resolveUserPermissions(tenantId, userId);
+  const roles = effectiveRbac.roles ?? req.membership?.roles ?? [];
+  const roleIds = effectiveRbac.roleIds ?? req.membership?.roleIds ?? [];
+  const groupIds = effectiveRbac.groupIds ?? req.membership?.groupIds ?? [];
+  const permissions = effectiveRbac.permissions ?? [];
+  const isOwner = roles.includes('OWNER');
+
+  const pbac: Record<string, Record<string, PbacCapabilityLevel>> = {};
+
+  for (const resDef of PBAC_REGISTRY.resources) {
+    const actionMap: Record<string, PbacCapabilityLevel> = {};
+    const concreteActions = resDef.actions.filter((a) => a !== '*');
+
+    if (isOwner) {
+      for (const action of concreteActions) {
+        actionMap[action] = true;
+      }
+      pbac[resDef.resource] = actionMap;
+      continue;
+    }
+
+    await Promise.all(
+      concreteActions.map(async (action) => {
+        const effective = await pbacService.getEffectivePolicies(
+          tenantId,
+          roleIds,
+          resDef.resource,
+          action,
+          groupIds,
+        );
+        const allowPolicies = effective.filter((p) => p.effect === 'allow');
+        if (allowPolicies.length === 0) {
+          actionMap[action] = false;
+          return;
+        }
+        const unconditionalDeny = effective.some(
+          (p) =>
+            p.effect === 'deny' &&
+            typeof p.conditions === 'object' &&
+            p.conditions !== null &&
+            (p.conditions as Record<string, unknown>).always === true,
+        );
+        if (unconditionalDeny) {
+          actionMap[action] = false;
+          return;
+        }
+        const summary = summarizeConditionsScope(
+          JSON.stringify(allowPolicies.map((p) => p.conditions)),
+        );
+        actionMap[action] = summary;
+      }),
+    );
+
+    pbac[resDef.resource] = actionMap;
+  }
+
+  return {
+    tenantId,
+    memberId: req.membership?.id ?? null,
+    roles,
+    permissions,
+    pbac,
+  };
+}
+
+export const getMyCapabilities = asyncHandler(async (req: Request, res: Response) => {
+  const capabilities = await resolveMyCapabilities(req);
+  AppResponse.ok(capabilities, 'Capabilities resolved successfully').send(res);
+});

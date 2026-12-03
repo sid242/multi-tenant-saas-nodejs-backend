@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
@@ -61,7 +61,7 @@ export async function runFleetMigrations(): Promise<void> {
       metadata: schema.tenants.metadata,
     })
     .from(schema.tenants)
-    .where(eq(schema.tenants.databaseMode, 'dedicated'));
+    .where(and(eq(schema.tenants.databaseMode, 'dedicated'), isNull(schema.tenants.deletedAt)));
 
   logger.info(
     { totalDedicatedTenants: dedicatedTenants.length },

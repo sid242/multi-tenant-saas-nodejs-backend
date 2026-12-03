@@ -1,4 +1,5 @@
 import { env } from '@/config/env';
+import { logger } from '@/config/logger';
 import { redis } from '@/config/redis';
 import { parseList } from '@/lib/utils';
 import { isReservedSlug } from '@/modules/tenants/tenants.dto';
@@ -76,6 +77,13 @@ export async function isOriginAllowed(origin: string | undefined): Promise<boole
     return false;
   }
 
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    return false;
+  }
+  if (env.NODE_ENV === 'production' && parsedUrl.protocol !== 'https:') {
+    return false;
+  }
+
   const hostname = parsedUrl.hostname.toLowerCase();
 
   // 1b. In development, allow private local network origins (LAN mobile testing)
@@ -131,6 +139,14 @@ export function dynamicCorsOrigin(
   callback: (err: Error | null, allow?: boolean) => void,
 ): void {
   void isOriginAllowed(origin)
-    .then((allowed) => callback(null, allowed))
-    .catch((err) => callback(err, false));
+    .then((allowed) => {
+      if (!allowed && origin) {
+        logger.debug({ origin }, 'CORS request denied for disallowed origin');
+      }
+      callback(null, allowed);
+    })
+    .catch((err) => {
+      logger.warn({ err, origin }, 'CORS origin evaluation failed');
+      callback(null, false);
+    });
 }

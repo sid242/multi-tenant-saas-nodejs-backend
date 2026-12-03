@@ -76,11 +76,39 @@ function compileAttributeCondition(
   let targetVal = cond?.value;
   if (typeof targetVal === 'string' && /^(actor|env)\./.test(targetVal)) {
     targetVal = resolvePath(targetVal, { actor: actorContext }) as never;
-    if (targetVal === null || targetVal === undefined) return sql`1 = 0`;
+    if (cond?.operator !== '$inTeamOf' && (targetVal === null || targetVal === undefined)) {
+      return sql`1 = 0`;
+    }
   }
 
   if (cond?.operator === '$isNull') return isNull(col);
   if (cond?.operator === '$isNotNull') return isNotNull(col);
+  if (cond?.operator === '$assignedTo') {
+    if (!actorContext.memberId || !actorContext.tenantId) return sql`1 = 0`;
+    const idCol = columns.id ?? col;
+    const entityType = typeof targetVal === 'string' && targetVal.length > 0 ? targetVal : 'Lead';
+    return sql`EXISTS (
+      SELECT 1 FROM "EntityAssignment" ea
+      WHERE ea."tenantId" = ${actorContext.tenantId}::uuid
+        AND ea."entityType" = ${entityType}
+        AND ea."entityId" = ${idCol}
+        AND ea."assigneeMemberId" = ${actorContext.memberId}::uuid
+        AND ea."unassignedAt" IS NULL
+    )`;
+  }
+  if (cond?.operator === '$inTeamOf') {
+    if (Array.isArray(actorContext.teamMemberIds)) {
+      if (actorContext.teamMemberIds.length === 0) return sql`1 = 0`;
+      return inArray(col, actorContext.teamMemberIds as never[]);
+    }
+    if (!actorContext.memberId || !actorContext.tenantId) return sql`1 = 0`;
+    return sql`(${col} = ${actorContext.memberId}::uuid OR ${col} IN (
+      SELECT mh."descendantId"
+      FROM "MemberHierarchy" mh
+      WHERE mh."tenantId" = ${actorContext.tenantId}::uuid
+        AND mh."ancestorId" = ${actorContext.memberId}::uuid
+    ))`;
+  }
   if (targetVal === null || targetVal === undefined) return sql`1 = 0`;
 
   switch (cond?.operator) {

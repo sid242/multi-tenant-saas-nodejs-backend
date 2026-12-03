@@ -1,5 +1,6 @@
-import { boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { platformStaff } from '../platform/platform-staff';
 import { tenants } from '../tenancy/tenants';
 
@@ -13,14 +14,14 @@ export const maintenanceConfig = pgTable(
     enabled: boolean('enabled').notNull().default(false),
     readOnly: boolean('readOnly').notNull().default(false),
     message: text('message'),
-    startsAt: timestamp('startsAt', { precision: 3, mode: 'date' }),
-    endsAt: timestamp('endsAt', { precision: 3, mode: 'date' }),
+    startsAt: ts('startsAt'),
+    endsAt: ts('endsAt'),
     allowStaff: boolean('allowStaff').notNull().default(true),
     updatedByStaffId: uuid('updatedByStaffId').references(() => platformStaff.id, {
       onDelete: 'set null',
     }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

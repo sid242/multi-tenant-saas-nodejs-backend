@@ -1,14 +1,6 @@
-import {
-  boolean,
-  index,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { boolean, index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import {
   announcementAudienceEnum,
   announcementSeverityEnum,
@@ -27,16 +19,16 @@ export const announcements = pgTable(
     severity: announcementSeverityEnum('severity').notNull().default('INFO'),
     audience: announcementAudienceEnum('audience').notNull().default('ALL'),
     audienceFilter: jsonb('audienceFilter'),
-    startsAt: timestamp('startsAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    endsAt: timestamp('endsAt', { precision: 3, mode: 'date' }),
+    startsAt: ts('startsAt').notNull().defaultNow(),
+    endsAt: ts('endsAt'),
     dismissible: boolean('dismissible').notNull().default(true),
     link: text('link'),
     status: announcementStatusEnum('status').notNull().default('LIVE'),
     createdByStaffId: uuid('createdByStaffId').references(() => platformStaff.id, {
       onDelete: 'set null',
     }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -61,7 +53,7 @@ export const announcementDismissals = pgTable(
     userId: uuid('userId')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    dismissedAt: timestamp('dismissedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    dismissedAt: ts('dismissedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('AnnouncementDismissal_announcement_user_idx').on(
@@ -84,9 +76,9 @@ export const changelogEntries = pgTable(
     title: text('title').notNull(),
     body: text('body').notNull(),
     tags: text('tags').array(),
-    publishedAt: timestamp('publishedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    publishedAt: ts('publishedAt').notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

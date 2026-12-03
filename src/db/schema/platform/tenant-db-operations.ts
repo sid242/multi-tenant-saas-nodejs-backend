@@ -1,5 +1,6 @@
-import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { platformStaff } from './platform-staff';
 
@@ -23,10 +24,10 @@ export const tenantDbOperations = pgTable(
     params: jsonb('params'),
     progress: jsonb('progress'), // { currentStep: string, tables?: Record<string, { copied: number; total: number }>, percent?: number }
     error: text('error'),
-    startedAt: timestamp('startedAt', { precision: 3, mode: 'date' }),
-    finishedAt: timestamp('finishedAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    startedAt: ts('startedAt'),
+    finishedAt: ts('finishedAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

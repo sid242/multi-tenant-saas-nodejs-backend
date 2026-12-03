@@ -29,6 +29,8 @@ const schema = z.object({
   BFF_SHARED_SECRET: z.string().min(16).default('bff-dev-shared-secret-key-min-16-chars'),
   BFF_SHARED_SECRET_PREVIOUS: z.string().min(16).optional(),
   INTERNAL_API_SECRET: z.string().min(16).default('internal-dev-secret-key-min-16-chars'),
+  INTERNAL_API_SECRET_PREVIOUS: z.string().min(16).optional(),
+  METRICS_BEARER_TOKEN: z.string().min(16).optional(),
   INTERNAL_ALLOWED_IPS: z.string().optional(),
   FRONTEND_URL: z.string().optional(),
   SSO_SP_ENTITY_ID_BASE: z.string().optional(),
@@ -109,6 +111,10 @@ const schema = z.object({
   SOCKET_CONNECTIONS_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(30),
   SOCKET_EVENTS_PER_SECOND: z.coerce.number().int().min(1).max(1000).default(30),
 
+  ENABLE_BULL_BOARD: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   BULL_BOARD_USER: z.string().default('admin'),
   BULL_BOARD_PASSWORD: z.string().optional(),
 

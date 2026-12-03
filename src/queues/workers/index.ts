@@ -157,6 +157,12 @@ export async function registerSchedulers(): Promise<void> {
   );
 
   await maintenanceQueue.upsertJobScheduler(
+    'erase-expired-export-objects-daily',
+    { pattern: '45 2 * * *' }, // daily at 02:45 UTC
+    { name: 'erase-expired-export-objects' },
+  );
+
+  await maintenanceQueue.upsertJobScheduler(
     'process-account-deletions-daily',
     { pattern: '30 3 * * *' }, // daily at 03:30 UTC
     { name: 'process-account-deletions' },

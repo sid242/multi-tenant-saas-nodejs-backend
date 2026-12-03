@@ -596,6 +596,41 @@
       "when": 1796192823874,
       "tag": "0084_member_address_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796206344026,
+      "tag": "0085_strict_fleet_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796279655340,
+      "tag": "0086_timestamptz_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796280404768,
+      "tag": "0087_wave2_data_foundations",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796281264649,
+      "tag": "0088_org_hierarchy_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796192823874,
+      "tag": "0084_member_address_privacy",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import { env } from '@/config/env';
 import { redis } from '@/config/redis';
 import { whatsAppOtpChallenges, type WhatsAppOtpPurpose } from '@/db/schema';
 import { primaryDbHandle } from '@/db/tenancy/context';
+import { incrementFixedWindow } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 
 import { normalizePhoneNumber } from '../utils/phone-number.util';
@@ -34,7 +35,7 @@ export interface VerifyOtpDto {
 
 export async function sendOtp(
   dto: SendOtpDto,
-  _clientIp?: string,
+  clientIp?: string,
 ): Promise<{
   success: boolean;
   message: string;
@@ -49,6 +50,7 @@ export async function sendOtp(
   }
 
   const normalizedPhone = normalizePhoneNumber(dto.phoneNumber);
+  const phone = normalizedPhone;
 
   // 1. Enforce per-phone and per-IP cooldown rate limit
   const cooldownKey = `whatsapp:otp:cooldown:${normalizedPhone}:${dto.purpose}`;
@@ -62,10 +64,21 @@ export async function sendOtp(
 
   // Hourly rate limit per phone number (max 10 OTPs / hour)
   const hourlyKey = `whatsapp:otp:hourly:${normalizedPhone}`;
-  const currentCount = await redis.incr(hourlyKey);
-  if (currentCount === 1) {
-    await redis.expire(hourlyKey, 3600);
+  if (clientIp) {
+    const ipKey = `wa:otp:ip:${clientIp}`;
+    const ipCount = await incrementFixedWindow(redis, ipKey, 3600);
+    if (ipCount > 20) {
+      throw AppError.tooManyRequests('Too many OTP requests from this network address');
+    }
   }
+
+  const dailyKey = `wa:otp:daily:${phone}`;
+  const dailyCount = await incrementFixedWindow(redis, dailyKey, 86400);
+  if (dailyCount > 10) {
+    throw AppError.tooManyRequests('Daily OTP limit reached for this phone number');
+  }
+
+  const currentCount = await incrementFixedWindow(redis, hourlyKey, 3600);
   if (currentCount > 10) {
     throw AppError.tooManyRequests(
       'Too many OTP verification requests for this phone number today.',
@@ -126,6 +139,7 @@ export async function verifyOtp(dto: VerifyOtpDto): Promise<{
   }
 
   const normalizedPhone = normalizePhoneNumber(dto.phoneNumber);
+  const phone = normalizedPhone;
   const inputHash = hashOtp(dto.code.trim(), normalizedPhone, dto.purpose);
 
   // 1. Find active unconsumed challenge

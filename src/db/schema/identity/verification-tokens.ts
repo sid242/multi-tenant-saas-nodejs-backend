@@ -1,5 +1,6 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { verificationTokenTypeEnum } from '../enums';
 import { users } from './users';
 
@@ -16,9 +17,9 @@ export const verificationTokens = pgTable(
     target: text('target'),
     attempts: integer('attempts').notNull().default(0),
     maxAttempts: integer('maxAttempts').notNull().default(5),
-    expiresAt: timestamp('expiresAt', { precision: 3, mode: 'date' }).notNull(),
-    usedAt: timestamp('usedAt', { precision: 3, mode: 'date' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    expiresAt: ts('expiresAt').notNull(),
+    usedAt: ts('usedAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('VerificationToken_userId_type_idx').on(table.userId, table.type),

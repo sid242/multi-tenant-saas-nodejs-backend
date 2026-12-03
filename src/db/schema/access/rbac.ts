@@ -6,11 +6,11 @@ import {
   pgTable,
   primaryKey,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { userGroups } from '../identity/user-groups';
 import { tenantMembers, tenants } from '../tenancy/index';
 
@@ -25,8 +25,8 @@ export const appModules = pgTable(
     icon: text('icon'),
     sortOrder: integer('sortOrder').notNull().default(0),
     isSystem: boolean('isSystem').notNull().default(false),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -56,7 +56,7 @@ export const permissions = pgTable(
     riskLevel: text('riskLevel').notNull().default('LOW'),
     isSystem: boolean('isSystem').notNull().default(true),
     isAssignable: boolean('isAssignable').notNull().default(true),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('Permission_moduleId_idx').on(table.moduleId),
@@ -79,7 +79,7 @@ export const tenantModules = pgTable(
       .notNull()
       .references(() => appModules.id, { onDelete: 'cascade' }),
     isEnabled: boolean('isEnabled').notNull().default(true),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.tenantId, table.moduleId] }),
@@ -102,8 +102,8 @@ export const roles = pgTable(
     scope: text('scope').notNull().default('TENANT'),
     isActive: boolean('isActive').notNull().default(true),
     isSystem: boolean('isSystem').notNull().default(false),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -183,7 +183,7 @@ export const userGroupRoles = pgTable(
     roleId: uuid('roleId')
       .notNull()
       .references(() => roles.id, { onDelete: 'cascade' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.groupId, table.roleId] }),

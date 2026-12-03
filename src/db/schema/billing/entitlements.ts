@@ -1,14 +1,6 @@
-import {
-  index,
-  integer,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { plans } from './plans';
 
@@ -26,8 +18,8 @@ export const entitlementDefinitions = pgTable(
     unit: text('unit'), // 'members', 'GB', 'days', etc.
     validation: jsonb('validation').$type<{ min?: number; max?: number; regex?: string }>(),
     defaultValue: jsonb('defaultValue').notNull(),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -45,8 +37,8 @@ export const planEntitlements = pgTable(
       .references(() => plans.id, { onDelete: 'cascade' }),
     entitlementKey: text('entitlementKey').notNull(),
     value: jsonb('value').notNull(),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -68,11 +60,11 @@ export const tenantEntitlementOverrides = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     entitlementKey: text('entitlementKey').notNull(),
     value: jsonb('value').notNull(),
-    expiresAt: timestamp('expiresAt', { precision: 3, mode: 'date' }),
+    expiresAt: ts('expiresAt'),
     reason: text('reason'),
     createdBy: text('createdBy').notNull().default('system'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -93,9 +85,7 @@ export const tenantUsageRecords = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     entitlementKey: text('entitlementKey').notNull(),
     currentUsage: integer('currentUsage').notNull().default(0),
-    lastRecordedAt: timestamp('lastRecordedAt', { precision: 3, mode: 'date' })
-      .notNull()
-      .defaultNow(),
+    lastRecordedAt: ts('lastRecordedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('TenantUsageRecord_tenant_key_unique').on(table.tenantId, table.entitlementKey),
@@ -113,9 +103,9 @@ export const billingWebhooks = pgTable(
     eventType: text('eventType').notNull(),
     payload: jsonb('payload').notNull(),
     status: text('status').notNull().default('PROCESSED'), // 'PENDING', 'PROCESSED', 'FAILED'
-    processedAt: timestamp('processedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    processedAt: ts('processedAt').notNull().defaultNow(),
     errorMessage: text('errorMessage'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('BillingWebhook_provider_event_unique').on(table.provider, table.eventId),

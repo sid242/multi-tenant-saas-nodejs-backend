@@ -1495,15 +1495,29 @@ export async function listMentionsForMessages(
   return map;
 }
 
-export async function isAttachmentMessageDeleted(
+export interface ChannelAttachmentLookup {
+  storageKey: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  deletedAt: Date | null;
+}
+
+export async function findChannelAttachment(
   ctx: ChatContext,
   channelId: string,
   storageKey: string,
-): Promise<boolean> {
+): Promise<ChannelAttachmentLookup | null> {
   const dbHandle = getScopeDb(ctx);
   if (ctx.scope === 'tenant') {
     const [row] = await dbHandle
-      .select({ deletedAt: chatMessages.deletedAt })
+      .select({
+        storageKey: chatMessageAttachments.storageKey,
+        filename: chatMessageAttachments.filename,
+        mimeType: chatMessageAttachments.mimeType,
+        sizeBytes: chatMessageAttachments.sizeBytes,
+        deletedAt: chatMessages.deletedAt,
+      })
       .from(chatMessageAttachments)
       .innerJoin(
         chatMessages,
@@ -1521,11 +1535,17 @@ export async function isAttachmentMessageDeleted(
         ),
       )
       .limit(1);
-    return Boolean(row?.deletedAt);
+    return row ?? null;
   }
 
   const [row] = await dbHandle
-    .select({ deletedAt: platformChatMessages.deletedAt })
+    .select({
+      storageKey: platformChatMessageAttachments.storageKey,
+      filename: platformChatMessageAttachments.filename,
+      mimeType: platformChatMessageAttachments.mimeType,
+      sizeBytes: platformChatMessageAttachments.sizeBytes,
+      deletedAt: platformChatMessages.deletedAt,
+    })
     .from(platformChatMessageAttachments)
     .innerJoin(
       platformChatMessages,
@@ -1541,7 +1561,16 @@ export async function isAttachmentMessageDeleted(
       ),
     )
     .limit(1);
-  return Boolean(row?.deletedAt);
+  return row ?? null;
+}
+
+export async function isAttachmentMessageDeleted(
+  ctx: ChatContext,
+  channelId: string,
+  storageKey: string,
+): Promise<boolean> {
+  const found = await findChannelAttachment(ctx, channelId, storageKey);
+  return Boolean(found?.deletedAt);
 }
 
 export async function createMessage(

@@ -2,8 +2,24 @@ import { and, desc, eq, ilike, or, sql, SQL } from 'drizzle-orm';
 
 import { Database, db as defaultDb } from '@/config/db';
 import { Lead, leads } from '@/db/schema/crm/leads';
+import { tenantMembers } from '@/db/schema/tenancy/tenant-members';
+import { escapeLike } from '@/lib/utils';
 
 import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
+
+async function resolveActorMemberId(
+  tenantId: string,
+  userId: string | undefined,
+  targetDb: Database,
+): Promise<string | undefined> {
+  if (!userId) return undefined;
+  const [member] = await targetDb
+    .select({ id: tenantMembers.id })
+    .from(tenantMembers)
+    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.userId, userId)))
+    .limit(1);
+  return member?.id;
+}
 
 export class LeadsRepository {
   async findLeadById(
@@ -46,7 +62,7 @@ export class LeadsRepository {
       conditions.push(eq(leads.assignedMemberId, filters.assignedMemberId));
     }
     if (filters?.search) {
-      const pattern = `%${filters.search.trim()}%`;
+      const pattern = `%${escapeLike(filters.search.trim())}%`;
       conditions.push(
         or(ilike(leads.name, pattern), ilike(leads.email, pattern), ilike(leads.company, pattern))!,
       );
@@ -86,6 +102,7 @@ export class LeadsRepository {
     createdByUserId?: string,
     targetDb: Database = defaultDb,
   ): Promise<Lead> {
+    const createdByMemberId = await resolveActorMemberId(tenantId, createdByUserId, targetDb);
     const [created] = await targetDb
       .insert(leads)
       .values({
@@ -103,6 +120,8 @@ export class LeadsRepository {
         notes: data.notes,
         createdBy: createdByUserId,
         updatedBy: createdByUserId,
+        createdByMemberId,
+        updatedByMemberId: createdByMemberId,
       })
       .returning();
 
@@ -120,8 +139,10 @@ export class LeadsRepository {
     updatedByUserId?: string,
     targetDb: Database = defaultDb,
   ): Promise<Lead | null> {
+    const updatedByMemberId = await resolveActorMemberId(tenantId, updatedByUserId, targetDb);
     const updateValues: Record<string, unknown> = {
       updatedBy: updatedByUserId,
+      ...(updatedByMemberId ? { updatedByMemberId } : {}),
       updatedAt: new Date(),
     };
 

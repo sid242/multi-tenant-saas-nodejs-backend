@@ -23,6 +23,12 @@ export interface ResourceDefinition {
 
 export const COMMON_ACTOR_ATTRIBUTES: AttributeDefinition[] = [
   {
+    name: 'Tenant ID',
+    path: 'actor.tenantId',
+    type: 'string',
+    description: 'Tenant ID of the current workspace',
+  },
+  {
     name: 'User ID',
     path: 'actor.userId',
     type: 'string',
@@ -33,6 +39,42 @@ export const COMMON_ACTOR_ATTRIBUTES: AttributeDefinition[] = [
     path: 'actor.memberId',
     type: 'string',
     description: 'Tenant membership ID of the authenticated user',
+  },
+  {
+    name: 'Primary Department ID',
+    path: 'actor.primaryDepartmentId',
+    type: 'string',
+    description: 'Primary department UUID assigned to the member',
+  },
+  {
+    name: 'Department IDs',
+    path: 'actor.departmentIds',
+    type: 'array',
+    description: 'All department UUIDs scoped to the member',
+  },
+  {
+    name: 'Shift ID',
+    path: 'actor.shiftId',
+    type: 'string',
+    description: 'Primary shift UUID assigned to the member',
+  },
+  {
+    name: 'Shift IDs',
+    path: 'actor.shiftIds',
+    type: 'array',
+    description: 'All shift UUIDs scoped to the member',
+  },
+  {
+    name: 'Geo IDs',
+    path: 'actor.geoIds',
+    type: 'array',
+    description: 'Expanded geographic entity IDs scoped to the member',
+  },
+  {
+    name: 'Team Member IDs',
+    path: 'actor.teamMemberIds',
+    type: 'array',
+    description: 'Member IDs in the actor reporting subtree',
   },
   {
     name: 'Department ID',
@@ -103,6 +145,18 @@ export const PBAC_REGISTRY: {
           path: 'resource.id',
           type: 'string',
           description: 'Unique identifier of the lead',
+        },
+        {
+          name: 'Tenant ID',
+          path: 'resource.tenantId',
+          type: 'string',
+          description: 'Owning tenant UUID of the lead',
+        },
+        {
+          name: 'Created By Member ID',
+          path: 'resource.createdByMemberId',
+          type: 'string',
+          description: 'Member who created the lead',
         },
         {
           name: 'Name',
@@ -288,6 +342,16 @@ export const PBAC_REGISTRY: {
     {
       operator: '$startsWith',
       description: 'Starts with prefix',
+      supportedTypes: ['string'],
+    },
+    {
+      operator: '$assignedTo',
+      description: 'Entity has an active EntityAssignment for the current member',
+      supportedTypes: ['string'],
+    },
+    {
+      operator: '$inTeamOf',
+      description: 'Member column equals the actor or any descendant in MemberHierarchy',
       supportedTypes: ['string'],
     },
   ],

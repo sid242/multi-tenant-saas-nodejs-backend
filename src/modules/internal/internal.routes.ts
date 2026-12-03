@@ -3,7 +3,7 @@ import { Router, type Request, type Response } from 'express';
 import { env } from '@/config/env';
 import { asyncHandler } from '@/lib/async-handler';
 import { getClientIp, isIpAllowed } from '@/lib/client-ip';
-import { safeEqual } from '@/lib/crypto';
+import { extractInternalToken, isValidInternalSecret } from '@/lib/internal-auth';
 import { internalLimiter } from '@/middleware/rate-limit';
 import { getTenantEntitlements } from '@/modules/billing/billing.service';
 import { tenantBrandingRepo } from '@/modules/tenants/tenant-branding.repository';
@@ -43,8 +43,8 @@ router.get(
     }
 
     // 2. Constant-time secret comparison resistant to timing attacks
-    const secret = req?.headers?.['x-internal-secret'] as string | undefined;
-    if (!safeEqual(secret, env.INTERNAL_API_SECRET)) {
+    const secret = extractInternalToken(req);
+    if (!isValidInternalSecret(secret)) {
       deny(401, 'Unauthorized');
       return;
     }

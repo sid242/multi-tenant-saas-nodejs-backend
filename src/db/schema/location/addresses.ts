@@ -2,17 +2,19 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  foreignKey,
   index,
   numeric,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { addressOwnerTypeEnum, addressTypeEnum } from '../enums';
-import { tenants } from '../tenancy/tenants';
+import { ts } from '../_columns';
+import { addressOwnerTypeEnum, addressTypeEnum, localityKindEnum } from '../enums';
+import { users } from '../identity/users';
+import { tenantMembers, tenants } from '../tenancy/index';
 
 // scope: tenant
 export const addresses = pgTable(
@@ -22,6 +24,8 @@ export const addresses = pgTable(
     ownerType: addressOwnerTypeEnum('ownerType').notNull(),
     ownerId: uuid('ownerId').notNull(), // User.id | Tenant.id | TenantMember.id
     tenantId: uuid('tenantId').references(() => tenants.id, { onDelete: 'cascade' }), // null = personal USER address
+    userId: uuid('userId').references(() => users.id, { onDelete: 'cascade' }),
+    memberId: uuid('memberId'),
 
     type: addressTypeEnum('type').notNull().default('OTHER'),
     label: text('label'),
@@ -40,7 +44,7 @@ export const addresses = pgTable(
     districtGeoId: bigint('districtGeoId', { mode: 'number' }),
     subdistrictGeoId: bigint('subdistrictGeoId', { mode: 'number' }),
     localityGeoId: bigint('localityGeoId', { mode: 'number' }),
-    localityKind: text('localityKind'), // 'CITY' | 'VILLAGE'
+    localityKind: localityKindEnum('localityKind'), // 'CITY' | 'VILLAGE'
     areaGeoId: bigint('areaGeoId', { mode: 'number' }),
 
     // Name snapshots (survive geo refreshes; hold free text for non-India addresses)
@@ -53,16 +57,22 @@ export const addresses = pgTable(
     latitude: numeric('latitude', { precision: 9, scale: 6 }),
     longitude: numeric('longitude', { precision: 9, scale: 6 }),
 
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
-    deletedAt: timestamp('deletedAt', { precision: 3, mode: 'date' }),
+    deletedAt: ts('deletedAt'),
   },
   (t) => [
     index('Address_owner_idx').on(t.ownerType, t.ownerId),
     index('Address_tenantId_idx').on(t.tenantId),
+    index('Address_tenantId_memberId_idx').on(t.tenantId, t.memberId),
+    foreignKey({
+      columns: [t.tenantId, t.memberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'Address_tenantId_memberId_fk',
+    }).onDelete('cascade'),
     uniqueIndex('Address_default_unique')
       .on(t.ownerType, t.ownerId, t.type)
       .where(sql`${t.isDefault} = true AND ${t.deletedAt} IS NULL`),

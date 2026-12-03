@@ -16,6 +16,7 @@ import {
   optionalModuleKeys,
   optionalModules,
 } from '@/modules/optional-modules/registry';
+import { orgModuleDefinition } from '@/modules/org/org.permissions';
 import { rbacModuleDefinition } from '@/modules/rbac/rbac.permissions';
 import {
   membersModuleDefinition,
@@ -31,6 +32,7 @@ export const SYSTEM_MODULE_DEFINITIONS: DomainModuleDefinition[] = [
   tenantsModuleDefinition,
   membersModuleDefinition,
   groupsModuleDefinition,
+  orgModuleDefinition,
   billingModuleDefinition,
   rbacModuleDefinition,
   auditModuleDefinition,

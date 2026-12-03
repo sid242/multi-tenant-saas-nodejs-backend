@@ -16,6 +16,7 @@ import {
   type NewFileVersionRecord,
 } from '@/db/schema/index';
 import { assertTenantScope, tenantDb } from '@/db/tenancy/context';
+import { escapeLike } from '@/lib/utils';
 
 // ---------------------------------------------------------------------------
 // Files
@@ -216,7 +217,7 @@ export async function findFiles(
   }
 
   if (search?.trim()) {
-    conditions.push(ilike(files.filename, `%${search.trim()}%`));
+    conditions.push(ilike(files.filename, `%${escapeLike(search.trim())}%`));
   }
 
   if (tag?.trim()) {
@@ -258,13 +259,15 @@ export async function findByOwnerId(
 }
 
 export async function findAll(
+  tenantId: string,
   limit = 100,
   executor: DbExecutor = tenantDb(),
 ): Promise<FileRecord[]> {
+  assertTenantScope(tenantId);
   return executor
     .select()
     .from(files)
-    .where(eq(files.isDeleted, false))
+    .where(and(eq(files.tenantId, tenantId), eq(files.isDeleted, false)))
     .orderBy(desc(files.createdAt))
     .limit(limit);
 }
@@ -481,12 +484,39 @@ export async function deleteShare(
 
 export async function incrementShareDownloadCount(
   id: string,
+  tenantId?: string,
   executor: DbExecutor = tenantDb(),
 ): Promise<void> {
+  assertTenantScope(tenantId);
+  const conditions = [eq(fileShares.id, id)];
+  if (tenantId) {
+    conditions.push(eq(fileShares.tenantId, tenantId));
+  }
   await executor
     .update(fileShares)
     .set({ downloadCount: sql`${fileShares.downloadCount} + 1` })
-    .where(eq(fileShares.id, id));
+    .where(and(...conditions));
+}
+
+export async function consumeShareDownloadSlot(
+  id: string,
+  tenantId: string,
+  executor: DbExecutor = tenantDb(),
+): Promise<FileShareRecord | null> {
+  assertTenantScope(tenantId);
+  const [updated] = await executor
+    .update(fileShares)
+    .set({ downloadCount: sql`${fileShares.downloadCount} + 1` })
+    .where(
+      and(
+        eq(fileShares.id, id),
+        eq(fileShares.tenantId, tenantId),
+        sql`(${fileShares.maxDownloads} IS NULL OR ${fileShares.downloadCount} < ${fileShares.maxDownloads})`,
+        sql`(${fileShares.expiresAt} IS NULL OR ${fileShares.expiresAt} > NOW())`,
+      ),
+    )
+    .returning();
+  return updated ?? null;
 }
 
 // ---------------------------------------------------------------------------

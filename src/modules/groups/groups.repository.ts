@@ -206,6 +206,8 @@ export async function listGroups(
       status: userGroups.status,
       createdBy: userGroups.createdBy,
       updatedBy: userGroups.updatedBy,
+      createdByMemberId: userGroups.createdByMemberId,
+      updatedByMemberId: userGroups.updatedByMemberId,
       archivedAt: userGroups.archivedAt,
       createdAt: userGroups.createdAt,
       updatedAt: userGroups.updatedAt,

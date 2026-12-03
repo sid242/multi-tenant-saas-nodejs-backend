@@ -1,8 +1,9 @@
-import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { whatsAppTemplateCategoryEnum, whatsAppTemplateStatusEnum } from '../enums';
 import { users } from '../identity/users';
-import { tenants } from '../tenancy/tenants';
+import { tenantMembers, tenants } from '../tenancy/index';
 import { whatsAppBusinessAccounts } from './accounts';
 
 // scope: tenant
@@ -26,13 +27,15 @@ export const whatsAppTemplates = pgTable(
     status: whatsAppTemplateStatusEnum('status').notNull().default('DRAFT'),
     rejectionReason: text('rejectionReason'),
     qualityRating: text('qualityRating'),
-    submittedAt: timestamp('submittedAt', { precision: 3, mode: 'date' }),
-    approvedAt: timestamp('approvedAt', { precision: 3, mode: 'date' }),
-    lastSyncedAt: timestamp('lastSyncedAt', { precision: 3, mode: 'date' }),
+    submittedAt: ts('submittedAt'),
+    approvedAt: ts('approvedAt'),
+    lastSyncedAt: ts('lastSyncedAt'),
     createdBy: uuid('createdBy').references(() => users.id, { onDelete: 'set null' }),
     updatedBy: uuid('updatedBy').references(() => users.id, { onDelete: 'set null' }),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdByMemberId: uuid('createdByMemberId'),
+    updatedByMemberId: uuid('updatedByMemberId'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('WhatsAppTemplate_tenant_waba_name_lang_idx').on(
@@ -45,6 +48,16 @@ export const whatsAppTemplates = pgTable(
     index('WhatsAppTemplate_businessAccountId_idx').on(table.businessAccountId),
     index('WhatsAppTemplate_status_idx').on(table.tenantId, table.status),
     index('WhatsAppTemplate_metaTemplateId_idx').on(table.metaTemplateId),
+    foreignKey({
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'WhatsAppTemplate_tenantId_createdByMemberId_fk',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.tenantId, table.updatedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+      name: 'WhatsAppTemplate_tenantId_updatedByMemberId_fk',
+    }).onDelete('set null'),
   ],
 );
 

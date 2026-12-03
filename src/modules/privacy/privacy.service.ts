@@ -31,9 +31,10 @@ import {
 } from '@/db/schema';
 import { platformDb } from '@/db/tenancy/context';
 import { withPlatformTransaction } from '@/db/tenancy/rls';
+import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { AppError } from '@/lib/errors';
 import { passwordHasher as bcrypt } from '@/lib/password-hasher';
-import { createDownloadUrl, putObject } from '@/lib/s3';
+import { createDownloadUrl, deleteObject, putObject } from '@/lib/s3';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 import { maintenanceQueue } from '@/queues/index';
 
@@ -165,7 +166,7 @@ export async function processUserDataExport(requestId: string, userId: string) {
       .orderBy(desc(schema.userLoginEvents.createdAt))
       .limit(100);
 
-    // 5. Files metadata uploaded by user
+    // 5. Files metadata uploaded by user (primary + dedicated tenant databases)
     const userFiles = await platformDb()
       .select({
         id: files.id,
@@ -179,6 +180,41 @@ export async function processUserDataExport(requestId: string, userId: string) {
       .where(eq(files.ownerId, userId))
       .orderBy(desc(files.createdAt))
       .limit(200);
+
+    const dedicatedUserTenants = await privacyRepo.getUserDedicatedTenants(userId);
+    for (const dedicatedTenant of dedicatedUserTenants) {
+      try {
+        const dedicatedDb = await getTenantDb({
+          id: dedicatedTenant.id,
+          databaseMode: dedicatedTenant.databaseMode,
+          databaseKey: dedicatedTenant.databaseKey,
+          databaseSecretRef: dedicatedTenant.databaseSecretRef,
+          metadata: dedicatedTenant.metadata as Record<string, unknown> | null,
+        });
+        const dedicatedFiles = await dedicatedDb.transaction(async (tx) => {
+          await tx.execute(sql`SELECT set_config('app.tenant_id', ${dedicatedTenant.id}, true)`);
+          return tx
+            .select({
+              id: files.id,
+              filename: files.filename,
+              contentType: files.contentType,
+              size: files.size,
+              status: files.status,
+              createdAt: files.createdAt,
+            })
+            .from(files)
+            .where(and(eq(files.tenantId, dedicatedTenant.id), eq(files.ownerId, userId)))
+            .orderBy(desc(files.createdAt))
+            .limit(200);
+        });
+        userFiles.push(...dedicatedFiles);
+      } catch (err) {
+        logger.warn(
+          { err, userId, tenantId: dedicatedTenant.id },
+          'Could not query dedicated database files for user data export',
+        );
+      }
+    }
 
     // 6. Consents
     const consents = await privacyRepo.getUserConsentRecords(userId);
@@ -330,47 +366,64 @@ export async function processTenantDataExport(requestId: string, tenantId: strin
       .limit(1);
     if (!tenant) throw new Error(`Tenant ${tenantId} not found`);
 
-    // 1. Members
-    const members = await platformDb()
-      .select({
-        id: schema.tenantMembers.id,
-        userId: schema.tenantMembers.userId,
-        email: users.email,
-        firstName: users.firstName,
-        lastName: users.lastName,
-        status: schema.tenantMembers.status,
-        joinedAt: schema.tenantMembers.joinedAt,
-      })
-      .from(schema.tenantMembers)
-      .innerJoin(users, eq(schema.tenantMembers.userId, users.id))
-      .where(eq(schema.tenantMembers.tenantId, tenantId));
+    const readTenantExportSlices = async (executor: typeof primaryExecutor) => {
+      const members = await executor
+        .select({
+          id: schema.tenantMembers.id,
+          userId: schema.tenantMembers.userId,
+          email: users.email,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          status: schema.tenantMembers.status,
+          joinedAt: schema.tenantMembers.joinedAt,
+        })
+        .from(schema.tenantMembers)
+        .innerJoin(users, eq(schema.tenantMembers.userId, users.id))
+        .where(eq(schema.tenantMembers.tenantId, tenantId));
 
-    // 2. Roles & Permissions
-    const rolesList = await platformDb()
-      .select()
-      .from(schema.roles)
-      .where(eq(schema.roles.tenantId, tenantId));
+      const rolesList = await executor
+        .select()
+        .from(schema.roles)
+        .where(eq(schema.roles.tenantId, tenantId));
 
-    // 3. User Groups
-    const groups = await platformDb()
-      .select()
-      .from(schema.userGroups)
-      .where(eq(schema.userGroups.tenantId, tenantId));
+      const groups = await executor
+        .select()
+        .from(schema.userGroups)
+        .where(eq(schema.userGroups.tenantId, tenantId));
 
-    // 4. File manifest
-    const fileManifest = await platformDb()
-      .select({
-        id: files.id,
-        filename: files.filename,
-        contentType: files.contentType,
-        size: files.size,
-        status: files.status,
-        createdAt: files.createdAt,
-      })
-      .from(files)
-      .where(eq(files.tenantId, tenantId))
-      .orderBy(desc(files.createdAt))
-      .limit(500);
+      const fileManifest = await executor
+        .select({
+          id: files.id,
+          filename: files.filename,
+          contentType: files.contentType,
+          size: files.size,
+          status: files.status,
+          createdAt: files.createdAt,
+        })
+        .from(files)
+        .where(eq(files.tenantId, tenantId))
+        .orderBy(desc(files.createdAt))
+        .limit(500);
+
+      return { members, rolesList, groups, fileManifest };
+    };
+
+    const primaryExecutor = platformDb();
+    const { members, rolesList, groups, fileManifest } =
+      tenant.databaseMode === 'dedicated'
+        ? await (
+            await getTenantDb({
+              id: tenant.id,
+              databaseMode: tenant.databaseMode,
+              databaseKey: tenant.databaseKey,
+              databaseSecretRef: tenant.databaseSecretRef,
+              metadata: tenant.metadata as Record<string, unknown> | null,
+            })
+          ).transaction(async (tx) => {
+            await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`);
+            return readTenantExportSlices(tx);
+          })
+        : await readTenantExportSlices(primaryExecutor);
 
     // 5. Invoices & Billing
     const invoicesList = await platformDb()
@@ -573,7 +626,21 @@ export async function processAccountDeletions() {
   let skippedUnderHold = 0;
   for (const request of expired) {
     try {
-      const outcome = await withPlatformTransaction(async () => {
+      const outcome = await withPlatformTransaction(async (tx) => {
+        const tenantIds = await privacyRepo.getUserMembershipTenantIds(request.userId);
+        for (const tid of tenantIds) {
+          await privacyRepo.acquireTenantPrivacyLock(tx, tid);
+        }
+
+        const [currentRequest] = await tx
+          .select({ status: schema.accountDeletionRequests.status })
+          .from(schema.accountDeletionRequests)
+          .where(eq(schema.accountDeletionRequests.id, request.id))
+          .limit(1);
+        if (!currentRequest || currentRequest.status !== 'COOLING_PERIOD') {
+          return 'SKIPPED';
+        }
+
         if (await privacyRepo.doesUserBelongToLegalHoldTenant(request.userId)) return 'HELD';
         await privacyRepo.anonymizeUser(request.userId);
         await privacyRepo.markAccountDeletionAnonymized(request.id);
@@ -581,6 +648,9 @@ export async function processAccountDeletions() {
       });
       if (outcome === 'HELD') {
         skippedUnderHold++;
+        continue;
+      }
+      if (outcome === 'SKIPPED') {
         continue;
       }
       anonymized++;
@@ -734,15 +804,36 @@ export async function getTenantClosureStatus(tenantId: string) {
   };
 }
 
-export async function processTenantPurges() {
+export async function processTenantPurges(options?: privacyRepo.PurgeTenantOptions) {
   const dueTenants = await withPlatformTransaction(() => privacyRepo.getTenantsDueForPurge());
   let purged = 0;
   let skippedUnderHold = 0;
   for (const tenant of dueTenants) {
     try {
-      const outcome = await withPlatformTransaction(async () => {
+      const outcome = await withPlatformTransaction(async (tx) => {
+        await privacyRepo.acquireTenantPrivacyLock(tx, tenant.id);
+
+        const [currentTenant] = await tx
+          .select({
+            id: tenants.id,
+            deletedAt: tenants.deletedAt,
+            purgeScheduledAt: tenants.purgeScheduledAt,
+          })
+          .from(tenants)
+          .where(eq(tenants.id, tenant.id))
+          .limit(1);
+
+        if (
+          !currentTenant ||
+          currentTenant.deletedAt ||
+          !currentTenant.purgeScheduledAt ||
+          currentTenant.purgeScheduledAt > new Date()
+        ) {
+          return 'SKIPPED';
+        }
+
         if (await privacyRepo.isTenantUnderLegalHold(tenant.id)) return 'HELD';
-        await privacyRepo.purgeTenantData(tenant.id);
+        await privacyRepo.purgeTenantData(tenant.id, options);
         await privacyRepo.createTenantTombstone({
           tenantId: tenant.id,
           slug: tenant.slug,
@@ -754,6 +845,9 @@ export async function processTenantPurges() {
       });
       if (outcome === 'HELD') {
         skippedUnderHold++;
+        continue;
+      }
+      if (outcome === 'SKIPPED') {
         continue;
       }
       purged++;
@@ -783,27 +877,36 @@ export async function placeTenantLegalHold(
   ip?: string,
   userAgent?: string,
 ) {
-  const [tenant] = await platformDb()
-    .select()
-    .from(tenants)
-    .where(eq(tenants.id, tenantId))
-    .limit(1);
-  if (!tenant) throw AppError.notFound('Workspace not found');
+  const hold = await withPlatformTransaction(async (tx) => {
+    await privacyRepo.acquireTenantPrivacyLock(tx, tenantId);
 
-  const existing = await privacyRepo.getActiveLegalHold(tenantId);
-  if (existing) {
-    throw AppError.conflict('An active legal hold is already placed on this workspace.');
-  }
+    const [tenant] = await tx
+      .select({ id: tenants.id, deletedAt: tenants.deletedAt })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1);
+    if (!tenant) throw AppError.notFound('Workspace not found');
+    if (tenant.deletedAt) {
+      throw AppError.conflict(
+        'Workspace has already been purged and cannot be placed under legal hold.',
+      );
+    }
 
-  const hold = await privacyRepo.placeLegalHold({
-    tenantId,
-    reason,
-    placedByStaffId: staffId,
+    const existing = await privacyRepo.getActiveLegalHold(tenantId);
+    if (existing) {
+      throw AppError.conflict('An active legal hold is already placed on this workspace.');
+    }
+
+    const created = await privacyRepo.placeLegalHold({
+      tenantId,
+      reason,
+      placedByStaffId: staffId,
+    });
+    if (!created) {
+      throw AppError.internal('Failed to place legal hold');
+    }
+    return created;
   });
-
-  if (!hold) {
-    throw AppError.internal('Failed to place legal hold');
-  }
 
   await logSecurityEvent({
     tenantId,
@@ -1107,15 +1210,167 @@ async function sweepRetentionRows(options?: { dryRun?: boolean }) {
   }
   results.staleExportsCleaned = staleExports.length;
 
+  // 5. Dedicated-database fleet retention sweep (unheld active dedicated workspaces)
+  const dedicatedTenants = await privacyRepo.listActiveDedicatedTenants();
+  for (const tenant of dedicatedTenants) {
+    if (holdTenantIds.has(tenant.id)) continue;
+    try {
+      const dedicatedDb = await getTenantDb({
+        id: tenant.id,
+        databaseMode: tenant.databaseMode,
+        databaseKey: tenant.databaseKey,
+        databaseSecretRef: tenant.databaseSecretRef,
+        metadata: tenant.metadata as Record<string, unknown> | null,
+      });
+
+      const counts = await dedicatedDb.transaction(async (tx) => {
+        await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenant.id}, true)`);
+
+        const dedicatedWebhooks = await tx
+          .select({ id: webhookDeliveries.id })
+          .from(webhookDeliveries)
+          .where(
+            and(
+              eq(webhookDeliveries.tenantId, tenant.id),
+              lt(webhookDeliveries.createdAt, webhookCutoff),
+            ),
+          )
+          .orderBy(webhookDeliveries.createdAt, webhookDeliveries.id)
+          .limit(500);
+
+        if (dedicatedWebhooks.length > 0 && !options?.dryRun) {
+          await tx.delete(webhookDeliveries).where(
+            inArray(
+              webhookDeliveries.id,
+              dedicatedWebhooks.map((w) => w.id),
+            ),
+          );
+        }
+
+        const dedicatedEmails = await tx
+          .select({ id: emailMessages.id })
+          .from(emailMessages)
+          .where(
+            and(eq(emailMessages.tenantId, tenant.id), lt(emailMessages.createdAt, emailCutoff)),
+          )
+          .orderBy(emailMessages.createdAt, emailMessages.id)
+          .limit(500);
+
+        if (dedicatedEmails.length > 0 && !options?.dryRun) {
+          await tx.delete(emailMessages).where(
+            inArray(
+              emailMessages.id,
+              dedicatedEmails.map((e) => e.id),
+            ),
+          );
+        }
+
+        return {
+          webhooks: dedicatedWebhooks.length,
+          emails: dedicatedEmails.length,
+        };
+      });
+
+      results.webhookDeliveriesCleaned += counts.webhooks;
+      results.emailMessagesCleaned += counts.emails;
+    } catch (err) {
+      logger.error(
+        { err, tenantId: tenant.id, databaseKey: tenant.databaseKey },
+        'Dedicated database retention sweep failed for workspace',
+      );
+    }
+  }
+
   logger.info({ results }, 'Privacy retention sweep completed');
   return results;
 }
 
-export async function executeRetentionSweep(options?: { dryRun?: boolean }) {
+export async function eraseExpiredExportObjects(options?: {
+  dryRun?: boolean;
+  deleteObjectKey?: (key: string) => Promise<void>;
+}) {
+  const now = new Date();
+  const exportCutoff = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
+  const candidates = await withPlatformTransaction(async () => {
+    const activeHolds = await platformDb()
+      .select({ tenantId: tenantLegalHolds.tenantId })
+      .from(tenantLegalHolds)
+      .where(isNull(tenantLegalHolds.releasedAt));
+    const holdTenantIds = new Set(activeHolds.map((h) => h.tenantId));
+    return privacyRepo.getPendingExportObjectsForErasure(exportCutoff, holdTenantIds, 100);
+  });
+
+  let erased = 0;
+  let skippedUnderHold = 0;
+  let failed = 0;
+
+  for (const entry of candidates) {
+    if (!entry.fileKey) continue;
+    try {
+      const outcome = await withPlatformTransaction(async (tx) => {
+        const lockTenantIds = new Set<string>();
+        if (entry.tenantId) lockTenantIds.add(entry.tenantId);
+        const memberTenantIds = await privacyRepo.getUserMembershipTenantIds(entry.userId);
+        for (const tid of memberTenantIds) lockTenantIds.add(tid);
+
+        for (const tid of [...lockTenantIds].sort()) {
+          await privacyRepo.acquireTenantPrivacyLock(tx, tid);
+        }
+
+        if (entry.tenantId && (await privacyRepo.isTenantUnderLegalHold(entry.tenantId))) {
+          return 'HELD';
+        }
+        if (await privacyRepo.doesUserBelongToLegalHoldTenant(entry.userId)) {
+          return 'HELD';
+        }
+
+        if (options?.dryRun) {
+          return 'DRY_RUN';
+        }
+
+        const keyToDelete = entry.fileKey!;
+        if (options?.deleteObjectKey) {
+          await options.deleteObjectKey(keyToDelete);
+        } else {
+          await deleteObject(keyToDelete);
+        }
+
+        await privacyRepo.clearExportObjectKey(entry.id);
+        return 'ERASED';
+      });
+
+      if (outcome === 'HELD') {
+        skippedUnderHold++;
+      } else if (outcome === 'ERASED' || outcome === 'DRY_RUN') {
+        erased++;
+      }
+    } catch (err) {
+      failed++;
+      logger.error(
+        { err, exportId: entry.id, fileKey: entry.fileKey },
+        'Export object erasure failed',
+      );
+    }
+  }
+
+  return { erased, skippedUnderHold, failed };
+}
+
+export async function executeRetentionSweep(options?: {
+  dryRun?: boolean;
+  eraseObjects?: boolean;
+  deleteObjectKey?: (key: string) => Promise<void>;
+}) {
   const results = await withPlatformTransaction(() => sweepRetentionRows(options));
   if (!options?.dryRun) {
     results.accountDeletionsProcessed = (await processAccountDeletions()).anonymized;
     results.tenantPurgesProcessed = (await processTenantPurges()).purged;
+    if (options?.eraseObjects) {
+      await eraseExpiredExportObjects({
+        dryRun: options.dryRun,
+        deleteObjectKey: options.deleteObjectKey,
+      });
+    }
   }
   return results;
 }

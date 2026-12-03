@@ -6,11 +6,11 @@ import {
   jsonb,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { ts } from '../_columns';
 import { actorTypeEnum, subscriptionStatusEnum } from '../enums';
 import { tenants } from '../tenancy/tenants';
 import { plans } from './plans';
@@ -27,19 +27,17 @@ export const subscriptions = pgTable(
       .notNull()
       .references(() => plans.id, { onDelete: 'restrict' }),
     status: subscriptionStatusEnum('status').notNull().default('TRIALING'),
-    trialEndsAt: timestamp('trialEndsAt', { precision: 3, mode: 'date' }),
-    currentPeriodStart: timestamp('currentPeriodStart', { precision: 3, mode: 'date' })
-      .notNull()
-      .defaultNow(),
-    currentPeriodEnd: timestamp('currentPeriodEnd', { precision: 3, mode: 'date' }),
+    trialEndsAt: ts('trialEndsAt'),
+    currentPeriodStart: ts('currentPeriodStart').notNull().defaultNow(),
+    currentPeriodEnd: ts('currentPeriodEnd'),
     cancelAtPeriodEnd: boolean('cancelAtPeriodEnd').notNull().default(false),
     billingEmail: text('billingEmail'),
     billingInterval: text('billingInterval').notNull().default('MONTHLY'),
     seatCount: integer('seatCount').notNull().default(1),
     priceSnapshotMinor: integer('priceSnapshotMinor'),
     currency: text('currency').notNull().default('INR'),
-    pausedAt: timestamp('pausedAt', { precision: 3, mode: 'date' }),
-    canceledAt: timestamp('canceledAt', { precision: 3, mode: 'date' }),
+    pausedAt: ts('pausedAt'),
+    canceledAt: ts('canceledAt'),
     cancelReason: text('cancelReason'),
     defaultPaymentMethodId: text('defaultPaymentMethodId'),
     couponId: text('couponId'),
@@ -50,8 +48,8 @@ export const subscriptions = pgTable(
     providerCustomerId: text('providerCustomerId'),
     providerSubscriptionId: text('providerSubscriptionId'),
     metadata: jsonb('metadata'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updatedAt', { precision: 3, mode: 'date' })
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -79,7 +77,7 @@ export const subscriptionEvents = pgTable(
     actorType: actorTypeEnum('actorType').notNull().default('USER'),
     actorId: text('actorId').notNull(),
     metadata: jsonb('metadata'),
-    createdAt: timestamp('createdAt', { precision: 3, mode: 'date' }).notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('SubscriptionEvent_tenantId_idx').on(table.tenantId),

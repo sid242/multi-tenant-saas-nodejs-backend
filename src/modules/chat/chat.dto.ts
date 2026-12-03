@@ -14,6 +14,15 @@ export const CHAT_ALLOWED_MIME_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ] as const;
 
+export const CHAT_MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
+export const CHAT_SAFE_INLINE_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+
 export const chatChannelTypeSchema = z.enum(['DIRECT', 'GROUP', 'PUBLIC', 'PRIVATE']);
 export const chatCreatableChannelTypeSchema = z.enum(['PUBLIC', 'PRIVATE', 'GROUP']);
 export const chatParticipantRoleSchema = z.enum(['OWNER', 'ADMIN', 'MEMBER']);
@@ -22,8 +31,8 @@ export const chatAttachmentSchema = z.object({
   id: z.string().uuid(),
   key: z.string().min(1).max(512),
   filename: z.string().min(1).max(255),
-  mimeType: z.string().min(1).max(120),
-  sizeBytes: z.number().int().min(1),
+  mimeType: z.enum(CHAT_ALLOWED_MIME_TYPES),
+  sizeBytes: z.number().int().min(1).max(CHAT_MAX_ATTACHMENT_BYTES),
 });
 
 export const channelIdParamDto = z.object({
@@ -131,7 +140,7 @@ export const presignAttachmentDto = z.object({
   channelId: z.string().uuid('Invalid channel ID'),
   filename: z.string().trim().min(1).max(255),
   mimeType: z.enum(CHAT_ALLOWED_MIME_TYPES),
-  sizeBytes: z.number().int().min(1),
+  sizeBytes: z.number().int().min(1).max(CHAT_MAX_ATTACHMENT_BYTES),
 });
 
 export const downloadAttachmentQueryDto = z.object({

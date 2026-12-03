@@ -6,7 +6,7 @@ import { db } from '@/config/db';
 import { logger } from '@/config/logger';
 import { webhookDeliveries, webhookEndpoints } from '@/db/schema/developers/webhooks';
 import { decrypt } from '@/lib/crypto';
-import { assertSafeWebhookUrl } from '@/lib/ssrf';
+import { assertSafeWebhookUrl, safeFetch } from '@/lib/ssrf';
 
 export interface WebhookDeliveryJobData {
   deliveryId: string;
@@ -75,7 +75,7 @@ export async function processWebhookDelivery(job: Job<WebhookDeliveryJobData>): 
   let isSuccess: boolean;
 
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -86,14 +86,19 @@ export async function processWebhookDelivery(job: Job<WebhookDeliveryJobData>): 
         'X-Webhook-Signature': `sha256=${signature}`,
       },
       body: payloadString,
+      redirect: 'manual',
       signal: controller.signal,
     });
 
     responseStatus = response.status;
-    const text = await response.text().catch(() => '');
-    responseSnippet = text.slice(0, 500); // Record up to 500 chars
-
-    isSuccess = response.ok;
+    if (response.status >= 300 && response.status < 400) {
+      responseSnippet = 'Webhook redirects are not allowed';
+      isSuccess = false;
+    } else {
+      const text = await response.text().catch(() => '');
+      responseSnippet = text.slice(0, 500); // Record up to 500 chars
+      isSuccess = response.ok;
+    }
   } catch (netErr: any) {
     responseSnippet =
       netErr?.name === 'AbortError'
