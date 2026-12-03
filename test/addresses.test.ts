@@ -415,7 +415,7 @@ test('Setting a default address clears the previous default for the same type', 
     clearedType = type;
   };
 
-  (addressRepo as any).updateAddress = async (_id: string, data: any) => {
+  (addressRepo as any).updateAddress = async (_id: string, _scope: OwnerScope, data: any) => {
     updatedIsDefault = data.isDefault;
     return {
       id: 'addr-1',

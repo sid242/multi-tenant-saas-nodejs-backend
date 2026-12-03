@@ -1,5 +1,19 @@
-import { and, desc, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 
+import type { Database, DbExecutor } from '@/config/db';
+import { env } from '@/config/env';
 import * as schema from '@/db/schema';
 import {
   accountDeletionRequests,
@@ -12,8 +26,11 @@ import {
   users,
 } from '@/db/schema';
 import { platformDb } from '@/db/tenancy/context';
+import { closeDedicatedPool, getTenantDb } from '@/db/tenancy/tenant-db';
 import { TENANT_TABLES } from '@/db/tenancy/tenant-tables';
 import { AppError } from '@/lib/errors';
+import { deleteObject } from '@/lib/s3';
+import { forEachConcurrent } from '@/lib/utils';
 
 export async function createDataExportRequest(data: {
   userId: string;
@@ -220,24 +237,65 @@ export async function getUserSoleOwnerTenants(userId: string) {
   return soleOwnerTenants;
 }
 
-// Anonymize user profile & purge personal credentials
-export async function anonymizeUser(userId: string) {
-  const now = new Date();
-  const anonymizedEmail = `deleted+${userId}@invalid`;
+/**
+ * Serializes privacy hold and erasure operations per tenant using a transaction-scoped
+ * 64-bit PostgreSQL advisory lock.
+ */
+export async function acquireTenantPrivacyLock(executor: DbExecutor, tenantId: string) {
+  const lockKey = `privacy:tenant:${tenantId}`;
+  await executor.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+}
 
-  // 1. Invalidate sessions and verification tokens
-  await platformDb().delete(schema.sessions).where(eq(schema.sessions.userId, userId));
-  await platformDb()
-    .delete(schema.verificationTokens)
-    .where(eq(schema.verificationTokens.userId, userId));
+export async function getUserMembershipTenantIds(userId: string): Promise<string[]> {
+  const rows = await platformDb()
+    .select({ tenantId: schema.tenantMembers.tenantId })
+    .from(schema.tenantMembers)
+    .where(eq(schema.tenantMembers.userId, userId));
+  return [...new Set(rows.map((r) => r.tenantId))].sort();
+}
 
-  // 2. Remove personal addresses
-  await platformDb()
+export async function getUserDedicatedTenants(userId: string) {
+  const rows = await platformDb()
+    .select({
+      id: tenants.id,
+      databaseMode: tenants.databaseMode,
+      databaseKey: tenants.databaseKey,
+      databaseSecretRef: tenants.databaseSecretRef,
+      metadata: tenants.metadata,
+    })
+    .from(schema.tenantMembers)
+    .innerJoin(tenants, eq(schema.tenantMembers.tenantId, tenants.id))
+    .where(
+      and(
+        eq(schema.tenantMembers.userId, userId),
+        eq(tenants.databaseMode, 'dedicated'),
+        isNull(tenants.deletedAt),
+      ),
+    );
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return [...byId.values()];
+}
+
+async function scrubUserMembershipData(executor: DbExecutor, userId: string, now: Date) {
+  const memberRows = await executor
+    .select({ id: schema.tenantMembers.id })
+    .from(schema.tenantMembers)
+    .where(eq(schema.tenantMembers.userId, userId));
+  const memberIds = memberRows.map((m) => m.id);
+
+  if (memberIds.length > 0) {
+    await executor
+      .delete(schema.addresses)
+      .where(
+        and(inArray(schema.addresses.ownerId, memberIds), eq(schema.addresses.ownerType, 'MEMBER')),
+      );
+  }
+
+  await executor
     .delete(schema.addresses)
     .where(and(eq(schema.addresses.ownerId, userId), eq(schema.addresses.ownerType, 'USER')));
 
-  // 3. Remove tenant memberships (if not already closed)
-  await platformDb()
+  await executor
     .update(schema.tenantMembers)
     .set({
       status: 'SUSPENDED',
@@ -248,14 +306,14 @@ export async function anonymizeUser(userId: string) {
       workEmail: null,
       displayName: null,
       jobTitle: null,
+      avatarUrl: null,
     })
     .where(eq(schema.tenantMembers.userId, userId));
-  await platformDb()
-    .delete(schema.userSsoIdentities)
-    .where(eq(schema.userSsoIdentities.userId, userId));
+}
 
-  // 4. Anonymize user record
-  const [updatedUser] = await platformDb()
+async function scrubUserRecord(executor: DbExecutor, userId: string, now: Date) {
+  const anonymizedEmail = `deleted+${userId}@invalid`;
+  const [updatedUser] = await executor
     .update(users)
     .set({
       email: anonymizedEmail,
@@ -272,8 +330,50 @@ export async function anonymizeUser(userId: string) {
     })
     .where(eq(users.id, userId))
     .returning();
-
   return updatedUser;
+}
+
+// Anonymize user profile & purge personal credentials across primary and dedicated fleet DBs
+export async function anonymizeUser(userId: string) {
+  const now = new Date();
+
+  // 1. Invalidate sessions, verification tokens, push subscriptions, and preferences
+  await platformDb().delete(schema.sessions).where(eq(schema.sessions.userId, userId));
+  await platformDb()
+    .delete(schema.verificationTokens)
+    .where(eq(schema.verificationTokens.userId, userId));
+  await platformDb()
+    .delete(schema.pushSubscriptions)
+    .where(eq(schema.pushSubscriptions.userId, userId));
+  await platformDb()
+    .delete(schema.notificationPreferences)
+    .where(eq(schema.notificationPreferences.userId, userId));
+  await platformDb()
+    .delete(schema.userSsoIdentities)
+    .where(eq(schema.userSsoIdentities.userId, userId));
+
+  // 2. Scrub personal addresses and tenant memberships in dedicated tenant databases
+  const dedicatedTenants = await getUserDedicatedTenants(userId);
+  for (const tenant of dedicatedTenants) {
+    const dedicatedDb = await getTenantDb({
+      id: tenant.id,
+      databaseMode: tenant.databaseMode,
+      databaseKey: tenant.databaseKey,
+      databaseSecretRef: tenant.databaseSecretRef,
+      metadata: tenant.metadata as Record<string, unknown> | null,
+    });
+    await dedicatedDb.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenant.id}, true)`);
+      await scrubUserMembershipData(tx, userId, now);
+      await scrubUserRecord(tx, userId, now);
+    });
+  }
+
+  // 3. Scrub personal addresses and memberships on primary DB
+  await scrubUserMembershipData(platformDb(), userId, now);
+
+  // 4. Anonymize primary user record
+  return scrubUserRecord(platformDb(), userId, now);
 }
 
 // Tenant Closures & Tombstones
@@ -500,41 +600,150 @@ export async function upsertLegalDocument(data: {
   return doc;
 }
 
-// Purge Tenant Rows across registered tables in reverse dependency order
-export async function purgeTenantData(tenantId: string) {
-  const [tenant] = await platformDb()
-    .select({ mode: tenants.databaseMode })
-    .from(tenants)
-    .where(eq(tenants.id, tenantId))
-    .limit(1);
-  if (tenant?.mode === 'dedicated') {
-    throw AppError.serviceUnavailable(
-      'Dedicated database erasure must complete before marking a workspace purged',
-    );
+export interface PurgeTenantOptions {
+  deleteObjectKeys?: (keys: string[]) => Promise<void>;
+}
+
+async function collectTenantObjectKeys(executor: DbExecutor, tenantId: string): Promise<string[]> {
+  const [fileRows, versionRows, attachmentRows] = await Promise.all([
+    executor
+      .select({ key: schema.files.key })
+      .from(schema.files)
+      .where(eq(schema.files.tenantId, tenantId)),
+    executor
+      .select({ key: schema.fileVersions.key })
+      .from(schema.fileVersions)
+      .where(eq(schema.fileVersions.tenantId, tenantId)),
+    executor
+      .select({ key: schema.chatMessageAttachments.storageKey })
+      .from(schema.chatMessageAttachments)
+      .where(eq(schema.chatMessageAttachments.tenantId, tenantId)),
+  ]);
+
+  return [
+    ...new Set([
+      ...fileRows.map((r) => r.key),
+      ...versionRows.map((r) => r.key),
+      ...attachmentRows.map((r) => r.key),
+    ]),
+  ].filter(Boolean);
+}
+
+async function eraseObjectKeysStrict(
+  keys: string[],
+  customEraser?: (keys: string[]) => Promise<void>,
+) {
+  if (keys.length === 0) return;
+  if (customEraser) {
+    await customEraser(keys);
+    return;
   }
-  const [storedFile] = await platformDb()
-    .select({ id: schema.files.id })
-    .from(schema.files)
-    .where(eq(schema.files.tenantId, tenantId))
-    .limit(1);
-  if (storedFile) {
+
+  let failed = 0;
+  let lastError: unknown;
+  await forEachConcurrent(keys, env.S3_DELETE_CONCURRENCY, async (key) => {
+    try {
+      await deleteObject(key);
+    } catch (err) {
+      failed++;
+      lastError = err;
+    }
+  });
+
+  if (failed > 0) {
     throw AppError.serviceUnavailable(
       'Stored file erasure must complete before purging file metadata',
+      { failedCount: failed, cause: lastError instanceof Error ? lastError.message : undefined },
     );
   }
+}
+
+async function deleteTenantRowsInExecutor(executor: DbExecutor, tenantId: string) {
+  await executor.execute(sql`SELECT set_config('app.allow_audit_purge', 'true', true)`);
   const reversedTables = [...TENANT_TABLES].reverse();
 
   for (const reg of reversedTables) {
     try {
-      const col = (reg.table as any)[reg.tenantColumn];
+      const col = (reg.table as unknown as Record<string, unknown>)[reg.tenantColumn];
       if (col) {
-        await platformDb().delete(reg.table).where(eq(col, tenantId));
+        await executor.delete(reg.table).where(eq(col as typeof schema.files.tenantId, tenantId));
       }
     } catch (error) {
       // Never claim a successful purge after a table failed to delete.
       throw new Error(`Tenant purge failed for ${reg.name}`, { cause: error });
     }
   }
+}
+
+// Purge Tenant Rows & stored objects/versions across shared or dedicated DBs
+export async function purgeTenantData(tenantId: string, options?: PurgeTenantOptions) {
+  const [tenant] = await platformDb()
+    .select({
+      id: tenants.id,
+      databaseMode: tenants.databaseMode,
+      databaseKey: tenants.databaseKey,
+      databaseSecretRef: tenants.databaseSecretRef,
+      metadata: tenants.metadata,
+    })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
+
+  if (!tenant) {
+    throw AppError.notFound('Workspace not found');
+  }
+
+  const exportRows = await platformDb()
+    .select({ fileKey: dataExportRequests.fileKey })
+    .from(dataExportRequests)
+    .where(and(eq(dataExportRequests.tenantId, tenantId), isNotNull(dataExportRequests.fileKey)));
+  const primaryExportKeys = exportRows.map((r) => r.fileKey).filter((k): k is string => Boolean(k));
+
+  if (tenant.databaseMode === 'dedicated') {
+    let dedicatedDb: Database;
+    try {
+      dedicatedDb = await getTenantDb({
+        id: tenant.id,
+        databaseMode: tenant.databaseMode,
+        databaseKey: tenant.databaseKey,
+        databaseSecretRef: tenant.databaseSecretRef,
+        metadata: tenant.metadata as Record<string, unknown> | null,
+      });
+    } catch (err) {
+      throw AppError.serviceUnavailable(
+        'Dedicated database erasure must complete before marking a workspace purged',
+        { cause: err instanceof Error ? err.message : undefined },
+      );
+    }
+
+    const dedicatedKeys = await dedicatedDb.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`);
+      return collectTenantObjectKeys(tx, tenantId);
+    });
+    const sharedMirroredKeys = await collectTenantObjectKeys(platformDb(), tenantId);
+    const allKeys = [...new Set([...dedicatedKeys, ...sharedMirroredKeys, ...primaryExportKeys])];
+
+    await eraseObjectKeysStrict(allKeys, options?.deleteObjectKeys);
+
+    await dedicatedDb.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`);
+      await deleteTenantRowsInExecutor(tx, tenantId);
+    });
+
+    await closeDedicatedPool(tenant.databaseKey, true).catch(() => {});
+  } else {
+    const sharedKeys = await collectTenantObjectKeys(platformDb(), tenantId);
+    const allKeys = [...new Set([...sharedKeys, ...primaryExportKeys])];
+    await eraseObjectKeysStrict(allKeys, options?.deleteObjectKeys);
+  }
+
+  // Delete any remaining tenant-scoped rows on primary DB (and clear export links/keys)
+  await deleteTenantRowsInExecutor(platformDb(), tenantId);
+
+  await platformDb()
+    .update(dataExportRequests)
+    .set({ fileKey: null, downloadUrl: null })
+    .where(eq(dataExportRequests.tenantId, tenantId));
 
   // Soft delete tenant
   await platformDb()
@@ -544,4 +753,56 @@ export async function purgeTenantData(tenantId: string) {
       deletedAt: new Date(),
     })
     .where(eq(tenants.id, tenantId));
+}
+
+export async function listActiveDedicatedTenants() {
+  return platformDb()
+    .select({
+      id: tenants.id,
+      databaseMode: tenants.databaseMode,
+      databaseKey: tenants.databaseKey,
+      databaseSecretRef: tenants.databaseSecretRef,
+      metadata: tenants.metadata,
+    })
+    .from(tenants)
+    .where(and(eq(tenants.databaseMode, 'dedicated'), isNull(tenants.deletedAt)));
+}
+
+export async function getPendingExportObjectsForErasure(
+  exportCutoff: Date,
+  holdTenantIds: Set<string>,
+  limit = 100,
+) {
+  return platformDb()
+    .select({
+      id: dataExportRequests.id,
+      userId: dataExportRequests.userId,
+      tenantId: dataExportRequests.tenantId,
+      fileKey: dataExportRequests.fileKey,
+    })
+    .from(dataExportRequests)
+    .where(
+      and(
+        lt(dataExportRequests.createdAt, exportCutoff),
+        inArray(dataExportRequests.status, ['COMPLETED', 'FAILED']),
+        isNull(dataExportRequests.downloadUrl),
+        isNotNull(dataExportRequests.fileKey),
+        holdTenantIds.size
+          ? or(
+              isNull(dataExportRequests.tenantId),
+              notInArray(dataExportRequests.tenantId, [...holdTenantIds]),
+            )
+          : undefined,
+        sql`NOT EXISTS (SELECT 1 FROM "TenantMember" member JOIN "TenantLegalHold" hold ON hold."tenantId" = member."tenantId" WHERE member."userId" = ${dataExportRequests.userId} AND hold."releasedAt" IS NULL)`,
+      ),
+    )
+    .orderBy(dataExportRequests.createdAt, dataExportRequests.id)
+    .limit(limit);
+}
+
+export async function clearExportObjectKey(id: string) {
+  await platformDb()
+    .update(dataExportRequests)
+    .set({ fileKey: null })
+    .where(eq(dataExportRequests.id, id));
 }

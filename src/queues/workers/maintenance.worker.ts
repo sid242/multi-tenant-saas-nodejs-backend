@@ -197,7 +197,7 @@ export async function processMaintenance(job: Job): Promise<{ removed: number; f
 
   if (job.name === 'retention-sweep') {
     const { executeRetentionSweep } = await import('@/modules/privacy/privacy.service');
-    const results = await executeRetentionSweep();
+    const results = await executeRetentionSweep({ eraseObjects: true });
     return {
       removed:
         results.webhookDeliveriesCleaned +
@@ -206,6 +206,12 @@ export async function processMaintenance(job: Job): Promise<{ removed: number; f
         results.staleExportsCleaned,
       failed: 0,
     };
+  }
+
+  if (job.name === 'erase-expired-export-objects') {
+    const { eraseExpiredExportObjects } = await import('@/modules/privacy/privacy.service');
+    const results = await eraseExpiredExportObjects();
+    return { removed: results.erased, failed: results.failed };
   }
 
   if (job.name === 'process-account-deletions') {

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { requireAuth } from '@/middleware/auth';
-import { uploadLimiter } from '@/middleware/rate-limit';
+import { shareAccessLimiter, uploadLimiter } from '@/middleware/rate-limit';
 import { requirePermission } from '@/middleware/rbac';
 import { resolveTenantContext } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
@@ -26,10 +26,16 @@ const router = Router();
 // Public route: Access shared file by expiring token (unauthenticated or with password)
 router.post(
   '/shares/:token',
+  shareAccessLimiter,
   validate({ params: shareTokenParamDto, body: shareAccessDto }),
   controller.accessShare,
 );
-router.get('/shares/:token', validate({ params: shareTokenParamDto }), controller.accessShare);
+router.get(
+  '/shares/:token',
+  shareAccessLimiter,
+  validate({ params: shareTokenParamDto }),
+  controller.accessShare,
+);
 
 // Protected routes
 router.use(requireAuth);

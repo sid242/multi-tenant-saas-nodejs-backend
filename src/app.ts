@@ -8,20 +8,34 @@ import { env } from '@/config/env';
 import { docsRouter } from '@/docs/index';
 import { dynamicCorsOrigin } from '@/lib/cors';
 import { requestContextMiddleware } from '@/lib/request-context';
-import { basicAuth } from '@/middleware/basic-auth';
 import { errorHandler, notFound } from '@/middleware/error';
 import { httpLogger } from '@/middleware/http-logger';
 import { maintenanceMiddleware } from '@/middleware/maintenance';
+import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
 import { globalLimiter, whatsAppWebhookLimiter } from '@/middleware/rate-limit';
 import { auditSupportActions } from '@/middleware/support';
 import publicApiRouter from '@/modules/developers/public-api.routes';
 import healthRoutes from '@/modules/health/health.routes';
 import internalRoutes from '@/modules/internal/internal.routes';
+import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 import { ssoAuthRouter } from '@/modules/sso/sso.routes';
 import * as whatsAppWebhookController from '@/modules/whatsapp/webhooks/whatsapp-webhook.controller';
 import { metricsMiddleware, metricsRouter } from '@/observability/metrics';
 import { bullBoardRouter } from '@/queues/bull-board';
 import apiRoutes from '@/routes';
+
+const RAW_BODY_WEBHOOK_PREFIXES = [
+  '/api/v1/billing/webhooks',
+  '/api/v1/plans/webhooks',
+  '/api/v1/webhooks',
+];
+
+function shouldCaptureRawBody(req: express.Request): boolean {
+  const pathOnly = (req.originalUrl ?? req.url ?? '').split('?')[0] ?? '';
+  return RAW_BODY_WEBHOOK_PREFIXES.some(
+    (prefix) => pathOnly === prefix || pathOnly.startsWith(`${prefix}/`),
+  );
+}
 
 export function createApp(): Express {
   const app = express();
@@ -29,6 +43,7 @@ export function createApp(): Express {
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY); // correct client IP behind ALB/nginx (needed for rate limiting)
 
+  app.use(helmet());
   app.use(requestContextMiddleware);
   app.use(httpLogger);
   app.use(metricsMiddleware);
@@ -37,15 +52,21 @@ export function createApp(): Express {
   app.use('/metrics', metricsRouter);
   app.use('/internal', internalRoutes);
 
-  // Interactive Swagger UI & OpenAPI spec (mounted before helmet: UI uses inline assets)
-  app.use('/docs', docsRouter());
-
-  // Queue dashboard (mounted before helmet: its UI uses inline assets). Off unless a password is set.
-  if (env.BULL_BOARD_PASSWORD) {
-    app.use('/admin/queues', basicAuth, bullBoardRouter('/admin/queues'));
+  // Interactive Swagger UI & OpenAPI spec (disabled in production)
+  if (env.NODE_ENV !== 'production') {
+    app.use('/docs', docsRouter());
   }
 
-  app.use(helmet());
+  // Queue dashboard requires attributable platform staff session & permission
+  if (env.NODE_ENV !== 'production' || env.ENABLE_BULL_BOARD) {
+    app.use(
+      '/admin/queues',
+      requirePlatformAuth,
+      requirePlatformPermission(PLATFORM_PERMISSIONS.MAINTENANCE_MANAGE),
+      bullBoardRouter('/admin/queues'),
+    );
+  }
+
   app.use(cors({ origin: dynamicCorsOrigin, credentials: true }));
   app.use(compression());
   // SNS HTTPS subscriptions use text/plain for their JSON envelope.
@@ -57,7 +78,9 @@ export function createApp(): Express {
     express.json({
       limit: '1mb',
       verify: (req: express.Request, _res: express.Response, buf: Buffer) => {
-        req.rawBody = buf;
+        if (shouldCaptureRawBody(req)) {
+          req.rawBody = buf;
+        }
       },
     }),
   );

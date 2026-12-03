@@ -143,6 +143,9 @@ export async function provisionDedicatedDatabase(
 
     // 2c. Apply RLS policies to all tenant tables
     await applyTenantRlsPolicies(adminDbClient, TENANT_TABLES);
+    await adminDbClient.unsafe(`
+      GRANT tenant_app_role TO "${tenantAppRole}" WITH INHERIT FALSE, SET TRUE;
+    `);
     logger.info({ databaseName }, 'Successfully applied RLS policies on dedicated database');
   } catch (err: unknown) {
     logger.error({ err, databaseName }, 'Failed to configure migrations/RLS on dedicated database');

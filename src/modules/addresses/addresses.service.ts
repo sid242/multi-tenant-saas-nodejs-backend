@@ -267,7 +267,7 @@ export async function updateAddress(
     if (patch.isDefault) {
       await addressRepo.clearDefaultForOwnerAndType(scope, targetType, tx);
     }
-    return addressRepo.updateAddress(id, updateData, tx);
+    return addressRepo.updateAddress(id, scope, updateData, tx);
   });
 
   if (!updated) {
@@ -298,7 +298,7 @@ export async function setDefaultAddress(
 
   const updated = await executeWithScope(scope, async (tx) => {
     await addressRepo.clearDefaultForOwnerAndType(scope, existing.type, tx);
-    return addressRepo.updateAddress(id, { isDefault: true }, tx);
+    return addressRepo.updateAddress(id, scope, { isDefault: true }, tx);
   });
 
   if (!updated) {
@@ -324,7 +324,7 @@ export async function deleteAddress(id: string, scope: OwnerScope, userId: strin
   }
 
   await executeWithScope(scope, async (tx) => {
-    return addressRepo.softDeleteAddress(id, tx);
+    return addressRepo.softDeleteAddress(id, scope, tx);
   });
 
   await logSecurityEvent({

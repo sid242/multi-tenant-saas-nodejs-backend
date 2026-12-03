@@ -177,6 +177,14 @@ export const platformSecurityLimiter = make({
 // Per-user limit for expensive endpoints (must run after requireAuth).
 export const uploadLimiter = make({ name: 'upload', limit: 30, byUser: true });
 
+// Public file share links (anti-enumeration + password brute-force defense)
+export const shareAccessLimiter = make({
+  name: 'share-access',
+  limit: 20,
+  windowMs: 60_000,
+  failClosed: true,
+});
+
 // Tenant-level rate limiter for heavy workspace operations
 export const tenantLimiter = make({ name: 'tenant', limit: 120, byTenant: true });
 

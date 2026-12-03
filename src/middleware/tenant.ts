@@ -7,6 +7,7 @@ import { getLatestSchemaTag, isSchemaVersionCurrent } from '@/db/schema-version'
 import { runWithTenantDb, tenantDb } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { hasValidBffSecret } from '@/lib/bff-secret';
+import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import { resolveLocale } from '@/lib/i18n';
 import { setRequestLocale } from '@/lib/request-context';
@@ -18,13 +19,29 @@ import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 import * as usersRepo from '@/modules/users/users.repository';
 
 export function isRlsPilotEnabled(
-  tenant?: { databaseMode?: string; metadata?: any },
+  tenant?: { databaseMode?: string; metadata?: unknown },
   req?: Request,
 ): boolean {
-  const mode = tenant?.databaseMode ?? (req?.tenant as any)?.databaseMode;
+  const mode = tenant?.databaseMode ?? req?.tenant?.databaseMode;
   // Dedicated database mode is already isolated at the database instance level
   if (mode === 'dedicated') {
     return false;
+  }
+
+  const meta = (tenant?.metadata ?? req?.tenant?.metadata) as Record<string, unknown> | undefined;
+
+  // Audited kill switch: explicit metadata.enforceRls === false disables RLS if ever needed
+  if (meta && typeof meta === 'object' && meta.enforceRls === false) {
+    logger.warn(
+      { tenantId: req?.tenant?.id },
+      'RLS enforcement bypassed via explicit tenant metadata.enforceRls=false kill switch',
+    );
+    return false;
+  }
+
+  // In production, strict RLS is default-on for shared-mode tenants; request headers are ignored.
+  if (env.NODE_ENV === 'production') {
+    return true;
   }
 
   // 1. Global toggle via environment variable
@@ -33,14 +50,13 @@ export function isRlsPilotEnabled(
   }
 
   // 2. Per-tenant metadata flag (canary rollout)
-  const meta = tenant?.metadata ?? (req?.tenant as any)?.metadata;
   if (meta && typeof meta === 'object') {
     if (meta.enforceRls === true || meta.rlsPilot === true || meta.enableRlsTransaction === true) {
       return true;
     }
   }
 
-  // 3. Request-level canary header (for pilot verification)
+  // 3. Request-level canary header (non-production only)
   const pilotHeader = req?.headers?.['x-rls-pilot'] || req?.headers?.['x-enforce-rls'];
   if (pilotHeader === 'true' || pilotHeader === '1') {
     return true;
@@ -102,11 +118,13 @@ export async function resolveTenantContext(
   }
 
   try {
-    // 2. Fetch tenant by UUID or by slug
-    let tenant = await tenantsRepo.findTenantById(tenantIdentifier);
-    if (!tenant) {
-      tenant = await tenantsRepo.findTenantBySlug(tenantIdentifier);
-    }
+    // 2. Fetch tenant by UUID or by slug (short-TTL cache, invalidated on tenant mutations)
+    const normalizedIdentifier = tenantIdentifier.trim().toLowerCase();
+    const tenant = await cache.wrap(`tenant:ctx:${normalizedIdentifier}`, 30, async () => {
+      const byId = await tenantsRepo.findTenantById(tenantIdentifier);
+      if (byId) return byId;
+      return tenantsRepo.findTenantBySlug(normalizedIdentifier);
+    });
 
     if (!tenant || tenant.deletedAt) {
       return next(AppError.notFound('Tenant organization not found'));

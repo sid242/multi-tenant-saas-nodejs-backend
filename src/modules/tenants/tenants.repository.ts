@@ -29,6 +29,7 @@ import {
   tenantDb,
 } from '@/db/tenancy/context';
 import { attachUsers } from '@/lib/attach-users';
+import { cache } from '@/lib/cache';
 import * as rbacRepo from '@/modules/rbac/rbac.repository';
 import * as rbacService from '@/modules/rbac/rbac.service';
 
@@ -68,6 +69,11 @@ export async function updateTenant(
 ): Promise<Tenant | null> {
   const exec = executor ?? primaryDbHandle();
   const [record] = await exec.update(tenants).set(data).where(eq(tenants.id, id)).returning();
+  const keysToClear = [`apikey:tenant:${id}`, `tenant:ctx:${id.toLowerCase()}`];
+  if (record?.slug) {
+    keysToClear.push(`tenant:ctx:${record.slug.toLowerCase()}`);
+  }
+  await cache.del(...keysToClear);
   return record ?? null;
 }
 
@@ -428,16 +434,18 @@ export async function findTenantMemberDetail(tenantId: string, memberId: string)
 }
 
 export async function updateTenantMemberMetadata(
+  tenantId: string,
   memberId: string,
   data: Partial<NewTenantMember>,
 ): Promise<TenantMember | null> {
+  assertTenantScope(tenantId);
   const [updated] = await tenantDb()
     .update(tenantMembers)
     .set({
       ...data,
       updatedAt: new Date(),
     })
-    .where(eq(tenantMembers.id, memberId))
+    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId)))
     .returning();
   return updated ?? null;
 }
@@ -559,13 +567,15 @@ export async function removeTenantMember(tenantId: string, memberId: string): Pr
 }
 
 export async function updateTenantMemberStatus(
+  tenantId: string,
   memberId: string,
   status: 'ACTIVE' | 'INVITED' | 'SUSPENDED',
 ): Promise<TenantMember | null> {
+  assertTenantScope(tenantId);
   const [record] = await tenantDb()
     .update(tenantMembers)
     .set({ status })
-    .where(eq(tenantMembers.id, memberId))
+    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId)))
     .returning();
   return record ?? null;
 }
@@ -725,6 +735,11 @@ export async function updateTenantUrlStyle(
     .set({ urlStyle })
     .where(eq(tenants.id, id))
     .returning();
+  const keysToClear = [`tenant:ctx:${id.toLowerCase()}`];
+  if (record?.slug) {
+    keysToClear.push(`tenant:ctx:${record.slug.toLowerCase()}`);
+  }
+  await cache.del(...keysToClear);
   return record ?? null;
 }
 

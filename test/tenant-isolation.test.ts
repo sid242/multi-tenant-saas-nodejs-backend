@@ -736,3 +736,99 @@ test('Multi-Tenant Edge Case 10: RLS Pilot Enforcement in Tenant Request Pipelin
     }
   }
 });
+
+test('Multi-Tenant Edge Case 11: Fleet-wide strict RLS policies exist on every TENANT_TABLES table and fail closed', async (t) => {
+  if (!dbConnected) {
+    t.skip('Database offline');
+    return;
+  }
+
+  const { TENANT_TABLES } = await import('../src/db/tenancy/tenant-tables');
+  const policies = await db.execute<{
+    tablename: string;
+    policyname: string;
+    qual: string;
+    with_check: string | null;
+  }>(sql`
+    SELECT tablename, policyname, qual, with_check
+    FROM pg_policies
+    WHERE schemaname = 'public'
+  `);
+
+  const isolationPolicies = new Map(
+    policies.filter((p) => p.policyname === 'tenant_isolation_policy').map((p) => [p.tablename, p]),
+  );
+
+  for (const { name } of TENANT_TABLES) {
+    const policy = isolationPolicies.get(name);
+    assert.ok(policy, `Table "${name}" must have tenant_isolation_policy in pg_policies`);
+    if (
+      name !== 'AppRole' &&
+      name !== 'Address' &&
+      name !== 'RolePermission' &&
+      name !== 'UserGroupRole'
+    ) {
+      assert.equal(
+        String(policy.qual).includes('IS NULL'),
+        false,
+        `Table "${name}" must not have a fail-open IS NULL clause in USING`,
+      );
+    }
+    if (name !== 'Address') {
+      assert.equal(
+        String(policy.with_check ?? '').includes('IS NULL'),
+        false,
+        `Table "${name}" must not permit NULL tenant writes in WITH CHECK`,
+      );
+    }
+  }
+
+  // Verify Subscription, SubscriptionEvent, Invoice no longer retain stale 0016 fail-open policies
+  for (const primaryTable of ['Subscription', 'SubscriptionEvent', 'Invoice']) {
+    assert.equal(
+      isolationPolicies.has(primaryTable),
+      false,
+      `PRIMARY_ONLY table "${primaryTable}" must not carry a stale fail-open tenant_isolation_policy`,
+    );
+  }
+
+  // As tenant_app_role with no app.tenant_id, querying representative tenant tables returns 0 rows
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL ROLE tenant_app_role`);
+    await tx.execute(sql`SELECT set_config('app.tenant_id', '', true)`);
+    const sampleTables = [
+      'TenantMember',
+      'File',
+      'ApiKey',
+      'WebhookEndpoint',
+      'EmailMessage',
+      'ChatChannel',
+      'WhatsAppContact',
+      'TenantSetting',
+    ];
+    for (const table of sampleTables) {
+      const [row] = await tx.execute<{ cnt: string }>(
+        sql.raw(`SELECT count(*)::text AS cnt FROM "${table}"`),
+      );
+      assert.equal(row?.cnt, '0', `tenant_app_role without tenant_id must see 0 rows in ${table}`);
+    }
+  });
+});
+
+test('Multi-Tenant Edge Case 12: Production RLS defaults on for shared tenants and ignores pilot headers', async () => {
+  const { isRlsPilotEnabled } = await import('../src/middleware/tenant');
+  const originalNodeEnv = env.NODE_ENV;
+  try {
+    (env as { NODE_ENV: string }).NODE_ENV = 'production';
+    assert.equal(isRlsPilotEnabled({ databaseMode: 'shared' }), true);
+    assert.equal(
+      isRlsPilotEnabled({ databaseMode: 'shared', metadata: { enforceRls: false } }, {
+        headers: { 'x-rls-pilot': 'true', 'x-enforce-rls': '1' },
+      } as any),
+      false,
+    );
+    assert.equal(isRlsPilotEnabled({ databaseMode: 'dedicated' }), false);
+  } finally {
+    (env as { NODE_ENV: string }).NODE_ENV = originalNodeEnv;
+  }
+});

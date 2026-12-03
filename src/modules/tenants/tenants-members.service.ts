@@ -134,7 +134,7 @@ export async function updateMemberDetails(
     throw AppError.notFound('Member not found in this tenant');
   }
 
-  const updated = await tenantsRepo.updateTenantMemberMetadata(memberId, {
+  const updated = await tenantsRepo.updateTenantMemberMetadata(tenantId, memberId, {
     ...(data.phone !== undefined ? { phone: data.phone } : {}),
     ...(data.memberCode !== undefined ? { memberCode: data.memberCode } : {}),
     ...(data.jobTitle !== undefined ? { jobTitle: data.jobTitle } : {}),
@@ -257,7 +257,7 @@ export async function addMemberToTenant(
 
   let member: TenantMember;
   if (existing) {
-    const updated = await tenantsRepo.updateTenantMemberMetadata(existing.id, {
+    const updated = await tenantsRepo.updateTenantMemberMetadata(tenantId, existing.id, {
       status: 'INVITED',
       memberCode: dto.memberCode?.trim() ?? existing.memberCode,
       phone: dto.phone?.trim() ?? existing.phone,
@@ -398,7 +398,7 @@ export async function acceptTenantInvitation(
     if (m.tenantId === targetTenantId) {
       targetMembershipFound = true;
       if (m.status === 'INVITED') {
-        await tenantsRepo.updateTenantMemberStatus(m.id, 'ACTIVE');
+        await tenantsRepo.updateTenantMemberStatus(m.tenantId, m.id, 'ACTIVE');
         await rbacService.invalidateRbacCache(m.tenantId, userId);
       }
       activeTenantId = m.tenantId;
@@ -510,7 +510,7 @@ export async function updateMemberRole(
   }
 
   for (const r of existingRoles) {
-    await rbacRepo.removeRoleFromMember(member.id, r.id);
+    await rbacRepo.removeRoleFromMember(member.id, r.id, tenantId);
   }
   await rbacRepo.assignRoleToMember(member.id, matchedRole.id);
   await rbacService.invalidateRbacCache(tenantId, member.userId);
@@ -560,7 +560,7 @@ export async function updateTenantMemberStatus(
     }
   }
 
-  const updated = await tenantsRepo.updateTenantMemberStatus(memberId, status);
+  const updated = await tenantsRepo.updateTenantMemberStatus(tenantId, memberId, status);
   if (!updated) {
     throw AppError.internal('Failed to update member status');
   }
@@ -642,7 +642,7 @@ export async function offboardTenantMember(
   }
 
   // Update member status to SUSPENDED with offboarding metadata
-  const updated = await tenantsRepo.updateTenantMemberMetadata(memberId, {
+  const updated = await tenantsRepo.updateTenantMemberMetadata(tenantId, memberId, {
     status: 'SUSPENDED',
     offboardedAt: new Date(),
     offboardedByMemberId: operatorMember?.id ?? null,
@@ -770,13 +770,13 @@ export async function transferTenantOwnership(
   // Assign OWNER role to target member
   const targetRoles = await rbacRepo.getMemberRoles(targetMember.id);
   for (const r of targetRoles) {
-    await rbacRepo.removeRoleFromMember(targetMember.id, r.id);
+    await rbacRepo.removeRoleFromMember(targetMember.id, r.id, tenantId);
   }
   await rbacRepo.assignRoleToMember(targetMember.id, ownerRole.id);
 
   // Demote former owner
   for (const r of operatorRoles) {
-    await rbacRepo.removeRoleFromMember(operatorMember.id, r.id);
+    await rbacRepo.removeRoleFromMember(operatorMember.id, r.id, tenantId);
   }
   await rbacRepo.assignRoleToMember(operatorMember.id, demotedRole.id);
 

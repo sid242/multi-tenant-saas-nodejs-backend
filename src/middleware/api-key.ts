@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { redis } from '@/config/redis';
 import { REDIS_PREFIXES } from '@/constants/index';
+import { cache, incrementFixedWindow } from '@/lib/cache';
 import { getClientIp, isIpAllowed } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import * as repo from '@/modules/developers/developers.repository';
@@ -28,7 +29,9 @@ export async function requireApiKey(
   }
 
   const keyHash = crypto.createHash('sha256').update(token).digest('hex');
-  const apiKey = await repo.findApiKeyByKeyHash(keyHash);
+  const apiKey = await cache.wrap(`apikey:hash:${keyHash}`, 30, () =>
+    repo.findApiKeyByKeyHash(keyHash),
+  );
 
   if (!apiKey) {
     return next(AppError.unauthorized('Invalid or unrecognised API key'));
@@ -55,10 +58,7 @@ export async function requireApiKey(
 
   // Redis Per-Minute Rate Limiting per Key
   const rateLimitKey = `${REDIS_PREFIXES.RATE_LIMIT}apikey:${apiKey.id}`;
-  const currentCount = await redis.incr(rateLimitKey);
-  if (currentCount === 1) {
-    await redis.expire(rateLimitKey, 60);
-  }
+  const currentCount = await incrementFixedWindow(redis, rateLimitKey, 60);
 
   if (currentCount > (apiKey.rateLimitPerMin || 60)) {
     return next(
@@ -69,7 +69,9 @@ export async function requireApiKey(
   }
 
   // Load bound tenant
-  const tenant = await tenantsRepo.findTenantById(apiKey.tenantId);
+  const tenant = await cache.wrap(`apikey:tenant:${apiKey.tenantId}`, 30, () =>
+    tenantsRepo.findTenantById(apiKey.tenantId),
+  );
   if (!tenant || tenant.status !== 'ACTIVE') {
     return next(AppError.forbidden('The workspace bound to this API key is inactive or suspended'));
   }
@@ -96,7 +98,15 @@ export async function requireApiKey(
   req.permissions = apiKey.scopes;
 
   // Asynchronously record last used timestamp and IP
-  void repo.updateApiKeyUsage(apiKey.id, clientIp).catch(() => {});
+  void redis
+    .set(`apikey:usage:${apiKey.id}`, '1', 'EX', 60, 'NX')
+    .then((acquired) => {
+      if (acquired === 'OK') {
+        return repo.updateApiKeyUsage(apiKey.id, clientIp, apiKey.tenantId);
+      }
+      return undefined;
+    })
+    .catch(() => {});
 
   next();
 }

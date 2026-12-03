@@ -2,6 +2,7 @@ import { and, desc, eq, ilike, or, sql, SQL } from 'drizzle-orm';
 
 import { Database, db as defaultDb } from '@/config/db';
 import { Lead, leads } from '@/db/schema/crm/leads';
+import { escapeLike } from '@/lib/utils';
 
 import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 
@@ -46,7 +47,7 @@ export class LeadsRepository {
       conditions.push(eq(leads.assignedMemberId, filters.assignedMemberId));
     }
     if (filters?.search) {
-      const pattern = `%${filters.search.trim()}%`;
+      const pattern = `%${escapeLike(filters.search.trim())}%`;
       conditions.push(
         or(ilike(leads.name, pattern), ilike(leads.email, pattern), ilike(leads.company, pattern))!,
       );

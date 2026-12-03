@@ -581,7 +581,7 @@ export async function acceptTenantInvitation(
     if (m.tenantId === boundTenantId) {
       activeTenantFound = true;
       if (m.status === 'INVITED') {
-        await tenantsRepo.updateTenantMemberStatus(m.id, 'ACTIVE');
+        await tenantsRepo.updateTenantMemberStatus(m.tenantId, m.id, 'ACTIVE');
         await rbacService.invalidateRbacCache(m.tenantId, targetUser.id);
       }
     }

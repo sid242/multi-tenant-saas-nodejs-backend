@@ -2,6 +2,7 @@ import { and, eq, ilike, isNull, or } from 'drizzle-orm';
 
 import { emailTemplates, files, roles, tenantMembers, userGroups, users } from '@/db/schema/index';
 import { tenantDb } from '@/db/tenancy/context';
+import { escapeLike } from '@/lib/utils';
 
 import type { SearchItem } from './search.dto';
 
@@ -10,7 +11,7 @@ export async function searchMembers(
   query: string,
   limit = 5,
 ): Promise<SearchItem[]> {
-  const pattern = `%${query}%`;
+  const pattern = `%${escapeLike(query)}%`;
 
   const rows = await tenantDb()
     .select({
@@ -59,7 +60,7 @@ export async function searchFiles(
   query: string,
   limit = 5,
 ): Promise<SearchItem[]> {
-  const pattern = `%${query}%`;
+  const pattern = `%${escapeLike(query)}%`;
 
   const rows = await tenantDb()
     .select({
@@ -97,7 +98,7 @@ export async function searchRoles(
   query: string,
   limit = 5,
 ): Promise<SearchItem[]> {
-  const pattern = `%${query}%`;
+  const pattern = `%${escapeLike(query)}%`;
 
   const rows = await tenantDb()
     .select({
@@ -134,7 +135,7 @@ export async function searchGroups(
   query: string,
   limit = 5,
 ): Promise<SearchItem[]> {
-  const pattern = `%${query}%`;
+  const pattern = `%${escapeLike(query)}%`;
 
   const rows = await tenantDb()
     .select({
@@ -169,7 +170,7 @@ export async function searchEmailTemplates(
   query: string,
   limit = 5,
 ): Promise<SearchItem[]> {
-  const pattern = `%${query}%`;
+  const pattern = `%${escapeLike(query)}%`;
 
   const rows = await tenantDb()
     .select({

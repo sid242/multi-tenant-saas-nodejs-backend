@@ -31,9 +31,11 @@ END $$;
   ];
 
   // Apply RLS to every table in TENANT_TABLES
-  for (const { name, tenantColumn } of TENANT_TABLES) {
+  for (const { name, table, tenantColumn } of TENANT_TABLES) {
     const allowNullTenant = name === 'AppRole';
-    statements.push(generateTenantRlsDdl(name, tenantColumn, allowNullTenant));
+    const sqlColumn =
+      (table as unknown as Record<string, { name?: string }>)[tenantColumn]?.name ?? tenantColumn;
+    statements.push(generateTenantRlsDdl(name, sqlColumn, allowNullTenant));
 
     // Narrow and explicit grants
     statements.push(`
@@ -41,8 +43,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "${name}" TO tenant_app_role, app_runtim
 `);
   }
 
-  // Grant sequence usage
+  // Grant schema and sequence usage
   statements.push(`
+GRANT USAGE ON SCHEMA public TO tenant_app_role, app_runtime, app_platform_role;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO tenant_app_role, app_runtime, app_platform_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO tenant_app_role, app_runtime, app_platform_role;
 `);

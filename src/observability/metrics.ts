@@ -1,6 +1,11 @@
 import client from '@prometheus-io/client';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 
+import { env } from '@/config/env';
+import { extractInternalToken, isValidInternalSecret, safeSecretEqual } from '@/lib/internal-auth';
+import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
+import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
+
 client.collectDefaultMetrics(); // event loop lag, heap, GC, etc.
 
 const httpDuration = new client.Histogram({
@@ -19,8 +24,25 @@ export function metricsMiddleware(req: Request, res: Response, next: NextFunctio
   next();
 }
 
-// Expose on an internal-only path/port: nginx config denies /metrics publicly.
-export const metricsRouter = Router().get('/', async (_req: Request, res: Response) => {
+const platformMetricsGuard = requirePlatformPermission(PLATFORM_PERMISSIONS.HEALTH_READ);
+
+export const metricsRouter = Router().get('/', async (req: Request, res: Response, next) => {
+  const token = extractInternalToken(req);
+  const hasTokenAuth =
+    (Boolean(env.METRICS_BEARER_TOKEN) && safeSecretEqual(token, env.METRICS_BEARER_TOKEN)) ||
+    isValidInternalSecret(token);
+
+  if (!hasTokenAuth) {
+    return void requirePlatformAuth(req, res, (authErr?: unknown) => {
+      if (authErr) return next(authErr);
+      platformMetricsGuard(req, res, async (permErr?: unknown) => {
+        if (permErr) return next(permErr);
+        res.set('Content-Type', client.register.contentType);
+        res.end(await client.register.metrics());
+      });
+    });
+  }
+
   res.set('Content-Type', client.register.contentType);
   res.end(await client.register.metrics());
 });

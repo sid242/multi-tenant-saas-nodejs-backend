@@ -146,12 +146,18 @@ export async function revokeApiKey(
 export async function updateApiKeyUsage(
   keyId: string,
   ip: string,
+  tenantId?: string,
   executor: DbExecutor = tenantDb(),
 ): Promise<void> {
+  const conditions = [eq(apiKeys.id, keyId)];
+  if (tenantId) {
+    assertTenantScope(tenantId);
+    conditions.push(eq(apiKeys.tenantId, tenantId));
+  }
   await executor
     .update(apiKeys)
     .set({ lastUsedAt: new Date(), lastUsedIp: ip, updatedAt: new Date() })
-    .where(eq(apiKeys.id, keyId));
+    .where(and(...conditions));
 }
 
 export async function countActiveApiKeys(

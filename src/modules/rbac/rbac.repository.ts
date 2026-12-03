@@ -312,10 +312,19 @@ export async function updateRole(
   return null;
 }
 
-export async function deleteRole(id: string): Promise<boolean> {
+export async function deleteRole(id: string, tenantId?: string | null): Promise<boolean> {
   const ctx = currentTenantCtx();
-  const target = ctx?.tenantId ? tenantDb() : primaryDbHandle();
-  const [deleted] = await target.delete(roles).where(eq(roles.id, id)).returning();
+  const resolvedTenantId = tenantId ?? ctx?.tenantId ?? null;
+  const target = resolvedTenantId ? tenantDb() : primaryDbHandle();
+  const conditions = [eq(roles.id, id)];
+  if (resolvedTenantId) {
+    assertTenantScope(resolvedTenantId);
+    conditions.push(eq(roles.tenantId, resolvedTenantId));
+  }
+  const [deleted] = await target
+    .delete(roles)
+    .where(and(...conditions))
+    .returning();
   return !!deleted;
 }
 
@@ -379,10 +388,23 @@ export async function assignRoleToMember(
     .onConflictDoNothing();
 }
 
-export async function removeRoleFromMember(memberId: string, roleId: string): Promise<void> {
+export async function removeRoleFromMember(
+  memberId: string,
+  roleId: string,
+  tenantId?: string,
+): Promise<void> {
+  const resolvedTenantId = tenantId ?? currentTenantCtx()?.tenantId;
+  const conditions = [
+    eq(tenantMemberRoles.memberId, memberId),
+    eq(tenantMemberRoles.roleId, roleId),
+  ];
+  if (resolvedTenantId) {
+    assertTenantScope(resolvedTenantId);
+    conditions.push(eq(tenantMemberRoles.tenantId, resolvedTenantId));
+  }
   await tenantDb()
     .delete(tenantMemberRoles)
-    .where(and(eq(tenantMemberRoles.memberId, memberId), eq(tenantMemberRoles.roleId, roleId)));
+    .where(and(...conditions));
 }
 
 export async function getMemberRoles(memberId: string): Promise<RoleRecord[]> {

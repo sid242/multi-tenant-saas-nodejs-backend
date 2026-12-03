@@ -90,17 +90,30 @@ export async function createAddress(data: NewAddress, executor?: DbExecutor): Pr
 
 export async function updateAddress(
   id: string,
+  scope: OwnerScope,
   data: Partial<NewAddress>,
   executor?: DbExecutor,
 ): Promise<Address | null> {
-  const exec = resolveAddressExecutor(undefined, data.tenantId, executor);
+  const exec = resolveAddressExecutor(scope, data.tenantId, executor);
+  const conditions = [
+    eq(addresses.id, id),
+    eq(addresses.ownerType, scope.ownerType),
+    eq(addresses.ownerId, scope.ownerId),
+    isNull(addresses.deletedAt),
+  ];
+  if (scope.tenantId) {
+    conditions.push(eq(addresses.tenantId, scope.tenantId));
+  } else if (scope.tenantId === null) {
+    conditions.push(isNull(addresses.tenantId));
+  }
+
   const [updated] = await exec
     .update(addresses)
     .set({
       ...data,
       updatedAt: new Date(),
     })
-    .where(eq(addresses.id, id))
+    .where(and(...conditions))
     .returning();
 
   return updated ?? null;
@@ -134,13 +147,26 @@ export async function clearDefaultForOwnerAndType(
 
 export async function softDeleteAddress(
   id: string,
+  scope: OwnerScope,
   executor?: DbExecutor,
 ): Promise<Address | null> {
-  const exec = executor ?? tenantDb();
+  const exec = resolveAddressExecutor(scope, undefined, executor);
+  const conditions = [
+    eq(addresses.id, id),
+    eq(addresses.ownerType, scope.ownerType),
+    eq(addresses.ownerId, scope.ownerId),
+    isNull(addresses.deletedAt),
+  ];
+  if (scope.tenantId) {
+    conditions.push(eq(addresses.tenantId, scope.tenantId));
+  } else if (scope.tenantId === null) {
+    conditions.push(isNull(addresses.tenantId));
+  }
+
   const [deleted] = await exec
     .update(addresses)
     .set({ deletedAt: new Date(), updatedAt: new Date(), isDefault: false })
-    .where(eq(addresses.id, id))
+    .where(and(...conditions))
     .returning();
 
   return deleted ?? null;
