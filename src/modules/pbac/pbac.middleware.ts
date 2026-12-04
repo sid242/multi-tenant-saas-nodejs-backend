@@ -3,10 +3,10 @@ import { NextFunction, Request, Response } from 'express';
 import { logger } from '@/config/logger';
 import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
+import { createAuditLog } from '@/modules/audit/audit.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
 
 import { buildActorContext } from './actor-context.service';
-import { requireAppliedPolicyScope } from './pbac.scope';
 import { requireAppliedPolicyScope } from './pbac.scope';
 import { pbacService } from './pbac.service';
 import { ActorContext, PolicyEvaluationContext } from './pbac.types';
@@ -38,7 +38,17 @@ export function requirePolicy(options: RequirePolicyOptions) {
       }
 
       // Built-in OWNER role bypasses fine-grained PBAC
-      if (req.membership?.roles?.includes('OWNER')) {
+      if (!req.isSupportSession && req.membership?.roles?.includes('OWNER')) {
+        if (!['read', 'list'].includes(options.action)) {
+          await createAuditLog({
+            tenantId: req.tenant.id,
+            actorUserId: req.user?.id,
+            userId: req.user?.id,
+            action: `policy.owner_bypass.${options.resource}.${options.action}`,
+            entityType: options.resource,
+            metadata: { action: options.action, bypass: 'OWNER' },
+          });
+        }
         return next();
       }
 
@@ -59,20 +69,18 @@ export function requirePolicy(options: RequirePolicyOptions) {
         }
 
         // Log support session access for audit trail
-        await platformRepo
-          .logPlatformAction({
-            actorStaffId: req.supportSession?.staffId ?? req.staff?.id ?? 'support',
-            action: `support.${options.resource}.${options.action}`,
-            targetType: options.resource,
-            tenantId: req.tenant.id,
-            supportSessionId: req.supportSession?.id,
-            metadata: {
-              resource: options.resource,
-              action: options.action,
-              reason: req.supportSession?.reason,
-            },
-          })
-          .catch(() => {});
+        await platformRepo.logPlatformAction({
+          actorStaffId: req.supportSession?.staffId ?? req.staff?.id ?? 'support',
+          action: `support.${options.resource}.${options.action}`,
+          targetType: options.resource,
+          tenantId: req.tenant.id,
+          supportSessionId: req.supportSession?.id,
+          metadata: {
+            resource: options.resource,
+            action: options.action,
+            reason: req.supportSession?.reason,
+          },
+        });
 
         return next();
       }

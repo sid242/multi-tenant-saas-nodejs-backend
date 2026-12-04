@@ -4,6 +4,7 @@ import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 
 import * as usageService from '../services/whatsapp-usage.service';
+import { whatsAppPaginationSchema } from '../validators/whatsapp.dto';
 
 export const getUsageSummary = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
@@ -13,11 +14,7 @@ export const getUsageSummary = asyncHandler(async (req: Request, res: Response) 
 
 export const listUsageMessages = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const { limit, offset } = req.query as Record<string, string | undefined>;
-  const messages = await usageService.listUsageMessages(
-    tenantId,
-    limit ? Number(limit) : undefined,
-    offset ? Number(offset) : undefined,
-  );
+  const { limit, offset } = whatsAppPaginationSchema.parse(req.valid?.query ?? req.query);
+  const messages = await usageService.listUsageMessages(tenantId, limit, offset);
   AppResponse.ok(messages, 'Usage messages fetched successfully').send(res);
 });

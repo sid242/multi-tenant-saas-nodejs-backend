@@ -3,11 +3,15 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 
 import { Database } from '@/config/db';
 import { Lead, leads } from '@/db/schema/crm/leads';
+import { tenantDb } from '@/db/tenancy/context';
+import { validateOrgScope } from '@/db/tenancy/org-scope';
 import { AppError } from '@/lib/errors';
+import { enforceProposedResource } from '@/modules/pbac/pbac.resource-scope';
 import { pbacService } from '@/modules/pbac/pbac.service';
 import { ActorContext, type CompiledScope } from '@/modules/pbac/pbac.types';
 
 import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
+import { leadCreateResource, normalizeLeadResource } from './leads.policy';
 import { leadsRepo } from './leads.repository';
 
 export class LeadsService {
@@ -86,7 +90,21 @@ export class LeadsService {
     userId?: string,
     targetDb?: Database,
   ): Promise<Lead> {
-    return leadsRepo.createLead(tenantId, data, userId, targetDb);
+    if (
+      data.assignedMemberId &&
+      !(await leadsRepo.isActiveMember(tenantId, data.assignedMemberId, targetDb))
+    ) {
+      throw AppError.badRequest('Invalid assigned member');
+    }
+    const executor = targetDb ?? tenantDb();
+    const proposed = await leadCreateResource(tenantId, data, userId, executor);
+    await validateOrgScope(
+      tenantId,
+      { departmentId: proposed.departmentScopeId, shiftId: proposed.shiftId },
+      executor,
+    );
+    await enforceProposedResource('leads', normalizeLeadResource(proposed));
+    return leadsRepo.createLead(tenantId, proposed, userId, executor);
   }
 
   async updateLead(
@@ -99,16 +117,27 @@ export class LeadsService {
     isOwnerOrSupport: boolean = false,
     targetDb?: Database,
   ): Promise<Lead> {
-    const existing = await this.getLeadById(tenantId, leadId, targetDb);
-
     const hasRolesOrGroups = Boolean(
       (roleIds && roleIds.length > 0) ||
       (actorContext?.groupIds && actorContext.groupIds.length > 0),
     );
     if (!isOwnerOrSupport && (!actorContext || !hasRolesOrGroups))
       throw AppError.forbidden('Policy actor context is required to update a lead');
+    const existing = await this.getLeadById(tenantId, leadId, targetDb);
     if (!isOwnerOrSupport && actorContext && hasRolesOrGroups) {
       const effectiveRoleIds = roleIds ?? [];
+      const currentAccess = await pbacService.evaluateAccess(
+        tenantId,
+        effectiveRoleIds,
+        'leads',
+        'update',
+        {
+          actor: actorContext,
+          resource: normalizeLeadResource(existing),
+          env: { currentTime: new Date() },
+        },
+      );
+      if (!currentAccess.allowed) throw AppError.forbidden('Access denied by workspace policy');
       // 1. Separate sensitive action checks
       const isReassigning =
         data.assignedMemberId !== undefined && data.assignedMemberId !== existing.assignedMemberId;
@@ -123,7 +152,7 @@ export class LeadsService {
           'reassign',
           {
             actor: actorContext,
-            resource: existing as unknown as Record<string, unknown>,
+            resource: normalizeLeadResource(existing),
             env: { currentTime: new Date() },
           },
         );
@@ -142,7 +171,7 @@ export class LeadsService {
           'set_confidential',
           {
             actor: actorContext,
-            resource: existing as unknown as Record<string, unknown>,
+            resource: normalizeLeadResource(existing),
             env: { currentTime: new Date() },
           },
         );
@@ -169,7 +198,7 @@ export class LeadsService {
         'update',
         {
           actor: actorContext,
-          resource: mergedProposed as unknown as Record<string, unknown>,
+          resource: normalizeLeadResource(mergedProposed),
           env: { currentTime: new Date() },
         },
       );
@@ -181,8 +210,21 @@ export class LeadsService {
       }
     }
 
+    if (
+      data.assignedMemberId &&
+      !(await leadsRepo.isActiveMember(tenantId, data.assignedMemberId, targetDb))
+    ) {
+      throw AppError.badRequest('Invalid assigned member');
+    }
+    await validateOrgScope(
+      tenantId,
+      { departmentId: data.departmentScopeId, shiftId: data.shiftId },
+      targetDb ?? tenantDb(),
+    );
     const updated = await leadsRepo.updateLead(tenantId, leadId, data, userId, targetDb);
     if (!updated) {
+      if (data.expectedVersion !== undefined)
+        throw AppError.conflict('Lead was modified; reload before saving');
       throw AppError.notFound('Lead not found');
     }
     return updated;

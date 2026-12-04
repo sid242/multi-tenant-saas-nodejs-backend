@@ -13,6 +13,7 @@ import * as templateRepo from '../repositories/whatsapp-template.repository';
 import type { WhatsAppTemplateStatus } from '../types/whatsapp-provider.types';
 import { normalizePhoneNumber } from '../utils/phone-number.util';
 import { shouldUpdateMessageStatus } from '../utils/status-progression.util';
+import { whatsAppInvalidation } from '../whatsapp.events';
 
 export interface WebhookJobData {
   tenantId: string;
@@ -106,12 +107,11 @@ export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promi
 
           // Emit real-time status update to dedicated tenant WhatsApp room
           try {
-            emitToRoom(`tenant:${tenantId}:whatsapp`, 'whatsapp:status:updated', {
-              messageId: message.id,
-              conversationId: message.conversationId,
-              providerMessageId: wamid,
-              status,
-            });
+            emitToRoom(
+              `tenant:${tenantId}:whatsapp`,
+              'whatsapp:status:updated',
+              whatsAppInvalidation({ tenantId }),
+            );
           } catch {
             /* non-blocking socket emit */
           }
@@ -195,7 +195,7 @@ export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promi
           }
 
           // Store Inbound Message Record
-          const savedMessage = await messageRepo.createMessage({
+          await messageRepo.createMessage({
             tenantId,
             phoneNumberId,
             contactId: contact.id,
@@ -225,22 +225,13 @@ export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promi
           }
 
           // Real-time broadcast to connected UI clients in dedicated whatsapp room
-          // Minimal event: conversationId, unreadCount, and contact summary (NO body, NO raw payload)
+          // Tenant-wide rooms carry invalidations only. Records are fetched through scoped HTTP.
           try {
-            emitToRoom(`tenant:${tenantId}:whatsapp`, 'whatsapp:message:received', {
-              conversationId: conv.id,
-              messageId: savedMessage.id,
-              phoneNumberId,
-              direction: 'INBOUND',
-              messageType: savedMessage.messageType,
-              createdAt: savedMessage.createdAt,
-              unreadCount: conv.unreadCount ?? 1,
-              contact: {
-                id: contact.id,
-                name: contact.displayName,
-                phoneNumber: contact.phoneNumber,
-              },
-            });
+            emitToRoom(
+              `tenant:${tenantId}:whatsapp`,
+              'whatsapp:message:received',
+              whatsAppInvalidation({ tenantId }),
+            );
           } catch {
             /* non-blocking socket emit */
           }

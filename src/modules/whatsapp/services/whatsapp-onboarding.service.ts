@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { z } from 'zod';
 
 import { env } from '@/config/env';
 import { redis } from '@/config/redis';
@@ -11,6 +12,11 @@ import { metaWhatsAppProvider } from '../providers/meta-cloud-api.provider';
 import * as accountRepo from '../repositories/whatsapp-account.repository';
 
 const NONCE_TTL_SECONDS = 600; // 10 minutes
+const onboardingStateSchema = z.object({
+  tenantId: z.string().min(1),
+  userId: z.string().min(1),
+  wabaId: z.string().optional(),
+});
 
 export interface OnboardingSessionResult {
   state: string;
@@ -20,6 +26,8 @@ export interface OnboardingSessionResult {
 }
 
 export interface CompleteOnboardingInput {
+  departmentId?: string | null;
+  shiftId?: string | null;
   state: string;
   code?: string;
   accessToken?: string;
@@ -31,13 +39,14 @@ export interface CompleteOnboardingInput {
 export async function createOnboardingSession(
   tenantId: string,
   userId: string,
+  wabaId?: string,
 ): Promise<OnboardingSessionResult> {
   const nonce = crypto.randomBytes(24).toString('hex');
   const redisKey = `whatsapp:onboard:nonce:${nonce}`;
 
   await redis.set(
     redisKey,
-    JSON.stringify({ tenantId, userId, createdAt: new Date().toISOString() }),
+    JSON.stringify({ tenantId, userId, wabaId, createdAt: new Date().toISOString() }),
     'EX',
     NONCE_TTL_SECONDS,
   );
@@ -57,18 +66,25 @@ export async function completeOnboarding(
 ): Promise<{ accountId: string; wabaId: string; phoneNumbersCount: number }> {
   // 1. Validate and consume single-use state nonce
   const redisKey = `whatsapp:onboard:nonce:${input.state}`;
-  const rawSession = await redis.get(redisKey);
+  const rawSession = await redis.getdel(redisKey);
   if (!rawSession) {
     throw AppError.badRequest('Invalid or expired onboarding session state/nonce', {
       code: 'WHATSAPP_INVALID_ONBOARDING_STATE',
     });
   }
-  await redis.del(redisKey);
-
-  const session = JSON.parse(rawSession) as { tenantId: string; userId: string };
+  let session: z.infer<typeof onboardingStateSchema>;
+  try {
+    session = onboardingStateSchema.parse(JSON.parse(rawSession));
+  } catch {
+    throw AppError.badRequest('Invalid or expired onboarding session state/nonce');
+  }
   if (session.tenantId !== tenantId) {
     throw AppError.forbidden('Onboarding session does not match the active tenant context');
   }
+  if (session.userId !== userId)
+    throw AppError.forbidden('Onboarding session does not match the authenticated user');
+  if (session.wabaId && session.wabaId !== input.wabaId)
+    throw AppError.forbidden('Onboarding session does not match the requested account');
 
   // 2. Resolve or exchange permanent access token
   let token = input.accessToken;
@@ -119,6 +135,8 @@ export async function completeOnboarding(
     connectedBy: userId,
     connectedAt: new Date(),
     disconnectedAt: null,
+    departmentId: input.departmentId,
+    shiftId: input.shiftId,
   });
 
   // 6. Resolve tenant routing context for central platform registry
@@ -179,9 +197,12 @@ export async function completeOnboarding(
 export async function getDecryptedAccountToken(
   tenantId: string,
   wabaId?: string,
+  accountId?: string,
 ): Promise<{ account: accountRepo.WhatsAppBusinessAccountRecord; accessToken: string }> {
   let account: accountRepo.WhatsAppBusinessAccountRecord | undefined;
-  if (wabaId) {
+  if (accountId) {
+    account = await accountRepo.findAccountById(tenantId, accountId);
+  } else if (wabaId) {
     account = await accountRepo.findAccountByWabaId(tenantId, wabaId);
   } else {
     account = await accountRepo.findAccountByTenantId(tenantId);

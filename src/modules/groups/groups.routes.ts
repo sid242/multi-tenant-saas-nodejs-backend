@@ -7,11 +7,12 @@ import { validate } from '@/middleware/validate';
 
 import * as controller from './groups.controller';
 import * as dto from './groups.dto';
+import { requireGroupPolicy } from './groups.policy';
 
 const router: Router = Router();
 
 // All tenant group routes require authentication and an active tenant context
-router.use(requireAuth, requireTenant);
+router.use(requireAuth, requireTenant, requireGroupPolicy);
 
 // Group CRUD
 router.get(

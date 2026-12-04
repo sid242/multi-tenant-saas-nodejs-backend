@@ -145,6 +145,7 @@ export async function markSessionRotated(
       isRevoked: true,
       rotatedAt: new Date(),
       replacedBy: replacedBySessionId,
+      replacedBySessionId,
     })
     .where(eq(sessions.id, sessionId));
 }

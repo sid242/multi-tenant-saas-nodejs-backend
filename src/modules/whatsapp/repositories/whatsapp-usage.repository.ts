@@ -1,11 +1,29 @@
-import { asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import {
+  whatsAppMessages,
   whatsAppUsageRecords,
   type NewWhatsAppUsageRecord,
   type WhatsAppUsageRecord,
 } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
+import { resourcePolicyWhere, resourceRequest } from '@/modules/pbac/pbac.resource-scope';
+
+import { messageParentScope } from './whatsapp-message.repository';
+
+async function usageWhere(tenantId: string) {
+  const req = resourceRequest();
+  const messageScope = await messageParentScope(tenantId);
+  const parent =
+    !req || req.membership?.roles?.includes('OWNER') || req.isSupportSession
+      ? undefined
+      : sql`EXISTS (SELECT 1 FROM ${whatsAppMessages} WHERE ${whatsAppMessages.tenantId} = ${whatsAppUsageRecords.tenantId} AND ${whatsAppMessages.providerMessageId} = ${whatsAppUsageRecords.providerMessageId} AND ${whatsAppMessages.phoneNumberId} = ${whatsAppUsageRecords.phoneNumberId} ${messageScope ? sql`AND ${messageScope}` : sql``})`;
+  return and(
+    eq(whatsAppUsageRecords.tenantId, tenantId),
+    parent,
+    await resourcePolicyWhere(tenantId, 'whatsapp-usage', getTableColumns(whatsAppUsageRecords)),
+  );
+}
 
 export async function recordUsage(data: NewWhatsAppUsageRecord): Promise<WhatsAppUsageRecord> {
   const [created] = await tenantDb().insert(whatsAppUsageRecords).values(data).returning();
@@ -18,6 +36,7 @@ export async function getUsageSummary(tenantId: string): Promise<{
   estimatedCostByCurrency: Array<{ currency: string; estimatedCost: string }>;
   categoryBreakdown: Array<{ category: string; count: number }>;
 }> {
+  const conditions = await usageWhere(tenantId);
   const costs = await tenantDb()
     .select({
       currency: whatsAppUsageRecords.currency,
@@ -26,7 +45,7 @@ export async function getUsageSummary(tenantId: string): Promise<{
       legacyTotalCost: sql<string>`sum(sum(${whatsAppUsageRecords.estimatedCost})) over ()::text`,
     })
     .from(whatsAppUsageRecords)
-    .where(eq(whatsAppUsageRecords.tenantId, tenantId))
+    .where(conditions)
     .groupBy(whatsAppUsageRecords.currency)
     .orderBy(asc(whatsAppUsageRecords.currency));
 
@@ -36,7 +55,7 @@ export async function getUsageSummary(tenantId: string): Promise<{
       count: sql<number>`count(*)::int`,
     })
     .from(whatsAppUsageRecords)
-    .where(eq(whatsAppUsageRecords.tenantId, tenantId))
+    .where(conditions)
     .groupBy(whatsAppUsageRecords.templateCategory);
 
   return {
@@ -59,7 +78,7 @@ export async function listUsageRecords(
   return tenantDb()
     .select()
     .from(whatsAppUsageRecords)
-    .where(eq(whatsAppUsageRecords.tenantId, tenantId))
+    .where(await usageWhere(tenantId))
     .orderBy(desc(whatsAppUsageRecords.messageTimestamp))
     .limit(limit)
     .offset(offset);

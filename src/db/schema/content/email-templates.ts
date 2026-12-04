@@ -18,6 +18,7 @@ import {
   emailTemplateStatusEnum,
 } from '../enums';
 import { users } from '../identity/users';
+import { departments, shifts } from '../org/structures';
 import { tenantMembers, tenants } from '../tenancy/index';
 
 // scope: tenant
@@ -46,6 +47,9 @@ export const emailTemplates = pgTable(
     variables: jsonb('variables').$type<string[]>().notNull().default([]),
     createdById: uuid('createdById').references(() => users.id, { onDelete: 'set null' }),
     createdByMemberId: uuid('createdByMemberId'),
+    updatedByMemberId: uuid('updatedByMemberId'),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
     createdAt: ts('createdAt').notNull().defaultNow(),
     updatedAt: ts('updatedAt')
       .notNull()
@@ -53,6 +57,24 @@ export const emailTemplates = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    uniqueIndex('EmailTemplate_tenant_id_unique').on(table.tenantId, table.id),
+    index('EmailTemplate_tenant_department_idx').on(table.tenantId, table.departmentId),
+    index('EmailTemplate_tenant_shift_idx').on(table.tenantId, table.shiftId),
+    foreignKey({
+      name: 'EmailTemplate_tenant_department_fk',
+      columns: [table.tenantId, table.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'EmailTemplate_tenant_shift_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'EmailTemplate_tenant_updater_fk',
+      columns: [table.tenantId, table.updatedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
     uniqueIndex('EmailTemplate_tenantId_slug_locale_unique').on(
       table.tenantId,
       table.slug,
@@ -111,6 +133,11 @@ export const emailTemplateVersions = pgTable(
       table.templateId,
       table.createdAt,
     ),
+    foreignKey({
+      name: 'EmailTemplateVersion_tenant_template_fk',
+      columns: [table.tenantId, table.templateId],
+      foreignColumns: [emailTemplates.tenantId, emailTemplates.id],
+    }).onDelete('cascade'),
     foreignKey({
       columns: [table.tenantId, table.createdByMemberId],
       foreignColumns: [tenantMembers.tenantId, tenantMembers.id],

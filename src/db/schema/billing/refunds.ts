@@ -1,6 +1,7 @@
 import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
+import { platformStaff } from '../platform/platform-staff';
 import { tenants } from '../tenancy/tenants';
 import { payments } from './payments';
 
@@ -27,6 +28,9 @@ export const refunds = pgTable(
     // 'INITIATED' | 'PROCESSING' | 'PROCESSED' | 'FAILED'
     reason: text('reason'),
     requestedBy: text('requestedBy').notNull(), // Staff ID who requested the refund
+    requestedByStaffId: uuid('requestedByStaffId').references(() => platformStaff.id, {
+      onDelete: 'set null',
+    }),
     processedAt: ts('processedAt'),
     metadata: jsonb('metadata'),
     createdAt: ts('createdAt').notNull().defaultNow(),

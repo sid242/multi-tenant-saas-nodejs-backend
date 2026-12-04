@@ -1,9 +1,11 @@
 import { and, asc, desc, eq, ilike, isNull, or, sql, SQL } from 'drizzle-orm';
 
-import { db } from '@/config/db';
+import { db, type DbExecutor } from '@/config/db';
 import { platformRolePolicies, policies, Policy, rolePolicies } from '@/db/schema/access/policies';
 import { roles } from '@/db/schema/access/rbac';
 import { platformRoles } from '@/db/schema/platform/platform-roles';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
+import { assertTenantScope } from '@/db/tenancy/context';
 
 import { CreatePolicyDto, ListPoliciesQueryDto, UpdatePolicyDto } from './policies.dto';
 
@@ -83,8 +85,12 @@ export class PoliciesRepository {
     tenantId: string,
     data: CreatePolicyDto,
     createdByUserId?: string,
+    executor: DbExecutor = db,
   ): Promise<Policy> {
-    const [created] = await db
+    assertTenantScope(tenantId);
+    // Policies are primary-only; resolve their FK attribution on that same executor.
+    const createdByMemberId = await resolveActorMemberId(tenantId, createdByUserId, executor);
+    const [created] = await executor
       .insert(policies)
       .values({
         tenantId,
@@ -98,6 +104,8 @@ export class PoliciesRepository {
         isActive: data.isActive,
         createdBy: createdByUserId,
         updatedBy: createdByUserId,
+        createdByMemberId,
+        updatedByMemberId: createdByMemberId,
       })
       .returning();
 
@@ -113,9 +121,16 @@ export class PoliciesRepository {
     policyId: string,
     data: UpdatePolicyDto,
     updatedByUserId?: string,
+    executor: DbExecutor = db,
   ): Promise<Policy | null> {
+    assertTenantScope(tenantId);
+    const updatedByMemberId =
+      updatedByUserId === undefined
+        ? undefined
+        : await resolveActorMemberId(tenantId, updatedByUserId, executor);
     const updateValues: Record<string, unknown> = {
       updatedBy: updatedByUserId,
+      updatedByMemberId,
       updatedAt: new Date(),
     };
 
@@ -128,7 +143,7 @@ export class PoliciesRepository {
     if (data.priority !== undefined) updateValues.priority = data.priority;
     if (data.isActive !== undefined) updateValues.isActive = data.isActive;
 
-    const [updated] = await db
+    const [updated] = await executor
       .update(policies)
       .set(updateValues)
       .where(and(eq(policies.id, policyId), eq(policies.tenantId, tenantId)))
@@ -274,11 +289,16 @@ export class PoliciesRepository {
     };
   }
 
-  async createPlatformPolicy(data: CreatePolicyDto, createdByStaffId?: string): Promise<Policy> {
-    const [created] = await db
+  async createPlatformPolicy(
+    data: CreatePolicyDto,
+    createdByStaffId?: string,
+    executor: DbExecutor = db,
+  ): Promise<Policy> {
+    const [created] = await executor
       .insert(policies)
       .values({
         tenantId: null,
+        createdByStaffId,
         name: data.name,
         description: data.description,
         resource: data.resource,

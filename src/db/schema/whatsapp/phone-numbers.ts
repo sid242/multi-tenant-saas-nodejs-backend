@@ -1,4 +1,4 @@
-import { boolean, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, foreignKey, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
@@ -27,6 +27,11 @@ export const whatsAppPhoneNumbers = pgTable(
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: 'WhatsAppPhoneNumber_tenant_account_fk',
+      columns: [table.tenantId, table.businessAccountId],
+      foreignColumns: [whatsAppBusinessAccounts.tenantId, whatsAppBusinessAccounts.id],
+    }).onDelete('cascade'),
     uniqueIndex('WhatsAppPhoneNumber_tenant_phoneId_idx').on(table.tenantId, table.phoneNumberId),
     index('WhatsAppPhoneNumber_tenantId_idx').on(table.tenantId),
     index('WhatsAppPhoneNumber_businessAccountId_idx').on(table.businessAccountId),

@@ -1,26 +1,17 @@
 import type { Request, Response } from 'express';
 
-import type { WhatsAppTemplateCategory, WhatsAppTemplateStatus } from '@/db/schema/enums';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 
 import * as templateService from '../services/whatsapp-template.service';
+import { listTemplatesSchema } from '../validators/whatsapp.dto';
 
 export const listTemplates = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const { category, status, language, search, limit, offset } = req.query as Record<
-    string,
-    string | undefined
-  >;
-
+  const query = listTemplatesSchema.parse(req.valid?.query ?? req.query);
   const templates = await templateService.listTemplates({
     tenantId,
-    category: category as WhatsAppTemplateCategory | undefined,
-    status: status as WhatsAppTemplateStatus | undefined,
-    language,
-    search,
-    limit: limit ? Number(limit) : undefined,
-    offset: offset ? Number(offset) : undefined,
+    ...query,
   });
 
   AppResponse.ok(templates, 'Templates fetched successfully').send(res);

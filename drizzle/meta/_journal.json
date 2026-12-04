@@ -626,10 +626,115 @@
       "breakpoints": true
     },
     {
-      "idx": 84,
+      "idx": 89,
       "version": "7",
-      "when": 1796192823874,
-      "tag": "0084_member_address_privacy",
+      "when": 1796287296733,
+      "tag": "0089_files_policy_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796287402891,
+      "tag": "0090_file_permissions_and_delete_compat",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1796288145004,
+      "tag": "0091_groups_policy_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1796288336682,
+      "tag": "0092_address_policy_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1796288958203,
+      "tag": "0093_lead_structured_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796291032916,
+      "tag": "0094_remaining_member_actors",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796291603897,
+      "tag": "0095_tenant_reference_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796292391125,
+      "tag": "0096_explicit_staff_actors",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796302648467,
+      "tag": "0097_reports_policy_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796303382262,
+      "tag": "0098_email_template_policy_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796306663587,
+      "tag": "0099_whatsapp_template_campaign_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796307710367,
+      "tag": "0100_group_actor_reference_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796307907052,
+      "tag": "0101_activity_policy_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796309163355,
+      "tag": "0102_conversation_message_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796353281419,
+      "tag": "0103_whatsapp_account_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796355818768,
+      "tag": "0104_whatsapp_contact_scope",
       "breakpoints": true
     }
   ]

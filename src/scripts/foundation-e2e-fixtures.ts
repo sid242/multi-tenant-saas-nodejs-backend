@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { env } from '@/config/env';
 
@@ -37,7 +37,16 @@ const { cacheRedis, closeRedisClients, redis } = await import('@/config/redis');
 const { runFleetMigrations } = await import('@/db/migrate-all');
 const { seedDemo } = await import('@/db/seed/demo');
 const { closeQueues } = await import('@/queues');
-const { users, tenants, tenantMembers, platformStaff } = await import('@/db/schema/index');
+const {
+  users,
+  tenants,
+  tenantMembers,
+  platformStaff,
+  whatsAppBusinessAccounts,
+  whatsAppPhoneNumbers,
+  policies,
+  rolePolicies,
+} = await import('@/db/schema/index');
 const { encrypt } = await import('@/lib/crypto');
 const { rbacRepo } = await import('@/modules/rbac/rbac.repository');
 
@@ -64,6 +73,62 @@ try {
     .from(users)
     .where(eq(users.email, 'owner@acme.com'));
   if (!owner) throw new Error('Missing workspace-switch user fixture');
+  const [acme] = await db.select().from(tenants).where(eq(tenants.slug, 'acme-realty'));
+  if (!acme) throw new Error('Missing WhatsApp workspace fixture');
+  const [ownerMember] = await db
+    .select()
+    .from(tenantMembers)
+    .where(and(eq(tenantMembers.tenantId, acme.id), eq(tenantMembers.userId, owner.id)));
+  if (!ownerMember) throw new Error('Missing WhatsApp owner fixture');
+  const [account] = await db
+    .insert(whatsAppBusinessAccounts)
+    .values({
+      tenantId: acme.id,
+      wabaId: 'foundation-fixture-waba',
+      displayName: 'Foundation fixture account',
+      connectionStatus: 'CONNECTED',
+      encryptedAccessToken: encrypt('fixture-token-never-sent', { context: 'whatsapp-token' }),
+      createdByMemberId: ownerMember.id,
+      connectedBy: owner.id,
+      connectedByMemberId: ownerMember.id,
+    })
+    .returning();
+  if (!account) throw new Error('Could not create WhatsApp account fixture');
+  await db.insert(whatsAppPhoneNumbers).values([
+    {
+      tenantId: acme.id,
+      businessAccountId: account.id,
+      phoneNumberId: 'foundation-phone-one',
+      displayPhoneNumber: '+15550001111',
+      isDefault: true,
+    },
+    {
+      tenantId: acme.id,
+      businessAccountId: account.id,
+      phoneNumberId: 'foundation-phone-two',
+      displayPhoneNumber: '+15550002222',
+      isDefault: false,
+    },
+  ]);
+  const viewerRole = (await rbacRepo.findRolesByTenant(acme.id)).find(
+    (role) => role.name.toUpperCase() === 'VIEWER',
+  );
+  if (!viewerRole) throw new Error('Missing WhatsApp viewer role fixture');
+  const [readPolicy] = await db
+    .insert(policies)
+    .values({
+      tenantId: acme.id,
+      name: 'Fixture account read access',
+      resource: 'whatsapp-accounts',
+      action: 'read',
+      effect: 'allow',
+      conditions: { attribute: 'resource.id', operator: '$eq', value: account.id },
+    })
+    .returning();
+  if (!readPolicy) throw new Error('Could not create WhatsApp read policy fixture');
+  await db
+    .insert(rolePolicies)
+    .values({ tenantId: acme.id, roleId: viewerRole.id, policyId: readPolicy.id });
   for (const slug of ['nexus-global', 'starlight-ventures']) {
     const [workspace] = await db
       .select({ id: tenants.id })

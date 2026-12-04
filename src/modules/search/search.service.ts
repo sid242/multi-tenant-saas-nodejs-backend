@@ -161,7 +161,7 @@ export async function globalSearch(
     'page-roles': 'roles:read',
     'page-groups': 'groups:read',
     'page-files': 'files:read',
-    'page-templates': 'email_templates:read',
+    'page-templates': 'email-templates:read',
     'page-audit-logs': 'audit:read',
     'page-branding': 'tenants:read',
     'page-smtp': 'tenants:update',
@@ -171,7 +171,7 @@ export async function globalSearch(
   };
   const actionPermissions: Record<string, string> = {
     'action-invite-member': 'members:invite',
-    'action-upload-file': 'files:write',
+    'action-upload-file': 'files:create',
     'action-create-role': 'roles:create',
     'action-create-group': 'groups:create',
     'action-update-branding': 'tenants:update',
@@ -228,7 +228,7 @@ export async function globalSearch(
     }
 
     // Templates search
-    if (can('email_templates:read') && (!types || types.includes('templates'))) {
+    if (can('email-templates:read') && (!types || types.includes('templates'))) {
       promises.push(repo.searchEmailTemplates(tenantId, q, perCategoryLimit).catch(() => []));
     }
 

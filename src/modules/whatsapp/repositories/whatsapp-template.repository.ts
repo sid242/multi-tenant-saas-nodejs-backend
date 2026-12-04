@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike } from 'drizzle-orm';
+import { and, count, desc, eq, getTableColumns, ilike, sql } from 'drizzle-orm';
 
 import {
   whatsAppTemplates,
@@ -7,7 +7,14 @@ import {
   type WhatsAppTemplateRecord,
   type WhatsAppTemplateStatus,
 } from '@/db/schema';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { tenantDb } from '@/db/tenancy/context';
+import { validateOrgScope } from '@/db/tenancy/org-scope';
+import { mergeDefined } from '@/lib/merge-defined';
+import { escapeLike } from '@/lib/utils';
+import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
+
+import { whatsAppOrgScope, whatsAppTemplateActions } from '../whatsapp.policy';
 
 export interface ListTemplatesFilters {
   tenantId: string;
@@ -22,7 +29,14 @@ export interface ListTemplatesFilters {
 export async function listTemplates(
   filters: ListTemplatesFilters,
 ): Promise<{ items: WhatsAppTemplateRecord[]; total: number }> {
-  const conditions = [eq(whatsAppTemplates.tenantId, filters.tenantId)];
+  const conditions = [
+    eq(whatsAppTemplates.tenantId, filters.tenantId),
+    (await resourcePolicyWhere(
+      filters.tenantId,
+      'whatsapp-templates',
+      getTableColumns(whatsAppTemplates),
+    )) ?? sql`true`,
+  ];
 
   if (filters.category) {
     conditions.push(eq(whatsAppTemplates.category, filters.category));
@@ -34,18 +48,25 @@ export async function listTemplates(
     conditions.push(eq(whatsAppTemplates.language, filters.language));
   }
   if (filters.search) {
-    conditions.push(ilike(whatsAppTemplates.name, `%${filters.search}%`));
+    conditions.push(ilike(whatsAppTemplates.name, `%${escapeLike(filters.search)}%`));
   }
 
   const items = await tenantDb()
-    .select()
+    .select({
+      ...getTableColumns(whatsAppTemplates),
+      ...(await whatsAppTemplateActions(filters.tenantId)),
+    })
     .from(whatsAppTemplates)
     .where(and(...conditions))
     .orderBy(desc(whatsAppTemplates.createdAt))
     .limit(filters.limit ?? 50)
     .offset(filters.offset ?? 0);
 
-  return { items, total: items.length };
+  const [total] = await tenantDb()
+    .select({ count: count() })
+    .from(whatsAppTemplates)
+    .where(and(...conditions));
+  return { items, total: total?.count ?? 0 };
 }
 
 export async function findTemplateById(
@@ -53,9 +74,19 @@ export async function findTemplateById(
   id: string,
 ): Promise<WhatsAppTemplateRecord | undefined> {
   const [template] = await tenantDb()
-    .select()
+    .select({ ...getTableColumns(whatsAppTemplates), ...(await whatsAppTemplateActions(tenantId)) })
     .from(whatsAppTemplates)
-    .where(and(eq(whatsAppTemplates.id, id), eq(whatsAppTemplates.tenantId, tenantId)))
+    .where(
+      and(
+        eq(whatsAppTemplates.id, id),
+        eq(whatsAppTemplates.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'whatsapp-templates',
+          getTableColumns(whatsAppTemplates),
+        ),
+      ),
+    )
     .limit(1);
   return template;
 }
@@ -73,6 +104,11 @@ export async function findTemplateByName(
         eq(whatsAppTemplates.tenantId, tenantId),
         eq(whatsAppTemplates.name, name),
         eq(whatsAppTemplates.language, language),
+        await resourcePolicyWhere(
+          tenantId,
+          'whatsapp-templates',
+          getTableColumns(whatsAppTemplates),
+        ),
       ),
     )
     .limit(1);
@@ -82,7 +118,18 @@ export async function findTemplateByName(
 export async function createTemplate(
   data: NewWhatsAppTemplateRecord,
 ): Promise<WhatsAppTemplateRecord> {
-  const [created] = await tenantDb().insert(whatsAppTemplates).values(data).returning();
+  const executor = tenantDb();
+  const createdByMemberId = await resolveActorMemberId(data.tenantId, data.createdBy, executor);
+  const updatedByMemberId =
+    data.updatedBy === data.createdBy
+      ? createdByMemberId
+      : await resolveActorMemberId(data.tenantId, data.updatedBy, executor);
+  const scope = await whatsAppOrgScope(data.tenantId, data.createdBy, data);
+  await enforceProposedResource('whatsapp-templates', { ...data, ...scope, createdByMemberId });
+  const [created] = await executor
+    .insert(whatsAppTemplates)
+    .values({ ...data, ...scope, createdByMemberId, updatedByMemberId })
+    .returning();
   return created!;
 }
 
@@ -91,13 +138,46 @@ export async function updateTemplate(
   id: string,
   patch: Partial<NewWhatsAppTemplateRecord>,
 ): Promise<WhatsAppTemplateRecord | undefined> {
-  const [updated] = await tenantDb()
+  const executor = tenantDb();
+  const existing = await findTemplateById(tenantId, id);
+  if (!existing) return undefined;
+  await validateOrgScope(
+    tenantId,
+    { departmentId: patch.departmentId, shiftId: patch.shiftId },
+    executor,
+  );
+  await enforceProposedResource('whatsapp-templates', {
+    ...mergeDefined(existing, patch),
+    tenantId,
+    id,
+    createdByMemberId: existing.createdByMemberId,
+  });
+  const updatedByMemberId =
+    patch.updatedBy === undefined
+      ? undefined
+      : await resolveActorMemberId(tenantId, patch.updatedBy, executor);
+  const [updated] = await executor
     .update(whatsAppTemplates)
     .set({
       ...patch,
+      tenantId: undefined,
+      id: undefined,
+      createdBy: undefined,
+      createdByMemberId: undefined,
+      updatedByMemberId,
       updatedAt: new Date(),
     })
-    .where(and(eq(whatsAppTemplates.id, id), eq(whatsAppTemplates.tenantId, tenantId)))
+    .where(
+      and(
+        eq(whatsAppTemplates.id, id),
+        eq(whatsAppTemplates.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'whatsapp-templates',
+          getTableColumns(whatsAppTemplates),
+        ),
+      ),
+    )
     .returning();
   return updated;
 }
@@ -105,7 +185,17 @@ export async function updateTemplate(
 export async function deleteTemplate(tenantId: string, id: string): Promise<boolean> {
   const [deleted] = await tenantDb()
     .delete(whatsAppTemplates)
-    .where(and(eq(whatsAppTemplates.id, id), eq(whatsAppTemplates.tenantId, tenantId)))
+    .where(
+      and(
+        eq(whatsAppTemplates.id, id),
+        eq(whatsAppTemplates.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'whatsapp-templates',
+          getTableColumns(whatsAppTemplates),
+        ),
+      ),
+    )
     .returning();
   return !!deleted;
 }

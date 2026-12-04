@@ -14,6 +14,7 @@ import {
 import { ts } from '../_columns';
 import { addressOwnerTypeEnum, addressTypeEnum, localityKindEnum } from '../enums';
 import { users } from '../identity/users';
+import { departments, shifts } from '../org/structures';
 import { tenantMembers, tenants } from '../tenancy/index';
 
 // scope: tenant
@@ -26,6 +27,10 @@ export const addresses = pgTable(
     tenantId: uuid('tenantId').references(() => tenants.id, { onDelete: 'cascade' }), // null = personal USER address
     userId: uuid('userId').references(() => users.id, { onDelete: 'cascade' }),
     memberId: uuid('memberId'),
+    createdByMemberId: uuid('createdByMemberId'),
+    updatedByMemberId: uuid('updatedByMemberId'),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
 
     type: addressTypeEnum('type').notNull().default('OTHER'),
     label: text('label'),
@@ -68,6 +73,28 @@ export const addresses = pgTable(
     index('Address_owner_idx').on(t.ownerType, t.ownerId),
     index('Address_tenantId_idx').on(t.tenantId),
     index('Address_tenantId_memberId_idx').on(t.tenantId, t.memberId),
+    index('Address_tenantId_departmentId_idx').on(t.tenantId, t.departmentId),
+    index('Address_tenantId_shiftId_idx').on(t.tenantId, t.shiftId),
+    foreignKey({
+      name: 'Address_tenant_creator_fk',
+      columns: [t.tenantId, t.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'Address_tenant_updater_fk',
+      columns: [t.tenantId, t.updatedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'Address_tenant_department_fk',
+      columns: [t.tenantId, t.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'Address_tenant_shift_fk',
+      columns: [t.tenantId, t.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
     foreignKey({
       columns: [t.tenantId, t.memberId],
       foreignColumns: [tenantMembers.tenantId, tenantMembers.id],

@@ -10,6 +10,8 @@ import type {
 import { getDecryptedAccountToken } from './whatsapp-onboarding.service';
 
 export interface CreateTemplateDto {
+  departmentId?: string | null;
+  shiftId?: string | null;
   name: string;
   category: WhatsAppTemplateCategory;
   language?: string;
@@ -17,6 +19,8 @@ export interface CreateTemplateDto {
 }
 
 export interface UpdateTemplateDto {
+  departmentId?: string | null;
+  shiftId?: string | null;
   category?: WhatsAppTemplateCategory;
   components?: TemplateComponentDefinition[];
 }
@@ -69,6 +73,8 @@ export async function createDraftTemplate(
     status: 'DRAFT',
     createdBy: userId,
     updatedBy: userId,
+    departmentId: dto.departmentId,
+    shiftId: dto.shiftId,
   });
 
   await logSecurityEvent({
@@ -96,6 +102,8 @@ export async function updateTemplate(
   }
 
   const updated = await templateRepo.updateTemplate(tenantId, id, {
+    departmentId: dto.departmentId,
+    shiftId: dto.shiftId,
     category: dto.category ?? existing.category,
     components: dto.components
       ? (dto.components as unknown as Record<string, unknown>[])
@@ -117,7 +125,11 @@ export async function updateTemplate(
 
 export async function submitTemplateToMeta(tenantId: string, userId: string, id: string) {
   const template = await getTemplateById(tenantId, id);
-  const { account, accessToken } = await getDecryptedAccountToken(tenantId);
+  const { account, accessToken } = await getDecryptedAccountToken(
+    tenantId,
+    undefined,
+    template.businessAccountId,
+  );
 
   // Call Meta message_templates endpoint
   const metaResult = await metaWhatsAppProvider.createTemplate({
@@ -171,6 +183,7 @@ export async function syncTemplates(tenantId: string, userId: string) {
         rejectionReason: remote.rejectionReason,
         qualityRating: remote.qualityRating,
         lastSyncedAt: new Date(),
+        updatedBy: userId,
       });
       syncedCount++;
     } else {
@@ -190,6 +203,7 @@ export async function syncTemplates(tenantId: string, userId: string) {
         qualityRating: remote.qualityRating,
         lastSyncedAt: new Date(),
         createdBy: userId,
+        updatedBy: userId,
       });
       syncedCount++;
     }
@@ -209,7 +223,11 @@ export async function syncTemplates(tenantId: string, userId: string) {
 
 export async function deleteTemplate(tenantId: string, userId: string, id: string) {
   const template = await getTemplateById(tenantId, id);
-  const { account, accessToken } = await getDecryptedAccountToken(tenantId);
+  const { account, accessToken } = await getDecryptedAccountToken(
+    tenantId,
+    undefined,
+    template.businessAccountId,
+  );
 
   // If already submitted to Meta, delete remotely
   if (template.metaTemplateId) {

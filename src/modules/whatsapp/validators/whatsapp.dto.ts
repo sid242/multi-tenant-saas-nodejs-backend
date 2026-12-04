@@ -1,8 +1,49 @@
 import { z } from 'zod';
 
-export const onboardingSessionSchema = z.object({});
+import {
+  whatsAppConversationStatusEnum,
+  whatsAppTemplateCategoryEnum,
+  whatsAppTemplateStatusEnum,
+} from '@/db/schema/enums';
+
+export const whatsAppIdParamsSchema = z.object({ id: z.string().uuid() });
+export const whatsAppAccountIdParamsSchema = z.object({ accountId: z.string().uuid() });
+export const whatsAppPaginationSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(1000).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export const listConversationsSchema = whatsAppPaginationSchema.extend({
+  status: z.enum(whatsAppConversationStatusEnum.enumValues).optional(),
+});
+export const listContactsSchema = whatsAppPaginationSchema.extend({
+  search: z.string().trim().max(100).optional(),
+});
+export const createContactSchema = z.object({
+  phoneNumber: z.string().trim().min(7).max(30),
+  displayName: z.string().trim().max(200).optional(),
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
+});
+export const listMessagesSchema = whatsAppPaginationSchema.extend({
+  contactId: z.string().uuid().optional(),
+  conversationId: z.string().uuid().optional(),
+  phoneNumberId: z.string().max(100).optional(),
+});
+
+export const listTemplatesSchema = z.object({
+  category: z.enum(whatsAppTemplateCategoryEnum.enumValues).optional(),
+  status: z.enum(whatsAppTemplateStatusEnum.enumValues).optional(),
+  language: z.string().trim().max(30).optional(),
+  search: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(1000).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const onboardingSessionSchema = z.object({ wabaId: z.string().min(1).max(100).optional() });
 
 export const completeOnboardingSchema = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   state: z.string().min(1, 'State is required'),
   code: z.string().optional(),
   accessToken: z.string().optional(),
@@ -38,6 +79,8 @@ export const templateComponentInputSchema = z.object({
 });
 
 export const createTemplateSchema = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   name: z
     .string()
     .min(1)
@@ -49,6 +92,8 @@ export const createTemplateSchema = z.object({
 });
 
 export const updateTemplateSchema = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   category: z.enum(['AUTHENTICATION', 'UTILITY', 'MARKETING']).optional(),
   components: z.array(z.record(z.string(), z.unknown())).optional(),
 });
@@ -106,15 +151,19 @@ export const conversationReplySchema = z.object({
 
 export const conversationAssignmentSchema = z.object({
   staffId: z.string().uuid().nullable(),
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
 });
 
 export const contactConsentSchema = z.object({
   purpose: z.enum(['AUTHENTICATION', 'TRANSACTIONAL', 'MARKETING']),
   status: z.enum(['OPTED_IN', 'OPTED_OUT']),
-  consentSource: z.string().default('ADMIN'),
+  consentSource: z.string().trim().min(1).max(200).default('ADMIN'),
 });
 
 export const createCampaignSchema = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   name: z.string().trim().min(1).max(255),
   templateId: z.string().uuid(),
   phoneNumberId: z.string().trim().min(1).optional(),

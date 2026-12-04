@@ -205,6 +205,10 @@ export async function sendTemplateMessage(
     );
   }
 
+  if (phone.businessAccountId !== template.businessAccountId) {
+    throw AppError.badRequest('Template does not belong to the selected sending account');
+  }
+
   // 5. Contact & Consent Management
   let contact = await contactRepo.findContactByPhoneNumber(tenantId, recipientPhone);
   if (!contact) {
@@ -244,13 +248,16 @@ export async function sendTemplateMessage(
     contact.id,
   );
   if (!conversation) {
-    conversation = await convRepo.createConversation({
-      tenantId,
-      phoneNumberId: phone.phoneNumberId,
-      contactId: contact.id,
-      status: 'OPEN',
-      lastMessageAt: new Date(),
-    });
+    conversation = await convRepo.createConversation(
+      {
+        tenantId,
+        phoneNumberId: phone.phoneNumberId,
+        contactId: contact.id,
+        status: 'OPEN',
+        lastMessageAt: new Date(),
+      },
+      userId,
+    );
   }
 
   // 8. Create Outbound Message Record (Outbox Pattern)
@@ -279,7 +286,11 @@ export async function sendTemplateMessage(
   });
 
   // 9. Dispatch to Meta Cloud API
-  const { accessToken } = await getDecryptedAccountToken(tenantId);
+  const { accessToken } = await getDecryptedAccountToken(
+    tenantId,
+    undefined,
+    phone.businessAccountId,
+  );
   try {
     const sendResult = await metaWhatsAppProvider.sendTemplateMessage({
       phoneNumberId: phone.phoneNumberId,
@@ -411,7 +422,11 @@ export async function sendTextMessage(tenantId: string, userId: string, dto: Sen
     internalStatus: 'QUEUED',
   });
 
-  const { accessToken } = await getDecryptedAccountToken(tenantId);
+  const { accessToken } = await getDecryptedAccountToken(
+    tenantId,
+    undefined,
+    phone.businessAccountId,
+  );
   try {
     const res = await metaWhatsAppProvider.sendTextMessage({
       phoneNumberId: phone.phoneNumberId,
@@ -527,7 +542,11 @@ export async function sendMediaMessage(tenantId: string, userId: string, dto: Se
     internalStatus: 'QUEUED',
   });
 
-  const { accessToken } = await getDecryptedAccountToken(tenantId);
+  const { accessToken } = await getDecryptedAccountToken(
+    tenantId,
+    undefined,
+    phone.businessAccountId,
+  );
   try {
     const res = await metaWhatsAppProvider.sendMediaMessage({
       phoneNumberId: phone.phoneNumberId,

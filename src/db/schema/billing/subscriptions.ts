@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -41,7 +42,7 @@ export const subscriptions = pgTable(
     cancelReason: text('cancelReason'),
     defaultPaymentMethodId: text('defaultPaymentMethodId'),
     couponId: text('couponId'),
-    scheduledPlanId: uuid('scheduledPlanId'),
+    scheduledPlanId: uuid('scheduledPlanId').references(() => plans.id, { onDelete: 'set null' }),
     taxIdSnapshot: text('taxIdSnapshot'),
     internalNotes: text('internalNotes'),
     provider: text('provider').notNull().default('manual'),
@@ -55,6 +56,7 @@ export const subscriptions = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    uniqueIndex('Subscription_tenantId_id_unique').on(table.tenantId, table.id),
     uniqueIndex('Subscription_tenantId_active_unique')
       .on(table.tenantId)
       .where(sql`${table.status} IN ('TRIALING', 'ACTIVE', 'PAST_DUE')`),
@@ -70,10 +72,12 @@ export const subscriptionEvents = pgTable(
   {
     id: uuid('id').defaultRandom().primaryKey(),
     subscriptionId: uuid('subscriptionId').notNull(),
-    tenantId: uuid('tenantId').notNull(),
+    tenantId: uuid('tenantId')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
     type: text('type').notNull(), // 'CREATED', 'PLAN_CHANGED', 'CANCELED', 'EXPIRED', 'CHANGE_REQUESTED'
-    fromPlanId: uuid('fromPlanId'),
-    toPlanId: uuid('toPlanId'),
+    fromPlanId: uuid('fromPlanId').references(() => plans.id, { onDelete: 'set null' }),
+    toPlanId: uuid('toPlanId').references(() => plans.id, { onDelete: 'set null' }),
     actorType: actorTypeEnum('actorType').notNull().default('USER'),
     actorId: text('actorId').notNull(),
     metadata: jsonb('metadata'),
@@ -81,6 +85,11 @@ export const subscriptionEvents = pgTable(
   },
   (table) => [
     index('SubscriptionEvent_tenantId_idx').on(table.tenantId),
+    foreignKey({
+      name: 'SubscriptionEvent_tenant_subscription_fk',
+      columns: [table.tenantId, table.subscriptionId],
+      foreignColumns: [subscriptions.tenantId, subscriptions.id],
+    }).onDelete('cascade'),
     index('SubscriptionEvent_subscriptionId_idx').on(table.subscriptionId),
     index('SubscriptionEvent_createdAt_idx').on(table.createdAt),
   ],

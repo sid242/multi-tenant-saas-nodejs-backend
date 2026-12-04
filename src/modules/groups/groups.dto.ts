@@ -11,6 +11,8 @@ export const groupSlugSchema = z
   .regex(slugRegex, 'Slug must contain only lowercase alphanumeric characters and single hyphens');
 
 export const createGroupDto = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   name: z.string().trim().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
   slug: groupSlugSchema.optional(),
   description: z
@@ -25,6 +27,8 @@ export type CreateGroupInput = z.infer<typeof createGroupDto>;
 
 export const updateGroupDto = z
   .object({
+    departmentId: z.string().uuid().nullable().optional(),
+    shiftId: z.string().uuid().nullable().optional(),
     name: z
       .string()
       .trim()

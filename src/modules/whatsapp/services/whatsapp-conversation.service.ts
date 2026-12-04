@@ -78,14 +78,20 @@ export async function assignConversation(
   userId: string,
   conversationId: string,
   staffId: string | null,
+  scope: { departmentId?: string | null; shiftId?: string | null } = {},
 ) {
   const conv = await convRepo.findConversationById(tenantId, conversationId);
   if (!conv) {
     throw AppError.notFound('Conversation not found');
   }
 
+  if (staffId && !(await convRepo.findActiveAssignee(tenantId, staffId))) {
+    throw AppError.badRequest('Invalid assigned member');
+  }
   const updated = await convRepo.updateConversation(tenantId, conversationId, {
     assignedStaffId: staffId,
+    departmentId: scope.departmentId,
+    shiftId: scope.shiftId,
   });
 
   await logSecurityEvent({

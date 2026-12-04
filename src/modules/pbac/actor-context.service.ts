@@ -84,11 +84,11 @@ export async function buildActorContextForMember(
     groupSlugs: input.groupSlugs ?? [],
     departmentId: input.legacyDepartmentId ?? null,
     primaryDepartmentId: null,
-    departmentIds: input.legacyDepartmentId ? [input.legacyDepartmentId] : [],
+    departmentIds: [],
     shiftId: null,
     shiftIds: [],
     regionId: input.legacyRegionId ?? null,
-    geoIds: input.legacyRegionId ? [input.legacyRegionId] : [],
+    geoIds: [],
     teamMemberIds: input.memberId ? [input.memberId] : [],
   };
 
@@ -97,7 +97,7 @@ export async function buildActorContextForMember(
   }
 
   const version = await getActorContextVersion(input.tenantId);
-  const cacheKey = `pbac:actor_ctx:${input.tenantId}:${version}:${input.memberId}`;
+  const cacheKey = `pbac:actor_ctx:v2:${input.tenantId}:${version}:${input.memberId}`;
 
   try {
     const cached = await cacheRedis.get(cacheKey);
@@ -172,7 +172,6 @@ export async function buildActorContextForMember(
 
   const deptSet = new Set<string>();
   if (primaryDepartmentId) deptSet.add(primaryDepartmentId);
-  if (legacyDeptId) deptSet.add(legacyDeptId);
   for (const s of scopeRows) {
     if (s.dimension === 'DEPARTMENT' && s.departmentId) {
       deptSet.add(s.departmentId);
@@ -202,9 +201,6 @@ export async function buildActorContextForMember(
         expandedMemberGeo.delete(id);
       }
     }
-  }
-  if (legacyRegionId) {
-    expandedMemberGeo.add(legacyRegionId);
   }
 
   let teamMemberIds: string[] | null;

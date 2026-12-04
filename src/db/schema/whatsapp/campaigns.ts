@@ -1,8 +1,9 @@
-import { foreignKey, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { whatsAppCampaignStatusEnum } from '../enums';
 import { users } from '../identity/users';
+import { departments, shifts } from '../org/structures';
 import { tenantMembers, tenants } from '../tenancy/index';
 import { whatsAppTemplates } from './templates';
 
@@ -28,10 +29,30 @@ export const whatsAppCampaigns = pgTable(
     failedCount: integer('failedCount').notNull().default(0),
     createdBy: uuid('createdBy').references(() => users.id, { onDelete: 'set null' }),
     createdByMemberId: uuid('createdByMemberId'),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
     createdAt: ts('createdAt').notNull().defaultNow(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex('WhatsAppCampaign_tenant_id_unique').on(table.tenantId, table.id),
+    foreignKey({
+      name: 'WhatsAppCampaign_tenant_template_fk',
+      columns: [table.tenantId, table.templateId],
+      foreignColumns: [whatsAppTemplates.tenantId, whatsAppTemplates.id],
+    }).onDelete('cascade'),
+    index('WhatsAppCampaign_tenant_department_idx').on(table.tenantId, table.departmentId),
+    index('WhatsAppCampaign_tenant_shift_idx').on(table.tenantId, table.shiftId),
+    foreignKey({
+      name: 'WhatsAppCampaign_tenant_department_fk',
+      columns: [table.tenantId, table.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'WhatsAppCampaign_tenant_shift_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
     index('WhatsAppCampaign_tenant_status_created_idx').on(
       table.tenantId,
       table.status,

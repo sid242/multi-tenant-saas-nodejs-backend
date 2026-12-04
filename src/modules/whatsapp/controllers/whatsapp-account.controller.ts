@@ -1,10 +1,17 @@
 import type { Request, Response } from 'express';
 
+import { withTenantTransaction } from '@/db/tenancy/rls';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 
 import * as accountService from '../services/whatsapp-account.service';
 import * as onboardingService from '../services/whatsapp-onboarding.service';
+import {
+  completeOnboardingSchema,
+  onboardingSessionSchema,
+  updatePhoneNumberSchema,
+} from '../validators/whatsapp.dto';
+import { WHATSAPP_PERMISSIONS } from '../whatsapp.permissions';
 
 export const getAccount = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
@@ -15,14 +22,19 @@ export const getAccount = asyncHandler(async (req: Request, res: Response) => {
 export const createOnboardingSession = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
   const userId = req.user!.id;
-  const session = await onboardingService.createOnboardingSession(tenantId, userId);
+  const data = onboardingSessionSchema.parse(req.valid?.body ?? req.body ?? {});
+  const session = await onboardingService.createOnboardingSession(tenantId, userId, data.wabaId);
   AppResponse.created(session, 'Onboarding session initialized').send(res);
 });
 
 export const completeOnboarding = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
   const userId = req.user!.id;
-  const result = await onboardingService.completeOnboarding(tenantId, userId, req.body);
+  const result = await onboardingService.completeOnboarding(
+    tenantId,
+    userId,
+    completeOnboardingSchema.parse(req.valid?.body ?? req.body),
+  );
   AppResponse.ok(result, 'WhatsApp account connected successfully').send(res);
 });
 
@@ -44,16 +56,18 @@ export const updatePhoneNumber = asyncHandler(async (req: Request, res: Response
   const tenantId = req.tenant!.id;
   const userId = req.user!.id;
   const id = req.params.id as string;
-  const { isEnabled, isDefault } = req.body;
+  const { isEnabled, isDefault } = updatePhoneNumberSchema.parse(req.valid?.body ?? req.body);
 
-  if (isDefault) {
-    await accountService.setDefaultPhoneNumber(tenantId, userId, id);
-  }
-  if (isEnabled !== undefined) {
-    await accountService.setPhoneNumberEnabled(tenantId, userId, id, isEnabled);
-  }
+  await withTenantTransaction(tenantId, async () => {
+    if (isDefault) await accountService.setDefaultPhoneNumber(tenantId, userId, id);
+    if (isEnabled !== undefined)
+      await accountService.setPhoneNumberEnabled(tenantId, userId, id, isEnabled);
+  });
 
-  const phoneNumbers = await accountService.getPhoneNumbers(tenantId);
+  const canRead =
+    req.permissions?.includes('*') ||
+    req.permissions?.includes(WHATSAPP_PERMISSIONS.PHONE_NUMBER_READ);
+  const phoneNumbers = canRead ? await accountService.getPhoneNumbers(tenantId, true) : [];
   AppResponse.ok(phoneNumbers, 'Phone number updated successfully').send(res);
 });
 

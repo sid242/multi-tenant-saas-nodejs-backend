@@ -1,4 +1,4 @@
-import { boolean, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, pgTable, text, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { users } from './users';
@@ -16,6 +16,9 @@ export const sessions = pgTable(
     familyId: uuid('familyId'),
     rotatedAt: ts('rotatedAt'),
     replacedBy: uuid('replacedBy'),
+    replacedBySessionId: uuid('replacedBySessionId').references((): AnyPgColumn => sessions.id, {
+      onDelete: 'set null',
+    }),
     deviceName: text('deviceName'),
     country: text('country'),
     city: text('city'),

@@ -1,13 +1,45 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 
 import type { DbExecutor } from '@/config/db';
 import { addresses, type Address, type NewAddress } from '@/db/schema/index';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
+import { AppError } from '@/lib/errors';
+import { mergeDefined } from '@/lib/merge-defined';
+import {
+  enforceProposedResource,
+  resourceActionFlag,
+  resourcePolicyWhere,
+} from '@/modules/pbac/pbac.resource-scope';
+
+import { normalizeAddressResource } from './addresses.policy';
 
 export interface OwnerScope {
   ownerType: 'USER' | 'TENANT' | 'MEMBER';
   ownerId: string;
   tenantId?: string | null;
+}
+
+async function addressActionColumns(scope: OwnerScope) {
+  if (!scope.tenantId) return { canUpdate: sql<boolean>`true`, canDelete: sql<boolean>`true` };
+  const columns = getTableColumns(addresses);
+  const member = scope.ownerType === 'MEMBER';
+  return {
+    canUpdate: await resourceActionFlag(
+      scope.tenantId,
+      'addresses',
+      'update',
+      columns,
+      member ? 'member-addresses:update' : 'addresses:write',
+    ),
+    canDelete: await resourceActionFlag(
+      scope.tenantId,
+      'addresses',
+      'delete',
+      columns,
+      member ? 'member-addresses:update' : 'addresses:delete',
+    ),
+  };
 }
 
 function resolveAddressExecutor(
@@ -40,12 +72,16 @@ export async function findManyByOwner(
 
   if (scope.tenantId) {
     conditions.push(eq(addresses.tenantId, scope.tenantId));
+    conditions.push(
+      (await resourcePolicyWhere(scope.tenantId, 'addresses', getTableColumns(addresses))) ??
+        sql`true`,
+    );
   } else if (scope.tenantId === null) {
     conditions.push(isNull(addresses.tenantId));
   }
 
   return exec
-    .select()
+    .select({ ...getTableColumns(addresses), ...(await addressActionColumns(scope)) })
     .from(addresses)
     .where(and(...conditions))
     .orderBy(desc(addresses.isDefault), desc(addresses.createdAt));
@@ -66,12 +102,16 @@ export async function findById(
 
   if (scope.tenantId) {
     conditions.push(eq(addresses.tenantId, scope.tenantId));
+    conditions.push(
+      (await resourcePolicyWhere(scope.tenantId, 'addresses', getTableColumns(addresses))) ??
+        sql`true`,
+    );
   } else if (scope.tenantId === null) {
     conditions.push(isNull(addresses.tenantId));
   }
 
   const [record] = await exec
-    .select()
+    .select({ ...getTableColumns(addresses), ...(await addressActionColumns(scope)) })
     .from(addresses)
     .where(and(...conditions))
     .limit(1);
@@ -79,15 +119,22 @@ export async function findById(
   return record ?? null;
 }
 
-export async function createAddress(data: NewAddress, executor?: DbExecutor): Promise<Address> {
+export async function createAddress(
+  data: NewAddress,
+  executor?: DbExecutor,
+  actorUserId?: string,
+): Promise<Address> {
   const exec = resolveAddressExecutor(undefined, data.tenantId, executor);
   const payload: NewAddress = {
     ...data,
+    createdByMemberId: await resolveActorMemberId(data.tenantId, actorUserId, exec),
+    updatedByMemberId: await resolveActorMemberId(data.tenantId, actorUserId, exec),
     ...(data.ownerType === 'USER' && data.userId === undefined ? { userId: data.ownerId } : {}),
     ...(data.ownerType === 'MEMBER' && data.memberId === undefined
       ? { memberId: data.ownerId }
       : {}),
   };
+  if (data.tenantId) await enforceProposedResource('addresses', normalizeAddressResource(payload));
   const [created] = await exec.insert(addresses).values(payload).returning();
   if (!created) {
     throw new Error('Failed to insert address');
@@ -100,8 +147,17 @@ export async function updateAddress(
   scope: OwnerScope,
   data: Partial<NewAddress>,
   executor?: DbExecutor,
+  actorUserId?: string,
 ): Promise<Address | null> {
   const exec = resolveAddressExecutor(scope, data.tenantId, executor);
+  if (scope.tenantId) {
+    const existing = await findById(id, scope, exec);
+    if (!existing) return null;
+    await enforceProposedResource(
+      'addresses',
+      normalizeAddressResource({ ...mergeDefined(existing, data), tenantId: existing.tenantId }),
+    );
+  }
   const conditions = [
     eq(addresses.id, id),
     eq(addresses.ownerType, scope.ownerType),
@@ -118,6 +174,16 @@ export async function updateAddress(
     .update(addresses)
     .set({
       ...data,
+      createdByMemberId: undefined,
+      updatedByMemberId:
+        actorUserId === undefined
+          ? undefined
+          : await resolveActorMemberId(scope.tenantId, actorUserId, exec),
+      tenantId: undefined,
+      ownerType: undefined,
+      ownerId: undefined,
+      userId: undefined,
+      memberId: undefined,
       updatedAt: new Date(),
     })
     .where(and(...conditions))
@@ -146,10 +212,23 @@ export async function clearDefaultForOwnerAndType(
     conditions.push(isNull(addresses.tenantId));
   }
 
-  await exec
+  const existing = await exec
+    .select({ id: addresses.id })
+    .from(addresses)
+    .where(and(...conditions))
+    .limit(1);
+  if (scope.tenantId)
+    conditions.push(
+      (await resourcePolicyWhere(scope.tenantId, 'addresses', getTableColumns(addresses))) ??
+        sql`true`,
+    );
+  const cleared = await exec
     .update(addresses)
     .set({ isDefault: false, updatedAt: new Date() })
-    .where(and(...conditions));
+    .where(and(...conditions))
+    .returning({ id: addresses.id });
+  if (existing.length > 0 && cleared.length === 0)
+    throw AppError.forbidden('Default address is outside the allowed workspace policy');
 }
 
 export async function softDeleteAddress(
@@ -166,6 +245,10 @@ export async function softDeleteAddress(
   ];
   if (scope.tenantId) {
     conditions.push(eq(addresses.tenantId, scope.tenantId));
+    conditions.push(
+      (await resourcePolicyWhere(scope.tenantId, 'addresses', getTableColumns(addresses))) ??
+        sql`true`,
+    );
   } else if (scope.tenantId === null) {
     conditions.push(isNull(addresses.tenantId));
   }

@@ -21,6 +21,12 @@ export const analyticsModuleDefinition: DomainModuleDefinition = {
       description: 'Inspect metered entitlement usage events, daily rollups, and limit thresholds',
     },
     {
+      key: 'usage:create',
+      name: 'Record Metered Usage',
+      action: 'create',
+      description: 'Record workspace usage events and update entitlement consumption',
+    },
+    {
       key: 'activity:read',
       name: 'View Activity Feed',
       action: 'read',

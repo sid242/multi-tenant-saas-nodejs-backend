@@ -67,7 +67,7 @@ function buildTemplateConditionTree(
 ): PolicyConditionTree {
   const entityType = resource === 'leads' ? 'Lead' : resource;
   const ownCond = {
-    attribute: 'resource.createdByMemberId',
+    attribute: resource === 'activity' ? 'resource.actorMemberId' : 'resource.createdByMemberId',
     operator: '$eq' as const,
     value: 'actor.memberId',
   };
@@ -86,7 +86,7 @@ function buildTemplateConditionTree(
     ],
   };
   const deptCond = {
-    attribute: 'resource.departmentId',
+    attribute: resource === 'leads' ? 'resource.departmentScopeId' : 'resource.departmentId',
     operator: '$in' as const,
     value: 'actor.departmentIds',
   };
@@ -104,6 +104,26 @@ function buildTemplateConditionTree(
     case 'OWN_OR_ASSIGNED':
       return { any: [ownCond, assignedCond] };
     case 'TEAM':
+      if (
+        [
+          'files',
+          'groups',
+          'addresses',
+          'reports',
+          'email-templates',
+          'whatsapp-templates',
+          'whatsapp-campaigns',
+          'whatsapp-accounts',
+          'whatsapp-contacts',
+          'activity',
+        ].includes(resource)
+      )
+        return {
+          attribute:
+            resource === 'activity' ? 'resource.actorMemberId' : 'resource.createdByMemberId',
+          operator: '$in',
+          value: 'actor.teamMemberIds',
+        };
       return {
         attribute: 'resource.assignedMemberId',
         operator: '$inTeamOf',
@@ -114,6 +134,14 @@ function buildTemplateConditionTree(
     case 'SHIFT':
       return shiftCond;
     case 'GEO':
+      if (['leads', 'addresses'].includes(resource))
+        return {
+          any: ['stateGeoId', 'districtGeoId', 'localityGeoId'].map((key) => ({
+            attribute: `resource.${key}`,
+            operator: '$in' as const,
+            value: 'actor.geoIds',
+          })),
+        };
       return {
         attribute: 'resource.regionId',
         operator: '$in',

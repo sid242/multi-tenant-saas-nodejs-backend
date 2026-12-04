@@ -6,6 +6,11 @@ import * as accountRepo from '../repositories/whatsapp-account.repository';
 import { getDecryptedAccountToken } from './whatsapp-onboarding.service';
 
 export interface WhatsAppAccountResponse {
+  createdByMemberId?: string | null;
+  updatedByMemberId?: string | null;
+  departmentId?: string | null;
+  shiftId?: string | null;
+  canManage?: boolean;
   id: string;
   tenantId: string;
   wabaId: string;
@@ -31,11 +36,16 @@ export async function getAccount(tenantId: string): Promise<WhatsAppAccountRespo
     connectedAt: account.connectedAt,
     disconnectedAt: account.disconnectedAt,
     createdAt: account.createdAt,
+    createdByMemberId: account.createdByMemberId,
+    updatedByMemberId: account.updatedByMemberId,
+    departmentId: account.departmentId,
+    shiftId: account.shiftId,
+    canManage: account.canManage === true,
   };
 }
 
-export async function getPhoneNumbers(tenantId: string) {
-  return accountRepo.listPhoneNumbers(tenantId);
+export async function getPhoneNumbers(tenantId: string, readOnly = false) {
+  return accountRepo.listPhoneNumbers(tenantId, undefined, readOnly);
 }
 
 export async function setDefaultPhoneNumber(
@@ -43,14 +53,14 @@ export async function setDefaultPhoneNumber(
   userId: string,
   phoneNumberId: string,
 ): Promise<void> {
-  const phone = await accountRepo.findPhoneNumberByProviderId(tenantId, phoneNumberId);
+  const phone = await accountRepo.findPhoneNumberById(tenantId, phoneNumberId);
   if (!phone) {
     throw AppError.notFound('Phone number not found', {
       code: 'WHATSAPP_PHONE_NUMBER_NOT_FOUND',
     });
   }
 
-  await accountRepo.setDefaultPhoneNumber(tenantId, phoneNumberId);
+  await accountRepo.setDefaultPhoneNumber(tenantId, phone.phoneNumberId);
 
   await logSecurityEvent({
     tenantId,
@@ -58,7 +68,7 @@ export async function setDefaultPhoneNumber(
     action: 'whatsapp:phone_number:default_updated',
     entityType: 'whatsapp_phone_number',
     entityId: phone.id,
-    metadata: { phoneNumberId, displayPhoneNumber: phone.displayPhoneNumber },
+    metadata: { phoneNumberId: phone.phoneNumberId, displayPhoneNumber: phone.displayPhoneNumber },
   });
 }
 
@@ -88,9 +98,11 @@ export async function setPhoneNumberEnabled(
 }
 
 export async function disconnectAccount(tenantId: string, userId: string, accountId: string) {
+  if (!(await accountRepo.assertDisconnectAllowed(tenantId, accountId)))
+    throw AppError.notFound('WhatsApp account not found');
   // 1. Unsubscribe WABA webhooks if credentials are still present
   try {
-    const { account, accessToken } = await getDecryptedAccountToken(tenantId);
+    const { account, accessToken } = await getDecryptedAccountToken(tenantId, undefined, accountId);
     if (account?.wabaId && accessToken) {
       await metaWhatsAppProvider.unsubscribeWabaWebhooks(account.wabaId, accessToken);
     }
@@ -114,7 +126,7 @@ export async function disconnectAccount(tenantId: string, userId: string, accoun
     entityId: accountId,
   });
 
-  return disconnected;
+  return { success: true };
 }
 
 export async function refreshAccountStatus(tenantId: string, userId: string) {

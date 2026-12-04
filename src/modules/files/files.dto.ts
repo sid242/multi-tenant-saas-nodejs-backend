@@ -42,6 +42,8 @@ export const shareTokenParamDto = z.object({
 export type ShareTokenParamDto = z.infer<typeof shareTokenParamDto>;
 
 export const requestUploadDto = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   filename: z.string().min(1).max(255),
   contentType: z.string().refine((val) => (ALLOWED_TYPES as readonly string[]).includes(val), {
     message: 'Unsupported or disallowed file content type',
@@ -53,6 +55,8 @@ export const requestUploadDto = z.object({
 export type RequestUploadDto = z.infer<typeof requestUploadDto>;
 
 export const updateFileDto = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   filename: z.string().min(1).max(255).optional(),
   description: z.string().max(1000).optional().nullable(),
   tags: z.array(z.string().min(1).max(50)).max(20).optional(),
@@ -62,6 +66,8 @@ export const updateFileDto = z.object({
 export type UpdateFileDto = z.infer<typeof updateFileDto>;
 
 export const createFolderDto = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   name: z.string().min(1).max(100),
   parentId: z.string().uuid().optional().nullable(),
   color: z.string().max(30).optional().nullable(),
@@ -69,6 +75,8 @@ export const createFolderDto = z.object({
 export type CreateFolderDto = z.infer<typeof createFolderDto>;
 
 export const updateFolderDto = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   name: z.string().min(1).max(100).optional(),
   parentId: z.string().uuid().optional().nullable(),
   color: z.string().max(30).optional().nullable(),

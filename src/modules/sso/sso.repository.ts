@@ -9,6 +9,7 @@ import {
   type TenantScimToken,
   type TenantSsoConfig,
 } from '@/db/schema/index';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import {
   assertTenantScope,
   currentTenantCtx,
@@ -130,9 +131,13 @@ export class SsoRepository {
 
   async createScimToken(data: NewTenantScimToken): Promise<TenantScimToken> {
     assertTenantScope(data.tenantId);
-    const [token] = await withPlatformTransaction((tx) =>
-      tx.insert(tenantScimTokens).values(data).returning(),
-    );
+    const [token] = await withPlatformTransaction(async (tx) => {
+      const createdByMemberId = await resolveActorMemberId(data.tenantId, data.createdByUserId, tx);
+      return tx
+        .insert(tenantScimTokens)
+        .values({ ...data, createdByMemberId })
+        .returning();
+    });
     return token!;
   }
 

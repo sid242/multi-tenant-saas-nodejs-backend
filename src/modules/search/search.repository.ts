@@ -1,8 +1,10 @@
-import { and, eq, ilike, isNull, or } from 'drizzle-orm';
+import { and, eq, getTableColumns, ilike, isNull, or } from 'drizzle-orm';
 
 import { emailTemplates, files, roles, tenantMembers, userGroups, users } from '@/db/schema/index';
 import { tenantDb } from '@/db/tenancy/context';
 import { escapeLike } from '@/lib/utils';
+import { filePolicyWhere } from '@/modules/files/files.policy';
+import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import type { SearchItem } from './search.dto';
 
@@ -74,6 +76,8 @@ export async function searchFiles(
       and(
         eq(files.tenantId, tenantId),
         eq(files.status, 'UPLOADED'),
+        isNull(files.deletedAt),
+        await filePolicyWhere(tenantId),
         ilike(files.filename, pattern),
       ),
     )
@@ -147,6 +151,8 @@ export async function searchGroups(
     .where(
       and(
         eq(userGroups.tenantId, tenantId),
+        isNull(userGroups.archivedAt),
+        await resourcePolicyWhere(tenantId, 'groups', getTableColumns(userGroups)),
         or(ilike(userGroups.name, pattern), ilike(userGroups.description, pattern)),
       ),
     )
@@ -183,6 +189,7 @@ export async function searchEmailTemplates(
     .where(
       and(
         eq(emailTemplates.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'email-templates', getTableColumns(emailTemplates)),
         or(
           ilike(emailTemplates.name, pattern),
           ilike(emailTemplates.slug, pattern),

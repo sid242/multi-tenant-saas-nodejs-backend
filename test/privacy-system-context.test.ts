@@ -26,16 +26,6 @@ import {
   webhookDeliveries,
   webhookEndpoints,
 } from '@/db/schema';
-import {
-  dataExportRequests,
-  emailMessages,
-  platformRoles,
-  platformStaff,
-  tenantLegalHolds,
-  tenantMembers,
-  tenants,
-  users,
-} from '@/db/schema';
 import { currentPlatformTransaction, platformDb } from '@/db/tenancy/context';
 import { withPlatformTransaction, withTenantTransaction } from '@/db/tenancy/rls';
 import { closeDedicatedPool, drainDedicatedPools, getTenantDb } from '@/db/tenancy/tenant-db';

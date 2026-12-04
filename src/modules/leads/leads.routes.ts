@@ -1,16 +1,26 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 
+import { tenantDb } from '@/db/tenancy/context';
 import { requireAuth } from '@/middleware/auth';
 import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
 import { requireModule } from '@/modules/optional-modules/availability';
-import { requirePolicy } from '@/modules/pbac/pbac.middleware';
+import { requireResourcePolicy as requirePolicy } from '@/modules/pbac/pbac.resource-scope';
 
 import * as controller from './leads.controller';
 import * as dto from './leads.dto';
+import { leadCreateResource, normalizeLeadResource } from './leads.policy';
 import { leadsRepo } from './leads.repository';
 
 const router: Router = Router();
+async function targetLead(req: Request) {
+  const record = await leadsRepo.findLeadById(
+    req.tenant!.id,
+    String(req.valid?.params?.leadId ?? req.params.leadId),
+    req.db,
+  );
+  return record ? normalizeLeadResource(record) : null;
+}
 
 // All leads routes require user authentication and tenant resolution
 router.use(requireAuth, requireTenant, requireModule('leads'));
@@ -28,7 +38,15 @@ router.post(
   requirePolicy({
     resource: 'leads',
     action: 'create',
-    getTargetResource: (req) => (req.valid?.body ?? req.body) as Record<string, unknown>,
+    getTargetResource: async (req) =>
+      normalizeLeadResource(
+        await leadCreateResource(
+          req.tenant!.id,
+          req.valid?.body,
+          req.user?.id,
+          req.db ?? tenantDb(),
+        ),
+      ),
   }),
   controller.createLead,
 );
@@ -39,12 +57,7 @@ router.get(
   requirePolicy({
     resource: 'leads',
     action: 'read',
-    getTargetResource: (req) =>
-      leadsRepo.findLeadById(
-        req.tenant!.id,
-        String(req.valid?.params?.leadId ?? req.params.leadId),
-        req.db,
-      ),
+    getTargetResource: targetLead,
   }),
   controller.getLead,
 );
@@ -55,12 +68,7 @@ router.patch(
   requirePolicy({
     resource: 'leads',
     action: 'update',
-    getTargetResource: (req) =>
-      leadsRepo.findLeadById(
-        req.tenant!.id,
-        String(req.valid?.params?.leadId ?? req.params.leadId),
-        req.db,
-      ),
+    getTargetResource: targetLead,
   }),
   controller.updateLead,
 );
@@ -71,12 +79,7 @@ router.delete(
   requirePolicy({
     resource: 'leads',
     action: 'delete',
-    getTargetResource: (req) =>
-      leadsRepo.findLeadById(
-        req.tenant!.id,
-        String(req.valid?.params?.leadId ?? req.params.leadId),
-        req.db,
-      ),
+    getTargetResource: targetLead,
   }),
   controller.deleteLead,
 );

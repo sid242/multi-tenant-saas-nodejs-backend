@@ -48,6 +48,8 @@ export const deliveryLogIdParamDto = z.object({
 export type DeliveryLogIdParamDto = z.infer<typeof deliveryLogIdParamDto>;
 
 export const createEmailTemplateDto = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
   slug: z
     .string()
@@ -104,7 +106,7 @@ export type UpdateEmailTemplateDto = z.infer<typeof updateEmailTemplateDto>;
 export const listEmailTemplatesQueryDto = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  search: z.string().trim().optional(),
+  search: z.string().trim().max(100).optional(),
   category: z.enum(emailTemplateCategories).optional(),
   status: z.enum(emailTemplateStatuses).optional(),
   locale: z

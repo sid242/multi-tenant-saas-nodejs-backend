@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   foreignKey,
   index,
@@ -11,6 +12,7 @@ import {
 
 import { ts } from '../_columns';
 import { users } from '../identity/users';
+import { departments, shifts } from '../org/structures';
 import { tenantMembers, tenants } from '../tenancy/index';
 
 export const leadStatusEnum = pgEnum('lead_status', [
@@ -38,6 +40,13 @@ export const leads = pgTable(
     value: integer('value').notNull().default(0), // minor units / currency cents
     departmentId: text('departmentId'), // e.g. 'sales-north', 'enterprise'
     regionId: text('regionId'), // e.g. 'apac', 'emea', 'amer'
+    departmentScopeId: uuid('departmentScopeId'), // structured scope; preserve legacy departmentId text until contract release
+    shiftId: uuid('shiftId'),
+    stateGeoId: bigint('stateGeoId', { mode: 'number' }),
+    districtGeoId: bigint('districtGeoId', { mode: 'number' }),
+    localityGeoId: bigint('localityGeoId', { mode: 'number' }),
+    currency: text('currency'),
+    version: integer('version').default(1),
     assignedMemberId: uuid('assignedMemberId').references(() => tenantMembers.id, {
       onDelete: 'set null',
     }),
@@ -58,6 +67,26 @@ export const leads = pgTable(
     index('Lead_tenantId_assignedMemberId_idx').on(table.tenantId, table.assignedMemberId),
     index('Lead_tenantId_departmentId_idx').on(table.tenantId, table.departmentId),
     index('Lead_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),
+    index('Lead_tenantId_departmentScopeId_idx').on(table.tenantId, table.departmentScopeId),
+    index('Lead_tenantId_shiftId_idx').on(table.tenantId, table.shiftId),
+    index('Lead_tenantId_stateGeoId_idx').on(table.tenantId, table.stateGeoId),
+    index('Lead_tenantId_districtGeoId_idx').on(table.tenantId, table.districtGeoId),
+    index('Lead_tenantId_localityGeoId_idx').on(table.tenantId, table.localityGeoId),
+    foreignKey({
+      name: 'Lead_tenant_department_fk',
+      columns: [table.tenantId, table.departmentScopeId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'Lead_tenant_shift_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'Lead_tenant_assignee_fk',
+      columns: [table.tenantId, table.assignedMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
     foreignKey({
       columns: [table.tenantId, table.createdByMemberId],
       foreignColumns: [tenantMembers.tenantId, tenantMembers.id],

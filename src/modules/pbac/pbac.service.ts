@@ -17,6 +17,16 @@ import {
 } from './pbac.types';
 
 const PBAC_CACHE_TTL = 300; // 5 minutes
+const LEGACY_RESOURCE_ALIASES: ReadonlyMap<string, string> = new Map([
+  ['whatsapp_templates', 'whatsapp-templates'],
+  ['whatsapp_conversations', 'whatsapp-conversations'],
+]);
+
+/** Exact legacy module names retain their grants/denies during compatible rollout. */
+function canonicalStoredPolicy(policy: Policy): Policy {
+  const resource = LEGACY_RESOURCE_ALIASES.get(policy.resource);
+  return resource ? { ...policy, resource } : policy;
+}
 
 function getRolePoliciesCacheKey(tenantId: string, roleId: string): string {
   return `pbac:role:${tenantId}:${roleId}`;
@@ -109,7 +119,8 @@ export class PbacService {
     // Deduplicate policies by ID
     const policyMap = new Map<string, Policy>();
     for (const list of [...allRolePolicies, ...allGroupPolicies]) {
-      for (const policy of list ?? []) {
+      for (const stored of list ?? []) {
+        const policy = canonicalStoredPolicy(stored);
         if (
           (policy?.resource === resource || policy?.resource === '*') &&
           (policy?.action === action || policy?.action === '*')
@@ -140,6 +151,7 @@ export class PbacService {
     ]);
     const all = bound
       .flat()
+      .map(canonicalStoredPolicy)
       .filter(
         (policy) => policy.isActive && (policy.resource === resource || policy.resource === '*'),
       );

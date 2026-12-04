@@ -21,6 +21,7 @@ import {
   testSendEmailTemplateDto,
   updateEmailTemplateDto,
 } from './email-templates.dto';
+import { requireEmailTemplatePolicy } from './email-templates.policy';
 
 const router = Router();
 
@@ -35,6 +36,7 @@ router.post(
 // Authenticated tenant routes
 router.use(requireAuth);
 router.use(resolveTenantContext);
+router.use(requireEmailTemplatePolicy);
 
 const emailRead = requirePermission('email-templates:read');
 const emailWrite = requirePermission('email-templates:write');

@@ -1,19 +1,19 @@
 # Foundation implementation progress
 
-Updated: 3 December 2026. Shared status for both repositories. The root
+Updated: 4 December 2026. Shared status for both repositories. The root
 `IMPLEMENTATION_PLAN.md` defines acceptance criteria. Implemented code does not
 mean every wave is complete.
 
-| Wave                       | Status       | Implemented                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Remaining                                                                                                 |
-| -------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 0 — evidence               | In progress  | Isolated PostgreSQL/Redis fixtures and migration/security regressions                                                                                                                                                                                                                                                                                                                                                                                       | Deployed role/ingress evidence and production-like restore/release rehearsal                              |
-| 1 — security and isolation | Implemented  | SSO ownership/identity, safe fetch/BFF boundaries, durable revocation, mandatory staff MFA, verified support approvals, PBAC hardening, trusted client IPs, socket-only tickets, stable SSO enforcement epoch, bounded password workers, database binding checks, fleet privacy erasure/retention, strict fleet RLS, hardened surface/metrics/docs/queues, scoped API keys/webhooks, share/upload/OTP/sanitizer/LIKE hygiene and tenant-scoped repositories | Deployed environment rehearsal tracked under Wave 0 / Wave 7                                              |
-| 2 — data foundations       | In progress  | Additive security tables with explicit ownership, all `timestamptz(3)` columns with UTC session & ESLint guard (`0086`), additive member-actor composite FKs/backfills/dual-writes (`0087`), `Address` `userId`/`memberId` cascade FKs & `LocalityKind` enum, explicit FK `onDelete` actions & `Tenant` CHECKs                                                                                                                                              | Remaining duplicate/unused-column cleanup, legacy column contract drops and chat composite FK schema sync |
-| 3 — organisation           | Implemented  | Departments, shifts, member data scopes, tenant geo access, reporting hierarchy closure & offboard reparenting, entity assignments, richer PBAC `ActorContext` (Redis versioned cache + geo expansion), `$assignedTo`/`$inTeamOf` operators, policy templates (`POST /policies/from-template`), `GET /me/capabilities`, and paired org/hierarchy/PBAC UI                                                                                                    | Broader module scope rollout tracked under Wave 4                                                         |
-| 4 — policy rollout         | Not complete | Hardened evaluator/compiler and reference module                                                                                                                                                                                                                                                                                                                                                                                                            | Systematic list scoping, file visibility/sharing permissions and remaining module coverage                |
-| 5 — scale and operations   | Not complete | Existing operational scaffolding and additional security tests                                                                                                                                                                                                                                                                                                                                                                                              | Queue/runtime/release hardening, quotas/pacing, isolation/coverage matrix and performance evidence        |
-| 6 — frontend               | In progress  | Staff enrollment/recovery, support request page and owner consent, permission gates, workspace hydration guard, accessible shared select, `R8` audit-verify proxy & external link `noopener noreferrer`, `N5` capabilities-backed `useCan`/`<Can>` + fail-closed sidebar + leads PBAC gating, and `features/org` & `features/hierarchy` pages (`Task 8`)                                                                                                    | Remaining form/component cleanup and wider policy/admin screens                                           |
-| 7 — documentation/release  | In progress  | Authorization/session contracts, migrations and OpenAPI for new security endpoints                                                                                                                                                                                                                                                                                                                                                                          | Remaining ADRs, task acceptance evidence and release rehearsals                                           |
+| Wave                       | Status       | Implemented                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Remaining                                                                                                                    |
+| -------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 0 — evidence               | In progress  | Isolated PostgreSQL/Redis fixtures and migration/security regressions                                                                                                                                                                                                                                                                                                                                                                                       | Deployed role/ingress evidence and production-like restore/release rehearsal                                                 |
+| 1 — security and isolation | Implemented  | SSO ownership/identity, safe fetch/BFF boundaries, durable revocation, mandatory staff MFA, verified support approvals, PBAC hardening, trusted client IPs, socket-only tickets, stable SSO enforcement epoch, bounded password workers, database binding checks, fleet privacy erasure/retention, strict fleet RLS, hardened surface/metrics/docs/queues, scoped API keys/webhooks, share/upload/OTP/sanitizer/LIKE hygiene and tenant-scoped repositories | Deployed environment rehearsal tracked under Wave 0 / Wave 7                                                                 |
+| 2 — data foundations       | In progress  | UTC timestamps; additive member/staff actor columns, tenant FKs and dual-writes through 0104; CI actor convention audit; canonical file deletedAt compatibility; structured lead scope and version checks; file/subscription reference integrity                                                                                                                                                                                                            | J2/J8 reader and unused-field decisions, remaining J5/J9 work, deployment-gated contract drops and unresolved legacy mapping |
+| 3 — organisation           | Implemented  | Departments, shifts, member data scopes, tenant geo access, reporting hierarchy closure & offboard reparenting, entity assignments, richer PBAC `ActorContext` (Redis versioned cache + geo expansion), `$assignedTo`/`$inTeamOf` operators, policy templates (`POST /policies/from-template`), `GET /me/capabilities`, and paired org/hierarchy/PBAC UI                                                                                                    | Broader module scope rollout tracked under Wave 4                                                                            |
+| 4 — policy rollout         | In progress  | Leads, files/folders, workspace/member addresses, groups, reports, email templates, WhatsApp templates/campaigns/inbox/messages/accounts/phones/contacts/consents/usage, activity and usage scoped in SQL; scoped search/aggregates; recipient-scoped notifications; row action flags; audited OWNER writes                                                                                                                                                 | Remaining tenant-record modules, scope coverage and final acceptance matrix                                                  |
+| 5 — scale and operations   | Not complete | Existing operational scaffolding and additional security tests                                                                                                                                                                                                                                                                                                                                                                                              | Queue/runtime/release hardening, quotas/pacing, isolation/coverage matrix and performance evidence                           |
+| 6 — frontend               | In progress  | Staff enrollment/recovery, support request page and owner consent, permission gates, workspace hydration guard, accessible shared select, `R8` audit-verify proxy & external link `noopener noreferrer`, `N5` capabilities-backed `useCan`/`<Can>` + fail-closed sidebar + leads PBAC gating, and `features/org` & `features/hierarchy` pages (`Task 8`)                                                                                                    | Remaining form/component cleanup and wider policy/admin screens                                                              |
+| 7 — documentation/release  | In progress  | Authorization/session contracts, migrations and OpenAPI for new security endpoints                                                                                                                                                                                                                                                                                                                                                                          | Remaining ADRs, task acceptance evidence and release rehearsals                                                              |
 
 ## Security continuation
 
@@ -259,3 +259,260 @@ credential/input acceptance criteria still require implementation. This update
 records a completed retention correction, not completion of the entire wave.
 
 Retention correction verification: **723 backend tests passed, none skipped**; backend types, lint (existing warnings, no errors) and production build passed. Frontend changes in this increment are documentation only.
+
+## 3 December continuation — Wave 2 actor writes and migration journal
+
+- **L1 file table group (dual-write step implemented):** `File.ownerMemberId`,
+  `FileFolder.createdByMemberId`, `FileShare.createdByMemberId` and
+  `FileVersion.createdByMemberId` are resolved from the authenticated service user
+  and tenant using the same database executor as the insert. Payload member IDs
+  are overwritten. The existing user-ID columns remain populated for running
+  replicas; actors without a tenant membership retain user attribution and a null
+  member ID. No active columns were dropped and no migration SQL was changed.
+- **J7 journal correction:** Removed a duplicate `0084_member_address_privacy`
+  journal entry appended after `0088`. Original migration timestamps, SQL and
+  snapshots remain unchanged. The chat composite FKs are already declared in both
+  schema files and snapshot `0088`; that reported schema gap is stale.
+- **Verification:** Nine focused regressions passed using real Drizzle SQL
+  generation with a transport double and the actual migration journal reader.
+  They cover all four insert paths, tenant/user lookup predicates, forged member
+  IDs, missing membership, legacy attribution and migration ordering/uniqueness.
+  Backend type checking, lint (0 errors, existing warnings), production build and `db:check` passed. Live PostgreSQL
+  and Redis acceptance remains pending because the local services are unavailable.
+  The existing database regression now also covers all four file actor insert paths.
+  Frontend standalone type checking and 415 tests passed; the full check stopped
+  at existing formatting issues in 37 files.
+- **Earlier continuation preserved:** Leads assignee validation/search limits and
+  duplicate-import repairs remain in the working tree; their database regressions
+  still require live fixtures. Dependency installation was restored from the
+  existing manifest without a lockfile change.
+
+Continue in this order:
+
+1. Finish L1 dual-writes for the remaining table groups (policies, groups,
+   email templates, reporting and WhatsApp), then switch their readers/contracts.
+2. Complete J2/J8 duplicate and unused-column cleanup through compatible reader
+   changes. Contract drops require evidence that legacy replicas are retired.
+3. Run populated shared/dedicated database migration and repository acceptance.
+4. Continue the Wave 6 form/component work, then Wave 7 documentation/release
+   acceptance. Wave 0 deployed ingress, provider and restore evidence stays open.
+
+Wave 2 remains **In progress**. These steps do not constitute full-wave acceptance.
+
+### Wave 2 continuation — policies, groups and email actor writes
+
+- Added a shared tenant/user member resolver used by files, tenant groups,
+  policies and email templates/versions. Each lookup uses the write executor;
+  primary-only policy records retain their existing primary-database contract.
+- Policy creation and updates now populate member actor IDs alongside legacy
+  user IDs. Platform policy creation persists the authenticated staff ID.
+- Tenant group creation/updates replace supplied member actor IDs with resolved
+  IDs. Content edits preserve creator attribution; platform groups retain their
+  staff attribution without tenant member IDs. Email template/version creation
+  now stamps member IDs, and template edits preserve the original creator.
+- Added live PostgreSQL regressions for cross-tenant actor IDs, missing membership,
+  forged member IDs, creator preservation and platform staff attribution.
+  Fresh migration through `0088` and the earlier file/lead regressions passed.
+- Restored Docker-backed local PostgreSQL/Redis on isolated loopback ports 15432
+  and 16379. The runtime test role is non-superuser and cannot bypass RLS.
+- **Verification:** Full backend suite **760 passed, 0 failed, 0 skipped** across
+  122 suites. Backend types, lint (existing warnings, zero errors), migration
+  checks and production build passed. Frontend formatting was repaired;
+  `npm run check` passed **415 tests across 75 files**, and the production
+  Turbopack build passed. Windows builds require permission to create junctions.
+
+These changes complete the actor dual-write step for the file, policy, group
+and email template table groups. Wave 2 remains in progress: reporting,
+tenant audit policies, WhatsApp and other legacy actor contracts still need
+review; duplicate/unused-column cleanup and later contract migrations remain.
+Deployed ingress, provider workflows and production-like restore/release
+evidence remain separate acceptance work.
+
+### Wave 2 continuation — reporting, audit policies and WhatsApp actors
+
+- Report definitions now resolve `createdByMemberId` from the authenticated user
+  and tenant using the same executor as the insert, alongside legacy `createdBy`.
+- Tenant audit policy inserts and conflict updates dual-write `updatedByMemberId`.
+  Omitted actors preserve attribution on updates; explicit null clears both actor
+  columns. Users with memberships only in another workspace resolve to no member.
+- WhatsApp campaign/template creation resolves member actors rather than accepting
+  supplied member IDs. Updates preserve creator attribution. Authenticated template
+  synchronization records the updater; provider-only updates preserve actor fields.
+- WhatsApp conversation assignment dual-writes `assignedMemberId` with the legacy
+  `assignedStaffId` (which references User). The current API remains compatible.
+  Assignment requests reject unknown, cross-tenant and suspended assignees with a
+  generic 400; unassignment clears both columns. Unrelated updates preserve the
+  assignment and cannot replace it with a supplied member ID.
+- Live PostgreSQL regressions cover the insert/upsert/update paths, creator
+  preservation, missing membership, assignment validation and clearing. The
+  conversation fixture rolls back its immutable audit records during cleanup.
+- **Verification:** **764 backend tests passed, 0 failed, 0 skipped** across 122
+  suites on isolated non-superuser PostgreSQL and Redis. Types, lint (existing
+  warnings, no errors), migration checks, formatting of changed files and the
+  backend production build passed. Frontend `npm run check` also passed all 415
+  tests across 75 files. No schema migration or contract drop was needed.
+
+The dual-write steps for reporting, tenant audit policies and the existing
+WhatsApp member-actor columns are implemented. Wave 2 remains **In progress**.
+Next: audit the remaining L1 mappings and migrate readers/API contracts to explicit
+actor IDs, then continue J2/J8 duplicate and unused-column cleanup. Keep legacy
+columns until deployment evidence permits a separate contract migration.
+
+### 3 December continuation — Wave 2 compatibility and Wave 4 resource scopes
+
+- Preserved legacy columns and member department/region values, as requested.
+  Deployment of 0087–0088 and retirement of old replicas are unconfirmed.
+  Structured access scopes no longer derive grants from legacy descriptive labels.
+- Added migrations 0089–0097: file/folder, group, address and report scope tags;
+  canonical file deletion compatibility; separate file create/update/share verbs;
+  structured lead department/shift/geo/currency/version fields; remaining member
+  and staff actor columns; tenant-consistent file and subscription references.
+  Existing lead departmentId/regionId text values remain intact alongside the
+  new departmentScopeId and geo fields. Old lead currency values remain unknown.
+- Actor writes now also cover group membership, invitations, SCIM tokens,
+  WhatsApp connections, activity records, session replacements, platform groups,
+  refunds and entitlement overrides. Subscription changes accept an explicit
+  USER/STAFF actor; ambiguous historical text remains untouched and unmapped.
+- Files/folders, groups, addresses and reports compile policies into SQL reads;
+  updates validate the proposed record. File lists/counts/storage totals and
+  file/group global search use scoped predicates. Notification list/count and
+  mutation regressions confirm recipient isolation. OWNER write bypasses are
+  audited; support audit failures no longer silently pass.
+- Lists expose row-specific action flags. Frontend controls combine these with
+  PBAC capabilities and RBAC grants. Report creation now uses FormWrapper and
+  controlled inputs. Reassignment and confidentiality controls respect distinct
+  lead permissions.
+- Report definitions and run history inherit report policy scope. Exporting a
+  file report also applies file read scope. Data-source RBAC is checked before
+  generation. Stored export URLs are visible only to their requester (or an
+  authorized privileged actor) while authorization generations still match.
+- Evidence: migrations through 0095 rehearsed from scratch on a separate local
+  database; 28 focused regressions passed there as the non-superuser fixture role.
+  Eight file regressions also passed with policy records on primary and file
+  records in the separate database. Subsequent 0096 staff actor tests and 0097
+  report regressions passed in the populated shared fixture. Final full checks
+  for this continuation remain to be recorded.
+
+Release gates remain explicit: do not drop compatibility columns, reinterpret
+legacy member labels, remove production indexes without usage evidence, or
+claim complete Wave 2/Wave 4 acceptance from these increments. Additional
+tenant-record modules still need the Task 6 policy rollout.
+
+### 3 December continuation — template, campaign and telemetry scope acceptance
+
+- Email templates and their versions now inherit template scope in lists, counts,
+  detail reads and global search. Denied proposed edits roll back version snapshots.
+  Create/edit/delete/test-send/rollback controls require RBAC, PBAC and row action
+  flags. The public studio wrapper also protects direct URL access.
+- WhatsApp templates and campaigns now have nullable department/shift scope tags
+  and tenant-consistent parent references (`0098`–`0099`). Template pagination
+  returns the full scoped total. Recipient reads and summaries inherit campaign
+  scope. Synchronization evaluates the workspace target rather than treating an
+  OWN policy as authorization to synchronize every template. Campaign creation
+  additionally requires template-read RBAC. Provider delivery is not exercised.
+- WhatsApp template and campaign controls now require separate RBAC/PBAC grants
+  and each row's action flags. Template modal operations use one cohesive state.
+  New UI regressions cover absent PBAC, absent RBAC and denied row actions.
+- CI now runs `lint:schema-actors`: new ambiguous actor column names are rejected,
+  and MemberId columns must reference TenantMember. Exact legacy exceptions remain
+  until contract migrations. Two primary support-approval member references are
+  explicit soft references because members can live in a dedicated database.
+  The audit found missing UserGroup actor FKs; `0100` adds both composite FKs.
+  Member deletion nulls the actor column while preserving the group's tenant ID.
+- Activity now snapshots structured department/shift defaults on new writes;
+  historical scope values remain unknown. Activity queries and overview recent
+  activity use actor/organization policy scope. Usage aggregates apply meter/unit
+  scope in SQL; they do not claim individual actor granularity. `usage:create` is
+  separate from usage reads (`0101`). Overview storage totals exclude deleted
+  files and apply file read policy; HTTP overview results do not reuse a broader
+  tenant-wide cache entry.
+- Read-only support capabilities use the approved session's permissions and the
+  SUPPORT role rather than an impersonated OWNER role. Owner bypass auditing no
+  longer misattributes support access. Browser checks confirm hidden upload and
+  folder controls. The BFF capability route is explicitly allowed only for reads.
+- Reports no longer expose storage keys or authorization-generation fields in run
+  history. OpenAPI includes the report, telemetry and WhatsApp scope contracts.
+
+Verification for this increment:
+
+- Backend full suite: 794 passed, zero failed/skipped; subsequent targeted source
+  authorization regression recorded below after its final run.
+- Frontend `npm run check`: 426 passed across 76 files; production build passed.
+- Six paired browser journeys passed (staff, owner/viewer files, read-only support,
+  report creation and denied template/report controls). The stronger support
+  capability/control assertions also passed in a separate browser run.
+- All migrations through `0101` applied to a newly created disposable database;
+  39 focused actor, scope, integrity and schema-convention tests passed there
+  using the non-superuser fixture role. Earlier dedicated-file acceptance remains
+  eight passing tests; this is not a complete dedicated-database module matrix.
+- Backend type checking, schema checks, actor audit and OpenAPI export passed.
+  Final formatting/lint/build results are recorded below after completion.
+
+Both waves remain **In progress**. Remaining Wave 2 work includes canonical
+Tenant/TenantSetting readers and compatibility, J5 constraints, J9 temporal grant
+and mutable-record metadata, L1 reader/API transition, and J8 production-backed
+field decisions. No legacy column or member department/region value was removed.
+Remaining Wave 4 work includes WhatsApp contacts/conversations/messages/accounts/
+phone numbers/usage, email delivery/suppression records and the remaining tenant
+record modules, plus their shared/dedicated acceptance matrix. The backend coverage
+inventory is `docs/engineering/POLICY-ROLLOUT-COVERAGE.md`.
+
+### 4 December continuation — inbox, connections and consent scopes
+
+- Added migrations `0102`–`0104` for conversation creators and structured
+  organization tags, account creators/updaters and organization tags, contact
+  creators and organization tags, consent creators/updaters/update timestamps,
+  and same-tenant parent references. Historical unknown actors and scope tags
+  stay unknown. Legacy actor columns and TenantMember department/region values
+  remain preserved.
+- Conversation SQL scopes now protect inbox lists, message history and standalone
+  message endpoints. Reply and assignment use separate actions and validate
+  proposed records. Sends check conversation policy before contact/message or
+  provider mutations. Tenant socket rooms carry invalidations only; clients
+  refetch scoped HTTP data.
+- WhatsApp usage lists and currency/category aggregates apply the same SQL scope
+  and, for unprivileged callers, require a visible parent message/conversation.
+  Exact legacy template/conversation resource aliases preserve explicit denies.
+- Account/phone reads inherit account scope. New connections require create;
+  reconnection, disconnect and phone changes require update. Credentials are
+  resolved from the actual linked account. Onboarding state is consumed atomically
+  and bound to tenant, actor and optionally WABA. Phone default/enable changes
+  are transactional and cannot clear a hidden default. Write responses apply
+  independent read authorization.
+- Contact reads use SQL creator/department/shift scope, escaped search and bounded
+  pagination. Contact creation stamps trusted member/default organization values.
+  Consent uses a separate update-consent action on the parent contact, atomic
+  upserts and immutable creator attribution. Hidden opt-outs fail closed.
+  New delivery recipients require separate contact-create authorization; existing
+  recipients require contact-read access. Write-only consent responses omit prior
+  unreadable metadata.
+- Frontend controls combine RBAC, PBAC and row action flags. Account connection,
+  phone settings and inbox reply use controlled forms. Campaign and send controls
+  also check contact source access. OpenAPI documents the implemented contracts.
+- Frontend browser CI now uses the production build. Local development testing
+  exposed a repeated Turbopack HMR hash mismatch; production browser acceptance
+  avoids hot-reload resets.
+
+Verification for this continuation:
+
+- Backend full suite: **810 passed**, 122 suites, zero failures/skips, using
+  isolated PostgreSQL/Redis and a non-superuser runtime role.
+- Frontend `npm run check`: **435 passed**, 78 files; formatting, types and lint
+  passed. Both production builds passed. Migration journal/schema checks and
+  OpenAPI export passed.
+- Owner/viewer WhatsApp browser regressions passed, including phone default and
+  enable changes, hidden mutation controls and a denied direct viewer update.
+  All **14 foundation browser journeys passed** after starting the local member-import worker (invite email sending disabled).
+- Migrations through `0103` were rehearsed from scratch in a fresh browser
+  database; `0104` also applied successfully to populated disposable fixtures.
+  Dedicated database evidence remains the earlier eight file tests, not a full
+  per-module matrix.
+
+Both Wave 2 and Wave 4 remain **In progress**. Wave 2 still needs the remaining
+canonical Tenant/TenantSetting readers, L1 reader/API transitions, J5/J9 work and
+J8 decisions supported by production usage evidence. Contract drops remain
+blocked by unconfirmed compatible deployments/old-replica retirement and legacy
+member-label meaning. Wave 4 still needs WhatsApp attachment workflows, email
+delivery/suppression records, remaining tenant-record APIs and the complete
+shared/dedicated acceptance matrix. See the backend
+`docs/engineering/POLICY-ROLLOUT-COVERAGE.md` inventory.

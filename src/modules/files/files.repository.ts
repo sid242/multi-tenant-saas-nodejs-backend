@@ -1,4 +1,15 @@
-import { and, arrayContains, count, desc, eq, ilike, isNull, sql } from 'drizzle-orm';
+import {
+  and,
+  arrayContains,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  ilike,
+  isNotNull,
+  isNull,
+  sql,
+} from 'drizzle-orm';
 
 import type { DbExecutor } from '@/config/db';
 import {
@@ -15,8 +26,11 @@ import {
   type NewFileShareRecord,
   type NewFileVersionRecord,
 } from '@/db/schema/index';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, tenantDb } from '@/db/tenancy/context';
 import { escapeLike } from '@/lib/utils';
+
+import { fileActionColumns, filePolicyWhere } from './files.policy';
 
 // ---------------------------------------------------------------------------
 // Files
@@ -30,11 +44,12 @@ export async function findById(
 ): Promise<FileRecord | null> {
   assertTenantScope(tenantId);
   const conditions = [eq(files.id, id)];
+  if (tenantId) conditions.push((await filePolicyWhere(tenantId)) ?? sql`true`);
   if (tenantId) {
     conditions.push(eq(files.tenantId, tenantId));
   }
   if (!includeDeleted) {
-    conditions.push(eq(files.isDeleted, false));
+    conditions.push(isNull(files.deletedAt));
   }
   const [file] = await executor
     .select()
@@ -49,7 +64,11 @@ export async function createFile(
   executor: DbExecutor = tenantDb(),
 ): Promise<FileRecord> {
   assertTenantScope(data.tenantId);
-  const [file] = await executor.insert(files).values(data).returning();
+  const ownerMemberId = await resolveActorMemberId(data.tenantId, data.ownerId, executor);
+  const [file] = await executor
+    .insert(files)
+    .values({ ...data, ownerMemberId })
+    .returning();
   return file as FileRecord;
 }
 
@@ -68,6 +87,7 @@ export async function updateStatusAndSize(
 ): Promise<FileRecord | null> {
   assertTenantScope(tenantId);
   const conditions = [eq(files.id, id)];
+  if (tenantId) conditions.push((await filePolicyWhere(tenantId)) ?? sql`true`);
   if (tenantId) {
     conditions.push(eq(files.tenantId, tenantId));
   }
@@ -84,6 +104,8 @@ export async function updateStatusAndSize(
 }
 
 export interface UpdateFileOptions {
+  departmentId?: string | null;
+  shiftId?: string | null;
   filename?: string;
   description?: string | null;
   tags?: string[];
@@ -105,6 +127,7 @@ export async function updateFile(
 ): Promise<FileRecord | null> {
   assertTenantScope(tenantId);
   const conditions = [eq(files.id, id)];
+  if (tenantId) conditions.push((await filePolicyWhere(tenantId)) ?? sql`true`);
   if (tenantId) {
     conditions.push(eq(files.tenantId, tenantId));
   }
@@ -129,7 +152,7 @@ export async function retryFailedFileScan(file: FileRecord): Promise<FileRecord 
         eq(files.version, file.version),
         eq(files.status, 'UPLOADED'),
         eq(files.scanStatus, 'FAILED'),
-        eq(files.isDeleted, false),
+        isNull(files.deletedAt),
       ),
     )
     .returning();
@@ -155,7 +178,7 @@ export async function completeFileScan(
         eq(files.version, file.version),
         eq(files.status, 'UPLOADED'),
         eq(files.scanStatus, 'PENDING'),
-        eq(files.isDeleted, false),
+        isNull(files.deletedAt),
       ),
     )
     .returning({ id: files.id });
@@ -206,7 +229,11 @@ export async function findFiles(
   executor: DbExecutor = tenantDb(),
 ): Promise<{ items: FileRecord[]; total: number }> {
   assertTenantScope(tenantId);
-  const conditions = [eq(files.tenantId, tenantId), eq(files.isDeleted, isDeleted)];
+  const conditions = [
+    eq(files.tenantId, tenantId),
+    isDeleted ? isNotNull(files.deletedAt) : isNull(files.deletedAt),
+    (await filePolicyWhere(tenantId)) ?? sql`true`,
+  ];
 
   if (folderId !== undefined) {
     if (folderId === 'root' || folderId === null || folderId === 'null') {
@@ -235,7 +262,7 @@ export async function findFiles(
   const total = Number(totalRes?.count ?? 0);
 
   const items = await executor
-    .select()
+    .select({ ...getTableColumns(files), ...(await fileActionColumns(tenantId)) })
     .from(files)
     .where(and(...conditions))
     .orderBy(desc(files.createdAt))
@@ -253,7 +280,7 @@ export async function findByOwnerId(
   return executor
     .select()
     .from(files)
-    .where(and(eq(files.ownerId, ownerId), isNull(files.tenantId), eq(files.isDeleted, false)))
+    .where(and(eq(files.ownerId, ownerId), isNull(files.tenantId), isNull(files.deletedAt)))
     .orderBy(desc(files.createdAt))
     .limit(limit);
 }
@@ -267,7 +294,9 @@ export async function findAll(
   return executor
     .select()
     .from(files)
-    .where(and(eq(files.tenantId, tenantId), eq(files.isDeleted, false)))
+    .where(
+      and(eq(files.tenantId, tenantId), isNull(files.deletedAt), await filePolicyWhere(tenantId)),
+    )
     .orderBy(desc(files.createdAt))
     .limit(limit);
 }
@@ -281,7 +310,9 @@ export async function findByTenantId(
   return executor
     .select()
     .from(files)
-    .where(and(eq(files.tenantId, tenantId), eq(files.isDeleted, false)))
+    .where(
+      and(eq(files.tenantId, tenantId), isNull(files.deletedAt), await filePolicyWhere(tenantId)),
+    )
     .orderBy(desc(files.createdAt))
     .limit(limit);
 }
@@ -301,7 +332,14 @@ export async function softDeleteFile(
       deletedByMemberId: deletedByMemberId ?? null,
       updatedAt: new Date(),
     })
-    .where(and(eq(files.id, id), eq(files.tenantId, tenantId), eq(files.isDeleted, false)))
+    .where(
+      and(
+        eq(files.id, id),
+        eq(files.tenantId, tenantId),
+        isNull(files.deletedAt),
+        await filePolicyWhere(tenantId),
+      ),
+    )
     .returning();
   return !!updated;
 }
@@ -320,7 +358,14 @@ export async function restoreFile(
       deletedByMemberId: null,
       updatedAt: new Date(),
     })
-    .where(and(eq(files.id, id), eq(files.tenantId, tenantId), eq(files.isDeleted, true)))
+    .where(
+      and(
+        eq(files.id, id),
+        eq(files.tenantId, tenantId),
+        isNotNull(files.deletedAt),
+        await filePolicyWhere(tenantId),
+      ),
+    )
     .returning();
   return restored ?? null;
 }
@@ -332,6 +377,7 @@ export async function deleteById(
 ): Promise<void> {
   assertTenantScope(tenantId);
   const conditions = [eq(files.id, id)];
+  if (tenantId) conditions.push((await filePolicyWhere(tenantId)) ?? sql`true`);
   if (tenantId) {
     conditions.push(eq(files.tenantId, tenantId));
   }
@@ -347,7 +393,10 @@ export async function reassignOwnerFiles(
   assertTenantScope(tenantId);
   const result = await executor
     .update(files)
-    .set({ ownerId: newOwnerId })
+    .set({
+      ownerId: newOwnerId,
+      ownerMemberId: await resolveActorMemberId(tenantId, newOwnerId, executor),
+    })
     .where(and(eq(files.tenantId, tenantId), eq(files.ownerId, oldOwnerId)))
     .returning({ id: files.id });
   return result?.length ?? 0;
@@ -362,7 +411,11 @@ export async function createFolder(
   executor: DbExecutor = tenantDb(),
 ): Promise<FileFolderRecord> {
   assertTenantScope(data.tenantId);
-  const [folder] = await executor.insert(fileFolders).values(data).returning();
+  const createdByMemberId = await resolveActorMemberId(data.tenantId, data.createdBy, executor);
+  const [folder] = await executor
+    .insert(fileFolders)
+    .values({ ...data, createdByMemberId })
+    .returning();
   return folder as FileFolderRecord;
 }
 
@@ -373,6 +426,7 @@ export async function findFoldersByTenantId(
 ): Promise<FileFolderRecord[]> {
   assertTenantScope(tenantId);
   const conditions = [eq(fileFolders.tenantId, tenantId)];
+  conditions.push((await filePolicyWhere(tenantId, true)) ?? sql`true`);
   if (parentId !== undefined) {
     if (parentId === null || parentId === 'root' || parentId === 'null') {
       conditions.push(isNull(fileFolders.parentId));
@@ -381,7 +435,7 @@ export async function findFoldersByTenantId(
     }
   }
   return executor
-    .select()
+    .select({ ...getTableColumns(fileFolders), ...(await fileActionColumns(tenantId, true)) })
     .from(fileFolders)
     .where(and(...conditions))
     .orderBy(fileFolders.name);
@@ -396,7 +450,13 @@ export async function findFolderById(
   const [folder] = await executor
     .select()
     .from(fileFolders)
-    .where(and(eq(fileFolders.id, id), eq(fileFolders.tenantId, tenantId)))
+    .where(
+      and(
+        eq(fileFolders.id, id),
+        eq(fileFolders.tenantId, tenantId),
+        await filePolicyWhere(tenantId, true),
+      ),
+    )
     .limit(1);
   return folder ?? null;
 }
@@ -404,14 +464,26 @@ export async function findFolderById(
 export async function updateFolder(
   id: string,
   tenantId: string,
-  data: { name?: string; parentId?: string | null; color?: string | null },
+  data: {
+    name?: string;
+    parentId?: string | null;
+    color?: string | null;
+    departmentId?: string | null;
+    shiftId?: string | null;
+  },
   executor: DbExecutor = tenantDb(),
 ): Promise<FileFolderRecord | null> {
   assertTenantScope(tenantId);
   const [updated] = await executor
     .update(fileFolders)
     .set({ ...data, updatedAt: new Date() })
-    .where(and(eq(fileFolders.id, id), eq(fileFolders.tenantId, tenantId)))
+    .where(
+      and(
+        eq(fileFolders.id, id),
+        eq(fileFolders.tenantId, tenantId),
+        await filePolicyWhere(tenantId, true),
+      ),
+    )
     .returning();
   return updated ?? null;
 }
@@ -424,7 +496,13 @@ export async function deleteFolder(
   assertTenantScope(tenantId);
   await executor
     .delete(fileFolders)
-    .where(and(eq(fileFolders.id, id), eq(fileFolders.tenantId, tenantId)));
+    .where(
+      and(
+        eq(fileFolders.id, id),
+        eq(fileFolders.tenantId, tenantId),
+        await filePolicyWhere(tenantId, true),
+      ),
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -436,8 +514,27 @@ export async function createShare(
   executor: DbExecutor = tenantDb(),
 ): Promise<FileShareRecord> {
   assertTenantScope(data.tenantId);
-  const [share] = await executor.insert(fileShares).values(data).returning();
+  const createdByMemberId = await resolveActorMemberId(data.tenantId, data.createdBy, executor);
+  const [share] = await executor
+    .insert(fileShares)
+    .values({ ...data, createdByMemberId })
+    .returning();
   return share as FileShareRecord;
+}
+
+export async function folderHasChildren(tenantId: string, id: string): Promise<boolean> {
+  const executor = tenantDb();
+  const [childFolder] = await executor
+    .select({ id: fileFolders.id })
+    .from(fileFolders)
+    .where(and(eq(fileFolders.tenantId, tenantId), eq(fileFolders.parentId, id)))
+    .limit(1);
+  const [childFile] = await executor
+    .select({ id: files.id })
+    .from(files)
+    .where(and(eq(files.tenantId, tenantId), eq(files.folderId, id)))
+    .limit(1);
+  return Boolean(childFolder || childFile);
 }
 
 export async function findShareByTokenHash(
@@ -528,7 +625,11 @@ export async function createVersion(
   executor: DbExecutor = tenantDb(),
 ): Promise<FileVersionRecord> {
   assertTenantScope(data.tenantId);
-  const [ver] = await executor.insert(fileVersions).values(data).returning();
+  const createdByMemberId = await resolveActorMemberId(data.tenantId, data.createdBy, executor);
+  const [ver] = await executor
+    .insert(fileVersions)
+    .values({ ...data, createdByMemberId })
+    .returning();
   return ver as FileVersionRecord;
 }
 
@@ -590,10 +691,10 @@ export async function getTenantStorageStats(
     .select({
       size: files.size,
       contentType: files.contentType,
-      isDeleted: files.isDeleted,
+      isDeleted: sql<boolean>`${files.deletedAt} IS NOT NULL`,
     })
     .from(files)
-    .where(eq(files.tenantId, tenantId));
+    .where(and(eq(files.tenantId, tenantId), await filePolicyWhere(tenantId)));
 
   let totalBytes = 0;
   let totalFiles = 0;

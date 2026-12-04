@@ -62,6 +62,8 @@ describe('User Group Permissions & Policy Improvements', () => {
     const priorCacheKey = await authorizationCacheKey(mockTenantId, 'regression');
 
     const baseGroup: UserGroup & { memberCount: number } = {
+      createdByStaffId: null,
+      updatedByStaffId: null,
       id: mockGroupId,
       name: 'Sales Ops',
       slug: 'sales-ops',
@@ -72,6 +74,8 @@ describe('User Group Permissions & Policy Improvements', () => {
       createdBy: null,
       updatedBy: null,
       createdByMemberId: null,
+      departmentId: null,
+      shiftId: null,
       updatedByMemberId: null,
       archivedAt: null,
       createdAt: new Date(),
@@ -115,6 +119,8 @@ describe('User Group Permissions & Policy Improvements', () => {
         createdBy: null,
         updatedBy: null,
         createdByMemberId: null,
+        departmentId: null,
+        shiftId: null,
         updatedByMemberId: null,
         createdByStaffId: null,
         createdAt: new Date(),
@@ -136,6 +142,8 @@ describe('User Group Permissions & Policy Improvements', () => {
         createdBy: null,
         updatedBy: null,
         createdByMemberId: null,
+        departmentId: null,
+        shiftId: null,
         updatedByMemberId: null,
         createdByStaffId: null,
         createdAt: new Date(),
@@ -211,6 +219,8 @@ describe('User Group Permissions & Policy Improvements', () => {
     };
 
     groupsRepo.findGroupById = async (_id: string, scope: 'PLATFORM' | 'TENANT') => ({
+      createdByStaffId: null,
+      updatedByStaffId: null,
       id: mockGroupId,
       name: 'Security Cohort',
       slug: 'security-cohort',
@@ -221,6 +231,8 @@ describe('User Group Permissions & Policy Improvements', () => {
       createdBy: null,
       updatedBy: null,
       createdByMemberId: null,
+      departmentId: null,
+      shiftId: null,
       updatedByMemberId: null,
       archivedAt: null,
       createdAt: new Date(),

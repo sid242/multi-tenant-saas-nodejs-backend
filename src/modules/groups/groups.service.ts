@@ -1,3 +1,5 @@
+import { tenantDb } from '@/db/tenancy/context';
+import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { AppError } from '@/lib/errors';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 import { pbacService } from '@/modules/pbac/pbac.service';
@@ -55,7 +57,14 @@ export async function createTenantGroup(
     throw AppError.conflict(`A group with slug "${slug}" already exists in this workspace`);
   }
 
+  const defaults = await memberOrgDefaults(tenantId, actorUserId, tenantDb());
+  const scope = {
+    departmentId: input.departmentId === undefined ? defaults.departmentId : input.departmentId,
+    shiftId: input.shiftId === undefined ? defaults.shiftId : input.shiftId,
+  };
+  await validateOrgScope(tenantId, scope, tenantDb());
   const group = await groupsRepo.createGroup({
+    ...scope,
     name: input.name,
     slug,
     description: input.description ?? null,
@@ -110,6 +119,7 @@ export async function updateTenantGroup(
   actorUserId: string,
   input: UpdateGroupInput,
 ) {
+  await validateOrgScope(tenantId, input, tenantDb());
   const existing = await groupsRepo.findGroupById(groupId, 'TENANT', tenantId);
   if (!existing) {
     throw AppError.notFound('User group not found');
@@ -135,6 +145,8 @@ export async function updateTenantGroup(
   }
 
   const updated = await groupsRepo.updateGroup(groupId, 'TENANT', tenantId, {
+    ...(input.departmentId !== undefined ? { departmentId: input.departmentId } : {}),
+    ...(input.shiftId !== undefined ? { shiftId: input.shiftId } : {}),
     ...(input.name ? { name: input.name } : {}),
     ...(newSlug ? { slug: newSlug } : {}),
     ...(input.description !== undefined ? { description: input.description } : {}),

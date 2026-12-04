@@ -6,6 +6,8 @@ import { PBAC_REGISTRY } from '@/modules/pbac/pbac.registry';
 import { pbacService } from '@/modules/pbac/pbac.service';
 import * as rbacService from '@/modules/rbac/rbac.service';
 
+import { buildActorContext } from './actor-context.service';
+
 export type PbacCapabilityLevel =
   boolean | 'ALL' | 'OWN' | 'ASSIGNED' | 'TEAM' | 'DEPARTMENT' | 'SHIFT' | 'GEO' | 'SCOPED';
 
@@ -52,10 +54,14 @@ export async function resolveMyCapabilities(req: Request): Promise<MyCapabilitie
   const tenantId = req.tenant!.id;
   const userId = req.user!.id;
   const effectiveRbac = await rbacService.resolveUserPermissions(tenantId, userId);
-  const roles = effectiveRbac.roles ?? req.membership?.roles ?? [];
+  const roles = req.isSupportSession
+    ? ['SUPPORT']
+    : (effectiveRbac.roles ?? req.membership?.roles ?? []);
   const roleIds = effectiveRbac.roleIds ?? req.membership?.roleIds ?? [];
   const groupIds = effectiveRbac.groupIds ?? req.membership?.groupIds ?? [];
-  const permissions = effectiveRbac.permissions ?? [];
+  const permissions = req.isSupportSession
+    ? (req.permissions ?? [])
+    : (effectiveRbac.permissions ?? []);
   const isOwner = roles.includes('OWNER');
 
   const pbac: Record<string, Record<string, PbacCapabilityLevel>> = {};
@@ -63,6 +69,14 @@ export async function resolveMyCapabilities(req: Request): Promise<MyCapabilitie
   for (const resDef of PBAC_REGISTRY.resources) {
     const actionMap: Record<string, PbacCapabilityLevel> = {};
     const concreteActions = resDef.actions.filter((a) => a !== '*');
+
+    if (req.isSupportSession) {
+      for (const action of concreteActions)
+        actionMap[action] =
+          ['read', 'list'].includes(action) || req.supportSession?.scope === 'FULL_ADMIN';
+      pbac[resDef.resource] = actionMap;
+      continue;
+    }
 
     if (isOwner) {
       for (const action of concreteActions) {
@@ -95,6 +109,17 @@ export async function resolveMyCapabilities(req: Request): Promise<MyCapabilitie
         );
         if (unconditionalDeny) {
           actionMap[action] = false;
+          return;
+        }
+        if (resDef.resource === 'whatsapp-templates' && action === 'sync') {
+          req.actorContext ??= await buildActorContext(req);
+          actionMap[action] = (
+            await pbacService.evaluateAccess(tenantId, roleIds, resDef.resource, action, {
+              actor: req.actorContext,
+              resource: { tenantId },
+              env: { currentTime: new Date() },
+            })
+          ).allowed;
           return;
         }
         const summary = summarizeConditionsScope(

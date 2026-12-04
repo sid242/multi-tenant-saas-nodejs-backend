@@ -3,12 +3,13 @@ import { eq, sql } from 'drizzle-orm';
 import { db } from '@/config/db';
 import { logger } from '@/config/logger';
 import * as schema from '@/db/schema';
-import { files, platformMetricsDaily, tenantUsageRecords, users } from '@/db/schema';
+import { platformMetricsDaily, tenantUsageRecords, users } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import { createDownloadUrl, putObject } from '@/lib/s3';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
+import { resourceRequest } from '@/modules/pbac/pbac.resource-scope';
 
 import type { CreateReportDefinitionDto, RecordUsageEventDto } from './analytics.dto';
 import * as analyticsRepo from './analytics.repository';
@@ -94,7 +95,7 @@ export async function getAnalyticsOverview(tenantId: string, range: '7d' | '30d'
   const cacheKey = `analytics:overview:${tenantId}:${range}`;
   const days = range === '7d' ? 7 : range === '90d' ? 90 : 30;
 
-  return cache.wrap(cacheKey, 300, async () => {
+  const compute = async () => {
     logger.debug({ tenantId, range }, 'Computing analytics overview');
 
     const [activeMembers, logins, roles, storage, invites, security, recentActivity] =
@@ -119,7 +120,9 @@ export async function getAnalyticsOverview(tenantId: string, range: '7d' | '30d'
       recentActivity,
       generatedAt: new Date().toISOString(),
     };
-  });
+  };
+  // Request-scoped source policies can differ for every actor, including revocations.
+  return resourceRequest() ? compute() : cache.wrap(cacheKey, 300, compute);
 }
 
 // -----------------------------------------------------------------------------
@@ -178,6 +181,8 @@ export async function createReportDefinition(
     schedule: data.schedule,
     recipients: data.recipients,
     createdBy: userId,
+    departmentId: data.departmentId,
+    shiftId: data.shiftId,
   });
 
   if (!definition) {
@@ -212,6 +217,7 @@ export async function triggerReportRun(tenantId: string, definitionId: string, u
     tenantId,
     definitionId,
     status: 'RUNNING',
+    requestedByUserId: userId,
   });
 
   if (!run) {
@@ -237,18 +243,7 @@ export async function triggerReportRun(tenantId: string, definitionId: string, u
         .where(eq(schema.tenantMembers.tenantId, tenantId));
       rows = members;
     } else if (definition.type === 'FILES') {
-      const tenantFiles = await tenantDb()
-        .select({
-          id: files.id,
-          filename: files.filename,
-          contentType: files.contentType,
-          size: files.size,
-          status: files.status,
-          createdAt: files.createdAt,
-        })
-        .from(files)
-        .where(eq(files.tenantId, tenantId))
-        .limit(1000);
+      const tenantFiles = await analyticsRepo.listReportFileRows(tenantId);
       rows = tenantFiles;
     } else if (definition.type === 'USAGE') {
       const usage = await analyticsRepo.getDailyUsageRollup(tenantId);
@@ -266,10 +261,33 @@ export async function triggerReportRun(tenantId: string, definitionId: string, u
         .innerJoin(users, eq(schema.tenantMembers.userId, users.id))
         .where(eq(schema.tenantMembers.tenantId, tenantId));
       rows = securityRows;
+    } else if (definition.type === 'AUDIT') {
+      rows = await tenantDb()
+        .select({
+          id: schema.auditLogs.id,
+          action: schema.auditLogs.action,
+          result: schema.auditLogs.result,
+          entityType: schema.auditLogs.entityType,
+          createdAt: schema.auditLogs.createdAt,
+        })
+        .from(schema.auditLogs)
+        .where(eq(schema.auditLogs.tenantId, tenantId))
+        .limit(1000);
+    } else if (definition.type === 'BILLING') {
+      rows = await db
+        .select({
+          id: schema.invoices.id,
+          invoiceNumber: schema.invoices.invoiceNumber,
+          status: schema.invoices.status,
+          totalCents: schema.invoices.totalCents,
+          currency: schema.invoices.currency,
+          createdAt: schema.invoices.createdAt,
+        })
+        .from(schema.invoices)
+        .where(eq(schema.invoices.tenantId, tenantId))
+        .limit(1000);
     } else {
-      // General activity / audit fallback
-      const activity = await analyticsRepo.getActivityFeed(tenantId, { limit: 100 });
-      rows = activity;
+      throw AppError.badRequest('Unsupported report data source');
     }
 
     const rowCount = rows.length;

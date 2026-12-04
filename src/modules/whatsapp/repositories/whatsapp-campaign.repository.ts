@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import {
   whatsAppCampaignRecipients,
@@ -8,7 +8,25 @@ import {
   type WhatsAppCampaignRecipientRecord,
   type WhatsAppCampaignRecord,
 } from '@/db/schema';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { tenantDb } from '@/db/tenancy/context';
+import { validateOrgScope } from '@/db/tenancy/org-scope';
+import { AppError } from '@/lib/errors';
+import { mergeDefined } from '@/lib/merge-defined';
+import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
+
+import { whatsAppCampaignActions, whatsAppOrgScope } from '../whatsapp.policy';
+
+async function recipientPolicy(tenantId: string) {
+  const scope = await resourcePolicyWhere(
+    tenantId,
+    'whatsapp-campaigns',
+    getTableColumns(whatsAppCampaigns),
+  );
+  return scope
+    ? sql`EXISTS (SELECT 1 FROM ${whatsAppCampaigns} WHERE ${whatsAppCampaigns.id} = ${whatsAppCampaignRecipients.campaignId} AND ${whatsAppCampaigns.tenantId} = ${whatsAppCampaignRecipients.tenantId} AND ${scope})`
+    : undefined;
+}
 
 export async function listCampaigns(
   tenantId: string,
@@ -16,9 +34,18 @@ export async function listCampaigns(
   offset = 0,
 ): Promise<WhatsAppCampaignRecord[]> {
   return tenantDb()
-    .select()
+    .select({ ...getTableColumns(whatsAppCampaigns), ...(await whatsAppCampaignActions(tenantId)) })
     .from(whatsAppCampaigns)
-    .where(eq(whatsAppCampaigns.tenantId, tenantId))
+    .where(
+      and(
+        eq(whatsAppCampaigns.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'whatsapp-campaigns',
+          getTableColumns(whatsAppCampaigns),
+        ),
+      ),
+    )
     .orderBy(desc(whatsAppCampaigns.createdAt))
     .limit(limit)
     .offset(offset);
@@ -29,9 +56,19 @@ export async function findCampaignById(
   id: string,
 ): Promise<WhatsAppCampaignRecord | undefined> {
   const [campaign] = await tenantDb()
-    .select()
+    .select({ ...getTableColumns(whatsAppCampaigns), ...(await whatsAppCampaignActions(tenantId)) })
     .from(whatsAppCampaigns)
-    .where(and(eq(whatsAppCampaigns.id, id), eq(whatsAppCampaigns.tenantId, tenantId)))
+    .where(
+      and(
+        eq(whatsAppCampaigns.id, id),
+        eq(whatsAppCampaigns.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'whatsapp-campaigns',
+          getTableColumns(whatsAppCampaigns),
+        ),
+      ),
+    )
     .limit(1);
   return campaign;
 }
@@ -39,7 +76,14 @@ export async function findCampaignById(
 export async function createCampaign(
   data: NewWhatsAppCampaignRecord,
 ): Promise<WhatsAppCampaignRecord> {
-  const [created] = await tenantDb().insert(whatsAppCampaigns).values(data).returning();
+  const executor = tenantDb();
+  const createdByMemberId = await resolveActorMemberId(data.tenantId, data.createdBy, executor);
+  const scope = await whatsAppOrgScope(data.tenantId, data.createdBy, data);
+  await enforceProposedResource('whatsapp-campaigns', { ...data, ...scope, createdByMemberId });
+  const [created] = await executor
+    .insert(whatsAppCampaigns)
+    .values({ ...data, ...scope, createdByMemberId })
+    .returning();
   return created!;
 }
 
@@ -48,13 +92,40 @@ export async function updateCampaign(
   id: string,
   patch: Partial<NewWhatsAppCampaignRecord>,
 ): Promise<WhatsAppCampaignRecord | undefined> {
+  const existing = await findCampaignById(tenantId, id);
+  if (!existing) return undefined;
+  await validateOrgScope(
+    tenantId,
+    { departmentId: patch.departmentId, shiftId: patch.shiftId },
+    tenantDb(),
+  );
+  await enforceProposedResource('whatsapp-campaigns', {
+    ...mergeDefined(existing, patch),
+    tenantId,
+    id,
+    createdByMemberId: existing.createdByMemberId,
+  });
   const [updated] = await tenantDb()
     .update(whatsAppCampaigns)
     .set({
       ...patch,
+      tenantId: undefined,
+      id: undefined,
+      createdBy: undefined,
+      createdByMemberId: undefined,
       updatedAt: new Date(),
     })
-    .where(and(eq(whatsAppCampaigns.id, id), eq(whatsAppCampaigns.tenantId, tenantId)))
+    .where(
+      and(
+        eq(whatsAppCampaigns.id, id),
+        eq(whatsAppCampaigns.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'whatsapp-campaigns',
+          getTableColumns(whatsAppCampaigns),
+        ),
+      ),
+    )
     .returning();
   return updated;
 }
@@ -63,6 +134,12 @@ export async function addCampaignRecipients(
   recipients: NewWhatsAppCampaignRecipientRecord[],
 ): Promise<void> {
   if (recipients.length === 0) return;
+  for (const parent of new Map(
+    recipients.map((recipient) => [`${recipient.tenantId}:${recipient.campaignId}`, recipient]),
+  ).values()) {
+    if (!(await findCampaignById(parent.tenantId, parent.campaignId)))
+      throw AppError.notFound('Campaign not found');
+  }
   await tenantDb().insert(whatsAppCampaignRecipients).values(recipients);
 }
 
@@ -77,7 +154,7 @@ export async function listCampaignRecipients(
     .from(whatsAppCampaignRecipients)
     .where(
       and(
-        eq(whatsAppCampaignRecipients.tenantId, tenantId),
+        and(eq(whatsAppCampaignRecipients.tenantId, tenantId), await recipientPolicy(tenantId)),
         eq(whatsAppCampaignRecipients.campaignId, campaignId),
       ),
     )
@@ -95,7 +172,7 @@ export async function listPendingCampaignRecipients(
     .from(whatsAppCampaignRecipients)
     .where(
       and(
-        eq(whatsAppCampaignRecipients.tenantId, tenantId),
+        and(eq(whatsAppCampaignRecipients.tenantId, tenantId), await recipientPolicy(tenantId)),
         eq(whatsAppCampaignRecipients.campaignId, campaignId),
         eq(whatsAppCampaignRecipients.status, 'PENDING'),
       ),
@@ -117,7 +194,7 @@ export async function updateCampaignRecipient(
     .where(
       and(
         eq(whatsAppCampaignRecipients.id, recipientId),
-        eq(whatsAppCampaignRecipients.tenantId, tenantId),
+        and(eq(whatsAppCampaignRecipients.tenantId, tenantId), await recipientPolicy(tenantId)),
       ),
     )
     .returning();
@@ -142,7 +219,7 @@ export async function getCampaignRecipientSummary(
     .from(whatsAppCampaignRecipients)
     .where(
       and(
-        eq(whatsAppCampaignRecipients.tenantId, tenantId),
+        and(eq(whatsAppCampaignRecipients.tenantId, tenantId), await recipientPolicy(tenantId)),
         eq(whatsAppCampaignRecipients.campaignId, campaignId),
       ),
     )
@@ -186,5 +263,15 @@ export async function incrementCampaignCounters(
             : 'failedCount']: sql`${col} + 1`,
       updatedAt: new Date(),
     })
-    .where(and(eq(whatsAppCampaigns.id, campaignId), eq(whatsAppCampaigns.tenantId, tenantId)));
+    .where(
+      and(
+        eq(whatsAppCampaigns.id, campaignId),
+        eq(whatsAppCampaigns.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'whatsapp-campaigns',
+          getTableColumns(whatsAppCampaigns),
+        ),
+      ),
+    );
 }

@@ -1,9 +1,19 @@
 import { relations } from 'drizzle-orm';
-import { boolean, pgEnum, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  foreignKey,
+  index,
+  pgEnum,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { roles } from '../access/rbac';
 import { users } from '../identity/users';
+import { tenantMembers } from './tenant-members';
 import { tenants } from './tenants';
 
 export const ssoProviderTypeEnum = pgEnum('sso_provider_type', ['SAML', 'OIDC']);
@@ -52,28 +62,40 @@ export const tenantSsoConfigs = pgTable(
  * Tenant SCIM 2.0 Bearer Tokens
  */
 // scope: tenant
-export const tenantScimTokens = pgTable('tenant_scim_tokens', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  tenantId: uuid('tenant_id')
-    .notNull()
-    .references(() => tenants.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  tokenHash: text('token_hash').notNull().unique(),
-  tokenPrefix: text('token_prefix').notNull(),
-  status: scimTokenStatusEnum('status').notNull().default('ACTIVE'),
-  allowedIps: text('allowed_ips').array().notNull().default([]),
-  lastUsedAt: ts('last_used_at'),
-  lastUsedIp: text('last_used_ip'),
-  expiresAt: ts('expires_at'),
-  createdByUserId: uuid('created_by_user_id').references(() => users.id, {
-    onDelete: 'set null',
-  }),
-  createdAt: ts('created_at').notNull().defaultNow(),
-  updatedAt: ts('updated_at')
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
+export const tenantScimTokens = pgTable(
+  'tenant_scim_tokens',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    tokenPrefix: text('token_prefix').notNull(),
+    status: scimTokenStatusEnum('status').notNull().default('ACTIVE'),
+    allowedIps: text('allowed_ips').array().notNull().default([]),
+    lastUsedAt: ts('last_used_at'),
+    lastUsedIp: text('last_used_ip'),
+    expiresAt: ts('expires_at'),
+    createdByMemberId: uuid('createdByMemberId'),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index('tenant_scim_tokens_tenant_actor_idx').on(table.tenantId, table.createdByMemberId),
+    foreignKey({
+      name: 'tenant_scim_tokens_tenant_actor_fk',
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+  ],
+);
 
 export const tenantSsoRelations = relations(tenantSsoConfigs, ({ one }) => ({
   tenant: one(tenants, {

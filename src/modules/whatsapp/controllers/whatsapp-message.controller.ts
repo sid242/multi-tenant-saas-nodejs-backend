@@ -1,10 +1,12 @@
 import type { Request, Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
+import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
 
 import * as messageRepo from '../repositories/whatsapp-message.repository';
 import * as messageService from '../services/whatsapp-message.service';
+import { listMessagesSchema } from '../validators/whatsapp.dto';
 
 export const sendTemplateMessage = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
@@ -29,18 +31,17 @@ export const sendMediaMessage = asyncHandler(async (req: Request, res: Response)
 
 export const listMessages = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const { contactId, conversationId, phoneNumberId, limit, offset } = req.query as Record<
-    string,
-    string | undefined
-  >;
+  const { contactId, conversationId, phoneNumberId, limit, offset } = listMessagesSchema.parse(
+    req.valid?.query ?? req.query,
+  );
 
   const messages = await messageRepo.listMessages({
     tenantId,
     contactId,
     conversationId,
     phoneNumberId,
-    limit: limit ? Number(limit) : undefined,
-    offset: offset ? Number(offset) : undefined,
+    limit,
+    offset,
   });
 
   AppResponse.ok(messages, 'Messages fetched successfully').send(res);
@@ -50,5 +51,6 @@ export const getMessage = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
   const id = req.params.id as string;
   const message = await messageRepo.findMessageById(tenantId, id);
+  if (!message) throw AppError.notFound('Message not found');
   AppResponse.ok(message, 'Message fetched successfully').send(res);
 });
