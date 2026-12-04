@@ -20,6 +20,11 @@ import { tenantsRepo } from './tenants.repository';
 
 export const DEFAULT_TENANT_PLAN = 'FREE';
 
+/**
+ * Creates tenant organization.
+ * @param creatorUserId - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function createTenantOrganization(
   creatorUserId: string,
   data: CreateTenantDto,
@@ -76,6 +81,10 @@ export async function createTenantOrganization(
   };
 }
 
+/**
+ * Retrieves user tenants.
+ * @param userId - Input parameter.
+ */
 export async function getUserTenants(
   userId: string,
 ): Promise<Array<PublicTenant & { canonicalBase: string }>> {
@@ -88,6 +97,10 @@ export async function getUserTenants(
   );
 }
 
+/**
+ * Retrieves tenant details.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantDetails(tenantId: string): Promise<PublicTenant> {
   const tenant = await tenantsRepo.findTenantById(tenantId);
   if (!tenant || tenant.deletedAt) throw AppError.notFound('Tenant not found');
@@ -123,6 +136,12 @@ export async function getTenantDetails(tenantId: string): Promise<PublicTenant> 
   };
 }
 
+/**
+ * Updates tenant details.
+ * @param tenantId - Input parameter.
+ * @param data - Input parameter.
+ * @param actorUserId - Input parameter.
+ */
 export async function updateTenantDetails(
   tenantId: string,
   data: UpdateTenantDto,
@@ -185,6 +204,10 @@ export async function updateTenantDetails(
   };
 }
 
+/**
+ * Checks whether tenant unavailable.
+ * @param status - Input parameter.
+ */
 export function isTenantUnavailable(status?: string | null): boolean {
   return status === 'SUSPENDED' || status === 'DEACTIVATED';
 }
@@ -235,6 +258,172 @@ export interface PublicTenantResolution {
   };
 }
 
+function normalizeResolutionHost(rawHost: string): string {
+  const stripped = (rawHost.split(':')[0] ?? rawHost).replace(/\.+$/, '');
+  try {
+    return new URL(`http://${stripped}`).hostname.toLowerCase();
+  } catch {
+    throw AppError.badRequest('Invalid host format');
+  }
+}
+
+async function findTenantWithSlugRedirect(slug: string): Promise<{
+  tenant: Tenant | null;
+  isRedirect: boolean;
+  redirectedFromSlug?: string;
+}> {
+  const direct = await tenantsRepo.findTenantBySlug(slug);
+  if (direct) return { tenant: direct, isRedirect: false };
+
+  const redirectRecord = await tenantsRepo.findActiveSlugRedirect(slug);
+  if (!redirectRecord) return { tenant: null, isRedirect: false };
+
+  const target = await tenantsRepo.findTenantById(redirectRecord.tenantId);
+  return target
+    ? { tenant: target, isRedirect: true, redirectedFromSlug: slug }
+    : { tenant: null, isRedirect: false };
+}
+
+function mapPublicBranding(
+  tenant: Tenant,
+  branding: Awaited<ReturnType<typeof tenantBrandingRepo.findBrandingByTenantId>>,
+): NonNullable<PublicTenantResolution['branding']> {
+  return {
+    companyName: branding?.companyName ?? tenant.name,
+    logoUrl: branding?.logoUrl ?? null,
+    logoDarkUrl: branding?.logoDarkUrl ?? null,
+    faviconUrl: branding?.faviconUrl ?? null,
+    primaryColor: branding?.primaryColor ?? '#4F46E5',
+    accentColor: branding?.accentColor ?? '#06B6D4',
+    secondaryColor: branding?.secondaryColor ?? null,
+    primaryDarkColor: branding?.primaryDarkColor ?? null,
+    accentDarkColor: branding?.accentDarkColor ?? null,
+    secondaryDarkColor: branding?.secondaryDarkColor ?? null,
+    fontFamily: branding?.fontFamily ?? 'Inter',
+    sidebarTheme: branding?.sidebarTheme ?? 'DARK',
+    borderRadius: branding?.borderRadius ?? '0.5rem',
+    authHeadline: branding?.authHeadline ?? null,
+    authSubtitle: branding?.authSubtitle ?? null,
+    authCoverUrl: branding?.authCoverUrl ?? null,
+    authLayout: branding?.authLayout ?? 'SPLIT',
+    hideWatermark: branding?.hideWatermark ?? false,
+    customDomain: branding?.customDomain ?? null,
+    supportEmail: branding?.supportEmail ?? null,
+  };
+}
+
+async function isSsoConfiguredForTenant(tenantId: string): Promise<boolean> {
+  const [ssoConfig] = await db
+    .select({ status: tenantSsoConfigs.status })
+    .from(tenantSsoConfigs)
+    .where(eq(tenantSsoConfigs.tenantId, tenantId))
+    .limit(1);
+  return ssoConfig?.status === 'ACTIVE';
+}
+
+async function buildTenantResolution(
+  tenant: Tenant,
+  options: {
+    isRedirect?: boolean;
+    redirectedFromSlug?: string;
+    requireMode?: 'subdomain' | 'customDomain';
+    prefetchedBranding?: Awaited<ReturnType<typeof tenantBrandingRepo.findBrandingByTenantId>>;
+  } = {},
+): Promise<PublicTenantResolution> {
+  const branding =
+    options.prefetchedBranding ?? (await tenantBrandingRepo.findBrandingByTenantId(tenant.id));
+  const entitlements = await billingService.getTenantEntitlements(tenant.id);
+  const effective = getEffectiveUrlMode(tenant, branding, entitlements, env);
+
+  if (
+    options.requireMode &&
+    (!effective.allowed[options.requireMode] || effective.mode !== options.requireMode)
+  ) {
+    return {
+      kind: 'tenant',
+      tenantId: tenant.id,
+      slug: tenant.slug,
+      name: tenant.name,
+      status: tenant.status,
+      ...(options.isRedirect
+        ? { isRedirect: true, redirectedFromSlug: options.redirectedFromSlug }
+        : {}),
+      pathOnly: true,
+      canonicalBase: effective.canonicalBase,
+      urlMode: effective.mode,
+      allowed: effective.allowed,
+    };
+  }
+
+  const ssoConfigured = await isSsoConfiguredForTenant(tenant.id);
+  return {
+    kind: 'tenant',
+    tenantId: tenant.id,
+    slug: tenant.slug,
+    name: tenant.name,
+    status: tenant.status,
+    ...(options.isRedirect !== undefined ? { isRedirect: options.isRedirect } : {}),
+    ...(options.redirectedFromSlug !== undefined
+      ? { redirectedFromSlug: options.redirectedFromSlug }
+      : {}),
+    tenant: { id: tenant.id, name: tenant.name, slug: tenant.slug, ssoConfigured },
+    branding: mapPublicBranding(tenant, branding),
+    urlMode: effective.mode,
+    canonicalBase: effective.canonicalBase,
+    allowed: effective.allowed,
+  };
+}
+
+async function resolveByHost(
+  host: string,
+  baseDomain: string,
+  platformHost: string,
+): Promise<PublicTenantResolution | null> {
+  if (host === baseDomain || host === platformHost) {
+    return { kind: 'platform', canonicalBase: buildPlatformUrl() };
+  }
+
+  const isSubdomainOfBase = host.endsWith(`.${baseDomain}`);
+  const isSubdomainOfLocalhost =
+    (baseDomain === 'localhost' || baseDomain.includes('localhost')) && host.endsWith('.localhost');
+
+  if (isSubdomainOfBase || isSubdomainOfLocalhost) {
+    const label = isSubdomainOfBase
+      ? host.slice(0, -(baseDomain.length + 1))
+      : (host.split('.')[0] ?? '');
+
+    if (label && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) {
+      if (isReservedSlug(label)) {
+        if (['www', 'app', 'platform'].includes(label)) {
+          return { kind: 'platform', canonicalBase: buildPlatformUrl() };
+        }
+        return null;
+      }
+
+      const { tenant, isRedirect, redirectedFromSlug } = await findTenantWithSlugRedirect(label);
+      if (!tenant) return null;
+      return buildTenantResolution(tenant, {
+        isRedirect,
+        redirectedFromSlug,
+        requireMode: 'subdomain',
+      });
+    }
+  }
+
+  const branding = await tenantBrandingRepo.findBrandingByCustomDomain(host);
+  if (branding?.tenantId && branding.customDomainStatus === 'VERIFIED') {
+    const tenant = await tenantsRepo.findTenantById(branding.tenantId);
+    if (tenant) {
+      return buildTenantResolution(tenant, {
+        requireMode: 'customDomain',
+        prefetchedBranding: branding,
+      });
+    }
+  }
+
+  return null;
+}
+
 /**
  * Resolves a tenant by slug (path /:slug) or subdomain/custom domain with Redis caching.
  */
@@ -250,18 +439,7 @@ export async function resolvePublicTenant(options: {
     throw AppError.badRequest('Either host, domain, or slug must be provided for resolution');
   }
 
-  let host: string | undefined;
-  if (rawHost) {
-    // 1. Normalize host: lowercase, strip port, strip trailing dots
-    let stripped = rawHost.split(':')[0] ?? rawHost;
-    stripped = stripped.replace(/\.+$/, '');
-    try {
-      host = new URL(`http://${stripped}`).hostname.toLowerCase();
-    } catch {
-      throw AppError.badRequest('Invalid host format');
-    }
-  }
-
+  const host = rawHost ? normalizeResolutionHost(rawHost) : undefined;
   const cacheKey = rawSlug
     ? `branding:resolve:slug:${rawSlug}`
     : host
@@ -276,332 +454,20 @@ export async function resolvePublicTenant(options: {
     return cached as PublicTenantResolution;
   }
 
-  const baseDomain = env.APP_BASE_DOMAIN.toLowerCase().split(':')[0] ?? 'localhost';
-  const platformHost = env.PLATFORM_HOST.toLowerCase().split(':')[0] ?? 'localhost';
-
-  // 2. Slug lookup (prioritized when slug is explicitly requested)
   if (rawSlug) {
-    let tenant = await tenantsRepo.findTenantBySlug(rawSlug);
-    let isRedirect = false;
-    let redirectedFromSlug: string | undefined;
-
-    if (!tenant) {
-      const redirectRecord = await tenantsRepo.findActiveSlugRedirect(rawSlug);
-      if (redirectRecord) {
-        tenant = await tenantsRepo.findTenantById(redirectRecord.tenantId);
-        if (tenant) {
-          isRedirect = true;
-          redirectedFromSlug = rawSlug;
-        }
-      }
-    }
-
+    const { tenant, isRedirect, redirectedFromSlug } = await findTenantWithSlugRedirect(rawSlug);
     if (tenant) {
-      const branding = await tenantBrandingRepo.findBrandingByTenantId(tenant.id);
-      const entitlements = await billingService.getTenantEntitlements(tenant.id);
-      const effective = getEffectiveUrlMode(tenant, branding, entitlements, env);
-
-      const [ssoConfig] = await db
-        .select({ status: tenantSsoConfigs.status })
-        .from(tenantSsoConfigs)
-        .where(eq(tenantSsoConfigs.tenantId, tenant.id))
-        .limit(1);
-      const ssoConfigured = ssoConfig?.status === 'ACTIVE';
-
-      const result: PublicTenantResolution = {
-        kind: 'tenant',
-        tenantId: tenant.id,
-        slug: tenant.slug,
-        name: tenant.name,
-        status: tenant.status,
-        isRedirect,
-        redirectedFromSlug,
-        tenant: {
-          id: tenant.id,
-          name: tenant.name,
-          slug: tenant.slug,
-          ssoConfigured,
-        },
-        branding: {
-          companyName: branding?.companyName ?? tenant.name,
-          logoUrl: branding?.logoUrl ?? null,
-          logoDarkUrl: branding?.logoDarkUrl ?? null,
-          faviconUrl: branding?.faviconUrl ?? null,
-          primaryColor: branding?.primaryColor ?? '#4F46E5',
-          accentColor: branding?.accentColor ?? '#06B6D4',
-          secondaryColor: branding?.secondaryColor ?? null,
-          primaryDarkColor: branding?.primaryDarkColor ?? null,
-          accentDarkColor: branding?.accentDarkColor ?? null,
-          secondaryDarkColor: branding?.secondaryDarkColor ?? null,
-          fontFamily: branding?.fontFamily ?? 'Inter',
-          sidebarTheme: branding?.sidebarTheme ?? 'DARK',
-          borderRadius: branding?.borderRadius ?? '0.5rem',
-          authHeadline: branding?.authHeadline ?? null,
-          authSubtitle: branding?.authSubtitle ?? null,
-          authCoverUrl: branding?.authCoverUrl ?? null,
-          authLayout: branding?.authLayout ?? 'SPLIT',
-          hideWatermark: branding?.hideWatermark ?? false,
-          customDomain: branding?.customDomain ?? null,
-          supportEmail: branding?.supportEmail ?? null,
-        },
-        urlMode: effective.mode,
-        canonicalBase: effective.canonicalBase,
-        allowed: effective.allowed,
-      };
+      const result = await buildTenantResolution(tenant, { isRedirect, redirectedFromSlug });
       await cache.set(cacheKey, result, 300);
       return result;
     }
   }
 
-  // 3. Check if platform host
-  if (host && (host === baseDomain || host === platformHost)) {
-    const result: PublicTenantResolution = {
-      kind: 'platform',
-      canonicalBase: buildPlatformUrl(),
-    };
-    await cache.set(cacheKey, result, 300);
-    return result;
-  }
-
-  // 3. Check subdomain on base domain (or .localhost in dev)
   if (host) {
-    const isSubdomainOfBase = host.endsWith(`.${baseDomain}`);
-    const isSubdomainOfLocalhost =
-      (baseDomain === 'localhost' || baseDomain.includes('localhost')) &&
-      host.endsWith('.localhost');
-
-    if (isSubdomainOfBase || isSubdomainOfLocalhost) {
-      const label = isSubdomainOfBase
-        ? host.slice(0, -(baseDomain.length + 1))
-        : (host.split('.')[0] ?? '');
-
-      if (label && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) {
-        if (isReservedSlug(label)) {
-          if (['www', 'app', 'platform'].includes(label)) {
-            const result: PublicTenantResolution = {
-              kind: 'platform',
-              canonicalBase: buildPlatformUrl(),
-            };
-            await cache.set(cacheKey, result, 300);
-            return result;
-          }
-          await cache.set(cacheKey, { notFound: true }, 30);
-          throw new AppError(404, 'Workspace not found', 'TENANT_NOT_FOUND');
-        }
-
-        let tenant = await tenantsRepo.findTenantBySlug(label);
-        let isRedirect = false;
-        let redirectedFromSlug: string | undefined;
-
-        if (!tenant) {
-          const redirectRecord = await tenantsRepo.findActiveSlugRedirect(label);
-          if (redirectRecord) {
-            tenant = await tenantsRepo.findTenantById(redirectRecord.tenantId);
-            if (tenant) {
-              isRedirect = true;
-              redirectedFromSlug = label;
-            }
-          }
-        }
-
-        if (!tenant) {
-          await cache.set(cacheKey, { notFound: true }, 30);
-          throw new AppError(404, 'Workspace not found', 'TENANT_NOT_FOUND');
-        }
-
-        const entitlements = await billingService.getTenantEntitlements(tenant.id);
-        const branding = await tenantBrandingRepo.findBrandingByTenantId(tenant.id);
-        const effective = getEffectiveUrlMode(tenant, branding, entitlements, env);
-
-        if (!effective.allowed.subdomain || effective.mode !== 'subdomain') {
-          const result: PublicTenantResolution = {
-            kind: 'tenant',
-            tenantId: tenant.id,
-            slug: tenant.slug,
-            name: tenant.name,
-            status: tenant.status,
-            isRedirect,
-            redirectedFromSlug,
-            pathOnly: true,
-            canonicalBase: effective.canonicalBase,
-            urlMode: effective.mode,
-            allowed: effective.allowed,
-          };
-          await cache.set(cacheKey, result, 300);
-          return result;
-        }
-
-        const [subSsoConfig] = await db
-          .select({ status: tenantSsoConfigs.status })
-          .from(tenantSsoConfigs)
-          .where(eq(tenantSsoConfigs.tenantId, tenant.id))
-          .limit(1);
-        const subSsoConfigured = subSsoConfig?.status === 'ACTIVE';
-
-        const result: PublicTenantResolution = {
-          kind: 'tenant',
-          tenantId: tenant.id,
-          slug: tenant.slug,
-          name: tenant.name,
-          status: tenant.status,
-          isRedirect,
-          redirectedFromSlug,
-          tenant: {
-            id: tenant.id,
-            name: tenant.name,
-            slug: tenant.slug,
-            ssoConfigured: subSsoConfigured,
-          },
-          branding: {
-            companyName: branding?.companyName ?? tenant.name,
-            logoUrl: branding?.logoUrl ?? null,
-            logoDarkUrl: branding?.logoDarkUrl ?? null,
-            faviconUrl: branding?.faviconUrl ?? null,
-            primaryColor: branding?.primaryColor ?? '#4F46E5',
-            accentColor: branding?.accentColor ?? '#06B6D4',
-            secondaryColor: branding?.secondaryColor ?? null,
-            primaryDarkColor: branding?.primaryDarkColor ?? null,
-            accentDarkColor: branding?.accentDarkColor ?? null,
-            secondaryDarkColor: branding?.secondaryDarkColor ?? null,
-            fontFamily: branding?.fontFamily ?? 'Inter',
-            sidebarTheme: branding?.sidebarTheme ?? 'DARK',
-            borderRadius: branding?.borderRadius ?? '0.5rem',
-            authHeadline: branding?.authHeadline ?? null,
-            authSubtitle: branding?.authSubtitle ?? null,
-            authCoverUrl: branding?.authCoverUrl ?? null,
-            authLayout: branding?.authLayout ?? 'SPLIT',
-            customDomain: branding?.customDomain ?? null,
-            supportEmail: branding?.supportEmail ?? null,
-          },
-          urlMode: effective.mode,
-          canonicalBase: effective.canonicalBase,
-          allowed: effective.allowed,
-        };
-        await cache.set(cacheKey, result, 300);
-        return result;
-      }
-    }
-
-    // 4. Custom domain lookup (only where customDomainStatus === 'VERIFIED')
-    const branding = await tenantBrandingRepo.findBrandingByCustomDomain(host);
-    if (branding?.tenantId && branding.customDomainStatus === 'VERIFIED') {
-      const tenant = await tenantsRepo.findTenantById(branding.tenantId);
-      if (tenant) {
-        const entitlements = await billingService.getTenantEntitlements(tenant.id);
-        const effective = getEffectiveUrlMode(tenant, branding, entitlements, env);
-
-        if (!effective.allowed.customDomain || effective.mode !== 'customDomain') {
-          const result: PublicTenantResolution = {
-            kind: 'tenant',
-            tenantId: tenant.id,
-            slug: tenant.slug,
-            name: tenant.name,
-            status: tenant.status,
-            pathOnly: true,
-            canonicalBase: effective.canonicalBase,
-            urlMode: effective.mode,
-            allowed: effective.allowed,
-          };
-          await cache.set(cacheKey, result, 300);
-          return result;
-        }
-
-        const [cdSsoConfig] = await db
-          .select({ status: tenantSsoConfigs.status })
-          .from(tenantSsoConfigs)
-          .where(eq(tenantSsoConfigs.tenantId, tenant.id))
-          .limit(1);
-        const cdSsoConfigured = cdSsoConfig?.status === 'ACTIVE';
-
-        const result: PublicTenantResolution = {
-          kind: 'tenant',
-          tenantId: tenant.id,
-          slug: tenant.slug,
-          name: tenant.name,
-          status: tenant.status,
-          tenant: {
-            id: tenant.id,
-            name: tenant.name,
-            slug: tenant.slug,
-            ssoConfigured: cdSsoConfigured,
-          },
-          branding: {
-            companyName: branding.companyName ?? tenant.name,
-            logoUrl: branding.logoUrl ?? null,
-            logoDarkUrl: branding.logoDarkUrl ?? null,
-            faviconUrl: branding.faviconUrl ?? null,
-            primaryColor: branding.primaryColor ?? '#4F46E5',
-            accentColor: branding.accentColor ?? '#06B6D4',
-            secondaryColor: branding.secondaryColor ?? null,
-            primaryDarkColor: branding.primaryDarkColor ?? null,
-            accentDarkColor: branding.accentDarkColor ?? null,
-            secondaryDarkColor: branding.secondaryDarkColor ?? null,
-            fontFamily: branding.fontFamily ?? 'Inter',
-            sidebarTheme: branding.sidebarTheme ?? 'DARK',
-            borderRadius: branding.borderRadius ?? '0.5rem',
-            authHeadline: branding.authHeadline ?? null,
-            authSubtitle: branding.authSubtitle ?? null,
-            authCoverUrl: branding.authCoverUrl ?? null,
-            authLayout: branding.authLayout ?? 'SPLIT',
-            hideWatermark: branding.hideWatermark ?? false,
-            customDomain: branding.customDomain ?? null,
-            supportEmail: branding.supportEmail ?? null,
-          },
-          urlMode: effective.mode,
-          canonicalBase: effective.canonicalBase,
-          allowed: effective.allowed,
-        };
-        await cache.set(cacheKey, result, 300);
-        return result;
-      }
-    }
-  }
-
-  // 5. Slug lookup
-  if (rawSlug) {
-    const tenant = await tenantsRepo.findTenantBySlug(rawSlug);
-    if (tenant) {
-      const branding = await tenantBrandingRepo.findBrandingByTenantId(tenant.id);
-      const entitlements = await billingService.getTenantEntitlements(tenant.id);
-      const effective = getEffectiveUrlMode(tenant, branding, entitlements, env);
-
-      const result: PublicTenantResolution = {
-        kind: 'tenant',
-        tenantId: tenant.id,
-        slug: tenant.slug,
-        name: tenant.name,
-        status: tenant.status,
-        tenant: {
-          id: tenant.id,
-          name: tenant.name,
-          slug: tenant.slug,
-        },
-        branding: {
-          companyName: branding?.companyName ?? tenant.name,
-          logoUrl: branding?.logoUrl ?? null,
-          logoDarkUrl: branding?.logoDarkUrl ?? null,
-          faviconUrl: branding?.faviconUrl ?? null,
-          primaryColor: branding?.primaryColor ?? '#4F46E5',
-          accentColor: branding?.accentColor ?? '#06B6D4',
-          secondaryColor: branding?.secondaryColor ?? null,
-          primaryDarkColor: branding?.primaryDarkColor ?? null,
-          accentDarkColor: branding?.accentDarkColor ?? null,
-          secondaryDarkColor: branding?.secondaryDarkColor ?? null,
-          fontFamily: branding?.fontFamily ?? 'Inter',
-          sidebarTheme: branding?.sidebarTheme ?? 'DARK',
-          borderRadius: branding?.borderRadius ?? '0.5rem',
-          authHeadline: branding?.authHeadline ?? null,
-          authSubtitle: branding?.authSubtitle ?? null,
-          authCoverUrl: branding?.authCoverUrl ?? null,
-          authLayout: branding?.authLayout ?? 'SPLIT',
-          hideWatermark: branding?.hideWatermark ?? false,
-          customDomain: branding?.customDomain ?? null,
-          supportEmail: branding?.supportEmail ?? null,
-        },
-        urlMode: effective.mode,
-        canonicalBase: effective.canonicalBase,
-        allowed: effective.allowed,
-      };
+    const baseDomain = env.APP_BASE_DOMAIN.toLowerCase().split(':')[0] ?? 'localhost';
+    const platformHost = env.PLATFORM_HOST.toLowerCase().split(':')[0] ?? 'localhost';
+    const result = await resolveByHost(host, baseDomain, platformHost);
+    if (result) {
       await cache.set(cacheKey, result, 300);
       return result;
     }

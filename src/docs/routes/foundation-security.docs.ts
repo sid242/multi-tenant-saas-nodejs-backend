@@ -8,6 +8,10 @@ import {
   requestSupportApprovalDto,
 } from '@/modules/platform/support-approvals.service';
 
+/**
+ * Registers foundation security docs.
+ * @param registry - Input parameter.
+ */
 export function registerFoundationSecurityDocs(registry: OpenAPIRegistry) {
   const approval = z.object({
     id: z.string().uuid(),

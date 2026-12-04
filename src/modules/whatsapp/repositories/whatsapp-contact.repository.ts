@@ -23,6 +23,10 @@ import {
 import { WHATSAPP_PERMISSIONS as P } from '../whatsapp.permissions';
 import { whatsAppOrgScope } from '../whatsapp.policy';
 
+/**
+ * Handles contact read scope.
+ * @param tenantId - Input parameter.
+ */
 export async function contactReadScope(tenantId: string) {
   const req = resourceRequest();
   if (req && !req.permissions?.includes('*') && !req.permissions?.includes(P.CONTACT_READ))
@@ -47,6 +51,11 @@ async function contactActions(tenantId: string) {
   };
 }
 
+/**
+ * Finds contact by phone number.
+ * @param tenantId - Input parameter.
+ * @param phoneNumber - Input parameter.
+ */
 export async function findContactByPhoneNumber(
   tenantId: string,
   phoneNumber: string,
@@ -65,6 +74,11 @@ export async function findContactByPhoneNumber(
   return contact;
 }
 
+/**
+ * Finds contact by id.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function findContactById(
   tenantId: string,
   id: string,
@@ -83,6 +97,11 @@ export async function findContactById(
   return contact;
 }
 
+/**
+ * Creates contact.
+ * @param data - Input parameter.
+ * @param actorUserId - Input parameter.
+ */
 export async function createContact(
   data: NewWhatsAppContactRecord,
   actorUserId?: string,
@@ -101,6 +120,13 @@ export async function createContact(
   return created!;
 }
 
+/**
+ * Lists contacts.
+ * @param tenantId - Input parameter.
+ * @param search - Input parameter.
+ * @param limit - Input parameter.
+ * @param offset - Input parameter.
+ */
 export async function listContacts(
   tenantId: string,
   search?: string,
@@ -121,6 +147,12 @@ export async function listContacts(
     .offset(offset);
 }
 
+/**
+ * Finds consent.
+ * @param tenantId - Input parameter.
+ * @param contactId - Input parameter.
+ * @param purpose - Input parameter.
+ */
 export async function findConsent(
   tenantId: string,
   contactId: string,
@@ -143,6 +175,10 @@ export async function findConsent(
   return consent;
 }
 
+/**
+ * Upserts consent.
+ * @param data - Input parameter.
+ */
 export async function upsertConsent(
   data: NewWhatsAppContactConsentRecord,
 ): Promise<WhatsAppContactConsentRecord> {
@@ -192,6 +228,12 @@ export async function upsertConsent(
   return record!;
 }
 
+/**
+ * Handles opt out contact.
+ * @param tenantId - Input parameter.
+ * @param contactId - Input parameter.
+ * @param reason - Input parameter.
+ */
 export async function optOutContact(
   tenantId: string,
   contactId: string,

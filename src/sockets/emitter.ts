@@ -9,11 +9,24 @@ import { createRedis } from '@/config/redis';
 const emitterClient = createRedis('sio-emitter', { url: env.SOCKET_REDIS_URL });
 const emitter = new Emitter(emitterClient);
 
+/**
+ * Emits to user.
+ * @param userId - Input parameter.
+ * @param event - Input parameter.
+ * @param payload - Input parameter.
+ */
 export const emitToUser = (userId: string, event: string, payload: unknown): void => {
   emitter?.to?.(`user:${userId}`)?.emit?.(event, payload);
   void emitterClient?.publish?.(`sse:user:${userId}`, JSON.stringify({ event, payload }));
 };
 
+/**
+ * Emits to workspace user.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param event - Input parameter.
+ * @param payload - Input parameter.
+ */
 export function emitToWorkspaceUser(
   tenantId: string,
   userId: string,
@@ -25,14 +38,34 @@ export function emitToWorkspaceUser(
   void emitterClient.publish(`sse:${room}`, JSON.stringify({ event, payload }));
 }
 
+/**
+ * Emits to room.
+ * @param room - Input parameter.
+ * @param event - Input parameter.
+ * @param payload - Input parameter.
+ */
 export const emitToRoom = (room: string, event: string, payload: unknown): void => {
   emitter.to(`room:${room}`).emit(event, payload);
 };
 
+/**
+ * Emits to staff.
+ * @param staffId - Input parameter.
+ * @param event - Input parameter.
+ * @param payload - Input parameter.
+ */
 export const emitToStaff = (staffId: string, event: string, payload: unknown): void => {
   emitter?.to?.(`staff:${staffId}`)?.emit?.(event, payload);
 };
 
+/**
+ * Emits to chat channel.
+ * @param scope - Input parameter.
+ * @param scopeId - Input parameter.
+ * @param channelId - Input parameter.
+ * @param event - Input parameter.
+ * @param payload - Input parameter.
+ */
 export const emitToChatChannel = (
   scope: 'tenant' | 'platform',
   scopeId: string,
@@ -43,6 +76,13 @@ export const emitToChatChannel = (
   emitter?.to?.(`chat:${scope}:${scopeId}:${channelId}`)?.emit?.(event, payload);
 };
 
+/**
+ * Emits to chat scope.
+ * @param scope - Input parameter.
+ * @param scopeId - Input parameter.
+ * @param event - Input parameter.
+ * @param payload - Input parameter.
+ */
 export const emitToChatScope = (
   scope: 'tenant' | 'platform',
   scopeId: string,
@@ -53,6 +93,14 @@ export const emitToChatScope = (
   emitter?.to?.(room)?.emit?.(event, payload);
 };
 
+/**
+ * Emits to chat actor.
+ * @param scope - Input parameter.
+ * @param scopeId - Input parameter.
+ * @param actorId - Input parameter.
+ * @param event - Input parameter.
+ * @param payload - Input parameter.
+ */
 export const emitToChatActor = (
   scope: 'tenant' | 'platform',
   scopeId: string,
@@ -67,8 +115,14 @@ export const emitToChatActor = (
   }
 };
 
+/** Closes socket emitter. */
 export const closeSocketEmitter = (): Promise<string> => emitterClient.quit();
 
+/**
+ * Disconnects workspace member.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ */
 export function disconnectWorkspaceMember(tenantId: string, userId: string): void {
   const room = `workspace-user:${tenantId}:${userId}`;
   emitter.in(room).disconnectSockets(true);
@@ -77,6 +131,10 @@ export function disconnectWorkspaceMember(tenantId: string, userId: string): voi
     .catch((err: unknown) => logger.error({ err, tenantId }, 'Could not end workspace stream'));
 }
 
+/**
+ * Disconnects support session.
+ * @param sessionId - Input parameter.
+ */
 export function disconnectSupportSession(sessionId: string): void {
   emitter.in(`session:${sessionId}`).disconnectSockets(true);
 }

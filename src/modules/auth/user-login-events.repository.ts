@@ -14,6 +14,10 @@ export interface RecordLoginEventParams {
   city?: string | null;
 }
 
+/**
+ * Records login event.
+ * @param params - Input parameter.
+ */
 export async function recordLoginEvent(params: RecordLoginEventParams): Promise<UserLoginEvent> {
   const [event] = await db
     .insert(userLoginEvents)
@@ -40,6 +44,10 @@ export interface PaginatedLoginHistoryResult {
   totalPages: number;
 }
 
+/**
+ * Finds login history by user id.
+ * @param userId - Input parameter.
+ */
 export async function findLoginHistoryByUserId(
   userId: string,
   { page = 1, limit = 20 }: { page?: number; limit?: number },

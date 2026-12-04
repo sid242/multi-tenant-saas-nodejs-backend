@@ -180,6 +180,14 @@ export async function invalidateRbacCache(tenantId: string, _userId?: string): P
   await invalidateAuthorizationCache(tenantId);
 }
 
+/**
+ * Creates custom tenant role.
+ * @param tenantId - Input parameter.
+ * @param inputOrName - Input parameter.
+ * @param descOrCaller - Input parameter.
+ * @param permissionsList - Input parameter.
+ * @param callerId - Input parameter.
+ */
 export async function createCustomTenantRole(
   tenantId: string,
   inputOrName: dto.CreateRoleDto | string,
@@ -284,6 +292,13 @@ export async function createCustomTenantRole(
   };
 }
 
+/**
+ * Updates custom tenant role.
+ * @param tenantId - Input parameter.
+ * @param roleId - Input parameter.
+ * @param data - Input parameter.
+ * @param callerUserId - Input parameter.
+ */
 export async function updateCustomTenantRole(
   tenantId: string,
   roleId: string,
@@ -371,6 +386,11 @@ export async function updateCustomTenantRole(
   };
 }
 
+/**
+ * Deletes tenant role.
+ * @param tenantId - Input parameter.
+ * @param roleId - Input parameter.
+ */
 export async function deleteTenantRole(tenantId: string, roleId: string): Promise<void> {
   const role = await rbacRepo.findRoleById(roleId);
   if (!role) throw AppError.notFound('Role not found');
@@ -401,6 +421,11 @@ export async function deleteTenantRole(tenantId: string, roleId: string): Promis
   }
 }
 
+/**
+ * Lists roles.
+ * @param tenantId - Input parameter.
+ * @param filters - Input parameter.
+ */
 export async function listRoles(
   tenantId: string | null,
   filters: dto.ListRolesFilterDto,
@@ -408,6 +433,11 @@ export async function listRoles(
   return rbacRepo.listRolesWithFilters(tenantId, filters);
 }
 
+/**
+ * Retrieves role by id.
+ * @param tenantId - Input parameter.
+ * @param roleId - Input parameter.
+ */
 export async function getRoleById(
   tenantId: string,
   roleId: string,
@@ -432,6 +462,13 @@ export async function getRoleById(
   };
 }
 
+/**
+ * Handles clone tenant role.
+ * @param tenantId - Input parameter.
+ * @param roleId - Input parameter.
+ * @param data - Input parameter.
+ * @param callerUserId - Input parameter.
+ */
 export async function cloneTenantRole(
   tenantId: string,
   roleId: string,
@@ -487,6 +524,12 @@ export async function cloneTenantRole(
   return cloned;
 }
 
+/**
+ * Handles explain member access.
+ * @param tenantId - Input parameter.
+ * @param memberId - Input parameter.
+ * @param permissionKey - Input parameter.
+ */
 export async function explainMemberAccess(
   tenantId: string,
   memberId: string,
@@ -642,10 +685,15 @@ export async function explainMemberAccess(
   };
 }
 
+/** Lists modules with permissions. */
 export async function listModulesWithPermissions(): Promise<ModuleWithPermissions[]> {
   return rbacRepo.findAllModulesWithPermissions();
 }
 
+/**
+ * Retrieves module by id.
+ * @param moduleId - Input parameter.
+ */
 export async function getModuleById(moduleId: string): Promise<ModuleWithPermissions> {
   const module = await rbacRepo.findModuleById(moduleId);
   if (!module) throw AppError.notFound('Module not found');
@@ -657,6 +705,10 @@ export async function getModuleById(moduleId: string): Promise<ModuleWithPermiss
   };
 }
 
+/**
+ * Creates module.
+ * @param data - Input parameter.
+ */
 export async function createModule(data: dto.CreateModuleDto): Promise<ModuleWithPermissions> {
   const existing = await rbacRepo.findModuleByKey(data.key);
   if (existing) {
@@ -703,6 +755,11 @@ export async function createModule(data: dto.CreateModuleDto): Promise<ModuleWit
   };
 }
 
+/**
+ * Updates module.
+ * @param moduleId - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function updateModule(
   moduleId: string,
   data: dto.UpdateModuleDto,
@@ -717,6 +774,10 @@ export async function updateModule(
   return updated;
 }
 
+/**
+ * Deletes module.
+ * @param moduleId - Input parameter.
+ */
 export async function deleteModule(moduleId: string): Promise<void> {
   const module = await rbacRepo.findModuleById(moduleId);
   if (!module) throw AppError.notFound('Module not found');
@@ -727,6 +788,10 @@ export async function deleteModule(moduleId: string): Promise<void> {
   await invalidateAuthorizationCache();
 }
 
+/**
+ * Creates permission.
+ * @param data - Input parameter.
+ */
 export async function createPermission(
   data: dto.CreatePermissionDto & { moduleId: string },
 ): Promise<Permission> {
@@ -751,12 +816,21 @@ export async function createPermission(
   return created;
 }
 
+/**
+ * Retrieves permission by id.
+ * @param permissionId - Input parameter.
+ */
 export async function getPermissionById(permissionId: string): Promise<Permission> {
   const perm = await rbacRepo.findPermissionById(permissionId);
   if (!perm) throw AppError.notFound('Permission not found');
   return perm;
 }
 
+/**
+ * Updates permission.
+ * @param permissionId - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function updatePermission(
   permissionId: string,
   data: dto.UpdatePermissionDto,
@@ -771,6 +845,10 @@ export async function updatePermission(
   return updated;
 }
 
+/**
+ * Deletes permission.
+ * @param permissionId - Input parameter.
+ */
 export async function deletePermission(permissionId: string): Promise<void> {
   const perm = await rbacRepo.findPermissionById(permissionId);
   if (!perm) throw AppError.notFound('Permission not found');
@@ -784,6 +862,10 @@ export async function deletePermission(permissionId: string): Promise<void> {
   await invalidateAuthorizationCache();
 }
 
+/**
+ * Lists tenant modules.
+ * @param tenantId - Input parameter.
+ */
 export async function listTenantModules(tenantId: string) {
   return cache.wrap(
     await authorizationCacheKey(tenantId, `tenant:modules:${tenantId}`),
@@ -794,6 +876,12 @@ export async function listTenantModules(tenantId: string) {
   );
 }
 
+/**
+ * Sets tenant module status.
+ * @param tenantId - Input parameter.
+ * @param moduleId - Input parameter.
+ * @param isEnabled - Input parameter.
+ */
 export async function setTenantModuleStatus(
   tenantId: string,
   moduleId: string,

@@ -30,6 +30,11 @@ export interface InvitationWithDetails extends TenantInvitation {
   canResend?: boolean;
 }
 
+/**
+ * Finds invitation by token hash.
+ * @param tokenHash - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findInvitationByTokenHash(
   tokenHash: string,
   executor: DbExecutor = tenantDb(),
@@ -78,6 +83,12 @@ export async function findInvitationByTokenHash(
   };
 }
 
+/**
+ * Finds pending invitation by email.
+ * @param tenantId - Input parameter.
+ * @param email - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findPendingInvitationByEmail(
   tenantId: string,
   email: string,
@@ -99,6 +110,12 @@ export async function findPendingInvitationByEmail(
   return row ?? null;
 }
 
+/**
+ * Finds invitation by id.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findInvitationById(
   tenantId: string,
   id: string,
@@ -154,6 +171,11 @@ export async function findInvitationById(
   };
 }
 
+/**
+ * Lists invitations.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function listInvitations(
   tenantId: string,
   executor: DbExecutor = tenantDb(),
@@ -201,6 +223,11 @@ export async function listInvitations(
   }));
 }
 
+/**
+ * Creates invitation.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function createInvitation(
   data: NewTenantInvitation,
   executor: DbExecutor = tenantDb(),
@@ -234,6 +261,13 @@ export async function createInvitation(
   return record;
 }
 
+/**
+ * Updates invitation.
+ * @param id - Input parameter.
+ * @param data - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function updateInvitation(
   id: string,
   data: Partial<NewTenantInvitation>,
@@ -255,6 +289,12 @@ export async function updateInvitation(
   return record ?? null;
 }
 
+/**
+ * Revokes invitation.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function revokeInvitation(
   tenantId: string,
   id: string,
@@ -320,7 +360,7 @@ export async function executeAcceptanceTransaction(
   executor: DbExecutor = tenantDb(),
 ): Promise<{ memberId: string }> {
   assertTenantScope(data.tenantId);
-  return (executor as any).transaction(async (tx: DbExecutor) => {
+  return executor.transaction(async (tx: DbExecutor) => {
     // 0. Atomically consume PENDING invitation first to prevent concurrent acceptance races
     const [consumed] = await tx
       .update(tenantInvitations)

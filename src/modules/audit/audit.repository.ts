@@ -175,6 +175,11 @@ export async function createAuditLog(data: NewAuditLog, executor?: DbExecutor): 
   return record!;
 }
 
+/**
+ * Finds audit logs.
+ * @param filters - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findAuditLogs(
   filters: AuditLogFilters,
   executor?: DbExecutor,
@@ -224,6 +229,12 @@ export async function findAuditLogs(
   };
 }
 
+/**
+ * Finds audit logs for export.
+ * @param filters - Input parameter.
+ * @param maxLimit - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findAuditLogsForExport(
   filters: AuditLogFilters,
   maxLimit = 5000,
@@ -312,6 +323,11 @@ function buildConditions(filters: AuditLogFilters) {
 // Retention Policies & Maintenance
 // ---------------------------------------------------------------------------
 
+/**
+ * Finds tenant audit policy.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findTenantAuditPolicy(
   tenantId: string,
   executor?: DbExecutor,
@@ -325,6 +341,12 @@ export async function findTenantAuditPolicy(
   return record ?? null;
 }
 
+/**
+ * Upserts tenant audit policy.
+ * @param tenantId - Input parameter.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function upsertTenantAuditPolicy(
   tenantId: string,
   data: {
@@ -430,7 +452,8 @@ export async function purgeLogsOlderThan(
           LIMIT 5000
         )
       `);
-      batchCount = Number((deleteResult as any)?.count ?? (deleteResult as any)?.rowCount ?? 0);
+      const rowStats = deleteResult as { count?: number | string; rowCount?: number | string };
+      batchCount = Number(rowStats?.count ?? rowStats?.rowCount ?? 0);
       totalDeleted += batchCount;
     } while (batchCount >= 5000);
   } catch (err) {

@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import { env } from '@/config/env';
-import { tenants, type PlanLimits } from '@/db/schema';
+import { tenants, type PlanLimits, type Subscription } from '@/db/schema';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import * as platformRepo from '@/modules/platform/platform.repository';
@@ -26,7 +26,7 @@ import type {
 import { billingRepo } from './billing.repository';
 import {
   DEFAULT_ENTITLEMENT_DEFINITIONS,
-  DEFAULT_PLAN_ENTITLEMENT_VALUES,
+  getDefaultPlanEntitlements,
 } from './entitlements.defaults';
 import { DEFAULT_PLAN_KEY, DEFAULT_PLANS } from './plans.defaults';
 
@@ -38,7 +38,7 @@ const CACHE_KEYS = {
 };
 
 export interface EntitlementItem {
-  value: any;
+  value: unknown;
   source: 'OVERRIDE' | 'PLAN' | 'DEFAULT';
   type: string;
   unit?: string | null;
@@ -64,6 +64,10 @@ export interface TenantEntitlements {
   effectiveUrl?: EffectiveUrlModeResult;
 }
 
+/**
+ * Invalidates tenant billing cache.
+ * @param tenantId - Input parameter.
+ */
 export async function invalidateTenantBillingCache(tenantId: string): Promise<void> {
   await Promise.all([
     cache.del(CACHE_KEYS.TENANT_ENTITLEMENTS(tenantId)),
@@ -135,6 +139,10 @@ export async function onPlanChanged(
 // 1. Entitlements & Limits Enforcement
 // ==========================================
 
+/**
+ * Retrieves tenant entitlements.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantEntitlements(tenantId: string): Promise<TenantEntitlements> {
   return cache.wrap(CACHE_KEYS.TENANT_ENTITLEMENTS(tenantId), 300, async () => {
     const subWithPlan = await billingRepo.findTenantSubscriptionWithPlan(tenantId);
@@ -185,6 +193,8 @@ export async function getTenantEntitlements(tenantId: string): Promise<TenantEnt
 
     const entitlementsResult: Record<string, EntitlementItem> = {};
 
+    const defaultPlanEnts = getDefaultPlanEntitlements(plan.key);
+
     for (const def of definitions) {
       const activeOverride = overrideMap.get(def.key);
       if (activeOverride) {
@@ -203,10 +213,9 @@ export async function getTenantEntitlements(tenantId: string): Promise<TenantEnt
           type: def.type,
           unit: def.unit,
         };
-      } else if (DEFAULT_PLAN_ENTITLEMENT_VALUES?.[plan.key]?.[def.key] !== undefined) {
+      } else if (defaultPlanEnts[def.key] !== undefined) {
         entitlementsResult[def.key] = {
-          value: DEFAULT_PLAN_ENTITLEMENT_VALUES?.[plan.key]?.[def.key] as
-            string | number | boolean,
+          value: defaultPlanEnts[def.key],
           source: 'PLAN',
           type: def.type,
           unit: def.unit,
@@ -286,6 +295,12 @@ export async function getTenantEntitlements(tenantId: string): Promise<TenantEnt
   });
 }
 
+/**
+ * Asserts quota.
+ * @param tenantId - Input parameter.
+ * @param entitlementKey - Input parameter.
+ * @param projectedIncrement - Input parameter.
+ */
 export async function assertQuota(
   tenantId: string,
   entitlementKey: string,
@@ -300,8 +315,7 @@ export async function assertQuota(
     }
     const def = DEFAULT_ENTITLEMENT_DEFINITIONS.find((d) => d.key === entitlementKey);
     const planKey = effective.planKey || 'FREE';
-    const planVal =
-      (DEFAULT_PLAN_ENTITLEMENT_VALUES as any)?.[planKey]?.[entitlementKey] ?? def?.defaultValue;
+    const planVal = getDefaultPlanEntitlements(planKey)[entitlementKey] ?? def?.defaultValue;
     if (def?.type === 'BOOLEAN' || typeof planVal === 'boolean') {
       if (!planVal) {
         throw new AppError(
@@ -331,17 +345,12 @@ export async function assertQuota(
   if (entitlement.type === 'INTEGER') {
     const quota = Number(entitlement.value);
     const usage = await billingRepo.getTenantUsage(tenantId);
-    let currentUsage: number;
-
-    if (entitlementKey === 'members.max') {
-      currentUsage = usage.members;
-    } else if (entitlementKey === 'storage.gb') {
-      currentUsage = Math.ceil(usage.storageBytes / (1024 * 1024 * 1024));
-    } else if (entitlementKey === 'custom_roles.max') {
-      currentUsage = usage.customRoles;
-    } else {
-      currentUsage = usage.metrics?.[entitlementKey] ?? 0;
-    }
+    const usageByKey: Record<string, number> = {
+      'members.max': usage.members,
+      'storage.gb': Math.ceil(usage.storageBytes / (1024 * 1024 * 1024)),
+      'custom_roles.max': usage.customRoles,
+    };
+    const currentUsage = usageByKey[entitlementKey] ?? usage.metrics?.[entitlementKey] ?? 0;
 
     if (currentUsage + projectedIncrement > quota) {
       throw new AppError(
@@ -354,6 +363,12 @@ export async function assertQuota(
   }
 }
 
+/**
+ * Enforces limit.
+ * @param tenantId - Input parameter.
+ * @param limitKey - Input parameter.
+ * @param projectedIncrement - Input parameter.
+ */
 export async function enforceLimit(
   tenantId: string,
   limitKey: 'maxMembers' | 'maxCustomRoles' | 'maxStorageBytes',
@@ -372,6 +387,7 @@ export async function enforceLimit(
 // 2. Plans Catalog (Platform Staff & Public)
 // ==========================================
 
+/** Lists public plans. */
 export async function listPublicPlans() {
   return cache.wrap(CACHE_KEYS.PUBLIC_PLANS, 300, async () => {
     const plans = await billingRepo.findAllPlans({ status: 'active' });
@@ -379,12 +395,20 @@ export async function listPublicPlans() {
   });
 }
 
+/**
+ * Lists platform plans.
+ * @param query - Input parameter.
+ */
 export async function listPlatformPlans(query?: ListPlansQueryDto) {
   return billingRepo.findAllPlans(query);
 }
 
 export const listAllPlans = listPlatformPlans;
 
+/**
+ * Retrieves plan by id.
+ * @param id - Input parameter.
+ */
 export async function getPlanById(id: string) {
   return cache.wrap(CACHE_KEYS.PLAN_BY_ID(id), 300, async () => {
     const plan = await billingRepo.findPlanById(id);
@@ -393,6 +417,12 @@ export async function getPlanById(id: string) {
   });
 }
 
+/**
+ * Creates plan.
+ * @param actorStaffId - Input parameter.
+ * @param dto - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function createPlan(actorStaffId: string, dto: CreatePlanDto, requestId?: string) {
   const existing = await billingRepo.findPlanByKey(dto.key);
   if (existing) {
@@ -423,6 +453,13 @@ export async function createPlan(actorStaffId: string, dto: CreatePlanDto, reque
   return created;
 }
 
+/**
+ * Updates plan.
+ * @param actorStaffId - Input parameter.
+ * @param id - Input parameter.
+ * @param dto - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function updatePlan(
   actorStaffId: string,
   id: string,
@@ -458,10 +495,18 @@ export async function updatePlan(
 // 3. Entitlement Definitions & Overrides
 // ==========================================
 
+/** Lists entitlement definitions. */
 export async function listEntitlementDefinitions() {
   return billingRepo.findEntitlementDefinitions();
 }
 
+/**
+ * Sets tenant override.
+ * @param actorStaffId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param dto - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function setTenantOverride(
   actorStaffId: string,
   tenantId: string,
@@ -495,6 +540,13 @@ export async function setTenantOverride(
   return override;
 }
 
+/**
+ * Removes tenant override.
+ * @param actorStaffId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param entitlementKey - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function removeTenantOverride(
   actorStaffId: string,
   tenantId: string,
@@ -520,6 +572,7 @@ export async function removeTenantOverride(
   return { success: removed };
 }
 
+/** Seeds default plans. */
 export async function seedDefaultPlans(): Promise<void> {
   for (const def of DEFAULT_PLANS) {
     const existing = await billingRepo.findPlanByKey(def.key);
@@ -541,6 +594,13 @@ export async function seedDefaultPlans(): Promise<void> {
   }
 }
 
+/**
+ * Handles override tenant entitlements.
+ * @param actorStaffId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param dto - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function overrideTenantEntitlements(
   actorStaffId: string,
   tenantId: string,
@@ -566,7 +626,7 @@ export async function overrideTenantEntitlements(
   if (sub) {
     sub = await billingRepo.updateSubscription(sub.id, {
       ...(targetPlanId ? { planId: targetPlanId } : {}),
-      ...(dto.status ? { status: dto.status as any } : {}),
+      ...(dto.status ? { status: dto.status as Subscription['status'] } : {}),
       ...(dto.currentPeriodEnd ? { currentPeriodEnd: dto.currentPeriodEnd } : {}),
       internalNotes: `Manual staff override: ${dto.reason}`,
     });
@@ -574,7 +634,7 @@ export async function overrideTenantEntitlements(
     sub = await billingRepo.createSubscription({
       tenantId,
       planId: targetPlanId,
-      status: (dto.status as any) ?? 'ACTIVE',
+      status: (dto.status as Subscription['status']) ?? 'ACTIVE',
       currentPeriodStart: new Date(),
       currentPeriodEnd: dto.currentPeriodEnd,
       internalNotes: `Manual staff override: ${dto.reason}`,

@@ -9,6 +9,11 @@ import { AppError } from '@/lib/errors';
 import * as repo from '@/modules/developers/developers.repository';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
+/**
+ * Express middleware requiring api key.
+ * @param req - Input parameter.
+ * @param next - Input parameter.
+ */
 export async function requireApiKey(
   req: Request,
   _res: Response,
@@ -91,7 +96,7 @@ export async function requireApiKey(
     slug: tenant.slug,
     status: tenant.status,
     plan: tenant.plan,
-    databaseMode: tenant.databaseMode as any,
+    databaseMode: tenant.databaseMode === 'dedicated' ? 'dedicated' : 'shared',
   };
 
   req.tenantId = tenant.id;

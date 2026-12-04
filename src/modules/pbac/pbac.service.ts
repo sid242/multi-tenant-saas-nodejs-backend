@@ -36,6 +36,9 @@ function getGroupPoliciesCacheKey(tenantId: string, groupId: string): string {
   return `pbac:group:${tenantId}:${groupId}`;
 }
 
+/**
+ * Policy-based access control service managing cached role, group, and tenant policy evaluation.
+ */
 export class PbacService {
   /**
    * Fetches all active policies attached to a given role within a tenant.

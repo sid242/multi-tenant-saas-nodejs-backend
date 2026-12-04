@@ -1,3 +1,5 @@
+export type EntitlementScalarValue = boolean | number | string;
+
 export interface DefaultEntitlementDefinition {
   key: string;
   label: string;
@@ -5,7 +7,7 @@ export interface DefaultEntitlementDefinition {
   type: 'INTEGER' | 'BOOLEAN' | 'STRING';
   unit?: string;
   validation?: { min?: number; max?: number; regex?: string };
-  defaultValue: any;
+  defaultValue: EntitlementScalarValue;
 }
 
 export const DEFAULT_ENTITLEMENT_DEFINITIONS: DefaultEntitlementDefinition[] = [
@@ -145,7 +147,7 @@ export const DEFAULT_ENTITLEMENT_DEFINITIONS: DefaultEntitlementDefinition[] = [
   },
 ];
 
-export const DEFAULT_PLAN_ENTITLEMENT_VALUES: Record<string, Record<string, any>> = {
+export const DEFAULT_PLAN_ENTITLEMENT_VALUES = {
   FREE: {
     'members.max': 5,
     'storage.gb': 1,
@@ -197,4 +199,15 @@ export const DEFAULT_PLAN_ENTITLEMENT_VALUES: Record<string, Record<string, any>
     'sso.saml': true,
     'sso.scim': true,
   },
-};
+} satisfies Record<string, Record<string, EntitlementScalarValue>>;
+
+/** Returns default entitlement overrides for a plan key, or an empty map when unknown. */
+export function getDefaultPlanEntitlements(
+  planKey: string,
+): Record<string, EntitlementScalarValue> {
+  return (
+    (DEFAULT_PLAN_ENTITLEMENT_VALUES as Record<string, Record<string, EntitlementScalarValue>>)[
+      planKey
+    ] ?? {}
+  );
+}

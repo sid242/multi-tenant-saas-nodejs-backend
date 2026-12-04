@@ -7,6 +7,10 @@ import { memberOrgDefaults } from '@/db/tenancy/org-scope';
 
 import type { CreateLeadDto } from './leads.dto';
 
+/**
+ * Normalizes lead resource.
+ * @param record - Input parameter.
+ */
 export function normalizeLeadResource(record: Record<string, unknown>): Record<string, unknown> {
   return {
     ...record,
@@ -19,6 +23,13 @@ export function normalizeLeadResource(record: Record<string, unknown>): Record<s
   };
 }
 
+/**
+ * Handles lead create resource.
+ * @param tenantId - Input parameter.
+ * @param data - Input parameter.
+ * @param userId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function leadCreateResource(
   tenantId: string,
   data: CreateLeadDto,

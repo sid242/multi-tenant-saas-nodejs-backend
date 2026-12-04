@@ -186,8 +186,10 @@ async function main() {
   const finalStaff = await db.select().from(platformStaff);
   console.log(`\nPlatform Staff (${finalStaff.length}):`);
   finalStaff.forEach((s) => {
-    const r = roles.find((x) => x.id === s.roleId);
-    console.log(`  - <${s.email}> "${s.displayName}" -> Role: ${r?.key} ("${r?.name}")`);
+    const staffRole = roles.find((x) => x.id === s.roleId);
+    console.log(
+      `  - <${s.email}> "${s.displayName}" -> Role: ${staffRole?.key} ("${staffRole?.name}")`,
+    );
   });
 
   await closeRedisClients();

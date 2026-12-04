@@ -28,6 +28,10 @@ const personalDomains = new Set([
   'zoho.com',
 ]);
 
+/**
+ * Normalizes sso domain.
+ * @param input - Input parameter.
+ */
 export function normalizeSsoDomain(input: string): string {
   const domain = domainToASCII(input.trim().toLowerCase());
   if (
@@ -43,11 +47,21 @@ export function normalizeSsoDomain(input: string): string {
   return domain;
 }
 
+/**
+ * Lists sso domains.
+ * @param tenantId - Input parameter.
+ */
 export async function listSsoDomains(tenantId: string) {
   assertTenantScope(tenantId);
   return ssoDomainRepo.list(tenantId);
 }
 
+/**
+ * Handles claim sso domain.
+ * @param tenantId - Input parameter.
+ * @param input - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function claimSsoDomain(tenantId: string, input: string, userId: string) {
   assertTenantScope(tenantId);
   const domain = normalizeSsoDomain(input);
@@ -65,6 +79,12 @@ export async function claimSsoDomain(tenantId: string, input: string, userId: st
   return result;
 }
 
+/**
+ * Verifies sso domain.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function verifySsoDomain(tenantId: string, id: string, userId: string) {
   assertTenantScope(tenantId);
   const record = await ssoDomainRepo.find(tenantId, id);
@@ -95,6 +115,12 @@ export async function verifySsoDomain(tenantId: string, id: string, userId: stri
   return verified;
 }
 
+/**
+ * Removes sso domain.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function removeSsoDomain(tenantId: string, id: string, userId: string) {
   assertTenantScope(tenantId);
   const record = await ssoDomainRepo.remove(tenantId, id);
@@ -108,6 +134,11 @@ export async function removeSsoDomain(tenantId: string, id: string, userId: stri
   return { removed: true };
 }
 
+/**
+ * Asserts verified sso domain.
+ * @param tenantId - Input parameter.
+ * @param domain - Input parameter.
+ */
 export async function assertVerifiedSsoDomain(tenantId: string, domain: string): Promise<void> {
   const record = await ssoDomainRepo.verifiedOwner(domain);
   if (!record || record.tenantId !== tenantId)

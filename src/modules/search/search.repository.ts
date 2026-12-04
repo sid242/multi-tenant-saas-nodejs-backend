@@ -8,6 +8,12 @@ import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import type { SearchItem } from './search.dto';
 
+/**
+ * Searches members.
+ * @param tenantId - Input parameter.
+ * @param query - Input parameter.
+ * @param limit - Input parameter.
+ */
 export async function searchMembers(
   tenantId: string,
   query: string,
@@ -57,6 +63,12 @@ export async function searchMembers(
   }));
 }
 
+/**
+ * Searches files.
+ * @param tenantId - Input parameter.
+ * @param query - Input parameter.
+ * @param limit - Input parameter.
+ */
 export async function searchFiles(
   tenantId: string,
   query: string,
@@ -97,6 +109,12 @@ export async function searchFiles(
   }));
 }
 
+/**
+ * Searches roles.
+ * @param tenantId - Input parameter.
+ * @param query - Input parameter.
+ * @param limit - Input parameter.
+ */
 export async function searchRoles(
   tenantId: string,
   query: string,
@@ -134,6 +152,12 @@ export async function searchRoles(
   }));
 }
 
+/**
+ * Searches groups.
+ * @param tenantId - Input parameter.
+ * @param query - Input parameter.
+ * @param limit - Input parameter.
+ */
 export async function searchGroups(
   tenantId: string,
   query: string,
@@ -171,6 +195,12 @@ export async function searchGroups(
   }));
 }
 
+/**
+ * Searches email templates.
+ * @param tenantId - Input parameter.
+ * @param query - Input parameter.
+ * @param limit - Input parameter.
+ */
 export async function searchEmailTemplates(
   tenantId: string,
   query: string,

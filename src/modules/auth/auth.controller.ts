@@ -40,7 +40,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     return;
   }
 
-  setAuthCookies(res, result as any);
+  setAuthCookies(res, result as unknown as Parameters<typeof setAuthCookies>[1]);
   AppResponse.ok(result, 'Logged in').send(res);
 });
 

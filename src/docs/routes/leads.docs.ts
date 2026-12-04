@@ -9,6 +9,10 @@ import {
   updateLeadDto,
 } from '@/modules/leads/leads.dto';
 
+/**
+ * Registers leads docs.
+ * @param registry - Input parameter.
+ */
 export function registerLeadsDocs(registry: OpenAPIRegistry): void {
   const lead = registry.register(
     'Lead',

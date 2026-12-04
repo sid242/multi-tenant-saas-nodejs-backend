@@ -4,6 +4,12 @@ import type { DbExecutor } from '@/config/db';
 import { departments, shifts, tenantMembers } from '@/db/schema';
 import { AppError } from '@/lib/errors';
 
+/**
+ * Handles member org defaults.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function memberOrgDefaults(
   tenantId: string,
   userId: string | undefined,
@@ -18,6 +24,12 @@ export async function memberOrgDefaults(
   return member ?? { departmentId: null, shiftId: null };
 }
 
+/**
+ * Validates org scope.
+ * @param tenantId - Input parameter.
+ * @param scope - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function validateOrgScope(
   tenantId: string,
   scope: { departmentId?: string | null; shiftId?: string | null },

@@ -24,6 +24,10 @@ export interface WebhookJobData {
   routingKey?: string | null;
 }
 
+/**
+ * Processes whats app webhook job.
+ * @param job - Input parameter.
+ */
 export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promise<void> {
   const { tenantId, phoneNumberId: defaultPhoneId, payload } = job.data;
   const db = await getTenantDb(tenantId);
@@ -55,16 +59,13 @@ export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promi
             continue;
           }
 
-          let newInternalStatus: WhatsAppMessageInternalStatus | undefined;
-          if (status === 'sent') {
-            newInternalStatus = 'SENT';
-          } else if (status === 'delivered') {
-            newInternalStatus = 'DELIVERED';
-          } else if (status === 'read') {
-            newInternalStatus = 'READ';
-          } else if (status === 'failed') {
-            newInternalStatus = 'FAILED';
-          }
+          const statusMap: Record<string, WhatsAppMessageInternalStatus> = {
+            sent: 'SENT',
+            delivered: 'DELIVERED',
+            read: 'READ',
+            failed: 'FAILED',
+          };
+          const newInternalStatus = statusMap[status];
 
           if (!newInternalStatus) {
             continue;
@@ -87,20 +88,26 @@ export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promi
             internalStatus: newInternalStatus,
           };
 
-          if (newInternalStatus === 'SENT') {
-            patch.sentAt = timestamp;
-          } else if (newInternalStatus === 'DELIVERED') {
-            patch.deliveredAt = timestamp;
-          } else if (newInternalStatus === 'READ') {
-            patch.readAt = timestamp;
-          } else if (newInternalStatus === 'FAILED') {
-            patch.failedAt = timestamp;
-            const errors = (statusObj.errors as Array<Record<string, unknown>>) ?? [];
-            if (errors[0]) {
-              patch.errorCode = String(errors[0].code ?? 'WHATSAPP_DELIVERY_FAILED');
-              patch.errorMessage = String(
-                errors[0].message ?? errors[0].title ?? 'Delivery failed',
-              );
+          switch (newInternalStatus) {
+            case 'SENT':
+              patch.sentAt = timestamp;
+              break;
+            case 'DELIVERED':
+              patch.deliveredAt = timestamp;
+              break;
+            case 'READ':
+              patch.readAt = timestamp;
+              break;
+            case 'FAILED': {
+              patch.failedAt = timestamp;
+              const errors = (statusObj.errors as Array<Record<string, unknown>>) ?? [];
+              if (errors[0]) {
+                patch.errorCode = String(errors[0].code ?? 'WHATSAPP_DELIVERY_FAILED');
+                patch.errorMessage = String(
+                  errors[0].message ?? errors[0].title ?? 'Delivery failed',
+                );
+              }
+              break;
             }
           }
 
@@ -183,16 +190,21 @@ export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promi
           }
 
           // Extract Body
-          let bodyText: string = `[${msgType}]`;
-          if (msgType === 'text') {
-            bodyText = String((msgObj.text as Record<string, unknown>)?.body ?? '');
-          } else if (msgType === 'button') {
-            bodyText = String((msgObj.button as Record<string, unknown>)?.text ?? '');
-          } else if (msgType === 'interactive') {
-            const interactive = msgObj.interactive as Record<string, unknown> | undefined;
-            const reply = (interactive?.button_reply || interactive?.list_reply) as
-              Record<string, unknown> | undefined;
-            bodyText = String(reply?.title || reply?.id || '[Interactive Reply]');
+          let bodyText = `[${msgType}]`;
+          switch (msgType) {
+            case 'text':
+              bodyText = String((msgObj.text as Record<string, unknown>)?.body ?? '');
+              break;
+            case 'button':
+              bodyText = String((msgObj.button as Record<string, unknown>)?.text ?? '');
+              break;
+            case 'interactive': {
+              const interactive = msgObj.interactive as Record<string, unknown> | undefined;
+              const reply = (interactive?.button_reply || interactive?.list_reply) as
+                Record<string, unknown> | undefined;
+              bodyText = String(reply?.title || reply?.id || '[Interactive Reply]');
+              break;
+            }
           }
 
           // Store Inbound Message Record

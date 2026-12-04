@@ -13,6 +13,11 @@ import {
   type OptionalModuleKey,
 } from './registry';
 
+/**
+ * Checks whether module available.
+ * @param key - Input parameter.
+ * @param tenantId - Input parameter.
+ */
 export async function isModuleAvailable(
   key: OptionalModuleKey,
   tenantId: string,
@@ -32,6 +37,10 @@ export async function isModuleAvailable(
   return (await evaluate(module.rolloutFlag, { tenantId, plan: billing.planKey })) === true;
 }
 
+/**
+ * Retrieves module availability.
+ * @param tenantId - Input parameter.
+ */
 export async function getModuleAvailability(tenantId: string) {
   const entries = await Promise.all(
     optionalModuleKeys.map(async (key) => [key, await isModuleAvailable(key, tenantId)] as const),
@@ -39,6 +48,10 @@ export async function getModuleAvailability(tenantId: string) {
   return Object.fromEntries(entries) as Record<OptionalModuleKey, boolean>;
 }
 
+/**
+ * Express middleware requiring module.
+ * @param key - Input parameter.
+ */
 export function requireModule(key: OptionalModuleKey): RequestHandler {
   return async (req, _res, next) => {
     try {

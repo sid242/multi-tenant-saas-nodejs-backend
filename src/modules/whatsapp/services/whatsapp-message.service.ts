@@ -57,6 +57,12 @@ export interface SendMediaMessageDto {
   idempotencyKey?: string;
 }
 
+/**
+ * Asserts message consent.
+ * @param category - Input parameter.
+ * @param consent - Input parameter.
+ * @param recipientPhone - Input parameter.
+ */
 export function assertMessageConsent(
   category: string,
   consent?: WhatsAppContactConsentRecord,
@@ -101,6 +107,13 @@ function substituteTemplateVariables(
   });
 }
 
+/**
+ * Builds rendered template snapshot.
+ * @param templateName - Input parameter.
+ * @param language - Input parameter.
+ * @param definitionComponents - Input parameter.
+ * @param sentComponents - Input parameter.
+ */
 export function buildRenderedTemplateSnapshot(
   templateName: string,
   language: string,
@@ -154,6 +167,12 @@ export function buildRenderedTemplateSnapshot(
   };
 }
 
+/**
+ * Sends template message.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function sendTemplateMessage(
   tenantId: string,
   userId: string,
@@ -351,6 +370,12 @@ export async function sendTemplateMessage(
   }
 }
 
+/**
+ * Sends text message.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function sendTextMessage(tenantId: string, userId: string, dto: SendTextMessageDto) {
   // 1. Idempotency Check
   if (dto.idempotencyKey) {
@@ -462,6 +487,12 @@ export async function sendTextMessage(tenantId: string, userId: string, dto: Sen
   }
 }
 
+/**
+ * Sends media message.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function sendMediaMessage(tenantId: string, userId: string, dto: SendMediaMessageDto) {
   // 1. Idempotency Check
   if (dto.idempotencyKey) {

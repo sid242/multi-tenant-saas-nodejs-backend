@@ -1,6 +1,10 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
+/**
+ * Registers health docs.
+ * @param registry - Input parameter.
+ */
 export function registerHealthDocs(registry: OpenAPIRegistry): void {
   const HealthLiveResponse = registry.register(
     'HealthLiveResponse',

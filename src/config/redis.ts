@@ -40,6 +40,7 @@ export const redis: Redis = createRedis('state');
 // Cache Redis may use an eviction policy without affecting authentication state.
 export const cacheRedis: Redis = createRedis('cache', { url: env.CACHE_REDIS_URL });
 
+/** Closes redis clients. */
 export async function closeRedisClients(): Promise<void> {
   try {
     redis.disconnect();

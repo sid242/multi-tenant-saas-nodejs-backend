@@ -15,10 +15,20 @@ const httpDuration = new client.Histogram({
   buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5],
 });
 
+/**
+ * Handles metrics middleware.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ * @param next - Input parameter.
+ */
 export function metricsMiddleware(req: Request, res: Response, next: NextFunction): void {
   const end = httpDuration.startTimer();
   res.on('finish', () => {
-    const route = req.route ? `${req.baseUrl}${(req.route as any).path}` : 'unmatched';
+    const routePath =
+      req.route && typeof req.route === 'object' && 'path' in req.route
+        ? String((req.route as { path?: unknown }).path ?? '')
+        : '';
+    const route = req.route ? `${req.baseUrl}${routePath}` : 'unmatched';
     end({ method: req.method, route, status: String(res.statusCode) });
   });
   next();

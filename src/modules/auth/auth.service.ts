@@ -73,6 +73,7 @@ export interface RegisterResult {
   message: string;
 }
 
+/** Registers the target value. */
 export async function register(
   { email, password, firstName, lastName }: RegisterDto,
   _clientContext?: ClientContext,
@@ -112,6 +113,10 @@ export async function register(
   };
 }
 
+/**
+ * Handles login.
+ * @param clientContext - Input parameter.
+ */
 export async function login(
   { email, password }: LoginDto,
   clientContext?: ClientContext,
@@ -246,6 +251,11 @@ export async function login(
   return { user, ...tokens, memberships };
 }
 
+/**
+ * Handles refresh.
+ * @param refreshToken - Input parameter.
+ * @param clientContext - Input parameter.
+ */
 export async function refresh(
   refreshToken: string,
   clientContext?: ClientContext,
@@ -309,6 +319,11 @@ export async function refresh(
   return { ...tokens, memberships };
 }
 
+/**
+ * Revokes other sessions.
+ * @param userId - Input parameter.
+ * @param currentSessionId - Input parameter.
+ */
 export async function revokeOtherSessions(
   userId: string,
   currentSessionId?: string,
@@ -323,6 +338,7 @@ export async function revokeOtherSessions(
   };
 }
 
+/** Handles forgot password. */
 export async function forgotPassword({ email }: ForgotPasswordDto): Promise<{ message: string }> {
   const record = await authRepo.findByEmail(email);
 
@@ -339,6 +355,7 @@ export async function forgotPassword({ email }: ForgotPasswordDto): Promise<{ me
   return { message: AUTH_MESSAGES.PASSWORD_RESET_SENT };
 }
 
+/** Resets password. */
 export async function resetPassword({
   token,
   password,
@@ -362,6 +379,10 @@ export async function resetPassword({
   return { message: AUTH_MESSAGES.PASSWORD_RESET_SUCCESS };
 }
 
+/**
+ * Handles change password.
+ * @param userId - Input parameter.
+ */
 export async function changePassword(
   userId: string,
   { currentPassword, newPassword }: ChangePasswordDto,
@@ -393,6 +414,10 @@ export async function changePassword(
   return { message: AUTH_MESSAGES.PASSWORD_CHANGED_SUCCESS };
 }
 
+/**
+ * Requests email verification.
+ * @param identifier - Input parameter.
+ */
 export async function requestEmailVerification(identifier: {
   userId?: string;
   email?: string;
@@ -427,6 +452,7 @@ export async function requestEmailVerification(identifier: {
   return { message: AUTH_MESSAGES.VERIFICATION_EMAIL_SENT };
 }
 
+/** Verifies email. */
 export async function verifyEmail({
   token,
 }: VerifyEmailDto): Promise<{ user: PublicUser; message: string }> {
@@ -447,6 +473,10 @@ export interface MagicLinkRequestResult {
   magicLinkUrl?: string;
 }
 
+/**
+ * Requests magic link.
+ * @param email - Input parameter.
+ */
 export async function requestMagicLink(email: string): Promise<MagicLinkRequestResult> {
   const normalizedEmail = email.toLowerCase().trim();
   const user = await authRepo.findByEmail(normalizedEmail);
@@ -499,6 +529,10 @@ export async function requestMagicLink(email: string): Promise<MagicLinkRequestR
   };
 }
 
+/**
+ * Verifies magic link.
+ * @param token - Input parameter.
+ */
 export async function verifyMagicLink(token: string): Promise<AuthResult | TwoFactorChallengeData> {
   const { userId } = await verifyAndConsumeMagicLinkToken(token);
   const userRecord = await authRepo.findById(userId);
@@ -538,10 +572,15 @@ export async function verifyMagicLink(token: string): Promise<AuthResult | TwoFa
   return { user: finalUser, ...(await issueTokens(finalUser, 'MAGIC_LINK')), memberships };
 }
 
+interface AtomicGetDelClient {
+  getdel?: (key: string) => Promise<string | null>;
+  eval?: (script: string, numkeys: number, ...args: string[]) => Promise<unknown>;
+}
+
 /**
  * Atomically retrieves and deletes a key from Redis, supporting both native GETDEL and Lua fallback.
  */
-async function atomicGetDel(redisClient: any, key: string): Promise<string | null> {
+async function atomicGetDel(redisClient: AtomicGetDelClient, key: string): Promise<string | null> {
   if (typeof redisClient?.getdel === 'function') {
     try {
       return (await redisClient.getdel(key)) ?? null;
@@ -556,6 +595,11 @@ async function atomicGetDel(redisClient: any, key: string): Promise<string | nul
   )) as string | null;
 }
 
+/**
+ * Creates handoff.
+ * @param userId - Input parameter.
+ * @param authMethod - Input parameter.
+ */
 export async function createHandoff(
   userId: string,
   { tenantId, targetHost }: CreateHandoffDto,
@@ -605,6 +649,7 @@ export async function createHandoff(
   return { handoffUrl: handoffUrl.toString(), code };
 }
 
+/** Handles redeem handoff. */
 export async function redeemHandoff({
   code,
   host,
@@ -694,6 +739,7 @@ export async function redeemHandoff({
   };
 }
 
+/** Handles impersonate user. */
 export async function impersonateUser(_input: {
   caller: { id: string; type: 'USER' | 'STAFF'; email?: string };
   targetUserId: string;
@@ -711,6 +757,7 @@ export async function impersonateUser(_input: {
   );
 }
 
+/** Stops impersonation. */
 export async function stopImpersonation({
   sessionId,
   impersonatorId,

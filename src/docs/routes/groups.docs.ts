@@ -41,6 +41,10 @@ export const UserGroupMemberSchema = z.object({
   joinedGroupAt: z.string().datetime(),
 });
 
+/**
+ * Registers groups docs.
+ * @param registry - Input parameter.
+ */
 export function registerGroupsDocs(registry: OpenAPIRegistry): void {
   registry.register('UserGroup', UserGroupSchema);
   registry.register('UserGroupMember', UserGroupMemberSchema);

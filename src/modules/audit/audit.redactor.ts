@@ -26,7 +26,7 @@ const SENSITIVE_KEY_PATTERNS = [
  * Deeply redacts sensitive fields from any data payload or diff object.
  * Always handles null, undefined, arrays, and nested objects safely.
  */
-export function redactSensitiveData<T = any>(data: T): T {
+export function redactSensitiveData<T = unknown>(data: T): T {
   if (data === null || data === undefined) {
     return data;
   }
@@ -43,9 +43,9 @@ export function redactSensitiveData<T = any>(data: T): T {
     return data;
   }
 
-  const sanitized: Record<string, any> = {};
+  const sanitized: Record<string, unknown> = {};
 
-  for (const [key, value] of Object.entries(data as Record<string, any>)) {
+  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
     const lowerKey = key.toLowerCase();
     const isSensitive = SENSITIVE_KEY_PATTERNS.some((pattern) => lowerKey.includes(pattern));
 

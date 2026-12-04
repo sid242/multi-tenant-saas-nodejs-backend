@@ -30,6 +30,10 @@ const SENSITIVE_KEYS = new Set([
   'x-internal-secret',
 ]);
 
+/**
+ * Handles scrub value.
+ * @param val - Input parameter.
+ */
 export function scrubValue(val: unknown): unknown {
   if (val === null || val === undefined) return val;
   if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') return val;
@@ -50,6 +54,7 @@ export function scrubValue(val: unknown): unknown {
 
 let initialized = false;
 
+/** Initializes sentry. */
 export function initSentry(): void {
   if (initialized) return;
 
@@ -63,6 +68,10 @@ export function initSentry(): void {
     environment: env.NODE_ENV,
     serverName: env.APP_NAME,
     sampleRate: env.SENTRY_SAMPLE_RATE,
+    /**
+     * Handles before send.
+     * @param event - Input parameter.
+     */
     beforeSend(event) {
       // 1. Scrub HTTP headers
       if (event.request?.headers) {
@@ -90,10 +99,16 @@ export function initSentry(): void {
   );
 }
 
+/** Checks whether sentry enabled. */
 export function isSentryEnabled(): boolean {
   return initialized;
 }
 
+/**
+ * Handles capture exception.
+ * @param err - Input parameter.
+ * @param context - Input parameter.
+ */
 export function captureException(
   err: unknown,
   context?: {
@@ -133,12 +148,17 @@ export function captureException(
   });
 }
 
+/**
+ * Handles capture job exception.
+ * @param err - Input parameter.
+ * @param job - Input parameter.
+ */
 export function captureJobException(
   err: unknown,
   job: {
     id?: string;
     name: string;
-    data?: any;
+    data?: Record<string, unknown> | unknown;
     queueName?: string;
   },
 ): void {
@@ -148,7 +168,11 @@ export function captureJobException(
     if (job.id) scope.setTag('jobId', job.id);
     scope.setTag('jobName', job.name);
     if (job.queueName) scope.setTag('queueName', job.queueName);
-    if (job.data?.tenantId) scope.setTag('tenantId', String(job.data.tenantId));
+    const tenantId =
+      job.data && typeof job.data === 'object' && 'tenantId' in job.data
+        ? (job.data as { tenantId?: unknown }).tenantId
+        : undefined;
+    if (tenantId) scope.setTag('tenantId', String(tenantId));
 
     if (job.data) {
       scope.setExtra('jobData', scrubValue(job.data));

@@ -28,6 +28,12 @@ async function recipientPolicy(tenantId: string) {
     : undefined;
 }
 
+/**
+ * Lists campaigns.
+ * @param tenantId - Input parameter.
+ * @param limit - Input parameter.
+ * @param offset - Input parameter.
+ */
 export async function listCampaigns(
   tenantId: string,
   limit = 50,
@@ -51,6 +57,11 @@ export async function listCampaigns(
     .offset(offset);
 }
 
+/**
+ * Finds campaign by id.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function findCampaignById(
   tenantId: string,
   id: string,
@@ -73,6 +84,10 @@ export async function findCampaignById(
   return campaign;
 }
 
+/**
+ * Creates campaign.
+ * @param data - Input parameter.
+ */
 export async function createCampaign(
   data: NewWhatsAppCampaignRecord,
 ): Promise<WhatsAppCampaignRecord> {
@@ -87,6 +102,12 @@ export async function createCampaign(
   return created!;
 }
 
+/**
+ * Updates campaign.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ * @param patch - Input parameter.
+ */
 export async function updateCampaign(
   tenantId: string,
   id: string,
@@ -130,6 +151,10 @@ export async function updateCampaign(
   return updated;
 }
 
+/**
+ * Adds campaign recipients.
+ * @param recipients - Input parameter.
+ */
 export async function addCampaignRecipients(
   recipients: NewWhatsAppCampaignRecipientRecord[],
 ): Promise<void> {
@@ -143,6 +168,13 @@ export async function addCampaignRecipients(
   await tenantDb().insert(whatsAppCampaignRecipients).values(recipients);
 }
 
+/**
+ * Lists campaign recipients.
+ * @param tenantId - Input parameter.
+ * @param campaignId - Input parameter.
+ * @param limit - Input parameter.
+ * @param offset - Input parameter.
+ */
 export async function listCampaignRecipients(
   tenantId: string,
   campaignId: string,
@@ -162,6 +194,12 @@ export async function listCampaignRecipients(
     .offset(offset);
 }
 
+/**
+ * Lists pending campaign recipients.
+ * @param tenantId - Input parameter.
+ * @param campaignId - Input parameter.
+ * @param limit - Input parameter.
+ */
 export async function listPendingCampaignRecipients(
   tenantId: string,
   campaignId: string,
@@ -180,6 +218,12 @@ export async function listPendingCampaignRecipients(
     .limit(limit);
 }
 
+/**
+ * Updates campaign recipient.
+ * @param tenantId - Input parameter.
+ * @param recipientId - Input parameter.
+ * @param patch - Input parameter.
+ */
 export async function updateCampaignRecipient(
   tenantId: string,
   recipientId: string,
@@ -201,6 +245,11 @@ export async function updateCampaignRecipient(
   return updated;
 }
 
+/**
+ * Retrieves campaign recipient summary.
+ * @param tenantId - Input parameter.
+ * @param campaignId - Input parameter.
+ */
 export async function getCampaignRecipientSummary(
   tenantId: string,
   campaignId: string,
@@ -236,6 +285,12 @@ export async function getCampaignRecipientSummary(
   return summary;
 }
 
+/**
+ * Handles increment campaign counters.
+ * @param tenantId - Input parameter.
+ * @param campaignId - Input parameter.
+ * @param type - Input parameter.
+ */
 export async function incrementCampaignCounters(
   tenantId: string,
   campaignId: string,

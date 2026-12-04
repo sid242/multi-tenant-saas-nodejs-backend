@@ -7,7 +7,14 @@ import { decrypt, encrypt, getActiveKeyId } from '@/lib/crypto';
 
 import type { SecretStore } from './secret-store.interface';
 
+/**
+ * SecretStore implementation backed by encrypted rows in the primary PostgreSQL database.
+ */
 export class EncryptedDbSecretStore implements SecretStore {
+  /**
+   * Retrieves the target value.
+   * @param ref - Input parameter.
+   */
   async get(ref: string): Promise<string | null> {
     if (!ref) return null;
 
@@ -45,6 +52,12 @@ export class EncryptedDbSecretStore implements SecretStore {
     }
   }
 
+  /**
+   * Handles put.
+   * @param name - Input parameter.
+   * @param value - Input parameter.
+   * @param tenantId - Input parameter.
+   */
   async put(name: string, value: string, tenantId?: string): Promise<string> {
     if (!tenantId) {
       throw new Error('Tenant ID is required for database secret store');
@@ -76,6 +89,10 @@ export class EncryptedDbSecretStore implements SecretStore {
     return ref;
   }
 
+  /**
+   * Deletes the target value.
+   * @param ref - Input parameter.
+   */
   async delete(ref: string): Promise<void> {
     if (!ref) return;
 

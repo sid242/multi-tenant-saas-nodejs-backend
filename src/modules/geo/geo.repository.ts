@@ -12,6 +12,7 @@ export interface GeoItem {
   levelId?: number;
 }
 
+/** Lists countries. */
 export async function listCountries(): Promise<GeoItem[]> {
   const rows = await db
     .select({
@@ -34,6 +35,7 @@ export async function listCountries(): Promise<GeoItem[]> {
   );
 }
 
+/** Lists states. */
 export async function listStates(): Promise<GeoItem[]> {
   const rows = await db
     .select({
@@ -56,6 +58,13 @@ export async function listStates(): Promise<GeoItem[]> {
   );
 }
 
+/**
+ * Lists children.
+ * @param parentId - Input parameter.
+ * @param levelId - Input parameter.
+ * @param q - Input parameter.
+ * @param limit - Input parameter.
+ */
 export async function listChildren(
   parentId: number,
   levelId: number,
@@ -91,6 +100,10 @@ export async function listChildren(
   );
 }
 
+/**
+ * Finds by ids.
+ * @param ids - Input parameter.
+ */
 export async function findByIds(ids: number[]) {
   if (!ids?.length) return [];
   const rows = await db
@@ -100,6 +113,10 @@ export async function findByIds(ids: number[]) {
   return rows ?? [];
 }
 
+/**
+ * Finds by pin code.
+ * @param pin - Input parameter.
+ */
 export async function findByPinCode(pin: string) {
   const rows = await db
     .select()
@@ -116,8 +133,30 @@ export async function findByPinCode(pin: string) {
   return rows?.[0] ?? null;
 }
 
+interface RawGeoRow {
+  id?: number | string | null;
+  parent_id?: number | string | null;
+  level_id?: number | string | null;
+  name?: string | null;
+  code?: string | null;
+  level?: string | null;
+}
+
+function extractRows(result: unknown): RawGeoRow[] {
+  if (Array.isArray(result)) return result as RawGeoRow[];
+  if (result && typeof result === 'object' && 'rows' in result) {
+    const rows = (result as { rows?: unknown }).rows;
+    return Array.isArray(rows) ? (rows as RawGeoRow[]) : [];
+  }
+  return [];
+}
+
+/**
+ * Handles state id of.
+ * @param entityId - Input parameter.
+ */
 export async function stateIdOf(entityId: number): Promise<number | null> {
-  const rows: any = await db.execute(sql`
+  const result = await db.execute(sql`
     WITH RECURSIVE up AS (
       SELECT id, parent_id, level_id FROM geo.geo_entities WHERE id = ${entityId}
       UNION ALL
@@ -125,13 +164,21 @@ export async function stateIdOf(entityId: number): Promise<number | null> {
     )
     SELECT id FROM up WHERE level_id = 2 LIMIT 1`);
 
-  const list = Array.isArray(rows) ? rows : (rows?.rows ?? []);
-  const first = list?.[0];
+  const list = extractRows(result);
+  const first = list[0];
   return first?.id ? Number(first.id) : null;
 }
 
-export async function ancestorChainOf(entityId: number): Promise<any[]> {
-  const rows: any = await db.execute(sql`
+/**
+ * Handles ancestor chain of.
+ * @param entityId - Input parameter.
+ */
+export async function ancestorChainOf(
+  entityId: number,
+): Promise<
+  { id: number; parentId: number | null; levelId: number; name: string; code: string | null }[]
+> {
+  const result = await db.execute(sql`
     WITH RECURSIVE up AS (
       SELECT id, parent_id, level_id, name, source_code FROM geo.geo_entities WHERE id = ${entityId}
       UNION ALL
@@ -139,31 +186,42 @@ export async function ancestorChainOf(entityId: number): Promise<any[]> {
     )
     SELECT id, parent_id, level_id, name, source_code AS code FROM up ORDER BY level_id ASC`);
 
-  const list = Array.isArray(rows) ? rows : (rows?.rows ?? []);
-  return (
-    list?.map((item: any) => ({
-      id: Number(item.id),
-      parentId: item.parent_id ? Number(item.parent_id) : null,
-      levelId: Number(item.level_id),
-      name: String(item.name),
-      code: item.code ? String(item.code) : null,
-    })) ?? []
-  );
+  const list = extractRows(result);
+  return list.map((item) => ({
+    id: Number(item.id),
+    parentId: item.parent_id ? Number(item.parent_id) : null,
+    levelId: Number(item.level_id),
+    name: String(item.name ?? ''),
+    code: item.code ? String(item.code) : null,
+  }));
 }
 
-export async function lookupPoint(lat: number, lng: number): Promise<any[]> {
-  const rows: any = await db.execute(
+/**
+ * Handles lookup point.
+ * @param lat - Input parameter.
+ * @param lng - Input parameter.
+ */
+export async function lookupPoint(
+  lat: number,
+  lng: number,
+): Promise<
+  {
+    level: string | null | undefined;
+    id: number | null;
+    name: string | null | undefined;
+    code: string | null | undefined;
+  }[]
+> {
+  const result = await db.execute(
     sql`SELECT level, entity_id AS id, name, source_code AS code FROM geo.geo_lookup(${lat}, ${lng})`,
   );
-  const list = Array.isArray(rows) ? rows : (rows?.rows ?? []);
-  return (
-    list?.map((item: any) => ({
-      level: item.level,
-      id: item.id ? Number(item.id) : null,
-      name: item.name,
-      code: item.code,
-    })) ?? []
-  );
+  const list = extractRows(result);
+  return list.map((item) => ({
+    level: item.level,
+    id: item.id ? Number(item.id) : null,
+    name: item.name,
+    code: item.code,
+  }));
 }
 
 export const geoRepo = {

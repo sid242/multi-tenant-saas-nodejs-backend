@@ -14,7 +14,22 @@ import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadCreateResource, normalizeLeadResource } from './leads.policy';
 import { leadsRepo, type LeadWithValueMinor } from './leads.repository';
 
+/**
+ * Business service for tenant-scoped CRM lead lifecycle operations and PBAC scope enforcement.
+ */
 export class LeadsService {
+  /**
+   * Lists leads.
+   * @param tenantId - Input parameter.
+   * @param filters - Input parameter.
+   * @param actorContext - Input parameter.
+   * @param roleIds - Input parameter.
+   * @param isOwnerOrSupport - Input parameter.
+   * @param isSupportSession - Input parameter.
+   * @param supportSessionScope - Input parameter.
+   * @param targetDb - Input parameter.
+   * @param appliedScope - Input parameter.
+   */
   async listLeads(
     tenantId: string,
     filters: ListLeadsQueryDto,
@@ -76,6 +91,12 @@ export class LeadsService {
     return leadsRepo.listLeads(tenantId, filters, pbacScopeClause, targetDb);
   }
 
+  /**
+   * Retrieves lead by id.
+   * @param tenantId - Input parameter.
+   * @param leadId - Input parameter.
+   * @param targetDb - Input parameter.
+   */
   async getLeadById(
     tenantId: string,
     leadId: string,
@@ -88,6 +109,13 @@ export class LeadsService {
     return lead;
   }
 
+  /**
+   * Creates lead.
+   * @param tenantId - Input parameter.
+   * @param data - Input parameter.
+   * @param userId - Input parameter.
+   * @param targetDb - Input parameter.
+   */
   async createLead(
     tenantId: string,
     data: CreateLeadDto,
@@ -111,6 +139,17 @@ export class LeadsService {
     return leadsRepo.createLead(tenantId, proposed, userId, executor);
   }
 
+  /**
+   * Updates lead.
+   * @param tenantId - Input parameter.
+   * @param leadId - Input parameter.
+   * @param data - Input parameter.
+   * @param userId - Input parameter.
+   * @param actorContext - Input parameter.
+   * @param roleIds - Input parameter.
+   * @param isOwnerOrSupport - Input parameter.
+   * @param targetDb - Input parameter.
+   */
   async updateLead(
     tenantId: string,
     leadId: string,
@@ -234,6 +273,12 @@ export class LeadsService {
     return updated;
   }
 
+  /**
+   * Deletes lead.
+   * @param tenantId - Input parameter.
+   * @param leadId - Input parameter.
+   * @param targetDb - Input parameter.
+   */
   async deleteLead(tenantId: string, leadId: string, targetDb?: Database): Promise<void> {
     await this.getLeadById(tenantId, leadId, targetDb);
 

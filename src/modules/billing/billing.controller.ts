@@ -46,7 +46,10 @@ export const requestSubscriptionChange = asyncHandler(async (req: Request, res: 
 
 export const getTenantInvoices = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const result = await service.getTenantInvoices(tenantId, req.query as any);
+  const result = await service.getTenantInvoices(
+    tenantId,
+    (req.valid?.query ?? req.query) as unknown as Parameters<typeof service.getTenantInvoices>[1],
+  );
   return AppResponse.ok(result.items, undefined, {
     total: result.total,
     page: result.page,
@@ -71,7 +74,9 @@ export const downloadTenantInvoice = asyncHandler(async (req: Request, res: Resp
 // ==========================================
 
 export const listPlatformPlans = asyncHandler(async (req: Request, res: Response) => {
-  const plans = await service.listAllPlans(req.query as any);
+  const plans = await service.listAllPlans(
+    (req.valid?.query ?? req.query) as unknown as Parameters<typeof service.listAllPlans>[0],
+  );
   return AppResponse.ok(plans).send(res);
 });
 
@@ -97,7 +102,11 @@ export const updatePlan = asyncHandler(async (req: Request, res: Response) => {
 // ==========================================
 
 export const listPlatformSubscriptions = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.listPlatformSubscriptions(req.query as any);
+  const result = await service.listPlatformSubscriptions(
+    (req.valid?.query ?? req.query) as unknown as Parameters<
+      typeof service.listPlatformSubscriptions
+    >[0],
+  );
   return AppResponse.ok(result.subscriptions, undefined, {
     total: result.total,
     page: result.page,
@@ -211,7 +220,11 @@ export const handleBillingWebhook = asyncHandler(async (req: Request, res: Respo
 // ==========================================
 
 export const listPlatformInvoices = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.listPlatformInvoices(req.query as any);
+  const result = await service.listPlatformInvoices(
+    (req.valid?.query ?? req.query) as unknown as Parameters<
+      typeof service.listPlatformInvoices
+    >[0],
+  );
   return AppResponse.ok(result.items, undefined, {
     total: result.total,
     page: result.page,
@@ -285,7 +298,10 @@ export const cancelSubscription = asyncHandler(async (req: Request, res: Respons
 
 export const listTenantPayments = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const result = await service.listTenantPayments(tenantId, req.query as any);
+  const result = await service.listTenantPayments(
+    tenantId,
+    (req.valid?.query ?? req.query) as unknown as Parameters<typeof service.listTenantPayments>[1],
+  );
   return AppResponse.ok(result.items, undefined, {
     total: result.total,
     page: result.page,
@@ -304,7 +320,11 @@ export const getTenantPaymentById = asyncHandler(async (req: Request, res: Respo
 // ==========================================
 
 export const listPlatformPayments = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.listPlatformPayments(req.query as any);
+  const result = await service.listPlatformPayments(
+    (req.valid?.query ?? req.query) as unknown as Parameters<
+      typeof service.listPlatformPayments
+    >[0],
+  );
   return AppResponse.ok(result.items, undefined, {
     total: result.total,
     page: result.page,

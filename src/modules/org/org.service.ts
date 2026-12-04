@@ -23,6 +23,10 @@ function isUniqueViolation(err: unknown): boolean {
   return code === '23505';
 }
 
+/**
+ * Lists departments.
+ * @param tenantId - Input parameter.
+ */
 export async function listDepartments(tenantId: string) {
   const policyWhere = await resourcePolicyWhere(tenantId, 'org', getTableColumns(departments));
   return tenantDb()
@@ -32,6 +36,11 @@ export async function listDepartments(tenantId: string) {
     .orderBy(asc(departments.name));
 }
 
+/**
+ * Creates department.
+ * @param tenantId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function createDepartment(tenantId: string, dto: CreateDepartmentDto) {
   if (dto.parentId) {
     const [parent] = await tenantDb()
@@ -69,6 +78,12 @@ export async function createDepartment(tenantId: string, dto: CreateDepartmentDt
   }
 }
 
+/**
+ * Updates department.
+ * @param tenantId - Input parameter.
+ * @param departmentId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function updateDepartment(
   tenantId: string,
   departmentId: string,
@@ -144,6 +159,11 @@ export async function updateDepartment(
   }
 }
 
+/**
+ * Deletes department.
+ * @param tenantId - Input parameter.
+ * @param departmentId - Input parameter.
+ */
 export async function deleteDepartment(tenantId: string, departmentId: string) {
   const deleted = await withTenantTransaction(tenantId, async (tx) => {
     const [existing] = await tx
@@ -190,6 +210,10 @@ export async function deleteDepartment(tenantId: string, departmentId: string) {
   return deleted;
 }
 
+/**
+ * Lists shifts.
+ * @param tenantId - Input parameter.
+ */
 export async function listShifts(tenantId: string) {
   const policyWhere = await resourcePolicyWhere(tenantId, 'org', getTableColumns(shifts));
   return tenantDb()
@@ -199,6 +223,11 @@ export async function listShifts(tenantId: string) {
     .orderBy(asc(shifts.name));
 }
 
+/**
+ * Creates shift.
+ * @param tenantId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function createShift(tenantId: string, dto: CreateShiftDto) {
   try {
     const [created] = await tenantDb()
@@ -220,6 +249,12 @@ export async function createShift(tenantId: string, dto: CreateShiftDto) {
   }
 }
 
+/**
+ * Updates shift.
+ * @param tenantId - Input parameter.
+ * @param shiftId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function updateShift(tenantId: string, shiftId: string, dto: UpdateShiftDto) {
   const [existing] = await tenantDb()
     .select({ id: shifts.id })
@@ -252,6 +287,11 @@ export async function updateShift(tenantId: string, shiftId: string, dto: Update
   }
 }
 
+/**
+ * Deletes shift.
+ * @param tenantId - Input parameter.
+ * @param shiftId - Input parameter.
+ */
 export async function deleteShift(tenantId: string, shiftId: string) {
   const [deleted] = await tenantDb()
     .delete(shifts)
@@ -266,6 +306,11 @@ export async function deleteShift(tenantId: string, shiftId: string) {
   return deleted;
 }
 
+/**
+ * Retrieves member scopes.
+ * @param tenantId - Input parameter.
+ * @param memberId - Input parameter.
+ */
 export async function getMemberScopes(tenantId: string, memberId: string) {
   const [member] = await tenantDb()
     .select({
@@ -310,6 +355,13 @@ export async function getMemberScopes(tenantId: string, memberId: string) {
   };
 }
 
+/**
+ * Handles replace member scopes.
+ * @param tenantId - Input parameter.
+ * @param memberId - Input parameter.
+ * @param grantedByMemberId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function replaceMemberScopes(
   tenantId: string,
   memberId: string,
@@ -446,6 +498,10 @@ export async function replaceMemberScopes(
   return getMemberScopes(tenantId, memberId);
 }
 
+/**
+ * Retrieves tenant geo access.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantGeoAccess(tenantId: string) {
   return tenantDb()
     .select()
@@ -454,6 +510,11 @@ export async function getTenantGeoAccess(tenantId: string) {
     .orderBy(asc(tenantGeoAccess.geoLevel), asc(tenantGeoAccess.geoEntityId));
 }
 
+/**
+ * Handles replace tenant geo access.
+ * @param tenantId - Input parameter.
+ * @param items - Input parameter.
+ */
 export async function replaceTenantGeoAccess(tenantId: string, items: GeoScopeItemDto[]) {
   const deduped = new Map<string, GeoScopeItemDto>();
   for (const item of items) {
@@ -479,6 +540,11 @@ export async function replaceTenantGeoAccess(tenantId: string, items: GeoScopeIt
   return getTenantGeoAccess(tenantId);
 }
 
+/**
+ * Validates department belongs to tenant.
+ * @param tenantId - Input parameter.
+ * @param departmentId - Input parameter.
+ */
 export async function validateDepartmentBelongsToTenant(
   tenantId: string,
   departmentId: string,
@@ -499,6 +565,11 @@ export async function validateDepartmentBelongsToTenant(
   }
 }
 
+/**
+ * Validates shift belongs to tenant.
+ * @param tenantId - Input parameter.
+ * @param shiftId - Input parameter.
+ */
 export async function validateShiftBelongsToTenant(
   tenantId: string,
   shiftId: string,
@@ -513,6 +584,11 @@ export async function validateShiftBelongsToTenant(
   }
 }
 
+/**
+ * Finds operator member id.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function findOperatorMemberId(
   tenantId: string,
   userId: string,

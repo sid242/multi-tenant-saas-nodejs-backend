@@ -25,10 +25,18 @@ import { razorpayGateway } from './providers/razorpay';
 // 4. Subscription Management (Platform & Tenant)
 // ==========================================
 
+/**
+ * Lists platform subscriptions.
+ * @param query - Input parameter.
+ */
 export async function listPlatformSubscriptions(query?: ListPlatformSubscriptionsQueryDto) {
   return billingRepo.listSubscriptionsForPlatform(query);
 }
 
+/**
+ * Retrieves platform tenant subscription.
+ * @param tenantId - Input parameter.
+ */
 export async function getPlatformTenantSubscription(tenantId: string) {
   const sub = await billingRepo.findTenantSubscriptionWithPlan(tenantId);
   const entitlements = await getTenantEntitlements(tenantId);
@@ -45,6 +53,12 @@ export async function getPlatformTenantSubscription(tenantId: string) {
   };
 }
 
+/**
+ * Assigns subscription.
+ * @param actorStaffId - Input parameter.
+ * @param dto - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function assignSubscription(
   actorStaffId: string,
   dto: AssignSubscriptionDto,
@@ -82,9 +96,9 @@ export async function assignSubscription(
       currentPeriodStart,
       trialEndsAt,
       billingInterval: dto.billingInterval ?? sub.billingInterval,
-      billingEmail: dto.billingEmail !== undefined ? dto.billingEmail : sub.billingEmail,
+      billingEmail: dto.billingEmail ?? sub.billingEmail,
       seatCount: dto.seatCount ?? sub.seatCount,
-      internalNotes: dto.internalNotes !== undefined ? dto.internalNotes : sub.internalNotes,
+      internalNotes: dto.internalNotes ?? sub.internalNotes,
     });
   }
 
@@ -124,6 +138,13 @@ export async function assignSubscription(
   return billingRepo.findTenantSubscriptionWithPlan(dto.tenantId);
 }
 
+/**
+ * Updates platform tenant subscription.
+ * @param actorStaffId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param dto - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function updatePlatformTenantSubscription(
   actorStaffId: string,
   tenantId: string,
@@ -148,7 +169,8 @@ export async function updatePlatformTenantSubscription(
     sub = await billingRepo.createSubscription({
       tenantId,
       planId: targetPlanId,
-      status: (dto.status as any) ?? 'ACTIVE',
+      status:
+        (dto.status as Parameters<typeof billingRepo.createSubscription>[0]['status']) ?? 'ACTIVE',
       currentPeriodStart: dto.currentPeriodStart ?? new Date(),
       currentPeriodEnd: dto.currentPeriodEnd,
       trialEndsAt: dto.trialEndsAt,
@@ -162,7 +184,9 @@ export async function updatePlatformTenantSubscription(
   } else {
     sub = await billingRepo.updateSubscription(sub.id, {
       ...(targetPlanId ? { planId: targetPlanId } : {}),
-      ...(dto.status ? { status: dto.status as any } : {}),
+      ...(dto.status
+        ? { status: dto.status as Parameters<typeof billingRepo.createSubscription>[0]['status'] }
+        : {}),
       ...(dto.currentPeriodStart ? { currentPeriodStart: dto.currentPeriodStart } : {}),
       ...(dto.currentPeriodEnd !== undefined ? { currentPeriodEnd: dto.currentPeriodEnd } : {}),
       ...(dto.trialEndsAt !== undefined ? { trialEndsAt: dto.trialEndsAt } : {}),
@@ -214,6 +238,10 @@ export async function updatePlatformTenantSubscription(
   return billingRepo.findTenantSubscriptionWithPlan(tenantId);
 }
 
+/**
+ * Retrieves tenant billing overview.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantBillingOverview(tenantId: string) {
   const sub = await billingRepo.findTenantSubscriptionWithPlan(tenantId);
   const entitlements = await getTenantEntitlements(tenantId);
@@ -241,6 +269,12 @@ export async function getTenantBillingOverview(tenantId: string) {
   };
 }
 
+/**
+ * Requests subscription change.
+ * @param tenantId - Input parameter.
+ * @param actorUserId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function requestSubscriptionChange(
   tenantId: string,
   actorUserId: string,
@@ -275,6 +309,11 @@ export async function requestSubscriptionChange(
   };
 }
 
+/**
+ * Assigns initial subscription.
+ * @param tenantId - Input parameter.
+ * @param planKey - Input parameter.
+ */
 export async function assignInitialSubscription(tenantId: string, planKey = DEFAULT_PLAN_KEY) {
   const plan = await billingRepo.findPlanByKey(planKey);
   if (!plan) return null;
@@ -290,6 +329,12 @@ export async function assignInitialSubscription(tenantId: string, planKey = DEFA
   });
 }
 
+/**
+ * Cancels tenant subscription.
+ * @param tenantId - Input parameter.
+ * @param actorUserId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function cancelTenantSubscription(
   tenantId: string,
   actorUserId: string,

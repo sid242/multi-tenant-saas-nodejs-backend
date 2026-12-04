@@ -12,6 +12,10 @@ import { tenantDb } from '@/db/tenancy/context';
 
 import type { UpdateTenantSecurityPolicyDto, UpdateTenantSettingsDto } from './tenants.dto';
 
+/**
+ * Finds settings by tenant id.
+ * @param tenantId - Input parameter.
+ */
 export async function findSettingsByTenantId(
   tenantId: string,
 ): Promise<TenantSettingRecord | undefined> {
@@ -22,6 +26,11 @@ export async function findSettingsByTenantId(
   return record;
 }
 
+/**
+ * Upserts settings.
+ * @param tenantId - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function upsertSettings(
   tenantId: string,
   data: UpdateTenantSettingsDto,
@@ -47,6 +56,10 @@ export async function upsertSettings(
   return record!;
 }
 
+/**
+ * Finds security policy by tenant id.
+ * @param tenantId - Input parameter.
+ */
 export async function findSecurityPolicyByTenantId(
   tenantId: string,
 ): Promise<TenantSecurityPolicyRecord | undefined> {
@@ -57,6 +70,11 @@ export async function findSecurityPolicyByTenantId(
   return record;
 }
 
+/**
+ * Upserts security policy.
+ * @param tenantId - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function upsertSecurityPolicy(
   tenantId: string,
   data: UpdateTenantSecurityPolicyDto,

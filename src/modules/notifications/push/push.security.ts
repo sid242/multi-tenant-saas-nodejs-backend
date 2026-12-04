@@ -9,6 +9,10 @@ export const ALLOWED_PUSH_EXACT_HOSTS = new Set([
 
 export const ALLOWED_PUSH_SUFFIX_HOSTS = ['.push.apple.com', '.notify.windows.com'] as const;
 
+/**
+ * Checks whether allowed push endpoint.
+ * @param rawUrl - Input parameter.
+ */
 export function isAllowedPushEndpoint(rawUrl: string): boolean {
   let parsed: URL;
   try {
@@ -31,6 +35,10 @@ export function isAllowedPushEndpoint(rawUrl: string): boolean {
   );
 }
 
+/**
+ * Asserts valid push endpoint.
+ * @param endpoint - Input parameter.
+ */
 export function assertValidPushEndpoint(endpoint: string): string {
   if (!isAllowedPushEndpoint(endpoint)) {
     throw AppError.badRequest(

@@ -46,6 +46,12 @@ export interface NotifyParams {
   expiresAt?: Date | null;
 }
 
+/**
+ * Checks whether within quiet hours.
+ * @param start - Input parameter.
+ * @param end - Input parameter.
+ * @param timezone - Input parameter.
+ */
 export function isWithinQuietHours(
   start?: string | null,
   end?: string | null,
@@ -75,6 +81,10 @@ export function isWithinQuietHours(
   }
 }
 
+/**
+ * Handles notify.
+ * @param params - Input parameter.
+ */
 export async function notify(params: NotifyParams): Promise<void> {
   const catalogEntry = getCatalogEntry(params.type);
   const category = params.category ?? catalogEntry?.category ?? 'SYSTEM';
@@ -196,6 +206,12 @@ export async function notify(params: NotifyParams): Promise<void> {
   }
 }
 
+/**
+ * Lists notifications.
+ * @param userId - Input parameter.
+ * @param query - Input parameter.
+ * @param tenantId - Input parameter.
+ */
 export async function listNotifications(
   userId: string,
   query: ListNotificationsQueryDto,
@@ -204,11 +220,21 @@ export async function listNotifications(
   return repo.findMany(userId, query, tenantId);
 }
 
+/**
+ * Retrieves unread count.
+ * @param userId - Input parameter.
+ * @param tenantId - Input parameter.
+ */
 export async function getUnreadCount(userId: string, tenantId?: string | null) {
   const unreadCount = await repo.countUnread(userId, tenantId);
   return { unreadCount };
 }
 
+/**
+ * Handles mark as read.
+ * @param id - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function markAsRead(id: string, userId: string) {
   const updated = await repo.markAsRead(id, userId);
   if (!updated) {
@@ -217,6 +243,11 @@ export async function markAsRead(id: string, userId: string) {
   return updated;
 }
 
+/**
+ * Handles mark all as read.
+ * @param userId - Input parameter.
+ * @param options - Input parameter.
+ */
 export async function markAllAsRead(
   userId: string,
   options?: { category?: NotificationCategory; tenantId?: string },
@@ -225,6 +256,11 @@ export async function markAllAsRead(
   return { updatedCount };
 }
 
+/**
+ * Handles archive notification.
+ * @param id - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function archiveNotification(id: string, userId: string) {
   const updated = await repo.archive(id, userId);
   if (!updated) {
@@ -233,6 +269,11 @@ export async function archiveNotification(id: string, userId: string) {
   return updated;
 }
 
+/**
+ * Deletes notification.
+ * @param id - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function deleteNotification(id: string, userId: string) {
   const deleted = await repo.deleteNotification(id, userId);
   if (!deleted) {
@@ -241,6 +282,11 @@ export async function deleteNotification(id: string, userId: string) {
   return { deleted: true };
 }
 
+/**
+ * Retrieves user preferences.
+ * @param userId - Input parameter.
+ * @param tenantId - Input parameter.
+ */
 export async function getUserPreferences(userId: string, tenantId?: string | null) {
   const rawPrefs = await repo.getPreferences(userId, tenantId);
   const categories: NotificationCategory[] = [
@@ -273,6 +319,12 @@ export async function getUserPreferences(userId: string, tenantId?: string | nul
   return { preferences: result };
 }
 
+/**
+ * Updates user preferences.
+ * @param userId - Input parameter.
+ * @param items - Input parameter.
+ * @param tenantId - Input parameter.
+ */
 export async function updateUserPreferences(
   userId: string,
   items: NotificationPreferenceItemDto[],
@@ -295,6 +347,7 @@ function normalizePushActor(actorOrUserId: PushActor | string): PushActor {
     : actorOrUserId;
 }
 
+/** Retrieves push public key config. */
 export function getPushPublicKeyConfig() {
   const publicKey = getVapidPublicKey();
   return {
@@ -303,6 +356,10 @@ export function getPushPublicKeyConfig() {
   };
 }
 
+/**
+ * Lists push devices.
+ * @param actorOrUserId - Input parameter.
+ */
 export async function listPushDevices(actorOrUserId: PushActor | string) {
   const actor = normalizePushActor(actorOrUserId);
   const rows = await repo.listPushDevicesForActor(actor);
@@ -321,6 +378,11 @@ export async function listPushDevices(actorOrUserId: PushActor | string) {
   };
 }
 
+/**
+ * Subscribes push.
+ * @param actorOrUserId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function subscribePush(actorOrUserId: PushActor | string, dto: PushSubscribeDto) {
   const actor = normalizePushActor(actorOrUserId);
   assertValidPushEndpoint(dto.endpoint);
@@ -335,12 +397,22 @@ export async function subscribePush(actorOrUserId: PushActor | string, dto: Push
   return { subscribed: true, id: sub.id };
 }
 
+/**
+ * Unsubscribes push.
+ * @param actorOrUserId - Input parameter.
+ * @param endpoint - Input parameter.
+ */
 export async function unsubscribePush(actorOrUserId: PushActor | string, endpoint: string) {
   const actor = normalizePushActor(actorOrUserId);
   const deleted = await repo.deletePushSubscription(actor, endpoint);
   return { unsubscribed: deleted };
 }
 
+/**
+ * Removes push device.
+ * @param actorOrUserId - Input parameter.
+ * @param deviceId - Input parameter.
+ */
 export async function removePushDevice(actorOrUserId: PushActor | string, deviceId: string) {
   const actor = normalizePushActor(actorOrUserId);
   const removed = await repo.deletePushSubscriptionById(actor, deviceId);
@@ -350,6 +422,11 @@ export async function removePushDevice(actorOrUserId: PushActor | string, device
   return { removed: true };
 }
 
+/**
+ * Sends test push.
+ * @param actorOrUserId - Input parameter.
+ * @param options - Input parameter.
+ */
 export async function sendTestPush(
   actorOrUserId: PushActor | string,
   options?: { tenantId?: string | null; link?: string | null },
@@ -389,6 +466,10 @@ export async function sendTestPush(
   return { queued: true, deviceCount: devices.length };
 }
 
+/**
+ * Handles notify staff push.
+ * @param params - Input parameter.
+ */
 export async function notifyStaffPush(params: {
   staffIds: string[];
   type: string;
@@ -432,6 +513,11 @@ export async function notifyStaffPush(params: {
   }
 }
 
+/**
+ * Handles broadcast.
+ * @param input - Input parameter.
+ * @param staffId - Input parameter.
+ */
 export async function broadcast(
   input: BroadcastNotificationDto,
   staffId: string,

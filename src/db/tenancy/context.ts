@@ -23,9 +23,15 @@ export interface TenantExecutionContext {
 const tenantAsyncStorage = new AsyncLocalStorage<TenantExecutionContext>();
 const platformAsyncStorage = new AsyncLocalStorage<DatabaseTransaction>();
 
+/** Handles current platform transaction. */
 export function currentPlatformTransaction(): DatabaseTransaction | undefined {
   return platformAsyncStorage.getStore();
 }
+/**
+ * Runs with platform db.
+ * @param tx - Input parameter.
+ * @param fn - Input parameter.
+ */
 export function runWithPlatformDb<T>(tx: DatabaseTransaction, fn: () => T): T {
   return platformAsyncStorage.run(tx, fn);
 }

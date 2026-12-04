@@ -99,6 +99,11 @@ export interface GroupWithMemberCount extends UserGroup {
   memberCount: number;
 }
 
+/**
+ * Creates group.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function createGroup(data: NewUserGroup, executor?: DbExecutor): Promise<UserGroup> {
   const exec = resolveGroupExecutor(data.scope, data.tenantId ?? undefined, executor);
   const tenantId = data.scope === 'PLATFORM' ? null : data.tenantId;
@@ -115,6 +120,13 @@ export async function createGroup(data: NewUserGroup, executor?: DbExecutor): Pr
   return record!;
 }
 
+/**
+ * Finds group by id.
+ * @param id - Input parameter.
+ * @param scope - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findGroupById(
   id: string,
   scope: 'PLATFORM' | 'TENANT',
@@ -143,6 +155,13 @@ export async function findGroupById(
   return record ?? null;
 }
 
+/**
+ * Finds group by slug.
+ * @param slug - Input parameter.
+ * @param scope - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findGroupBySlug(
   slug: string,
   scope: 'PLATFORM' | 'TENANT',
@@ -172,6 +191,11 @@ export async function findGroupBySlug(
   return record ?? null;
 }
 
+/**
+ * Lists groups.
+ * @param filters - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function listGroups(
   filters: GroupListFilters,
   executor?: DbExecutor,
@@ -236,14 +260,15 @@ export async function listGroups(
   }
 
   const offset = (page - 1) * limit;
+  const groupSortColumns = {
+    name: userGroups.name,
+    slug: userGroups.slug,
+    updatedAt: userGroups.updatedAt,
+  } as const;
   const orderColumn =
-    sortBy === 'name'
-      ? userGroups.name
-      : sortBy === 'slug'
-        ? userGroups.slug
-        : sortBy === 'updatedAt'
-          ? userGroups.updatedAt
-          : userGroups.createdAt;
+    (sortBy && sortBy in groupSortColumns
+      ? groupSortColumns[sortBy as keyof typeof groupSortColumns]
+      : undefined) ?? userGroups.createdAt;
   const direction = sortOrder === 'asc' ? asc(orderColumn) : desc(orderColumn);
 
   // Group list with member count subquery
@@ -290,6 +315,14 @@ export async function listGroups(
   };
 }
 
+/**
+ * Updates group.
+ * @param id - Input parameter.
+ * @param scope - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function updateGroup(
   id: string,
   scope: 'PLATFORM' | 'TENANT',
@@ -342,6 +375,13 @@ export async function updateGroup(
   return record ?? null;
 }
 
+/**
+ * Handles archive group.
+ * @param id - Input parameter.
+ * @param scope - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function archiveGroup(
   id: string,
   scope: 'PLATFORM' | 'TENANT',
@@ -371,6 +411,11 @@ export async function archiveGroup(
   return record ?? null;
 }
 
+/**
+ * Adds group members.
+ * @param members - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function addGroupMembers(
   members: NewUserGroupMember[],
   executor?: DbExecutor,
@@ -391,6 +436,14 @@ export async function addGroupMembers(
   return exec.insert(userGroupMembers).values(attributed).returning();
 }
 
+/**
+ * Removes group member.
+ * @param groupId - Input parameter.
+ * @param memberId - Input parameter.
+ * @param scope - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function removeGroupMember(
   groupId: string,
   memberId: string,
@@ -421,6 +474,13 @@ export async function removeGroupMember(
   return deleted.length > 0;
 }
 
+/**
+ * Finds existing member ids.
+ * @param groupId - Input parameter.
+ * @param ids - Input parameter.
+ * @param scope - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findExistingMemberIds(
   groupId: string,
   ids: string[],
@@ -447,6 +507,14 @@ export async function findExistingMemberIds(
   }
 }
 
+/**
+ * Lists tenant group members.
+ * @param groupId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param page - Input parameter.
+ * @param limit - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function listTenantGroupMembers(
   groupId: string,
   tenantId: string,
@@ -514,6 +582,13 @@ export async function listTenantGroupMembers(
   };
 }
 
+/**
+ * Lists platform group members.
+ * @param groupId - Input parameter.
+ * @param page - Input parameter.
+ * @param limit - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function listPlatformGroupMembers(
   groupId: string,
   page = 1,
@@ -572,6 +647,12 @@ export async function listPlatformGroupMembers(
   };
 }
 
+/**
+ * Validates active tenant members.
+ * @param tenantId - Input parameter.
+ * @param userIds - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function validateActiveTenantMembers(
   tenantId: string,
   userIds: string[],
@@ -595,6 +676,11 @@ export async function validateActiveTenantMembers(
   return rows.map((r) => r.userId);
 }
 
+/**
+ * Validates active platform staff.
+ * @param staffIds - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function validateActivePlatformStaff(
   staffIds: string[],
   executor?: DbExecutor,
@@ -610,6 +696,12 @@ export async function validateActivePlatformStaff(
   return rows.map((r) => r.id);
 }
 
+/**
+ * Handles bind role to group.
+ * @param groupId - Input parameter.
+ * @param roleId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function bindRoleToGroup(
   groupId: string,
   roleId: string,
@@ -619,6 +711,12 @@ export async function bindRoleToGroup(
   await exec.insert(userGroupRoles).values({ groupId, roleId }).onConflictDoNothing();
 }
 
+/**
+ * Handles unbind role from group.
+ * @param groupId - Input parameter.
+ * @param roleId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function unbindRoleFromGroup(
   groupId: string,
   roleId: string,
@@ -632,6 +730,11 @@ export async function unbindRoleFromGroup(
   return deleted.length > 0;
 }
 
+/**
+ * Lists group roles.
+ * @param groupId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function listGroupRoles(
   groupId: string,
   executor?: DbExecutor,
@@ -679,6 +782,11 @@ export async function listGroupRoles(
   }));
 }
 
+/**
+ * Retrieves group contributed permissions.
+ * @param groupId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function getGroupContributedPermissions(
   groupId: string,
   executor?: DbExecutor,
@@ -695,6 +803,11 @@ export async function getGroupContributedPermissions(
   return perms.map((p) => p.key);
 }
 
+/**
+ * Finds group member user ids.
+ * @param groupId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findGroupMemberUserIds(
   groupId: string,
   executor?: DbExecutor,
@@ -707,6 +820,12 @@ export async function findGroupMemberUserIds(
   return rows.map((r) => r.userId!).filter(Boolean);
 }
 
+/**
+ * Handles bind platform role to group.
+ * @param groupId - Input parameter.
+ * @param roleId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function bindPlatformRoleToGroup(
   groupId: string,
   roleId: string,
@@ -716,6 +835,12 @@ export async function bindPlatformRoleToGroup(
   await exec.insert(userGroupPlatformRoles).values({ groupId, roleId }).onConflictDoNothing();
 }
 
+/**
+ * Handles unbind platform role from group.
+ * @param groupId - Input parameter.
+ * @param roleId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function unbindPlatformRoleFromGroup(
   groupId: string,
   roleId: string,
@@ -731,6 +856,11 @@ export async function unbindPlatformRoleFromGroup(
   return deleted.length > 0;
 }
 
+/**
+ * Lists platform group roles.
+ * @param groupId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function listPlatformGroupRoles(
   groupId: string,
   executor?: DbExecutor,
@@ -797,6 +927,11 @@ export async function listPlatformGroupRoles(
   }));
 }
 
+/**
+ * Retrieves platform group contributed permissions.
+ * @param groupId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function getPlatformGroupContributedPermissions(
   groupId: string,
   executor?: DbExecutor,
@@ -816,6 +951,13 @@ export async function getPlatformGroupContributedPermissions(
   return perms.map((p) => p.key);
 }
 
+/**
+ * Handles bind policy to group.
+ * @param groupId - Input parameter.
+ * @param policyId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function bindPolicyToGroup(
   groupId: string,
   policyId: string,
@@ -829,6 +971,14 @@ export async function bindPolicyToGroup(
     .onConflictDoNothing();
 }
 
+/**
+ * Handles unbind policy from group.
+ * @param groupId - Input parameter.
+ * @param policyId - Input parameter.
+ * @param scope - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function unbindPolicyFromGroup(
   groupId: string,
   policyId: string,
@@ -851,6 +1001,13 @@ export async function unbindPolicyFromGroup(
   return deleted.length > 0;
 }
 
+/**
+ * Lists group policies.
+ * @param groupId - Input parameter.
+ * @param scope - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function listGroupPolicies(
   groupId: string,
   scope: 'PLATFORM' | 'TENANT',

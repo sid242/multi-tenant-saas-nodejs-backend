@@ -65,7 +65,10 @@ export const lookupSso = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const initiateSso = asyncHandler(async (req: Request, res: Response) => {
-  const result = await ssoService.initiateSso(req.query as any, req.headers.host);
+  const result = await ssoService.initiateSso(
+    req.query as Parameters<typeof ssoService.initiateSso>[0],
+    req.headers.host,
+  );
   AppResponse.ok(result, 'SSO initiated').send(res);
 });
 
@@ -80,7 +83,10 @@ export const handleSamlAcs = asyncHandler(async (req: Request, res: Response) =>
 
 export const handleOidcCallback = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.params.tenantId as string | undefined;
-  const result = await ssoService.handleOidcCallback(req.query as any, tenantId);
+  const result = await ssoService.handleOidcCallback(
+    req.query as Parameters<typeof ssoService.handleOidcCallback>[0],
+    tenantId,
+  );
 
   // OIDC standard flow: redirect browser to tenant canonical handoff URL
   res.redirect(302, result.redirectUrl);

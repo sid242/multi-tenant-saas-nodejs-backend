@@ -5,6 +5,12 @@ import { redis } from '@/config/redis';
 
 import type { SocketActorType } from './types';
 
+/**
+ * Handles consume rate limit.
+ * @param key - Input parameter.
+ * @param limit - Input parameter.
+ * @param windowMs - Input parameter.
+ */
 export async function consumeRateLimit(
   key: string,
   limit: number,

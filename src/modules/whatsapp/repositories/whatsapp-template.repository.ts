@@ -26,6 +26,10 @@ export interface ListTemplatesFilters {
   offset?: number;
 }
 
+/**
+ * Lists templates.
+ * @param filters - Input parameter.
+ */
 export async function listTemplates(
   filters: ListTemplatesFilters,
 ): Promise<{ items: WhatsAppTemplateRecord[]; total: number }> {
@@ -69,6 +73,11 @@ export async function listTemplates(
   return { items, total: total?.count ?? 0 };
 }
 
+/**
+ * Finds template by id.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function findTemplateById(
   tenantId: string,
   id: string,
@@ -91,6 +100,12 @@ export async function findTemplateById(
   return template;
 }
 
+/**
+ * Finds template by name.
+ * @param tenantId - Input parameter.
+ * @param name - Input parameter.
+ * @param language - Input parameter.
+ */
 export async function findTemplateByName(
   tenantId: string,
   name: string,
@@ -115,6 +130,10 @@ export async function findTemplateByName(
   return template;
 }
 
+/**
+ * Creates template.
+ * @param data - Input parameter.
+ */
 export async function createTemplate(
   data: NewWhatsAppTemplateRecord,
 ): Promise<WhatsAppTemplateRecord> {
@@ -133,6 +152,12 @@ export async function createTemplate(
   return created!;
 }
 
+/**
+ * Updates template.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ * @param patch - Input parameter.
+ */
 export async function updateTemplate(
   tenantId: string,
   id: string,
@@ -182,6 +207,11 @@ export async function updateTemplate(
   return updated;
 }
 
+/**
+ * Deletes template.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function deleteTemplate(tenantId: string, id: string): Promise<boolean> {
   const [deleted] = await tenantDb()
     .delete(whatsAppTemplates)

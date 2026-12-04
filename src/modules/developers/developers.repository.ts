@@ -65,6 +65,11 @@ export async function findPublicApiMembers(tenantId: string) {
 
 // ─── API Keys ─────────────────────────────────────────────────────────────
 
+/**
+ * Creates api key.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function createApiKey(
   data: NewApiKeyRecord,
   executor: DbExecutor = tenantDb(),
@@ -88,6 +93,12 @@ export async function createApiKey(
   return created;
 }
 
+/**
+ * Finds api key by id.
+ * @param tenantId - Input parameter.
+ * @param keyId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findApiKeyById(
   tenantId: string,
   keyId: string,
@@ -108,6 +119,11 @@ export async function findApiKeyById(
   return key ?? null;
 }
 
+/**
+ * Finds api key by key hash.
+ * @param keyHash - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findApiKeyByKeyHash(
   keyHash: string,
   executor: DbExecutor = tenantDb(),
@@ -116,6 +132,12 @@ export async function findApiKeyByKeyHash(
   return key ?? null;
 }
 
+/**
+ * Lists api keys.
+ * @param tenantId - Input parameter.
+ * @param filter - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function listApiKeys(
   tenantId: string,
   filter: { status?: 'active' | 'revoked' | 'expired' | 'all'; page: number; limit: number },
@@ -157,6 +179,12 @@ export async function listApiKeys(
   };
 }
 
+/**
+ * Revokes api key.
+ * @param tenantId - Input parameter.
+ * @param keyId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function revokeApiKey(
   tenantId: string,
   keyId: string,
@@ -177,6 +205,13 @@ export async function revokeApiKey(
   return revoked ?? null;
 }
 
+/**
+ * Updates api key usage.
+ * @param keyId - Input parameter.
+ * @param ip - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function updateApiKeyUsage(
   keyId: string,
   ip: string,
@@ -194,6 +229,11 @@ export async function updateApiKeyUsage(
     .where(and(...conditions));
 }
 
+/**
+ * Counts active api keys.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function countActiveApiKeys(
   tenantId: string,
   executor: DbExecutor = tenantDb(),
@@ -208,6 +248,11 @@ export async function countActiveApiKeys(
 
 // ─── Webhooks ─────────────────────────────────────────────────────────────
 
+/**
+ * Creates webhook endpoint.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function createWebhookEndpoint(
   data: NewWebhookEndpointRecord,
   executor: DbExecutor = tenantDb(),
@@ -231,6 +276,12 @@ export async function createWebhookEndpoint(
   return created;
 }
 
+/**
+ * Finds webhook endpoint by id.
+ * @param tenantId - Input parameter.
+ * @param endpointId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findWebhookEndpointById(
   tenantId: string,
   endpointId: string,
@@ -251,6 +302,11 @@ export async function findWebhookEndpointById(
   return endpoint ?? null;
 }
 
+/**
+ * Lists webhook endpoints.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function listWebhookEndpoints(
   tenantId: string,
   executor: DbExecutor = tenantDb(),
@@ -268,6 +324,13 @@ export async function listWebhookEndpoints(
     .orderBy(desc(webhookEndpoints.createdAt));
 }
 
+/**
+ * Updates webhook endpoint.
+ * @param tenantId - Input parameter.
+ * @param endpointId - Input parameter.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function updateWebhookEndpoint(
   tenantId: string,
   endpointId: string,
@@ -294,6 +357,12 @@ export async function updateWebhookEndpoint(
   return updated ?? null;
 }
 
+/**
+ * Deletes webhook endpoint.
+ * @param tenantId - Input parameter.
+ * @param endpointId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function deleteWebhookEndpoint(
   tenantId: string,
   endpointId: string,
@@ -313,6 +382,12 @@ export async function deleteWebhookEndpoint(
   return result.length > 0;
 }
 
+/**
+ * Finds active endpoints for event.
+ * @param tenantId - Input parameter.
+ * @param eventType - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findActiveEndpointsForEvent(
   tenantId: string,
   eventType: string,
@@ -329,6 +404,11 @@ export async function findActiveEndpointsForEvent(
 
 // ─── Webhook Deliveries ────────────────────────────────────────────────────
 
+/**
+ * Creates webhook delivery.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function createWebhookDelivery(
   data: NewWebhookDeliveryRecord,
   executor: DbExecutor = tenantDb(),
@@ -339,6 +419,13 @@ export async function createWebhookDelivery(
   return created;
 }
 
+/**
+ * Lists webhook deliveries.
+ * @param tenantId - Input parameter.
+ * @param endpointId - Input parameter.
+ * @param filter - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function listWebhookDeliveries(
   tenantId: string,
   endpointId: string,
@@ -391,6 +478,13 @@ export async function listWebhookDeliveries(
   };
 }
 
+/**
+ * Finds webhook delivery by id.
+ * @param tenantId - Input parameter.
+ * @param endpointId - Input parameter.
+ * @param deliveryId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findWebhookDeliveryById(
   tenantId: string,
   endpointId: string,

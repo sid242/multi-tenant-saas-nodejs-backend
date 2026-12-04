@@ -36,6 +36,13 @@ import { fileActionColumns, filePolicyWhere } from './files.policy';
 // Files
 // ---------------------------------------------------------------------------
 
+/**
+ * Finds by id.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param includeDeleted - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findById(
   id: string,
   tenantId?: string,
@@ -59,6 +66,11 @@ export async function findById(
   return file ?? null;
 }
 
+/**
+ * Creates file.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function createFile(
   data: NewFileRecord,
   executor: DbExecutor = tenantDb(),
@@ -79,6 +91,12 @@ export interface UpdateStatusAndSizeOptions {
   etag?: string | null;
 }
 
+/**
+ * Updates status and size.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function updateStatusAndSize(
   id: string,
   { status, size, checksumSha256, etag }: UpdateStatusAndSizeOptions,
@@ -119,6 +137,13 @@ export interface UpdateFileOptions {
   checksumSha256?: string | null;
 }
 
+/**
+ * Updates file.
+ * @param id - Input parameter.
+ * @param data - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function updateFile(
   id: string,
   data: UpdateFileOptions,
@@ -139,6 +164,10 @@ export async function updateFile(
   return updated ?? null;
 }
 
+/**
+ * Handles retry failed file scan.
+ * @param file - Input parameter.
+ */
 export async function retryFailedFileScan(file: FileRecord): Promise<FileRecord | null> {
   if (!file.tenantId) return null;
   assertTenantScope(file.tenantId);
@@ -159,6 +188,12 @@ export async function retryFailedFileScan(file: FileRecord): Promise<FileRecord 
   return updated ?? null;
 }
 
+/**
+ * Handles complete file scan.
+ * @param file - Input parameter.
+ * @param scanStatus - Input parameter.
+ * @param verified - Input parameter.
+ */
 export async function completeFileScan(
   file: FileRecord,
   scanStatus: 'CLEAN' | 'INFECTED' | 'FAILED',
@@ -185,6 +220,12 @@ export async function completeFileScan(
   return Boolean(updated);
 }
 
+/**
+ * Handles increment download count.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function incrementDownloadCount(
   id: string,
   tenantId?: string,
@@ -215,6 +256,10 @@ export interface ListFilesOptions {
   offset?: number;
 }
 
+/**
+ * Finds files.
+ * @param executor - Input parameter.
+ */
 export async function findFiles(
   {
     tenantId,
@@ -272,6 +317,12 @@ export async function findFiles(
   return { items, total };
 }
 
+/**
+ * Finds by owner id.
+ * @param ownerId - Input parameter.
+ * @param limit - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findByOwnerId(
   ownerId: string,
   limit = 100,
@@ -285,6 +336,12 @@ export async function findByOwnerId(
     .limit(limit);
 }
 
+/**
+ * Finds all.
+ * @param tenantId - Input parameter.
+ * @param limit - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findAll(
   tenantId: string,
   limit = 100,
@@ -301,6 +358,12 @@ export async function findAll(
     .limit(limit);
 }
 
+/**
+ * Finds by tenant id.
+ * @param tenantId - Input parameter.
+ * @param limit - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findByTenantId(
   tenantId: string,
   limit = 100,
@@ -317,6 +380,13 @@ export async function findByTenantId(
     .limit(limit);
 }
 
+/**
+ * Handles soft delete file.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param deletedByMemberId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function softDeleteFile(
   id: string,
   tenantId: string,
@@ -344,6 +414,12 @@ export async function softDeleteFile(
   return !!updated;
 }
 
+/**
+ * Handles restore file.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function restoreFile(
   id: string,
   tenantId: string,
@@ -370,6 +446,12 @@ export async function restoreFile(
   return restored ?? null;
 }
 
+/**
+ * Deletes by id.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function deleteById(
   id: string,
   tenantId?: string,
@@ -384,6 +466,13 @@ export async function deleteById(
   await executor.delete(files).where(and(...conditions));
 }
 
+/**
+ * Handles reassign owner files.
+ * @param tenantId - Input parameter.
+ * @param oldOwnerId - Input parameter.
+ * @param newOwnerId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function reassignOwnerFiles(
   tenantId: string,
   oldOwnerId: string,
@@ -406,6 +495,11 @@ export async function reassignOwnerFiles(
 // Folders
 // ---------------------------------------------------------------------------
 
+/**
+ * Creates folder.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function createFolder(
   data: NewFileFolderRecord,
   executor: DbExecutor = tenantDb(),
@@ -419,6 +513,12 @@ export async function createFolder(
   return folder as FileFolderRecord;
 }
 
+/**
+ * Finds folders by tenant id.
+ * @param tenantId - Input parameter.
+ * @param parentId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findFoldersByTenantId(
   tenantId: string,
   parentId?: string | null,
@@ -441,6 +541,12 @@ export async function findFoldersByTenantId(
     .orderBy(fileFolders.name);
 }
 
+/**
+ * Finds folder by id.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findFolderById(
   id: string,
   tenantId: string,
@@ -461,6 +567,13 @@ export async function findFolderById(
   return folder ?? null;
 }
 
+/**
+ * Updates folder.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function updateFolder(
   id: string,
   tenantId: string,
@@ -488,6 +601,12 @@ export async function updateFolder(
   return updated ?? null;
 }
 
+/**
+ * Deletes folder.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function deleteFolder(
   id: string,
   tenantId: string,
@@ -509,6 +628,11 @@ export async function deleteFolder(
 // Shares
 // ---------------------------------------------------------------------------
 
+/**
+ * Creates share.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function createShare(
   data: NewFileShareRecord,
   executor: DbExecutor = tenantDb(),
@@ -522,6 +646,11 @@ export async function createShare(
   return share as FileShareRecord;
 }
 
+/**
+ * Handles folder has children.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function folderHasChildren(tenantId: string, id: string): Promise<boolean> {
   const executor = tenantDb();
   const [childFolder] = await executor
@@ -537,6 +666,11 @@ export async function folderHasChildren(tenantId: string, id: string): Promise<b
   return Boolean(childFolder || childFile);
 }
 
+/**
+ * Finds share by token hash.
+ * @param tokenHash - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findShareByTokenHash(
   tokenHash: string,
   executor: DbExecutor = tenantDb(),
@@ -555,6 +689,12 @@ export async function findShareByTokenHash(
   return { ...row.share, file: row.file };
 }
 
+/**
+ * Finds shares by file id.
+ * @param fileId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findSharesByFileId(
   fileId: string,
   tenantId: string,
@@ -568,6 +708,12 @@ export async function findSharesByFileId(
     .orderBy(desc(fileShares.createdAt));
 }
 
+/**
+ * Deletes share.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function deleteShare(
   id: string,
   tenantId: string,
@@ -579,6 +725,12 @@ export async function deleteShare(
     .where(and(eq(fileShares.id, id), eq(fileShares.tenantId, tenantId)));
 }
 
+/**
+ * Handles increment share download count.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function incrementShareDownloadCount(
   id: string,
   tenantId?: string,
@@ -595,6 +747,12 @@ export async function incrementShareDownloadCount(
     .where(and(...conditions));
 }
 
+/**
+ * Handles consume share download slot.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function consumeShareDownloadSlot(
   id: string,
   tenantId: string,
@@ -620,6 +778,11 @@ export async function consumeShareDownloadSlot(
 // Versions
 // ---------------------------------------------------------------------------
 
+/**
+ * Creates version.
+ * @param data - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function createVersion(
   data: NewFileVersionRecord,
   executor: DbExecutor = tenantDb(),
@@ -633,6 +796,12 @@ export async function createVersion(
   return ver as FileVersionRecord;
 }
 
+/**
+ * Finds versions by file id.
+ * @param fileId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findVersionsByFileId(
   fileId: string,
   tenantId: string,
@@ -646,6 +815,13 @@ export async function findVersionsByFileId(
     .orderBy(desc(fileVersions.versionNumber));
 }
 
+/**
+ * Finds version.
+ * @param fileId - Input parameter.
+ * @param versionNumber - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function findVersion(
   fileId: string,
   versionNumber: number,
@@ -682,6 +858,11 @@ export interface TenantStorageStats {
   }[];
 }
 
+/**
+ * Retrieves tenant storage stats.
+ * @param tenantId - Input parameter.
+ * @param executor - Input parameter.
+ */
 export async function getTenantStorageStats(
   tenantId: string,
   executor: DbExecutor = tenantDb(),

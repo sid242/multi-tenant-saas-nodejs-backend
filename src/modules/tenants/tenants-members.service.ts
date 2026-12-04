@@ -46,6 +46,11 @@ import {
 } from './tenants.dto';
 import { tenantsRepo } from './tenants.repository';
 
+/**
+ * Lists members.
+ * @param tenantId - Input parameter.
+ * @param filters - Input parameter.
+ */
 export async function listMembers(tenantId: string, filters?: ListMembersQueryDto) {
   if (filters && Object.keys(filters).length > 0) {
     return tenantsRepo.findTenantMembersPaginated(tenantId, filters);
@@ -53,6 +58,12 @@ export async function listMembers(tenantId: string, filters?: ListMembersQueryDt
   return tenantsRepo.findTenantMembers(tenantId);
 }
 
+/**
+ * Exports members.
+ * @param tenantId - Input parameter.
+ * @param options - Input parameter.
+ * @param actorUserId - Input parameter.
+ */
 export async function exportMembers(
   tenantId: string,
   options?: ExportMembersQueryDto,
@@ -130,12 +141,24 @@ export async function exportMembers(
   return { format: 'csv' as const, data: csvContent, filename };
 }
 
+/**
+ * Retrieves member detail.
+ * @param tenantId - Input parameter.
+ * @param memberId - Input parameter.
+ */
 export async function getMemberDetail(tenantId: string, memberId: string) {
   const member = await tenantsRepo.findTenantMemberDetail(tenantId, memberId);
   if (!member) throw AppError.notFound('Tenant member not found');
   return member;
 }
 
+/**
+ * Updates member details.
+ * @param tenantId - Input parameter.
+ * @param memberId - Input parameter.
+ * @param data - Input parameter.
+ * @param operatorUserId - Input parameter.
+ */
 export async function updateMemberDetails(
   tenantId: string,
   memberId: string,
@@ -200,6 +223,14 @@ export async function updateMemberDetails(
   return updated;
 }
 
+/**
+ * Adds member to tenant.
+ * @param tenantId - Input parameter.
+ * @param operatorUserId - Input parameter.
+ * @param payload - Input parameter.
+ * @param explicitRoleName - Input parameter.
+ * @param sendInviteEmail - Input parameter.
+ */
 export async function addMemberToTenant(
   tenantId: string,
   operatorUserId: string,
@@ -424,6 +455,11 @@ export async function addMemberToTenant(
   };
 }
 
+/**
+ * Accepts tenant invitation.
+ * @param token - Input parameter.
+ * @param expectedTenantId - Input parameter.
+ */
 export async function acceptTenantInvitation(
   token: string,
   expectedTenantId?: string,
@@ -494,6 +530,12 @@ export async function acceptTenantInvitation(
   return { user: finalUser, ...tokens, activeTenantId };
 }
 
+/**
+ * Removes member from tenant.
+ * @param tenantId - Input parameter.
+ * @param operatorUserId - Input parameter.
+ * @param memberId - Input parameter.
+ */
 export async function removeMemberFromTenant(
   tenantId: string,
   operatorUserId: string,
@@ -547,6 +589,14 @@ export async function removeMemberFromTenant(
   });
 }
 
+/**
+ * Updates member role.
+ * @param tenantId - Input parameter.
+ * @param operatorUserId - Input parameter.
+ * @param memberId - Input parameter.
+ * @param newRoleName - Input parameter.
+ * @param options - Input parameter.
+ */
 export async function updateMemberRole(
   tenantId: string,
   operatorUserId: string,
@@ -657,6 +707,13 @@ export async function updateMemberRole(
   };
 }
 
+/**
+ * Updates tenant member status.
+ * @param tenantId - Input parameter.
+ * @param operatorUserId - Input parameter.
+ * @param memberId - Input parameter.
+ * @param status - Input parameter.
+ */
 export async function updateTenantMemberStatus(
   tenantId: string,
   operatorUserId: string,
@@ -709,6 +766,13 @@ export async function updateTenantMemberStatus(
   };
 }
 
+/**
+ * Handles offboard tenant member.
+ * @param tenantId - Input parameter.
+ * @param operatorUserId - Input parameter.
+ * @param memberId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function offboardTenantMember(
   tenantId: string,
   operatorUserId: string,
@@ -817,6 +881,12 @@ export async function offboardTenantMember(
   };
 }
 
+/**
+ * Handles bulk invite members.
+ * @param tenantId - Input parameter.
+ * @param operatorUserId - Input parameter.
+ * @param invites - Input parameter.
+ */
 export async function bulkInviteMembers(
   tenantId: string,
   operatorUserId: string,
@@ -857,6 +927,13 @@ export async function bulkInviteMembers(
   return { successful, failed };
 }
 
+/**
+ * Handles transfer tenant ownership.
+ * @param tenantId - Input parameter.
+ * @param operatorUserId - Input parameter.
+ * @param newOwnerMemberId - Input parameter.
+ * @param newRoleForFormerOwner - Input parameter.
+ */
 export async function transferTenantOwnership(
   tenantId: string,
   operatorUserId: string,
@@ -965,6 +1042,10 @@ export interface OrgChartNode {
   directReports: OrgChartNode[];
 }
 
+/**
+ * Retrieves tenant org chart.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantOrgChart(tenantId: string): Promise<{
   roots: OrgChartNode[];
   totalMembers: number;
@@ -1019,6 +1100,11 @@ export async function getTenantOrgChart(tenantId: string): Promise<{
   };
 }
 
+/**
+ * Validates member import.
+ * @param tenantId - Input parameter.
+ * @param rows - Input parameter.
+ */
 export async function validateMemberImport(
   tenantId: string,
   rows: Array<{
@@ -1103,6 +1189,14 @@ export async function validateMemberImport(
   };
 }
 
+/**
+ * Executes member import.
+ * @param tenantId - Input parameter.
+ * @param operatorUserId - Input parameter.
+ * @param rows - Input parameter.
+ * @param sendInviteEmails - Input parameter.
+ * @param onProgress - Input parameter.
+ */
 export async function executeMemberImport(
   tenantId: string,
   operatorUserId: string,

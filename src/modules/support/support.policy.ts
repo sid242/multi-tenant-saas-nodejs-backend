@@ -10,6 +10,10 @@ import { requireResourcePolicy, resourceActionFlag } from '@/modules/pbac/pbac.r
 
 import { createTicketDto } from './support.dto';
 
+/**
+ * Handles ticket action columns.
+ * @param tenantId - Input parameter.
+ */
 export async function ticketActionColumns(tenantId: string) {
   const columns = getTableColumns(supportTickets);
   return {

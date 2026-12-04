@@ -18,6 +18,12 @@ async function channelTarget(tenantId: string, channelId: string) {
   return record ?? null;
 }
 
+/**
+ * Express middleware requiring tenant chat policy.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ * @param next - Input parameter.
+ */
 export const requireTenantChatPolicy: RequestHandler = (req, res, next) => {
   const parts = req.path.split('/').filter(Boolean);
   const resourceRoot = parts[0];

@@ -26,7 +26,7 @@ export interface AuthenticatedTenant {
   status: 'ACTIVE' | 'SUSPENDED' | 'TRIALING' | 'DEACTIVATED';
   plan: string;
   databaseMode?: 'shared' | 'dedicated';
-  metadata?: any;
+  metadata?: Record<string, unknown> | null;
 }
 
 export interface TenantMembershipContext {

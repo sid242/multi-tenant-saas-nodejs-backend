@@ -18,6 +18,7 @@ interface Keyring {
 
 let cachedKeyring: Keyring | null = null;
 
+/** Handles load keyring. */
 export function loadKeyring(): Keyring {
   if (cachedKeyring) return cachedKeyring;
 
@@ -67,6 +68,7 @@ export function loadKeyring(): Keyring {
   return cachedKeyring;
 }
 
+/** Retrieves active key id. */
 export function getActiveKeyId(): string {
   return loadKeyring().activeKeyId;
 }

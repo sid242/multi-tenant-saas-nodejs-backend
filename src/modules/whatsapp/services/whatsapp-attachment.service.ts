@@ -28,6 +28,12 @@ export interface WhatsAppPresignGrant {
   filename: string;
 }
 
+/**
+ * Handles presign attachment upload.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param input - Input parameter.
+ */
 export async function presignAttachmentUpload(
   tenantId: string,
   userId: string,
@@ -69,6 +75,13 @@ export async function presignAttachmentUpload(
   };
 }
 
+/**
+ * Handles consume presigned attachment.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param key - Input parameter.
+ * @param conversationId - Input parameter.
+ */
 export async function consumePresignedAttachment(
   tenantId: string,
   userId: string,
@@ -97,6 +110,11 @@ export async function consumePresignedAttachment(
   return grant;
 }
 
+/**
+ * Lists message attachments.
+ * @param tenantId - Input parameter.
+ * @param messageId - Input parameter.
+ */
 export async function listMessageAttachments(tenantId: string, messageId: string) {
   const message = await messageRepo.findMessageById(tenantId, messageId);
   if (!message) {
@@ -105,6 +123,13 @@ export async function listMessageAttachments(tenantId: string, messageId: string
   return attachmentRepo.listAttachmentsForMessage(tenantId, messageId);
 }
 
+/**
+ * Retrieves attachment download url.
+ * @param tenantId - Input parameter.
+ * @param messageId - Input parameter.
+ * @param attachmentId - Input parameter.
+ * @param query - Input parameter.
+ */
 export async function getAttachmentDownloadUrl(
   tenantId: string,
   messageId: string,

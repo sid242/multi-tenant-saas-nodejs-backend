@@ -63,6 +63,10 @@ const STEP_DEFINITIONS: Record<
   },
 };
 
+/**
+ * Retrieves onboarding overview.
+ * @param tenantId - Input parameter.
+ */
 export async function getOnboardingOverview(tenantId: string) {
   const [storedRows, signals] = await Promise.all([
     onboardingRepo.getStoredProgress(tenantId),
@@ -79,27 +83,19 @@ export async function getOnboardingOverview(tenantId: string) {
       (stored?.status as 'PENDING' | 'COMPLETED' | 'SKIPPED') ?? 'PENDING';
     let autoDetected = false;
 
+    const signalByStep: Partial<Record<OnboardingStepKey, boolean>> = {
+      invite_members: signals.hasInvitedMembers,
+      setup_branding: signals.hasBranding,
+      create_role: signals.hasCustomRoles,
+      upload_file: signals.hasUploadedFiles,
+      configure_smtp: signals.hasConfiguredSmtp,
+      configure_sso: signals.hasConfiguredSso,
+    };
+
     // Check system activation signals for automatic progression
-    if (status === 'PENDING') {
-      if (key === 'invite_members' && signals.hasInvitedMembers) {
-        status = 'COMPLETED';
-        autoDetected = true;
-      } else if (key === 'setup_branding' && signals.hasBranding) {
-        status = 'COMPLETED';
-        autoDetected = true;
-      } else if (key === 'create_role' && signals.hasCustomRoles) {
-        status = 'COMPLETED';
-        autoDetected = true;
-      } else if (key === 'upload_file' && signals.hasUploadedFiles) {
-        status = 'COMPLETED';
-        autoDetected = true;
-      } else if (key === 'configure_smtp' && signals.hasConfiguredSmtp) {
-        status = 'COMPLETED';
-        autoDetected = true;
-      } else if (key === 'configure_sso' && signals.hasConfiguredSso) {
-        status = 'COMPLETED';
-        autoDetected = true;
-      }
+    if (status === 'PENDING' && signalByStep[key]) {
+      status = 'COMPLETED';
+      autoDetected = true;
     }
 
     return {
@@ -129,6 +125,13 @@ export async function getOnboardingOverview(tenantId: string) {
   };
 }
 
+/**
+ * Updates step progress.
+ * @param tenantId - Input parameter.
+ * @param stepKey - Input parameter.
+ * @param data - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function updateStepProgress(
   tenantId: string,
   stepKey: string,
@@ -139,6 +142,12 @@ export async function updateStepProgress(
   return onboardingRepo.upsertStepProgress(tenantId, stepKey, data.status, data.data, userId);
 }
 
+/**
+ * Handles skip step.
+ * @param tenantId - Input parameter.
+ * @param stepKey - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function skipStep(tenantId: string, stepKey: string, userId?: string) {
   return updateStepProgress(tenantId, stepKey, { status: 'SKIPPED' }, userId);
 }

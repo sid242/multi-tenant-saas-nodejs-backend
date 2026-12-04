@@ -32,9 +32,9 @@ export interface AuditEventPayload {
   reason?: string | null;
   ipAddress?: string | null;
   userAgent?: string | null;
-  metadata?: Record<string, any> | null;
-  metadataBefore?: Record<string, any> | null;
-  metadataAfter?: Record<string, any> | null;
+  metadata?: Record<string, unknown> | null;
+  metadataBefore?: Record<string, unknown> | null;
+  metadataAfter?: Record<string, unknown> | null;
 }
 
 /**
@@ -52,14 +52,15 @@ export async function logSecurityEvent(event: AuditEventPayload): Promise<void> 
 
     if ((!actorEmail || !actorName) && actorId) {
       try {
-        const [u] = await primaryDbHandle()
+        const [actorUser] = await primaryDbHandle()
           .select({ email: users.email, firstName: users.firstName, lastName: users.lastName })
           .from(users)
           .where(eq(users.id, actorId))
           .limit(1);
-        if (u) {
-          actorEmail = actorEmail ?? u.email;
-          actorName = actorName ?? [u.firstName, u.lastName].filter(Boolean).join(' ');
+        if (actorUser) {
+          actorEmail = actorEmail ?? actorUser.email;
+          actorName =
+            actorName ?? [actorUser.firstName, actorUser.lastName].filter(Boolean).join(' ');
         }
       } catch {
         /* non-blocking actor lookup */
@@ -101,6 +102,10 @@ export async function logSecurityEvent(event: AuditEventPayload): Promise<void> 
   }
 }
 
+/**
+ * Retrieves audit trail.
+ * @param filters - Input parameter.
+ */
 export async function getAuditTrail(filters: auditRepo.AuditLogFilters): Promise<{
   items: auditRepo.EnrichedAuditLog[];
   total: number;
@@ -186,7 +191,7 @@ export async function exportAuditLogs(
     'metadata',
   ];
 
-  const escapeCsv = (val: any): string => {
+  const escapeCsv = (val: unknown): string => {
     if (val === null || val === undefined) return '';
     const str = typeof val === 'object' ? JSON.stringify(val) : String(val);
     if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
@@ -238,6 +243,10 @@ export async function exportAuditLogs(
 // Retention Policies
 // ---------------------------------------------------------------------------
 
+/**
+ * Retrieves tenant audit policy.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantAuditPolicy(tenantId: string): Promise<TenantAuditPolicy> {
   const policy = await auditRepo.findTenantAuditPolicy(tenantId);
   if (policy) return policy;
@@ -257,6 +266,12 @@ export async function getTenantAuditPolicy(tenantId: string): Promise<TenantAudi
   };
 }
 
+/**
+ * Updates tenant audit policy.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function updateTenantAuditPolicy(
   tenantId: string,
   userId: string,
@@ -300,6 +315,10 @@ export async function updateTenantAuditPolicy(
   return policy;
 }
 
+/**
+ * Purges tenant expired logs.
+ * @param tenantId - Input parameter.
+ */
 export async function purgeTenantExpiredLogs(tenantId: string): Promise<{ deletedCount: number }> {
   const policy = await getTenantAuditPolicy(tenantId);
   const result = await auditRepo.purgeLogsOlderThan(tenantId, policy.retentionDays);
@@ -350,9 +369,9 @@ export interface ImpersonatorMeta {
  * guaranteeing audit trail compliance with DPDP Act, SOC2, and HIPAA.
  */
 export function enrichAuditMetadata(
-  metadata: Record<string, any> | undefined | null,
+  metadata: Record<string, unknown> | undefined | null,
   impersonator?: ImpersonatorMeta,
-): Record<string, any> | undefined {
+): Record<string, unknown> | undefined {
   if (!impersonator) return metadata ?? undefined;
   return {
     ...(metadata ?? {}),

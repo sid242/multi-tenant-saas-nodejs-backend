@@ -41,6 +41,9 @@ export const razorpayGateway = {
   fetchRazorpaySubscription,
 };
 
+/**
+ * Razorpay payment gateway adapter implementing checkout creation, cancellation, and webhook parsing.
+ */
 export class RazorpayBillingProvider implements BillingProvider {
   public readonly name = 'razorpay';
 

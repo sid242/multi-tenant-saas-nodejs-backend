@@ -24,6 +24,10 @@ import type {
 import * as userRepo from '@/modules/users/users.repository';
 import { emailQueue } from '@/queues/index';
 
+/**
+ * Retrieves me.
+ * @param id - Input parameter.
+ */
 export const getMe = (id: string): Promise<PublicUser> =>
   cache.wrap(`user:${id}`, 300, async () => {
     const user = await userRepo.findById(id);
@@ -56,8 +60,13 @@ export const getMe = (id: string): Promise<PublicUser> =>
     throw AppError.notFound('User not found');
   });
 
+/**
+ * Updates me.
+ * @param id - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function updateMe(id: string, data: UpdateMeDto): Promise<PublicUser> {
-  const updatePayload: Record<string, any> = {};
+  const updatePayload: Record<string, unknown> = {};
   if (data?.firstName !== undefined) updatePayload.firstName = data.firstName;
   if (data?.lastName !== undefined) updatePayload.lastName = data.lastName;
 
@@ -76,6 +85,11 @@ export async function updateMe(id: string, data: UpdateMeDto): Promise<PublicUse
   return user;
 }
 
+/**
+ * Retrieves login history.
+ * @param userId - Input parameter.
+ * @param query - Input parameter.
+ */
 export async function getLoginHistory(
   userId: string,
   query: ListLoginHistoryQueryDto,
@@ -86,6 +100,7 @@ export async function getLoginHistory(
   });
 }
 
+/** Lists users. */
 export const listUsers = ({
   page,
   limit,
@@ -94,12 +109,21 @@ export const listUsers = ({
     return userRepo.findPaginated({ page, limit });
   });
 
+/**
+ * Retrieves user by id.
+ * @param id - Input parameter.
+ */
 export async function getUserById(id: string): Promise<PublicUser> {
   const user = await userRepo.findById(id);
   if (!user) throw AppError.notFound('User not found');
   return user;
 }
 
+/**
+ * Updates user status.
+ * @param targetUserId - Input parameter.
+ * @param status - Input parameter.
+ */
 export async function updateUserStatus(
   targetUserId: string,
   status: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED',
@@ -121,6 +145,10 @@ export async function updateUserStatus(
   return updated;
 }
 
+/**
+ * Builds s3 public url.
+ * @param key - Input parameter.
+ */
 export function buildS3PublicUrl(key: string): string {
   if (env.S3_ENDPOINT) {
     const base = env.S3_ENDPOINT.replace(/\/$/, '');
@@ -129,6 +157,11 @@ export function buildS3PublicUrl(key: string): string {
   return `https://${env.S3_BUCKET}.s3.${env.AWS_REGION}.amazonaws.com/${key}`;
 }
 
+/**
+ * Retrieves avatar upload url.
+ * @param userId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function getAvatarUploadUrl(userId: string, dto: AvatarUploadUrlDto) {
   const user = await userRepo.findById(userId);
   if (!user) throw AppError.notFound('User not found');
@@ -153,10 +186,19 @@ export async function getAvatarUploadUrl(userId: string, dto: AvatarUploadUrlDto
   };
 }
 
+/**
+ * Retrieves memberships.
+ * @param userId - Input parameter.
+ */
 export async function getMemberships(userId: string) {
   return getUserMembershipsWithCanonicalUrls(userId);
 }
 
+/**
+ * Requests email change.
+ * @param userId - Input parameter.
+ * @param newEmail - Input parameter.
+ */
 export async function requestEmailChange(userId: string, newEmail: string) {
   const normalizedNewEmail = newEmail.toLowerCase().trim();
   const user = await userRepo.findById(userId);
@@ -205,6 +247,11 @@ export async function requestEmailChange(userId: string, newEmail: string) {
   };
 }
 
+/**
+ * Handles confirm email change.
+ * @param userId - Input parameter.
+ * @param token - Input parameter.
+ */
 export async function confirmEmailChange(userId: string, token: string) {
   const record = await verifyAndConsumeHashedToken(token, 'EMAIL_CHANGE');
   if (record.userId !== userId) {

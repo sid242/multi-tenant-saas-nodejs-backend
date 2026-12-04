@@ -17,6 +17,11 @@ export function createScopedDatabase(database: Database, unitOfWork: UnitOfWork)
   function wrap(sample: object, replay: Replay): object {
     const execute = () => unitOfWork(async (tx) => await replay(tx));
     return new Proxy(sample, {
+      /**
+       * Retrieves the target value.
+       * @param target - Input parameter.
+       * @param key - Input parameter.
+       */
       get(target, key) {
         if (key === 'then') {
           if (typeof Reflect.get(target, key) !== 'function') return undefined;
@@ -56,6 +61,11 @@ export function createScopedDatabase(database: Database, unitOfWork: UnitOfWork)
   }
   const scoped = wrap(database, (tx) => tx);
   return new Proxy(scoped, {
+    /**
+     * Retrieves the target value.
+     * @param target - Input parameter.
+     * @param key - Input parameter.
+     */
     get(target, key) {
       if (key === 'transaction')
         return (

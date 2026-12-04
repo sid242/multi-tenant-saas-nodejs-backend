@@ -16,6 +16,10 @@ import {
 import { createReportDefinitionDto } from './analytics.dto';
 import { getReportDefinitionById } from './analytics.repository';
 
+/**
+ * Handles report action columns.
+ * @param tenantId - Input parameter.
+ */
 export async function reportActionColumns(tenantId: string) {
   const columns = getTableColumns(reportDefinitions);
   const permittedTypes = Object.keys(REPORT_SOURCE_PERMISSIONS).filter((type) =>
@@ -35,12 +39,20 @@ export async function reportActionColumns(tenantId: string) {
   };
 }
 
+/**
+ * Handles report authorization version.
+ * @param tenantId - Input parameter.
+ */
 export async function reportAuthorizationVersion(tenantId: string) {
   const generation = await authorizationCacheKey(tenantId, 'report-export');
   const actorGeneration = await cacheRedis.get(`pbac:actor_ver:${tenantId}`);
   return `${generation}:${actorGeneration ?? '0'}`;
 }
 
+/**
+ * Handles report download columns.
+ * @param tenantId - Input parameter.
+ */
 export async function reportDownloadColumns(tenantId: string) {
   const req = resourceRequest();
   if (!req) return { downloadUrl: sql<string | null>`NULL` };

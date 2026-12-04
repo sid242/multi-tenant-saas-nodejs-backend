@@ -101,18 +101,23 @@ export function generateTenantRlsDdl(
 
   // Write condition (WITH CHECK): NEVER allows NULL tenantId
   let writeCondition = `("${tenantIdColumn}" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
-  if (tableName === 'Address') {
-    // A null tenant never grants general access: it requires an exact global owner.
-    const tenantOwner = `("ownerType" IN ('TENANT', 'MEMBER') AND "${tenantIdColumn}" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
-    const personalOwner = `("${tenantIdColumn}" IS NULL AND "ownerType" = 'USER' AND "ownerId" = NULLIF(current_setting('app.user_id', true), '')::uuid)`;
-    readCondition = `(${tenantOwner} OR ${personalOwner})`;
-    writeCondition = readCondition;
-  } else if (tableName === 'RolePermission') {
-    readCondition = `EXISTS (SELECT 1 FROM "AppRole" r WHERE r.id = "roleId" AND (r."tenantId" IS NULL OR r."tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid))`;
-    writeCondition = `EXISTS (SELECT 1 FROM "AppRole" r WHERE r.id = "roleId" AND r."tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
-  } else if (tableName === 'UserGroupRole') {
-    readCondition = `EXISTS (SELECT 1 FROM "UserGroup" g WHERE g.id = "groupId" AND g."tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
-    writeCondition = readCondition;
+  switch (tableName) {
+    case 'Address': {
+      // A null tenant never grants general access: it requires an exact global owner.
+      const tenantOwner = `("ownerType" IN ('TENANT', 'MEMBER') AND "${tenantIdColumn}" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
+      const personalOwner = `("${tenantIdColumn}" IS NULL AND "ownerType" = 'USER' AND "ownerId" = NULLIF(current_setting('app.user_id', true), '')::uuid)`;
+      readCondition = `(${tenantOwner} OR ${personalOwner})`;
+      writeCondition = readCondition;
+      break;
+    }
+    case 'RolePermission':
+      readCondition = `EXISTS (SELECT 1 FROM "AppRole" r WHERE r.id = "roleId" AND (r."tenantId" IS NULL OR r."tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid))`;
+      writeCondition = `EXISTS (SELECT 1 FROM "AppRole" r WHERE r.id = "roleId" AND r."tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
+      break;
+    case 'UserGroupRole':
+      readCondition = `EXISTS (SELECT 1 FROM "UserGroup" g WHERE g.id = "groupId" AND g."tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`;
+      writeCondition = readCondition;
+      break;
   }
 
   return `
@@ -142,12 +147,16 @@ CREATE POLICY "platform_bypass_policy" ON "${tableName}"
 `;
 }
 
+export interface SqlQueryClient {
+  unsafe: (query: string) => Promise<unknown>;
+}
+
 /**
  * Applies RLS policies across all tenant-scoped tables on the target PostgreSQL connection.
  * Idempotent: ensures `tenant_app_role` and `app_platform_role` exist, grants privileges, enables RLS, and applies policies.
  */
 export async function applyTenantRlsPolicies(
-  client: any,
+  client: SqlQueryClient,
   tenantTables: { name: string; table?: unknown; tenantColumn: string }[],
 ): Promise<void> {
   // Ensure roles exist

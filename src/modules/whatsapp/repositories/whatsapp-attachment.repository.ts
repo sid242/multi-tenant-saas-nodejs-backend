@@ -40,6 +40,11 @@ export async function createAttachment(
   return created!;
 }
 
+/**
+ * Lists attachments for message.
+ * @param tenantId - Input parameter.
+ * @param messageId - Input parameter.
+ */
 export async function listAttachmentsForMessage(
   tenantId: string,
   messageId: string,
@@ -68,6 +73,11 @@ export async function listAttachmentsForMessage(
   return rows.map((r) => r.attachment);
 }
 
+/**
+ * Lists attachments for messages.
+ * @param tenantId - Input parameter.
+ * @param messageIds - Input parameter.
+ */
 export async function listAttachmentsForMessages(
   tenantId: string,
   messageIds: string[],
@@ -105,6 +115,12 @@ export async function listAttachmentsForMessages(
   return map;
 }
 
+/**
+ * Finds attachment by id.
+ * @param tenantId - Input parameter.
+ * @param messageId - Input parameter.
+ * @param attachmentId - Input parameter.
+ */
 export async function findAttachmentById(
   tenantId: string,
   messageId: string,

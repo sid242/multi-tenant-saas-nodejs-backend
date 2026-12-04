@@ -11,6 +11,7 @@ let cachedCustomDomains: Set<string> = new Set();
 let lastCacheSync = 0;
 const CACHE_TTL_MS = 60_000;
 
+/** Retrieves verified custom domains. */
 export async function getVerifiedCustomDomains(): Promise<Set<string>> {
   const now = Date.now();
   if (now - lastCacheSync < CACHE_TTL_MS && cachedCustomDomains.size > 0) {
@@ -28,6 +29,10 @@ export async function getVerifiedCustomDomains(): Promise<Set<string>> {
   return cachedCustomDomains;
 }
 
+/**
+ * Adds cors custom domain.
+ * @param domain - Input parameter.
+ */
 export async function addCorsCustomDomain(domain: string): Promise<void> {
   const clean = domain.toLowerCase().trim();
   cachedCustomDomains.add(clean);
@@ -38,6 +43,10 @@ export async function addCorsCustomDomain(domain: string): Promise<void> {
   }
 }
 
+/**
+ * Removes cors custom domain.
+ * @param domain - Input parameter.
+ */
 export async function removeCorsCustomDomain(domain: string): Promise<void> {
   const clean = domain.toLowerCase().trim();
   cachedCustomDomains.delete(clean);
@@ -48,6 +57,10 @@ export async function removeCorsCustomDomain(domain: string): Promise<void> {
   }
 }
 
+/**
+ * Checks whether private network hostname.
+ * @param hostname - Input parameter.
+ */
 export function isPrivateNetworkHostname(hostname: string): boolean {
   const clean = hostname.toLowerCase().trim();
   // Loopback
@@ -61,6 +74,10 @@ export function isPrivateNetworkHostname(hostname: string): boolean {
   return false;
 }
 
+/**
+ * Checks whether origin allowed.
+ * @param origin - Input parameter.
+ */
 export async function isOriginAllowed(origin: string | undefined): Promise<boolean> {
   if (!origin) return true;
 
@@ -134,6 +151,11 @@ export async function isOriginAllowed(origin: string | undefined): Promise<boole
   return false;
 }
 
+/**
+ * Handles dynamic cors origin.
+ * @param origin - Input parameter.
+ * @param callback - Input parameter.
+ */
 export function dynamicCorsOrigin(
   origin: string | undefined,
   callback: (err: Error | null, allow?: boolean) => void,

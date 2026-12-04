@@ -10,6 +10,11 @@ import { geoRepo } from '@/modules/geo/geo.repository';
 import type { AddressBody, AddressPatch } from './addresses.dto';
 import { addressRepo, type OwnerScope } from './addresses.repository';
 
+/**
+ * Resolves geo.
+ * @param input - Input parameter.
+ * @param isPatch - Input parameter.
+ */
 export async function resolveGeo(input: AddressBody | AddressPatch, isPatch = false) {
   const countryCode = input.countryCode ?? (isPatch ? undefined : 'IN');
 
@@ -56,11 +61,11 @@ export async function resolveGeo(input: AddressBody | AddressPatch, isPatch = fa
 
     const pick = (id: number | undefined, expectedLevel: number, fieldName: string) => {
       if (!id) return undefined;
-      const r = rowsMap.get(id);
-      if (!r || r.levelId !== expectedLevel || !r.isActive) {
+      const geoEntity = rowsMap.get(id);
+      if (!geoEntity || geoEntity.levelId !== expectedLevel || !geoEntity.isActive) {
         throw AppError.badRequest('Invalid location selection', { field: fieldName });
       }
-      return r;
+      return geoEntity;
     };
 
     const state = pick(input.stateGeoId, GEO_LEVEL.STATE, 'stateGeoId');
@@ -79,7 +84,7 @@ export async function resolveGeo(input: AddressBody | AddressPatch, isPatch = fa
       }
     }
 
-    let locality: any;
+    let locality: ReturnType<typeof pick>;
     if (input.localityGeoId) {
       if (input.localityKind === 'CITY') {
         if (!district) {
@@ -105,7 +110,7 @@ export async function resolveGeo(input: AddressBody | AddressPatch, isPatch = fa
     }
 
     // PIN area lookup
-    let pinArea: any = null;
+    let pinArea: Awaited<ReturnType<typeof geoRepo.findByPinCode>> = null;
     if (input.postalCode) {
       pinArea = await geoRepo.findByPinCode(input.postalCode);
       if (pinArea && state) {
@@ -150,12 +155,21 @@ function executeWithScope<T>(scope: OwnerScope, fn: (tx: DbExecutor) => Promise<
   return withUserTransaction(scope.ownerId, fn);
 }
 
+/**
+ * Lists addresses.
+ * @param scope - Input parameter.
+ */
 export async function listAddresses(scope: OwnerScope): Promise<Address[]> {
   return executeWithScope(scope, async (tx) => {
     return addressRepo.findManyByOwner(scope, tx);
   });
 }
 
+/**
+ * Retrieves address by id.
+ * @param id - Input parameter.
+ * @param scope - Input parameter.
+ */
 export async function getAddressById(id: string, scope: OwnerScope): Promise<Address> {
   const address = await executeWithScope(scope, async (tx) => {
     return addressRepo.findById(id, scope, tx);
@@ -168,6 +182,12 @@ export async function getAddressById(id: string, scope: OwnerScope): Promise<Add
   return address;
 }
 
+/**
+ * Creates address.
+ * @param scope - Input parameter.
+ * @param input - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function createAddress(
   scope: OwnerScope,
   input: AddressBody,
@@ -227,6 +247,13 @@ export async function createAddress(
   return created;
 }
 
+/**
+ * Updates address.
+ * @param id - Input parameter.
+ * @param scope - Input parameter.
+ * @param patch - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function updateAddress(
   id: string,
   scope: OwnerScope,
@@ -291,6 +318,12 @@ export async function updateAddress(
   return updated;
 }
 
+/**
+ * Sets default address.
+ * @param id - Input parameter.
+ * @param scope - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function setDefaultAddress(
   id: string,
   scope: OwnerScope,
@@ -322,6 +355,12 @@ export async function setDefaultAddress(
   return updated;
 }
 
+/**
+ * Deletes address.
+ * @param id - Input parameter.
+ * @param scope - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function deleteAddress(id: string, scope: OwnerScope, userId: string): Promise<void> {
   const existing = await getAddressById(id, scope);
   if (!existing) {

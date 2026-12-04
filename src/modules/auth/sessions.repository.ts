@@ -20,6 +20,7 @@ export interface CreateSessionParams {
   expiresInSeconds: number;
 }
 
+/** Creates session record. */
 export async function createSessionRecord({
   userId,
   refreshToken,
@@ -74,6 +75,10 @@ export async function createSessionRecord({
   return session!;
 }
 
+/**
+ * Finds session by refresh token hash.
+ * @param refreshTokenHash - Input parameter.
+ */
 export async function findSessionByRefreshTokenHash(
   refreshTokenHash: string,
 ): Promise<SessionRecord | null> {
@@ -86,12 +91,20 @@ export async function findSessionByRefreshTokenHash(
   return record ?? null;
 }
 
+/**
+ * Finds session by id.
+ * @param sessionId - Input parameter.
+ */
 export async function findSessionById(sessionId: string): Promise<SessionRecord | null> {
   const [record] = await db.select().from(sessions).where(eq(sessions.id, sessionId)).limit(1);
 
   return record ?? null;
 }
 
+/**
+ * Finds user active sessions.
+ * @param userId - Input parameter.
+ */
 export async function findUserActiveSessions(userId: string): Promise<SessionRecord[]> {
   return db
     .select()
@@ -106,6 +119,12 @@ export async function findUserActiveSessions(userId: string): Promise<SessionRec
     .orderBy(desc(sessions.lastActiveAt));
 }
 
+/**
+ * Revokes session by id.
+ * @param sessionId - Input parameter.
+ * @param userId - Input parameter.
+ * @param reason - Input parameter.
+ */
 export async function revokeSessionById(
   sessionId: string,
   userId: string,
@@ -120,6 +139,11 @@ export async function revokeSessionById(
   return !!updated;
 }
 
+/**
+ * Revokes session family.
+ * @param familyId - Input parameter.
+ * @param reason - Input parameter.
+ */
 export async function revokeSessionFamily(
   familyId: string,
   reason = 'TOKEN_REUSE_DETECTED',
@@ -130,6 +154,12 @@ export async function revokeSessionFamily(
     .where(eq(sessions.familyId, familyId));
 }
 
+/**
+ * Revokes other user sessions.
+ * @param userId - Input parameter.
+ * @param keepSessionId - Input parameter.
+ * @param reason - Input parameter.
+ */
 export async function revokeOtherUserSessions(
   userId: string,
   keepSessionId?: string,
@@ -152,6 +182,11 @@ export async function revokeOtherUserSessions(
   return updated.length;
 }
 
+/**
+ * Revokes all user sessions.
+ * @param userId - Input parameter.
+ * @param reason - Input parameter.
+ */
 export async function revokeAllUserSessions(
   userId: string,
   reason = 'ALL_SESSIONS_REVOKED',
@@ -162,6 +197,11 @@ export async function revokeAllUserSessions(
     .where(eq(sessions.userId, userId));
 }
 
+/**
+ * Handles mark session rotated.
+ * @param sessionId - Input parameter.
+ * @param replacedBySessionId - Input parameter.
+ */
 export async function markSessionRotated(
   sessionId: string,
   replacedBySessionId: string,
@@ -180,6 +220,10 @@ export async function markSessionRotated(
     .where(eq(sessions.id, sessionId));
 }
 
+/**
+ * Handles touch session active.
+ * @param sessionId - Input parameter.
+ */
 export async function touchSessionActive(sessionId: string): Promise<void> {
   await db.update(sessions).set({ lastActiveAt: new Date() }).where(eq(sessions.id, sessionId));
 }

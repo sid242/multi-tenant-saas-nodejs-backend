@@ -45,6 +45,13 @@ const STAFF_LOGIN_DUMMY_HASH = '$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7K
 // 1. Staff Management & Authentication
 // ==========================================
 
+/**
+ * Handles login staff.
+ * @param data - Input parameter.
+ * @param ipAddress - Input parameter.
+ * @param userAgent - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function loginStaff(
   data: LoginStaffDto,
   ipAddress?: string,
@@ -88,10 +95,18 @@ export async function loginStaff(
   };
 }
 
+/**
+ * Lists staff.
+ * @param filters - Input parameter.
+ */
 export async function listStaff(filters: ListStaffQueryDto) {
   return platformRepo.findStaffPaginated(filters);
 }
 
+/**
+ * Retrieves staff by id.
+ * @param id - Input parameter.
+ */
 export async function getStaffById(id: string) {
   const staff = await platformRepo.findStaffById(id);
   if (!staff) throw AppError.notFound('Platform staff member not found');
@@ -105,6 +120,10 @@ export interface StaffActorContext {
   isSupportSession?: boolean;
 }
 
+/**
+ * Resolves actor context.
+ * @param actor - Input parameter.
+ */
 export async function resolveActorContext(
   actor: string | StaffActorContext,
 ): Promise<Required<StaffActorContext>> {
@@ -136,6 +155,12 @@ export async function resolveActorContext(
   };
 }
 
+/**
+ * Creates staff.
+ * @param actor - Input parameter.
+ * @param data - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function createStaff(
   actor: string | StaffActorContext,
   data: CreateStaffDto,
@@ -214,6 +239,12 @@ export async function createStaff(
   return created;
 }
 
+/**
+ * Invites staff.
+ * @param actor - Input parameter.
+ * @param data - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function inviteStaff(
   actor: string | StaffActorContext,
   data: InviteStaffDto,
@@ -312,6 +343,11 @@ export async function inviteStaff(
   };
 }
 
+/**
+ * Accepts staff invite.
+ * @param data - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function acceptStaffInvite(data: AcceptStaffInviteDto, requestId?: string) {
   const tokenHash = createHash('sha256').update(data.token).digest('hex');
   const staff = await platformRepo.findStaffByInviteTokenHash(tokenHash);
@@ -351,6 +387,12 @@ export async function acceptStaffInvite(data: AcceptStaffInviteDto, requestId?: 
   return updated;
 }
 
+/**
+ * Handles resend staff invite.
+ * @param actor - Input parameter.
+ * @param staffId - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function resendStaffInvite(
   actor: string | StaffActorContext,
   staffId: string,
@@ -406,6 +448,12 @@ export async function resendStaffInvite(
   };
 }
 
+/**
+ * Revokes staff invite.
+ * @param actor - Input parameter.
+ * @param staffId - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function revokeStaffInvite(
   actor: string | StaffActorContext,
   staffId: string,
@@ -437,6 +485,13 @@ export async function revokeStaffInvite(
   return { success: true };
 }
 
+/**
+ * Updates staff.
+ * @param actor - Input parameter.
+ * @param staffId - Input parameter.
+ * @param data - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function updateStaff(
   actor: string | StaffActorContext,
   staffId: string,
@@ -524,6 +579,13 @@ export async function updateStaff(
   return updated;
 }
 
+/**
+ * Handles suspend staff.
+ * @param actor - Input parameter.
+ * @param staffId - Input parameter.
+ * @param reason - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function suspendStaff(
   actor: string | StaffActorContext,
   staffId: string,
@@ -566,6 +628,12 @@ export async function suspendStaff(
   return updated;
 }
 
+/**
+ * Handles activate staff.
+ * @param actorStaffId - Input parameter.
+ * @param staffId - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function activateStaff(actorStaffId: string, staffId: string, requestId?: string) {
   const staff = await platformRepo.findStaffById(staffId);
   if (!staff) throw AppError.notFound('Platform staff member not found');
@@ -585,6 +653,12 @@ export async function activateStaff(actorStaffId: string, staffId: string, reque
 
 export { requestStaffPasswordReset as resetStaffPassword } from './staff-password-reset.service';
 
+/**
+ * Updates staff profile.
+ * @param staffId - Input parameter.
+ * @param data - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function updateStaffProfile(
   staffId: string,
   data: UpdatePlatformProfileDto,
@@ -608,6 +682,11 @@ export async function updateStaffProfile(
   return updated;
 }
 
+/**
+ * Retrieves staff avatar upload url.
+ * @param staffId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function getStaffAvatarUploadUrl(staffId: string, dto: StaffAvatarUploadUrlDto) {
   const staff = await platformRepo.findStaffById(staffId);
   if (!staff) throw AppError.notFound('Platform staff member not found');
@@ -632,6 +711,12 @@ export async function getStaffAvatarUploadUrl(staffId: string, dto: StaffAvatarU
   };
 }
 
+/**
+ * Handles change staff password.
+ * @param staffId - Input parameter.
+ * @param data - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function changeStaffPassword(
   staffId: string,
   data: ChangePlatformPasswordDto,
@@ -672,10 +757,15 @@ export async function changeStaffPassword(
 // 2. Platform Roles & Permissions
 // ==========================================
 
+/** Lists roles. */
 export async function listRoles() {
   return platformRepo.listRoles();
 }
 
+/**
+ * Retrieves role by id.
+ * @param id - Input parameter.
+ */
 export async function getRoleById(id: string) {
   const role = await platformRepo.findRoleById(id);
   if (!role) throw AppError.notFound('Platform role not found');
@@ -683,6 +773,12 @@ export async function getRoleById(id: string) {
   return { ...role, permissions };
 }
 
+/**
+ * Creates role.
+ * @param actorStaffId - Input parameter.
+ * @param data - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function createRole(
   actorStaffId: string,
   data: CreatePlatformRoleDto,
@@ -723,6 +819,13 @@ export async function createRole(
   return { ...created, permissions: data.permissionKeys };
 }
 
+/**
+ * Updates role.
+ * @param actorStaffId - Input parameter.
+ * @param roleId - Input parameter.
+ * @param data - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function updateRole(
   actorStaffId: string,
   roleId: string,
@@ -770,6 +873,7 @@ export async function updateRole(
   return { ...updated, permissions };
 }
 
+/** Lists permissions. */
 export async function listPermissions() {
   return platformRepo.listPermissions();
 }
@@ -778,6 +882,7 @@ export async function listPermissions() {
 // 3. Audited Support Sessions
 // ==========================================
 
+/** Seeds platform defaults. */
 export async function seedPlatformDefaults(): Promise<void> {
   // 1. Ensure all canonical permissions exist in database (single-colon format)
   for (const perm of PLATFORM_PERMISSION_CATALOGUE) {

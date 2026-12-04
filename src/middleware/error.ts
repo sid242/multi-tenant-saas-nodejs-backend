@@ -8,6 +8,11 @@ import { localizeZodError } from '@/lib/i18n/zod-error-map';
 import { getLocale } from '@/lib/request-context';
 import { captureException } from '@/observability/sentry';
 
+/**
+ * Handles not found.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ */
 export function notFound(req: Request, res: Response): void {
   const localized = t('errors.NOT_FOUND');
   const base = localized !== 'errors.NOT_FOUND' ? localized : 'Resource not found';
@@ -17,47 +22,70 @@ export function notFound(req: Request, res: Response): void {
   });
 }
 
-export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
-  let status = 500;
-  let code = 'INTERNAL_ERROR';
-  let message = 'Something went wrong';
-  let details: unknown = undefined;
-  let params: Record<string, unknown> | undefined = undefined;
+interface ErrorDescriptor {
+  status: number;
+  code: string;
+  message: string;
+  details?: unknown;
+  params?: Record<string, unknown>;
+}
+
+function resolveErrorDescriptor(err: unknown): ErrorDescriptor {
+  if (err instanceof AppError) {
+    return {
+      status: err.status,
+      code: err.code,
+      message: err.message,
+      details: err.details,
+      params: err.params,
+    };
+  }
+  if (err instanceof ZodError) {
+    const localizedErr = localizeZodError(err, getLocale());
+    const localizedCodeMsg = t('errors.VALIDATION_ERROR');
+    return {
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message:
+        localizedCodeMsg !== 'errors.VALIDATION_ERROR' ? localizedCodeMsg : 'Invalid request',
+      details: localizedErr.flatten(),
+    };
+  }
+  if (err instanceof jwt.TokenExpiredError) {
+    return { status: 401, code: 'TOKEN_EXPIRED', message: 'Token expired' };
+  }
+  if (err instanceof jwt.JsonWebTokenError) {
+    return { status: 401, code: 'UNAUTHORIZED', message: 'Invalid token' };
+  }
 
   const errObj = (typeof err === 'object' && err !== null ? err : {}) as Record<string, unknown>;
-
-  if (err instanceof AppError) {
-    ({ status, code, message, details, params } = err);
-  } else if (err instanceof ZodError) {
-    status = 400;
-    code = 'VALIDATION_ERROR';
-    const locale = getLocale();
-    const localizedErr = localizeZodError(err, locale);
-    const localizedCodeMsg = t('errors.VALIDATION_ERROR');
-    message = localizedCodeMsg !== 'errors.VALIDATION_ERROR' ? localizedCodeMsg : 'Invalid request';
-    details = localizedErr.flatten();
-  } else if (err instanceof jwt.TokenExpiredError) {
-    status = 401;
-    code = 'TOKEN_EXPIRED';
-    message = 'Token expired';
-  } else if (err instanceof jwt.JsonWebTokenError) {
-    status = 401;
-    code = 'UNAUTHORIZED';
-    message = 'Invalid token';
-  } else if (errObj?.code === '23505') {
-    // PostgreSQL unique_violation
-    status = 409;
-    code = 'CONFLICT';
-    message = 'Resource already exists';
-  } else if (errObj?.type === 'entity.parse.failed') {
-    status = 400;
-    code = 'BAD_JSON';
-    message = 'Malformed JSON body';
-  } else if (errObj?.type === 'entity.too.large') {
-    status = 413;
-    code = 'PAYLOAD_TOO_LARGE';
-    message = 'Payload too large';
+  if (errObj.code === '23505') {
+    return { status: 409, code: 'CONFLICT', message: 'Resource already exists' };
   }
+  const expressBodyErrors: Record<string, ErrorDescriptor> = {
+    'entity.parse.failed': { status: 400, code: 'BAD_JSON', message: 'Malformed JSON body' },
+    'entity.too.large': { status: 413, code: 'PAYLOAD_TOO_LARGE', message: 'Payload too large' },
+  };
+  const errType = typeof errObj.type === 'string' ? errObj.type : '';
+  return (
+    expressBodyErrors[errType] ?? {
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      message: 'Something went wrong',
+    }
+  );
+}
+
+/**
+ * Handles error handler.
+ * @param err - Input parameter.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ */
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
+  const resolved = resolveErrorDescriptor(err);
+  const { status, code, details, params } = resolved;
+  let { message } = resolved;
 
   // Look up localized error text for the resolved error code.
   // Only override with the generic i18n text when the error carries the

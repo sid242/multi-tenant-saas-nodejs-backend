@@ -184,6 +184,10 @@ export interface UserMembershipSummary {
   status: string;
 }
 
+/**
+ * Retrieves user memberships with canonical urls.
+ * @param userId - Input parameter.
+ */
 export async function getUserMembershipsWithCanonicalUrls(
   userId: string,
 ): Promise<UserMembershipSummary[]> {

@@ -13,10 +13,18 @@ type DbExec = Database | DatabaseTransaction;
 
 const ACTOR_CONTEXT_VERSION_TTL_SECONDS = 30 * 24 * 3600;
 
+/**
+ * Handles actor context version key.
+ * @param tenantId - Input parameter.
+ */
 export function actorContextVersionKey(tenantId: string): string {
   return `pbac:actor_ver:${tenantId}`;
 }
 
+/**
+ * Handles bump tenant actor context version.
+ * @param tenantId - Input parameter.
+ */
 export async function bumpTenantActorContextVersion(tenantId: string): Promise<void> {
   try {
     const key = actorContextVersionKey(tenantId);
@@ -27,6 +35,13 @@ export async function bumpTenantActorContextVersion(tenantId: string): Promise<v
   }
 }
 
+/**
+ * Sets manager.
+ * @param tenantId - Input parameter.
+ * @param memberId - Input parameter.
+ * @param newManagerId - Input parameter.
+ * @param db - Input parameter.
+ */
 export async function setManager(
   tenantId: string,
   memberId: string,
@@ -203,6 +218,11 @@ export async function reparentDirectReportsOnOffboard(
   return reparented.length;
 }
 
+/**
+ * Handles rebuild tenant hierarchy.
+ * @param tenantId - Input parameter.
+ * @param db - Input parameter.
+ */
 export async function rebuildTenantHierarchy(tenantId: string, db?: DbExec): Promise<number> {
   const run = async (tx: DbExec): Promise<number> => {
     await tx.delete(memberHierarchy).where(eq(memberHierarchy.tenantId, tenantId));
@@ -273,6 +293,10 @@ export async function rebuildTenantHierarchy(tenantId: string, db?: DbExec): Pro
   return total;
 }
 
+/**
+ * Enqueues hierarchy rebuild.
+ * @param tenantId - Input parameter.
+ */
 export async function enqueueHierarchyRebuild(tenantId: string): Promise<{ jobId: string | null }> {
   const job = await maintenanceQueue.add(
     'rebuild-member-hierarchy',
@@ -282,6 +306,12 @@ export async function enqueueHierarchyRebuild(tenantId: string): Promise<{ jobId
   return { jobId: job.id ?? null };
 }
 
+/**
+ * Retrieves subtree member ids.
+ * @param tenantId - Input parameter.
+ * @param managerMemberId - Input parameter.
+ * @param options - Input parameter.
+ */
 export async function getSubtreeMemberIds(
   tenantId: string,
   managerMemberId: string,
@@ -306,6 +336,11 @@ export async function getSubtreeMemberIds(
   return rows.map((r) => r.descendantId);
 }
 
+/**
+ * Retrieves reporting chain.
+ * @param tenantId - Input parameter.
+ * @param memberId - Input parameter.
+ */
 export async function getReportingChain(tenantId: string, memberId: string) {
   const rows = await tenantDb()
     .select({
@@ -332,6 +367,10 @@ export async function getReportingChain(tenantId: string, memberId: string) {
   return rows;
 }
 
+/**
+ * Retrieves hierarchy nodes.
+ * @param tenantId - Input parameter.
+ */
 export async function getHierarchyNodes(tenantId: string) {
   return tenantDb()
     .select({

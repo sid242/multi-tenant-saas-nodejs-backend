@@ -4,6 +4,10 @@ import { tenantSsoDomains } from '@/db/schema';
 import { assertTenantScope, primaryDbHandle } from '@/db/tenancy/context';
 
 export const ssoDomainRepo = {
+  /**
+   * Lists the target value.
+   * @param tenantId - Input parameter.
+   */
   list(tenantId: string) {
     assertTenantScope(tenantId);
     return primaryDbHandle()
@@ -11,6 +15,10 @@ export const ssoDomainRepo = {
       .from(tenantSsoDomains)
       .where(eq(tenantSsoDomains.tenantId, tenantId));
   },
+  /**
+   * Handles verified owner.
+   * @param domain - Input parameter.
+   */
   async verifiedOwner(domain: string) {
     const [record] = await primaryDbHandle()
       .select()
@@ -19,6 +27,11 @@ export const ssoDomainRepo = {
       .limit(1);
     return record;
   },
+  /**
+   * Finds the target value.
+   * @param tenantId - Input parameter.
+   * @param id - Input parameter.
+   */
   async find(tenantId: string, id: string) {
     assertTenantScope(tenantId);
     const [record] = await primaryDbHandle()
@@ -28,6 +41,12 @@ export const ssoDomainRepo = {
       .limit(1);
     return record;
   },
+  /**
+   * Creates the target value.
+   * @param tenantId - Input parameter.
+   * @param domain - Input parameter.
+   * @param verificationToken - Input parameter.
+   */
   async create(tenantId: string, domain: string, verificationToken: string) {
     assertTenantScope(tenantId);
     const [record] = await primaryDbHandle()
@@ -37,6 +56,11 @@ export const ssoDomainRepo = {
       .returning();
     return record;
   },
+  /**
+   * Verifies the target value.
+   * @param tenantId - Input parameter.
+   * @param id - Input parameter.
+   */
   async verify(tenantId: string, id: string) {
     assertTenantScope(tenantId);
     const [record] = await primaryDbHandle()
@@ -46,6 +70,11 @@ export const ssoDomainRepo = {
       .returning();
     return record;
   },
+  /**
+   * Removes the target value.
+   * @param tenantId - Input parameter.
+   * @param id - Input parameter.
+   */
   async remove(tenantId: string, id: string) {
     assertTenantScope(tenantId);
     const [record] = await primaryDbHandle()

@@ -19,6 +19,13 @@ import {
 } from './platform.dto';
 import * as platformRepo from './platform.repository';
 
+/**
+ * Migrates tenant to dedicated.
+ * @param actorStaffId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param options - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function migrateTenantToDedicated(
   actorStaffId: string,
   tenantId: string,
@@ -278,6 +285,12 @@ export async function migrateTenantToDedicated(
   }
 }
 
+/**
+ * Handles rollback tenant to shared.
+ * @param actorStaffId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function rollbackTenantToShared(
   actorStaffId: string,
   tenantId: string,
@@ -335,6 +348,10 @@ export async function rollbackTenantToShared(
   };
 }
 
+/**
+ * Retrieves tenant database health.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantDatabaseHealth(tenantId: string) {
   const [tenant] = await db
     .select({
@@ -349,14 +366,26 @@ export async function getTenantDatabaseHealth(tenantId: string) {
   return checkTenantDbHealth(tenantId);
 }
 
+/** Retrieves database pool stats. */
 export function getDatabasePoolStats() {
   return getDedicatedPoolStats();
 }
 
+/**
+ * Lists tenant databases.
+ * @param filters - Input parameter.
+ */
 export async function listTenantDatabases(filters?: ListTenantDatabasesQueryDto) {
   return platformRepo.listTenantDatabasesPaginated(filters);
 }
 
+/**
+ * Executes tenant database operation.
+ * @param actorStaffId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param data - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function executeTenantDatabaseOperation(
   actorStaffId: string,
   tenantId: string,
@@ -432,20 +461,28 @@ export async function executeTenantDatabaseOperation(
     | 'VERIFY';
 
   let kind: DbOpKind;
-  if (action === 'MIGRATE') {
-    kind = tenant.databaseMode === 'shared' ? 'SWITCH_TO_DEDICATED' : 'MIGRATE_SCHEMA';
-  } else if (action === 'PROVISION' || action === 'RETRY_PROVISIONING') {
-    kind = tenant.databaseMode === 'shared' ? 'SWITCH_TO_DEDICATED' : 'PROVISION';
-  } else if (action === 'ROLLBACK') {
-    kind = 'ROLLBACK_TO_SHARED';
-  } else if (action === 'BACKUP') {
-    kind = 'BACKUP';
-  } else if (action === 'RESTORE') {
-    kind = 'RESTORE';
-  } else if (action === 'VERIFY') {
-    kind = 'VERIFY';
-  } else {
-    throw AppError.badRequest(`Unsupported database operation action: ${action}`);
+  switch (action) {
+    case 'MIGRATE':
+      kind = tenant.databaseMode === 'shared' ? 'SWITCH_TO_DEDICATED' : 'MIGRATE_SCHEMA';
+      break;
+    case 'PROVISION':
+    case 'RETRY_PROVISIONING':
+      kind = tenant.databaseMode === 'shared' ? 'SWITCH_TO_DEDICATED' : 'PROVISION';
+      break;
+    case 'ROLLBACK':
+      kind = 'ROLLBACK_TO_SHARED';
+      break;
+    case 'BACKUP':
+      kind = 'BACKUP';
+      break;
+    case 'RESTORE':
+      kind = 'RESTORE';
+      break;
+    case 'VERIFY':
+      kind = 'VERIFY';
+      break;
+    default:
+      throw AppError.badRequest(`Unsupported database operation action: ${action}`);
   }
 
   // 3. For rollback or restore without backup confirmation, fail fast
@@ -532,16 +569,31 @@ export async function executeTenantDatabaseOperation(
   };
 }
 
+/**
+ * Retrieves tenant db operation.
+ * @param operationId - Input parameter.
+ */
 export async function getTenantDbOperation(operationId: string) {
   const op = await platformRepo.getTenantDbOperationById(operationId);
   if (!op) throw AppError.notFound('Database operation record not found');
   return op;
 }
 
+/**
+ * Lists tenant db operations.
+ * @param tenantId - Input parameter.
+ */
 export async function listTenantDbOperations(tenantId: string) {
   return platformRepo.listTenantDbOperations(tenantId);
 }
 
+/**
+ * Approves tenant db operation.
+ * @param operationId - Input parameter.
+ * @param approverStaffId - Input parameter.
+ * @param reason - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function approveTenantDbOperation(
   operationId: string,
   approverStaffId: string,
@@ -582,6 +634,12 @@ export async function approveTenantDbOperation(
   return updated;
 }
 
+/**
+ * Cancels tenant db operation.
+ * @param operationId - Input parameter.
+ * @param staffId - Input parameter.
+ * @param requestId - Input parameter.
+ */
 export async function cancelTenantDbOperation(
   operationId: string,
   staffId: string,

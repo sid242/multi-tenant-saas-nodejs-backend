@@ -64,12 +64,12 @@ import type {
 } from './billing.dto';
 import {
   DEFAULT_ENTITLEMENT_DEFINITIONS,
-  DEFAULT_PLAN_ENTITLEMENT_VALUES,
+  getDefaultPlanEntitlements,
 } from './entitlements.defaults';
 
 export interface PlanWithModules extends Plan {
   modules: string[];
-  entitlements?: Record<string, any>;
+  entitlements?: Record<string, unknown>;
 }
 
 export interface SubscriptionWithPlan extends Subscription {
@@ -93,7 +93,12 @@ export interface InvoiceWithDetails extends Invoice {
 // 1. Plan Repository Operations
 // ==========================================
 
-export async function findPlanByKey(key: string, tx?: any): Promise<PlanWithModules | null> {
+/**
+ * Finds plan by key.
+ * @param key - Input parameter.
+ * @param tx - Input parameter.
+ */
+export async function findPlanByKey(key: string, tx?: DbExecutor): Promise<PlanWithModules | null> {
   const client = tx ?? db;
   const [record] = await client
     .select()
@@ -104,24 +109,30 @@ export async function findPlanByKey(key: string, tx?: any): Promise<PlanWithModu
   if (!record) return null;
   const modules = await getPlanModuleKeys(record.id);
   const planEnts = await findPlanEntitlements(record.id);
-  const fallbackEnts = DEFAULT_PLAN_ENTITLEMENT_VALUES[record.key] ?? {};
+  const fallbackEnts = getDefaultPlanEntitlements(record.key);
   const entitlements = Object.keys(planEnts).length > 0 ? planEnts : fallbackEnts;
 
   return { ...record, modules, entitlements };
 }
 
-export async function findPlanById(id: string, tx?: any): Promise<PlanWithModules | null> {
+/**
+ * Finds plan by id.
+ * @param id - Input parameter.
+ * @param tx - Input parameter.
+ */
+export async function findPlanById(id: string, tx?: DbExecutor): Promise<PlanWithModules | null> {
   const client = tx ?? db;
   const [record] = await client.select().from(plans).where(eq(plans.id, id)).limit(1);
   if (!record) return null;
   const modules = await getPlanModuleKeys(record.id);
   const planEnts = await findPlanEntitlements(record.id);
-  const fallbackEnts = DEFAULT_PLAN_ENTITLEMENT_VALUES[record.key] ?? {};
+  const fallbackEnts = getDefaultPlanEntitlements(record.key);
   const entitlements = Object.keys(planEnts).length > 0 ? planEnts : fallbackEnts;
 
   return { ...record, modules, entitlements };
 }
 
+/** Finds active public plans. */
 export async function findActivePublicPlans(): Promise<PlanWithModules[]> {
   const rows = await db
     .select()
@@ -133,13 +144,17 @@ export async function findActivePublicPlans(): Promise<PlanWithModules[]> {
     (rows ?? []).map(async (p) => {
       const modules = await getPlanModuleKeys(p.id);
       const planEnts = await findPlanEntitlements(p.id);
-      const fallbackEnts = DEFAULT_PLAN_ENTITLEMENT_VALUES[p.key] ?? {};
+      const fallbackEnts = getDefaultPlanEntitlements(p.key);
       const entitlements = Object.keys(planEnts).length > 0 ? planEnts : fallbackEnts;
       return { ...p, modules, entitlements };
     }),
   );
 }
 
+/**
+ * Finds all plans.
+ * @param options - Input parameter.
+ */
 export async function findAllPlans(
   options?: Partial<ListPlansQueryDto>,
 ): Promise<PlanWithModules[]> {
@@ -197,7 +212,7 @@ export async function findAllPlans(
     (rows ?? []).map(async (p) => {
       const modules = await getPlanModuleKeys(p.id);
       const planEnts = await findPlanEntitlements(p.id);
-      const fallbackEnts = DEFAULT_PLAN_ENTITLEMENT_VALUES[p.key] ?? {};
+      const fallbackEnts = getDefaultPlanEntitlements(p.key);
       const entitlements = Object.keys(planEnts).length > 0 ? planEnts : fallbackEnts;
 
       return {
@@ -219,6 +234,10 @@ export async function findAllPlans(
   return mapped;
 }
 
+/**
+ * Retrieves plan module keys.
+ * @param planId - Input parameter.
+ */
 export async function getPlanModuleKeys(planId: string): Promise<string[]> {
   const rows = await db
     .select({ key: appModules.key })
@@ -229,10 +248,16 @@ export async function getPlanModuleKeys(planId: string): Promise<string[]> {
   return (rows ?? []).map((r) => r.key);
 }
 
+/**
+ * Creates plan.
+ * @param data - Input parameter.
+ * @param moduleKeys - Input parameter.
+ * @param entitlementsMap - Input parameter.
+ */
 export async function createPlan(
   data: NewPlan,
   moduleKeys?: string[],
-  entitlementsMap?: Record<string, any>,
+  entitlementsMap?: Record<string, unknown>,
 ): Promise<PlanWithModules> {
   return db.transaction(async (tx) => {
     const [record] = await tx.insert(plans).values(data).returning();
@@ -274,11 +299,18 @@ export async function createPlan(
   });
 }
 
+/**
+ * Updates plan.
+ * @param id - Input parameter.
+ * @param data - Input parameter.
+ * @param moduleKeys - Input parameter.
+ * @param entitlementsMap - Input parameter.
+ */
 export async function updatePlan(
   id: string,
   data: Partial<NewPlan>,
   moduleKeys?: string[],
-  entitlementsMap?: Record<string, any>,
+  entitlementsMap?: Record<string, unknown>,
 ): Promise<PlanWithModules | null> {
   return db.transaction(async (tx) => {
     const [record] = await tx
@@ -332,6 +364,7 @@ export async function updatePlan(
 // 2. Entitlement Definitions & Mappings
 // ==========================================
 
+/** Finds entitlement definitions. */
 export async function findEntitlementDefinitions(): Promise<EntitlementDefinition[]> {
   const rows = await db.select().from(entitlementDefinitions);
   if (rows.length < DEFAULT_ENTITLEMENT_DEFINITIONS.length) {
@@ -358,20 +391,30 @@ export async function findEntitlementDefinitions(): Promise<EntitlementDefinitio
   return rows;
 }
 
-export async function findPlanEntitlements(planId: string): Promise<Record<string, any>> {
+/**
+ * Finds plan entitlements.
+ * @param planId - Input parameter.
+ */
+export async function findPlanEntitlements(planId: string): Promise<Record<string, unknown>> {
   const rows = await db.select().from(planEntitlements).where(eq(planEntitlements.planId, planId));
 
-  const result: Record<string, any> = {};
+  const result: Record<string, unknown> = {};
   for (const r of rows ?? []) {
     result[r.entitlementKey] = r.value;
   }
   return result;
 }
 
+/**
+ * Sets plan entitlements.
+ * @param planId - Input parameter.
+ * @param entitlementsMap - Input parameter.
+ * @param tx - Input parameter.
+ */
 export async function setPlanEntitlements(
   planId: string,
-  entitlementsMap: Record<string, any>,
-  tx?: any,
+  entitlementsMap: Record<string, unknown>,
+  tx?: DbExecutor,
 ): Promise<void> {
   const client = tx ?? db;
   for (const [key, value] of Object.entries(entitlementsMap)) {
@@ -396,6 +439,10 @@ export async function setPlanEntitlements(
   }
 }
 
+/**
+ * Finds tenant entitlement overrides.
+ * @param tenantId - Input parameter.
+ */
 export async function findTenantEntitlementOverrides(
   tenantId: string,
 ): Promise<TenantEntitlementOverride[]> {
@@ -410,10 +457,14 @@ export async function findTenantEntitlementOverrides(
     );
 }
 
+/**
+ * Sets tenant entitlement override.
+ * @param data - Input parameter.
+ */
 export async function setTenantEntitlementOverride(data: {
   tenantId: string;
   entitlementKey: string;
-  value: any;
+  value: unknown;
   expiresAt?: Date | null;
   reason?: string;
   createdBy?: string;
@@ -461,6 +512,11 @@ export async function setTenantEntitlementOverride(data: {
   return created!;
 }
 
+/**
+ * Removes tenant entitlement override.
+ * @param tenantId - Input parameter.
+ * @param entitlementKey - Input parameter.
+ */
 export async function removeTenantEntitlementOverride(
   tenantId: string,
   entitlementKey: string,
@@ -481,6 +537,10 @@ export async function removeTenantEntitlementOverride(
 // 3. Subscription Management & Lifecycle
 // ==========================================
 
+/**
+ * Finds tenant subscription.
+ * @param tenantId - Input parameter.
+ */
 export async function findTenantSubscription(tenantId: string): Promise<Subscription | null> {
   const [record] = await db
     .select()
@@ -492,6 +552,10 @@ export async function findTenantSubscription(tenantId: string): Promise<Subscrip
   return record ?? null;
 }
 
+/**
+ * Finds tenant subscription with plan.
+ * @param tenantId - Input parameter.
+ */
 export async function findTenantSubscriptionWithPlan(
   tenantId: string,
 ): Promise<SubscriptionWithPlan | null> {
@@ -508,17 +572,31 @@ export async function findTenantSubscriptionWithPlan(
   return { ...sub, plan };
 }
 
-export async function createSubscription(data: NewSubscription, tx?: any): Promise<Subscription> {
+/**
+ * Creates subscription.
+ * @param data - Input parameter.
+ * @param tx - Input parameter.
+ */
+export async function createSubscription(
+  data: NewSubscription,
+  tx?: DbExecutor,
+): Promise<Subscription> {
   const client = tx ?? db;
   const [record] = await client.insert(subscriptions).values(data).returning();
   if (!record) throw new Error('Failed to create subscription record');
   return record;
 }
 
+/**
+ * Updates subscription.
+ * @param id - Input parameter.
+ * @param data - Input parameter.
+ * @param tx - Input parameter.
+ */
 export async function updateSubscription(
   id: string,
   data: Partial<NewSubscription>,
-  tx?: any,
+  tx?: DbExecutor,
 ): Promise<Subscription | null> {
   const client = tx ?? db;
   const [record] = await client
@@ -530,9 +608,14 @@ export async function updateSubscription(
   return record ?? null;
 }
 
+/**
+ * Creates subscription event.
+ * @param data - Input parameter.
+ * @param tx - Input parameter.
+ */
 export async function createSubscriptionEvent(
   data: NewSubscriptionEvent,
-  tx?: any,
+  tx?: DbExecutor,
 ): Promise<SubscriptionEvent> {
   const client = tx ?? db;
   const [record] = await client.insert(subscriptionEvents).values(data).returning();
@@ -540,6 +623,10 @@ export async function createSubscriptionEvent(
   return record;
 }
 
+/**
+ * Finds subscription events.
+ * @param tenantId - Input parameter.
+ */
 export async function findSubscriptionEvents(tenantId: string): Promise<SubscriptionEvent[]> {
   return db
     .select()
@@ -549,9 +636,11 @@ export async function findSubscriptionEvents(tenantId: string): Promise<Subscrip
     .limit(50);
 }
 
-export async function listSubscriptionsForPlatform(
-  options?: ListPlatformSubscriptionsQueryDto,
-): Promise<{ subscriptions: any[]; total: number; page: number; limit: number }> {
+/**
+ * Lists subscriptions for platform.
+ * @param options - Input parameter.
+ */
+export async function listSubscriptionsForPlatform(options?: ListPlatformSubscriptionsQueryDto) {
   const page = options?.page ?? 1;
   const limit = options?.limit ?? 20;
   const offset = (page - 1) * limit;
@@ -562,7 +651,7 @@ export async function listSubscriptionsForPlatform(
     conditions.push(eq(subscriptions.tenantId, options.tenantId));
   }
   if (options?.status && options.status !== 'ALL') {
-    conditions.push(eq(subscriptions.status, options.status as any));
+    conditions.push(eq(subscriptions.status, options.status as Subscription['status']));
   }
   if (options?.billingInterval && options.billingInterval !== 'ALL') {
     conditions.push(eq(subscriptions.billingInterval, options.billingInterval));
@@ -651,6 +740,10 @@ export async function listSubscriptionsForPlatform(
 // 4. Usage & Quotas Calculation
 // ==========================================
 
+/**
+ * Retrieves tenant usage.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantUsage(tenantId: string): Promise<TenantUsage> {
   // 1. Members count (active members + pending invitations)
   const [activeMembersRow] = await db
@@ -706,6 +799,12 @@ export async function getTenantUsage(tenantId: string): Promise<TenantUsage> {
   };
 }
 
+/**
+ * Sets tenant usage record.
+ * @param tenantId - Input parameter.
+ * @param entitlementKey - Input parameter.
+ * @param currentUsage - Input parameter.
+ */
 export async function setTenantUsageRecord(
   tenantId: string,
   entitlementKey: string,
@@ -741,6 +840,11 @@ export async function setTenantUsageRecord(
 // 5. Billing Webhooks Idempotency
 // ==========================================
 
+/**
+ * Finds billing webhook.
+ * @param provider - Input parameter.
+ * @param eventId - Input parameter.
+ */
 export async function findBillingWebhook(
   provider: string,
   eventId: string,
@@ -753,16 +857,24 @@ export async function findBillingWebhook(
   return record ?? null;
 }
 
+/**
+ * Creates billing webhook.
+ * @param data - Input parameter.
+ */
 export async function createBillingWebhook(data: NewBillingWebhook): Promise<BillingWebhook> {
   const [record] = await db.insert(billingWebhooks).values(data).returning();
   return record!;
 }
 
+/**
+ * Records webhook received.
+ * @param data - Input parameter.
+ */
 export async function recordWebhookReceived(data: {
   provider: string;
   eventId: string;
   eventType: string;
-  payload: any;
+  payload: unknown;
 }): Promise<BillingWebhook | null> {
   const [record] = await db
     .insert(billingWebhooks)
@@ -779,6 +891,12 @@ export async function recordWebhookReceived(data: {
   return record ?? null;
 }
 
+/**
+ * Updates billing webhook status.
+ * @param id - Input parameter.
+ * @param status - Input parameter.
+ * @param errorMessage - Input parameter.
+ */
 export async function updateBillingWebhookStatus(
   id: string,
   status: string,
@@ -794,6 +912,10 @@ export async function updateBillingWebhookStatus(
     .where(eq(billingWebhooks.id, id));
 }
 
+/**
+ * Finds subscription by provider id.
+ * @param providerSubscriptionId - Input parameter.
+ */
 export async function findSubscriptionByProviderId(
   providerSubscriptionId: string,
 ): Promise<Subscription | null> {
@@ -809,9 +931,14 @@ export async function findSubscriptionByProviderId(
 // 6. Invoices Repository Operations
 // ==========================================
 
+/**
+ * Handles generate invoice number.
+ * @param year - Input parameter.
+ * @param tx - Input parameter.
+ */
 export async function generateInvoiceNumber(
   year: number = new Date().getFullYear(),
-  tx?: any,
+  tx?: DbExecutor,
 ): Promise<{ year: number; seq: number; invoiceNumber: string }> {
   const client = tx ?? db;
   const [row] = await client
@@ -832,11 +959,16 @@ export async function generateInvoiceNumber(
   };
 }
 
+/**
+ * Creates invoice.
+ * @param data - Input parameter.
+ * @param tx - Input parameter.
+ */
 export async function createInvoice(
   data: Omit<NewInvoice, 'id' | 'invoiceNumber' | 'totalCents' | 'createdAt' | 'updatedAt'> & {
     invoiceNumber?: string;
   },
-  tx?: any,
+  tx?: DbExecutor,
 ): Promise<Invoice> {
   const client = tx ?? db;
   const currentYear = new Date().getFullYear();
@@ -870,6 +1002,10 @@ export async function createInvoice(
   return record;
 }
 
+/**
+ * Finds invoice by id.
+ * @param id - Input parameter.
+ */
 export async function findInvoiceById(id: string): Promise<InvoiceWithDetails | null> {
   const [row] = await db
     .select({
@@ -892,6 +1028,11 @@ export async function findInvoiceById(id: string): Promise<InvoiceWithDetails | 
   };
 }
 
+/**
+ * Finds invoices by tenant id.
+ * @param tenantId - Input parameter.
+ * @param options - Input parameter.
+ */
 export async function findInvoicesByTenantId(
   tenantId: string,
   options?: {
@@ -929,6 +1070,10 @@ export async function findInvoicesByTenantId(
   };
 }
 
+/**
+ * Lists invoices for platform.
+ * @param options - Input parameter.
+ */
 export async function listInvoicesForPlatform(options?: {
   page?: number;
   limit?: number;
@@ -971,6 +1116,12 @@ export async function listInvoicesForPlatform(options?: {
   };
 }
 
+/**
+ * Updates invoice status.
+ * @param id - Input parameter.
+ * @param status - Input parameter.
+ * @param paidAt - Input parameter.
+ */
 export async function updateInvoiceStatus(
   id: string,
   status: 'DRAFT' | 'OPEN' | 'PAID' | 'VOID' | 'UNCOLLECTABLE',
@@ -993,14 +1144,24 @@ export async function updateInvoiceStatus(
 // 7. Payments Repository Operations
 // ==========================================
 
-export async function createPayment(data: NewPayment, tx?: any): Promise<Payment> {
+/**
+ * Creates payment.
+ * @param data - Input parameter.
+ * @param tx - Input parameter.
+ */
+export async function createPayment(data: NewPayment, tx?: DbExecutor): Promise<Payment> {
   const client = tx ?? db;
   const [record] = await client.insert(payments).values(data).returning();
   if (!record) throw new Error('Failed to create payment record');
   return record;
 }
 
-export async function upsertPayment(data: NewPayment, tx?: any): Promise<Payment> {
+/**
+ * Upserts payment.
+ * @param data - Input parameter.
+ * @param tx - Input parameter.
+ */
+export async function upsertPayment(data: NewPayment, tx?: DbExecutor): Promise<Payment> {
   const client = tx ?? db;
   if (!data.providerPaymentId) {
     return createPayment(data, client);
@@ -1028,11 +1189,19 @@ export async function upsertPayment(data: NewPayment, tx?: any): Promise<Payment
   return record;
 }
 
+/**
+ * Finds payment by id.
+ * @param id - Input parameter.
+ */
 export async function findPaymentById(id: string): Promise<Payment | null> {
   const [record] = await db.select().from(payments).where(eq(payments.id, id)).limit(1);
   return record ?? null;
 }
 
+/**
+ * Finds payment by order id.
+ * @param orderId - Input parameter.
+ */
 export async function findPaymentByOrderId(orderId: string): Promise<Payment | null> {
   const [record] = await db
     .select()
@@ -1042,6 +1211,10 @@ export async function findPaymentByOrderId(orderId: string): Promise<Payment | n
   return record ?? null;
 }
 
+/**
+ * Finds payment by payment id.
+ * @param paymentId - Input parameter.
+ */
 export async function findPaymentByPaymentId(paymentId: string): Promise<Payment | null> {
   const [record] = await db
     .select()
@@ -1051,10 +1224,16 @@ export async function findPaymentByPaymentId(paymentId: string): Promise<Payment
   return record ?? null;
 }
 
+/**
+ * Updates payment.
+ * @param id - Input parameter.
+ * @param data - Input parameter.
+ * @param tx - Input parameter.
+ */
 export async function updatePayment(
   id: string,
   data: Partial<NewPayment>,
-  tx?: any,
+  tx?: DbExecutor,
 ): Promise<Payment | null> {
   const client = tx ?? db;
   const [record] = await client
@@ -1065,6 +1244,13 @@ export async function updatePayment(
   return record ?? null;
 }
 
+/**
+ * Finds recent created payment.
+ * @param tenantId - Input parameter.
+ * @param planKey - Input parameter.
+ * @param billingInterval - Input parameter.
+ * @param maxAgeMs - Input parameter.
+ */
 export async function findRecentCreatedPayment(
   tenantId: string,
   planKey: string,
@@ -1087,7 +1273,7 @@ export async function findRecentCreatedPayment(
     .limit(5);
 
   const matched = rows.find((p) => {
-    const meta = (p.metadata ?? {}) as Record<string, any>;
+    const meta = (p.metadata ?? {}) as Record<string, string | undefined>;
     return (
       (meta.planKey ?? '').toUpperCase() === planKey.toUpperCase() &&
       (meta.billingInterval ?? '').toUpperCase() === billingInterval.toUpperCase()
@@ -1097,6 +1283,10 @@ export async function findRecentCreatedPayment(
   return matched ?? null;
 }
 
+/**
+ * Handles expire stale created payments.
+ * @param maxAgeMs - Input parameter.
+ */
 export async function expireStaleCreatedPayments(maxAgeMs = 24 * 60 * 60 * 1000): Promise<number> {
   const cutoff = new Date(Date.now() - maxAgeMs);
   const rows = await db
@@ -1113,6 +1303,11 @@ export async function expireStaleCreatedPayments(maxAgeMs = 24 * 60 * 60 * 1000)
   return rows.length;
 }
 
+/**
+ * Finds payments by tenant id.
+ * @param tenantId - Input parameter.
+ * @param options - Input parameter.
+ */
 export async function findPaymentsByTenantId(
   tenantId: string,
   options?: Partial<ListPaymentsQueryDto>,
@@ -1146,9 +1341,11 @@ export async function findPaymentsByTenantId(
   };
 }
 
-export async function listPaymentsForPlatform(
-  options?: Partial<ListPlatformPaymentsQueryDto>,
-): Promise<{ items: any[]; total: number; page: number; limit: number }> {
+/**
+ * Lists payments for platform.
+ * @param options - Input parameter.
+ */
+export async function listPaymentsForPlatform(options?: Partial<ListPlatformPaymentsQueryDto>) {
   const page = Math.max(1, options?.page ?? 1);
   const limit = Math.min(100, Math.max(1, options?.limit ?? 20));
   const offset = (page - 1) * limit;
@@ -1192,6 +1389,11 @@ export async function listPaymentsForPlatform(
 // 8. Refunds Repository Operations
 // ==========================================
 
+/**
+ * Creates refund.
+ * @param data - Input parameter.
+ * @param tx - Input parameter.
+ */
 export async function createRefund(data: NewRefund, tx?: DbExecutor): Promise<Refund> {
   const client = tx ?? db;
   const requestedByStaffId = await resolveActorStaffId(data.requestedBy, client);
@@ -1203,15 +1405,25 @@ export async function createRefund(data: NewRefund, tx?: DbExecutor): Promise<Re
   return record;
 }
 
-export async function findRefundById(id: string, tx?: any): Promise<Refund | null> {
+/**
+ * Finds refund by id.
+ * @param id - Input parameter.
+ * @param tx - Input parameter.
+ */
+export async function findRefundById(id: string, tx?: DbExecutor): Promise<Refund | null> {
   const client = tx ?? db;
   const [record] = await client.select().from(refunds).where(eq(refunds.id, id)).limit(1);
   return record ?? null;
 }
 
+/**
+ * Finds refund by provider refund id.
+ * @param providerRefundId - Input parameter.
+ * @param tx - Input parameter.
+ */
 export async function findRefundByProviderRefundId(
   providerRefundId: string,
-  tx?: any,
+  tx?: DbExecutor,
 ): Promise<Refund | null> {
   const client = tx ?? db;
   const [record] = await client
@@ -1222,7 +1434,15 @@ export async function findRefundByProviderRefundId(
   return record ?? null;
 }
 
-export async function findRefundsByPaymentId(paymentId: string, tx?: any): Promise<Refund[]> {
+/**
+ * Finds refunds by payment id.
+ * @param paymentId - Input parameter.
+ * @param tx - Input parameter.
+ */
+export async function findRefundsByPaymentId(
+  paymentId: string,
+  tx?: DbExecutor,
+): Promise<Refund[]> {
   const client = tx ?? db;
   return client
     .select()
@@ -1231,7 +1451,12 @@ export async function findRefundsByPaymentId(paymentId: string, tx?: any): Promi
     .orderBy(desc(refunds.createdAt));
 }
 
-export async function findRefundsByTenantId(tenantId: string, tx?: any): Promise<Refund[]> {
+/**
+ * Finds refunds by tenant id.
+ * @param tenantId - Input parameter.
+ * @param tx - Input parameter.
+ */
+export async function findRefundsByTenantId(tenantId: string, tx?: DbExecutor): Promise<Refund[]> {
   const client = tx ?? db;
   return client
     .select()
@@ -1240,10 +1465,16 @@ export async function findRefundsByTenantId(tenantId: string, tx?: any): Promise
     .orderBy(desc(refunds.createdAt));
 }
 
+/**
+ * Updates refund.
+ * @param id - Input parameter.
+ * @param data - Input parameter.
+ * @param tx - Input parameter.
+ */
 export async function updateRefund(
   id: string,
   data: Partial<NewRefund>,
-  tx?: any,
+  tx?: DbExecutor,
 ): Promise<Refund | null> {
   const client = tx ?? db;
   const [record] = await client
@@ -1258,6 +1489,11 @@ export async function updateRefund(
 // 9. Subscription Changes Repository Operations
 // ==========================================
 
+/**
+ * Creates subscription change.
+ * @param data - Input parameter.
+ * @param actor - Input parameter.
+ */
 export async function createSubscriptionChange(
   data: NewSubscriptionChange,
   actor?: { type: 'USER' | 'STAFF'; id: string },
@@ -1279,6 +1515,10 @@ export async function createSubscriptionChange(
   return record;
 }
 
+/**
+ * Finds subscription changes by tenant.
+ * @param tenantId - Input parameter.
+ */
 export async function findSubscriptionChangesByTenant(
   tenantId: string,
 ): Promise<SubscriptionChange[]> {

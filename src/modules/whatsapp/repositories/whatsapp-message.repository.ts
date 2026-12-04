@@ -29,6 +29,10 @@ export interface ListMessagesFilters {
   offset?: number;
 }
 
+/**
+ * Lists messages.
+ * @param filters - Input parameter.
+ */
 export async function listMessages(filters: ListMessagesFilters): Promise<WhatsAppMessageRecord[]> {
   const conditions = [eq(whatsAppMessages.tenantId, filters.tenantId)];
 
@@ -51,6 +55,11 @@ export async function listMessages(filters: ListMessagesFilters): Promise<WhatsA
     .offset(filters.offset ?? 0);
 }
 
+/**
+ * Finds message by id.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function findMessageById(
   tenantId: string,
   id: string,
@@ -69,6 +78,11 @@ export async function findMessageById(
   return message;
 }
 
+/**
+ * Finds message by provider id.
+ * @param tenantId - Input parameter.
+ * @param providerMessageId - Input parameter.
+ */
 export async function findMessageByProviderId(
   tenantId: string,
   providerMessageId: string,
@@ -87,6 +101,11 @@ export async function findMessageByProviderId(
   return message;
 }
 
+/**
+ * Finds message by idempotency key.
+ * @param tenantId - Input parameter.
+ * @param idempotencyKey - Input parameter.
+ */
 export async function findMessageByIdempotencyKey(
   tenantId: string,
   idempotencyKey: string,
@@ -105,6 +124,10 @@ export async function findMessageByIdempotencyKey(
   return message;
 }
 
+/**
+ * Creates message.
+ * @param data - Input parameter.
+ */
 export async function createMessage(
   data: NewWhatsAppMessageRecord,
 ): Promise<WhatsAppMessageRecord> {
@@ -146,6 +169,12 @@ export async function createMessage(
   }
 }
 
+/**
+ * Updates message status.
+ * @param tenantId - Input parameter.
+ * @param messageId - Input parameter.
+ * @param patch - Input parameter.
+ */
 export async function updateMessageStatus(
   tenantId: string,
   messageId: string,

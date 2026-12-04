@@ -13,6 +13,10 @@ import {
   updateFolderDto,
 } from '@/modules/files/files.dto';
 
+/**
+ * Registers files docs.
+ * @param registry - Input parameter.
+ */
 export function registerFilesDocs(registry: OpenAPIRegistry): void {
   const FileSchema = registry.register(
     'File',

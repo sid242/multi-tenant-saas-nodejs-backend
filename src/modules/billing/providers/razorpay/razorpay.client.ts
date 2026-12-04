@@ -35,6 +35,7 @@ export function getRazorpayClient(): Razorpay {
   return razorpayInstance;
 }
 
+/** Checks whether razorpay configured. */
 export function isRazorpayConfigured(): boolean {
   return Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 }
@@ -109,7 +110,7 @@ export async function executeGatewayCall<T>(
     } catch (error: unknown) {
       if (error instanceof AppError && error.status === 504) throw error;
       const details = extractGatewayErrorDetails(error);
-      logger.error({ error, opName }, `${opName} failed`);
+      logger.error({ error, opName }, 'Payment gateway operation failed');
       throw new AppError(502, 'Payment gateway error', 'GATEWAY_ERROR', {
         operation: opName,
         originalError: details.description,
@@ -128,7 +129,7 @@ export async function executeGatewayCall<T>(
       if (details.statusCode === 404 || details.code === 'BAD_REQUEST_ERROR') {
         throw AppError.notFound(`${opName}: Resource not found in payment gateway`);
       }
-      logger.warn({ attempt, error, opName }, `${opName} failed on attempt ${attempt}`);
+      logger.warn({ attempt, error, opName }, 'Payment gateway operation failed on attempt');
       if (attempt < 2) {
         await new Promise((r) => setTimeout(r, 400));
       }
@@ -136,7 +137,7 @@ export async function executeGatewayCall<T>(
   }
 
   const details = extractGatewayErrorDetails(lastErr);
-  logger.error({ error: lastErr, opName }, `${opName} failed after retries`);
+  logger.error({ error: lastErr, opName }, 'Payment gateway operation failed after retries');
   throw new AppError(502, 'Payment gateway error', 'GATEWAY_ERROR', {
     operation: opName,
     originalError: details.description,

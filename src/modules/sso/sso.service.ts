@@ -65,24 +65,45 @@ function getJwksResolver(url: string) {
   return resolver;
 }
 
+/**
+ * Retrieves sp entity id.
+ * @param tenantId - Input parameter.
+ */
 export function getSpEntityId(tenantId: string): string {
   const base = env.SSO_SP_ENTITY_ID_BASE || `${env.APP_PROTOCOL}://${env.PLATFORM_HOST}`;
   return `${base.replace(/\/$/, '')}/sso/sp/${tenantId}`;
 }
 
+/**
+ * Retrieves acs url.
+ * @param tenantId - Input parameter.
+ * @param host - Input parameter.
+ */
 export function getAcsUrl(tenantId: string, host?: string): string {
   const protocol = host?.includes('localhost') ? 'http' : env.APP_PROTOCOL;
   const targetHost = host || env.PLATFORM_HOST;
   return `${protocol}://${targetHost}/api/v1/auth/sso/acs/${tenantId}`;
 }
 
+/**
+ * Retrieves oidc callback url.
+ * @param tenantId - Input parameter.
+ * @param host - Input parameter.
+ */
 export function getOidcCallbackUrl(tenantId: string, host?: string): string {
   const protocol = host?.includes('localhost') ? 'http' : env.APP_PROTOCOL;
   const targetHost = host || env.PLATFORM_HOST;
   return `${protocol}://${targetHost}/api/v1/auth/sso/callback/oidc/${tenantId}`;
 }
 
+/**
+ * Enterprise SSO service orchestrating SAML 2.0 and OIDC authentication, JIT provisioning, and config management.
+ */
 export class SsoService {
+  /**
+   * Retrieves tenant sso config.
+   * @param tenantId - Input parameter.
+   */
   async getTenantSsoConfig(tenantId: string) {
     const config = await ssoRepo.findConfigByTenantId(tenantId);
     const spEntityId = getSpEntityId(tenantId);
@@ -122,6 +143,12 @@ export class SsoService {
     };
   }
 
+  /**
+   * Updates tenant sso config.
+   * @param tenantId - Input parameter.
+   * @param input - Input parameter.
+   * @param actorId - Input parameter.
+   */
   async updateTenantSsoConfig(tenantId: string, input: UpdateTenantSsoConfigDto, actorId?: string) {
     // Assert entitlement for SSO
     await billingService.assertQuota(tenantId, 'sso.saml');
@@ -225,6 +252,11 @@ export class SsoService {
     };
   }
 
+  /**
+   * Handles test sso connection.
+   * @param input - Input parameter.
+   * @param tenantId - Input parameter.
+   */
   async testSsoConnection(input: TestSsoConnectionDto, tenantId?: string) {
     const saved = tenantId ? await ssoRepo.findConfigByTenantId(tenantId) : null;
     const matchesSaved =
@@ -311,14 +343,18 @@ export class SsoService {
           jwksUri: data.jwks_uri,
         },
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof AppError) throw err;
-      throw AppError.badRequest(
-        `Failed to reach OIDC discovery endpoint: ${err?.message ?? 'Network error'}`,
-      );
+      const errMsg = err instanceof Error ? err.message : 'Network error';
+      throw AppError.badRequest(`Failed to reach OIDC discovery endpoint: ${errMsg}`);
     }
   }
 
+  /**
+   * Retrieves sp metadata.
+   * @param tenantId - Input parameter.
+   * @param host - Input parameter.
+   */
   async getSpMetadata(tenantId: string, host?: string): Promise<string> {
     const spEntityId = getSpEntityId(tenantId);
     const acsUrl = getAcsUrl(tenantId, host);
@@ -333,6 +369,12 @@ export class SsoService {
     return saml.generateServiceProviderMetadata(null, null);
   }
 
+  /**
+   * Creates scim token.
+   * @param tenantId - Input parameter.
+   * @param userId - Input parameter.
+   * @param input - Input parameter.
+   */
   async createScimToken(tenantId: string, userId: string, input: CreateScimTokenDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
 
@@ -361,19 +403,23 @@ export class SsoService {
         id: record.id,
         name: record.name,
         tokenPrefix: record.tokenPrefix,
-        allowedIps: (record as any).allowedIps,
+        allowedIps: record.allowedIps,
         status: record.status,
         expiresAt: record.expiresAt,
         lastUsedAt: record.lastUsedAt,
-        lastUsedIp: (record as any).lastUsedIp,
+        lastUsedIp: record.lastUsedIp,
         createdAt: record.createdAt,
       },
     };
   }
 
+  /**
+   * Lists scim tokens.
+   * @param tenantId - Input parameter.
+   */
   async listScimTokens(tenantId: string) {
     const tokens = await ssoRepo.listScimTokens(tenantId);
-    return tokens.map((t: any) => ({
+    return tokens.map((t) => ({
       id: t.id,
       name: t.name,
       tokenPrefix: t.tokenPrefix,
@@ -386,6 +432,12 @@ export class SsoService {
     }));
   }
 
+  /**
+   * Rotates scim token.
+   * @param tenantId - Input parameter.
+   * @param tokenId - Input parameter.
+   * @param input - Input parameter.
+   */
   async rotateScimToken(tenantId: string, tokenId: string, input: RotateScimTokenDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
 
@@ -420,16 +472,21 @@ export class SsoService {
         id: rotated.id,
         name: rotated.name,
         tokenPrefix: rotated.tokenPrefix,
-        allowedIps: (rotated as any).allowedIps,
+        allowedIps: rotated.allowedIps,
         status: rotated.status,
         expiresAt: rotated.expiresAt,
         lastUsedAt: rotated.lastUsedAt,
-        lastUsedIp: (rotated as any).lastUsedIp,
+        lastUsedIp: rotated.lastUsedIp,
         updatedAt: rotated.updatedAt,
       },
     };
   }
 
+  /**
+   * Revokes scim token.
+   * @param tenantId - Input parameter.
+   * @param tokenId - Input parameter.
+   */
   async revokeScimToken(tenantId: string, tokenId: string) {
     const revoked = await ssoRepo.revokeScimToken(tenantId, tokenId);
     if (!revoked) {
@@ -438,6 +495,10 @@ export class SsoService {
     return { success: true, message: 'SCIM token revoked successfully' };
   }
 
+  /**
+   * Handles lookup sso.
+   * @param email - Input parameter.
+   */
   async lookupSso(email: string) {
     const domain = email?.split('@')?.[1]?.trim()?.toLowerCase();
     if (!domain) {
@@ -461,6 +522,11 @@ export class SsoService {
     };
   }
 
+  /**
+   * Handles initiate sso.
+   * @param params - Input parameter.
+   * @param reqHost - Input parameter.
+   */
   async initiateSso(
     params: {
       email?: string;
@@ -584,6 +650,11 @@ export class SsoService {
     };
   }
 
+  /**
+   * Handles saml acs.
+   * @param input - Input parameter.
+   * @param pathTenantId - Input parameter.
+   */
   async handleSamlAcs(
     input: { SAMLResponse?: string; RelayState?: string },
     pathTenantId?: string,
@@ -626,11 +697,12 @@ export class SsoService {
       acceptedClockSkewMs: 120000,
     });
 
-    let profile: any;
+    type SamlProfile = Awaited<ReturnType<SAML['validatePostResponseAsync']>>['profile'];
+    let profile: SamlProfile;
     try {
       const result = await saml.validatePostResponseAsync({ SAMLResponse: input.SAMLResponse });
       profile = result.profile;
-    } catch (err: any) {
+    } catch (err: unknown) {
       logger.warn({ err, tenantId }, 'SAML signature or assertion validation failed');
       await logSecurityEvent({
         tenantId,
@@ -645,38 +717,43 @@ export class SsoService {
       throw AppError.unauthorized('No profile returned from SAML assertion');
     }
 
-    // Assertion replay protection
+    const assertionRecord = profile as unknown as Record<string, unknown>;
     const assertionId =
-      profile.getAssertion?.()?.['$']?.['ID'] ||
-      profile.sessionIndex ||
+      (typeof profile.getAssertion === 'function'
+        ? (profile.getAssertion() as { $?: { ID?: string } } | undefined)?.$?.ID
+        : undefined) ||
+      (typeof assertionRecord.sessionIndex === 'string'
+        ? assertionRecord.sessionIndex
+        : undefined) ||
       createHash('sha256').update(input.SAMLResponse).digest('hex');
     await recordSamlAssertion(assertionId);
 
     // InResponseTo check if requestId was tracked
-    if (state.requestId && profile.inResponseTo && profile.inResponseTo !== state.requestId) {
+    const inResponseTo =
+      typeof assertionRecord.inResponseTo === 'string' ? assertionRecord.inResponseTo : undefined;
+    if (state.requestId && inResponseTo && inResponseTo !== state.requestId) {
       throw AppError.unauthorized('SAML InResponseTo does not match initial request');
     }
 
     // Extract email attribute from verified assertion
-    const email = (
+    const rawEmail =
       profile.email ||
-      profile.mail ||
-      profile['urn:oid:0.9.2342.19200300.100.1.1'] ||
-      profile.nameID
-    )
-      ?.trim()
-      ?.toLowerCase();
+      assertionRecord.mail ||
+      assertionRecord['urn:oid:0.9.2342.19200300.100.1.1'] ||
+      profile.nameID;
+    const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : undefined;
 
     if (!email || !email.includes('@')) {
       throw AppError.unauthorized('Verified SAML assertion is missing a valid email address');
     }
 
     const name =
-      profile.displayName ||
-      profile.cn ||
-      profile.name ||
-      `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim() ||
-      email.split('@')[0];
+      (typeof assertionRecord.displayName === 'string' ? assertionRecord.displayName : undefined) ||
+      (typeof assertionRecord.cn === 'string' ? assertionRecord.cn : undefined) ||
+      (typeof assertionRecord.name === 'string' ? assertionRecord.name : undefined) ||
+      `${typeof assertionRecord.firstName === 'string' ? assertionRecord.firstName : ''} ${typeof assertionRecord.lastName === 'string' ? assertionRecord.lastName : ''}`.trim() ||
+      email.split('@')[0] ||
+      email;
 
     return this.completeSsoLoginAndHandoff({
       tenantId,
@@ -690,6 +767,11 @@ export class SsoService {
     });
   }
 
+  /**
+   * Handles oidc callback.
+   * @param query - Input parameter.
+   * @param pathTenantId - Input parameter.
+   */
   async handleOidcCallback(
     query: { code?: string; state?: string; error?: string; error_description?: string },
     pathTenantId?: string,
@@ -796,7 +878,7 @@ export class SsoService {
         audience: config.oidcClientId,
       });
       claims = verified.payload;
-    } catch (err: any) {
+    } catch (err: unknown) {
       logger.warn({ err, tenantId }, 'OIDC ID token signature verification failed');
       await logSecurityEvent({
         tenantId,

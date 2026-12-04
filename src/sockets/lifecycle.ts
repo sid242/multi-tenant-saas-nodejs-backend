@@ -81,6 +81,11 @@ function startAccessMonitorTimer(socket: Socket): ReturnType<typeof setInterval>
   return undefined;
 }
 
+/**
+ * Registers connection lifecycle.
+ * @param io - Input parameter.
+ * @param socket - Input parameter.
+ */
 export function registerConnectionLifecycle(io: Server, socket: Socket): void {
   const { actorType, user, supportSession } = getSocketAuthState(socket);
   const userId = user?.id;

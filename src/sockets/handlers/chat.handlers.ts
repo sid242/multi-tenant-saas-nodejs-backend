@@ -28,6 +28,11 @@ function resolveChatScope(socket: Socket): {
   return null;
 }
 
+/**
+ * Handles join chat presence rooms.
+ * @param io - Input parameter.
+ * @param socket - Input parameter.
+ */
 export function joinChatPresenceRooms(io: Server, socket: Socket): void {
   const { actorType, user, workspaceTenantId, isSupportSession } = getSocketAuthState(socket);
   const userId = user?.id;
@@ -62,6 +67,10 @@ export function joinChatPresenceRooms(io: Server, socket: Socket): void {
   }
 }
 
+/**
+ * Handles refresh chat presence.
+ * @param socket - Input parameter.
+ */
 export async function refreshChatPresence(socket: Socket): Promise<void> {
   const state = getSocketAuthState(socket);
   const scopeInfo = resolveChatScope(socket);
@@ -129,6 +138,10 @@ async function authorizeChatChannel(
   return null;
 }
 
+/**
+ * Registers chat handlers.
+ * @param socket - Input parameter.
+ */
 export function registerChatHandlers(socket: Socket): void {
   const { user, isSupportSession } = getSocketAuthState(socket);
 
@@ -186,6 +199,11 @@ export function registerChatHandlers(socket: Socket): void {
   });
 }
 
+/**
+ * Handles chat disconnect.
+ * @param io - Input parameter.
+ * @param socket - Input parameter.
+ */
 export function handleChatDisconnect(io: Server, socket: Socket): void {
   const scopeInfo = resolveChatScope(socket);
   const userId = getSocketAuthState(socket).user?.id;

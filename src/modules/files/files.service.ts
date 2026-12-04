@@ -155,7 +155,7 @@ async function enqueueFileScan(file: FileRecord): Promise<void> {
   await fileQueue.add(
     'process',
     { fileId: file.id, tenantId: file.tenantId, ownerId: file.ownerId, version: file.version },
-    { jobId: 'scan-' + file.id + '-' + file.version + '-' + (file.scannedAt?.getTime() ?? 0) },
+    { jobId: `scan-${file.id}-${file.version}-${file.scannedAt?.getTime() ?? 0}` },
   );
 }
 
@@ -223,6 +223,13 @@ export async function confirmUpload(
   return updated;
 }
 
+/**
+ * Retrieves download url.
+ * @param userId - Input parameter.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param disposition - Input parameter.
+ */
 export async function getDownloadUrl(
   userId: string,
   id: string,
@@ -246,6 +253,12 @@ export async function getDownloadUrl(
   };
 }
 
+/**
+ * Lists files.
+ * @param userId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param query - Input parameter.
+ */
 export async function listFiles(
   userId: string,
   tenantId?: string,
@@ -267,6 +280,13 @@ export async function listFiles(
   return { items, total: items.length };
 }
 
+/**
+ * Updates file.
+ * @param userId - Input parameter.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function updateFile(
   userId: string,
   id: string,
@@ -286,6 +306,13 @@ export async function updateFile(
   return updated;
 }
 
+/**
+ * Deletes file.
+ * @param userId - Input parameter.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param permanent - Input parameter.
+ */
 export async function deleteFile(
   userId: string,
   id: string,
@@ -311,6 +338,12 @@ export async function deleteFile(
   await fileRepo.deleteById(id, tenantId);
 }
 
+/**
+ * Handles restore file.
+ * @param userId - Input parameter.
+ * @param id - Input parameter.
+ * @param tenantId - Input parameter.
+ */
 export async function restoreFile(
   userId: string,
   id: string,
@@ -329,6 +362,12 @@ export async function restoreFile(
 // Folders
 // ---------------------------------------------------------------------------
 
+/**
+ * Creates folder.
+ * @param userId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function createFolder(
   userId: string,
   tenantId: string,
@@ -355,6 +394,11 @@ export async function createFolder(
   });
 }
 
+/**
+ * Lists folders.
+ * @param tenantId - Input parameter.
+ * @param parentId - Input parameter.
+ */
 export async function listFolders(
   tenantId: string,
   parentId?: string | null,
@@ -362,12 +406,23 @@ export async function listFolders(
   return fileRepo.findFoldersByTenantId(tenantId, parentId);
 }
 
+/**
+ * Retrieves folder.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function getFolder(tenantId: string, id: string): Promise<FileFolderRecord> {
   const folder = await fileRepo.findFolderById(id, tenantId);
   if (!folder) throw AppError.notFound('Folder not found');
   return folder;
 }
 
+/**
+ * Updates folder.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function updateFolder(
   tenantId: string,
   id: string,
@@ -395,6 +450,11 @@ export async function updateFolder(
   return updated;
 }
 
+/**
+ * Deletes folder.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function deleteFolder(tenantId: string, id: string): Promise<void> {
   const folder = await fileRepo.findFolderById(id, tenantId);
   if (!folder) throw AppError.notFound('Folder not found');
@@ -407,6 +467,13 @@ export async function deleteFolder(tenantId: string, id: string): Promise<void> 
 // Shares
 // ---------------------------------------------------------------------------
 
+/**
+ * Creates share.
+ * @param userId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param fileId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function createShare(
   userId: string,
   tenantId: string,
@@ -447,6 +514,12 @@ export async function createShare(
   };
 }
 
+/**
+ * Lists shares.
+ * @param userId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param fileId - Input parameter.
+ */
 export async function listShares(
   userId: string,
   tenantId: string,
@@ -456,6 +529,13 @@ export async function listShares(
   return fileRepo.findSharesByFileId(fileId, tenantId);
 }
 
+/**
+ * Revokes share.
+ * @param userId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param fileId - Input parameter.
+ * @param shareId - Input parameter.
+ */
 export async function revokeShare(
   userId: string,
   tenantId: string,
@@ -469,6 +549,11 @@ export async function revokeShare(
 const SHARE_FAILURE_LOCK_THRESHOLD = 5;
 const SHARE_FAILURE_LOCK_SECONDS = 15 * 60;
 
+/**
+ * Handles access share.
+ * @param token - Input parameter.
+ * @param password - Input parameter.
+ */
 export async function accessShare(
   token: string,
   password?: string,
@@ -557,6 +642,12 @@ export async function accessShare(
 // Versions
 // ---------------------------------------------------------------------------
 
+/**
+ * Lists versions.
+ * @param userId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param fileId - Input parameter.
+ */
 export async function listVersions(
   userId: string,
   tenantId: string,
@@ -566,6 +657,13 @@ export async function listVersions(
   return fileRepo.findVersionsByFileId(fileId, tenantId);
 }
 
+/**
+ * Handles restore version.
+ * @param userId - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param fileId - Input parameter.
+ * @param versionNumber - Input parameter.
+ */
 export async function restoreVersion(
   userId: string,
   tenantId: string,
@@ -608,6 +706,10 @@ export async function restoreVersion(
 // Storage Analytics
 // ---------------------------------------------------------------------------
 
+/**
+ * Retrieves storage stats.
+ * @param tenantId - Input parameter.
+ */
 export async function getStorageStats(tenantId: string) {
   return fileRepo.getTenantStorageStats(tenantId);
 }

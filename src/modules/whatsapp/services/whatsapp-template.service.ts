@@ -25,10 +25,19 @@ export interface UpdateTemplateDto {
   components?: TemplateComponentDefinition[];
 }
 
+/**
+ * Lists templates.
+ * @param filters - Input parameter.
+ */
 export async function listTemplates(filters: templateRepo.ListTemplatesFilters) {
   return templateRepo.listTemplates(filters);
 }
 
+/**
+ * Retrieves template by id.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function getTemplateById(tenantId: string, id: string) {
   const template = await templateRepo.findTemplateById(tenantId, id);
   if (!template) {
@@ -39,6 +48,12 @@ export async function getTemplateById(tenantId: string, id: string) {
   return template;
 }
 
+/**
+ * Creates draft template.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function createDraftTemplate(
   tenantId: string,
   userId: string,
@@ -89,6 +104,13 @@ export async function createDraftTemplate(
   return created;
 }
 
+/**
+ * Updates template.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param id - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function updateTemplate(
   tenantId: string,
   userId: string,
@@ -123,6 +145,12 @@ export async function updateTemplate(
   return updated;
 }
 
+/**
+ * Handles submit template to meta.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function submitTemplateToMeta(tenantId: string, userId: string, id: string) {
   const template = await getTemplateById(tenantId, id);
   const { account, accessToken } = await getDecryptedAccountToken(
@@ -165,6 +193,11 @@ export async function submitTemplateToMeta(tenantId: string, userId: string, id:
   return updated;
 }
 
+/**
+ * Synchronizes templates.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function syncTemplates(tenantId: string, userId: string) {
   const { account, accessToken } = await getDecryptedAccountToken(tenantId);
   const remoteTemplates = await metaWhatsAppProvider.getTemplates({
@@ -221,6 +254,12 @@ export async function syncTemplates(tenantId: string, userId: string) {
   return { success: true, count: syncedCount };
 }
 
+/**
+ * Deletes template.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function deleteTemplate(tenantId: string, userId: string, id: string) {
   const template = await getTemplateById(tenantId, id);
   const { account, accessToken } = await getDecryptedAccountToken(

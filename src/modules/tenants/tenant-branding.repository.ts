@@ -3,6 +3,10 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/config/db';
 import { tenantBrandings, type NewTenantBranding, type TenantBranding } from '@/db/schema/index';
 
+/**
+ * Finds branding by tenant id.
+ * @param tenantId - Input parameter.
+ */
 export async function findBrandingByTenantId(tenantId: string): Promise<TenantBranding | null> {
   const [record] = await db
     .select()
@@ -12,6 +16,10 @@ export async function findBrandingByTenantId(tenantId: string): Promise<TenantBr
   return record ?? null;
 }
 
+/**
+ * Finds branding by custom domain.
+ * @param domain - Input parameter.
+ */
 export async function findBrandingByCustomDomain(domain: string): Promise<TenantBranding | null> {
   const [record] = await db
     .select()
@@ -21,6 +29,10 @@ export async function findBrandingByCustomDomain(domain: string): Promise<Tenant
   return record ?? null;
 }
 
+/**
+ * Upserts tenant branding.
+ * @param data - Input parameter.
+ */
 export async function upsertTenantBranding(data: NewTenantBranding): Promise<TenantBranding> {
   const [record] = await db
     .insert(tenantBrandings)
@@ -58,6 +70,10 @@ export async function upsertTenantBranding(data: NewTenantBranding): Promise<Ten
   return record!;
 }
 
+/**
+ * Deletes tenant branding.
+ * @param tenantId - Input parameter.
+ */
 export async function deleteTenantBranding(tenantId: string): Promise<boolean> {
   const [deleted] = await db
     .delete(tenantBrandings)
@@ -66,6 +82,13 @@ export async function deleteTenantBranding(tenantId: string): Promise<boolean> {
   return !!deleted;
 }
 
+/**
+ * Updates custom domain status.
+ * @param tenantId - Input parameter.
+ * @param status - Input parameter.
+ * @param verifiedAt - Input parameter.
+ * @param tlsStatus - Input parameter.
+ */
 export async function updateCustomDomainStatus(
   tenantId: string,
   status: 'PENDING' | 'VERIFIED' | 'FAILED',
@@ -93,6 +116,11 @@ export async function updateCustomDomainStatus(
   return record ?? null;
 }
 
+/**
+ * Updates custom domain.
+ * @param tenantId - Input parameter.
+ * @param domain - Input parameter.
+ */
 export async function updateCustomDomain(
   tenantId: string,
   domain: string | null,

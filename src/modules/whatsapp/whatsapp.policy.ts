@@ -32,6 +32,12 @@ import {
 } from './validators/whatsapp.dto';
 import { WHATSAPP_PERMISSIONS as P } from './whatsapp.permissions';
 
+/**
+ * Express middleware requiring whats app contact policy.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ * @param next - Input parameter.
+ */
 export const requireWhatsAppContactPolicy: RequestHandler = (req, res, next) => {
   const id = req.path.split('/').filter(Boolean)[0];
   if (id && !z.string().uuid().safeParse(id).success)
@@ -117,6 +123,12 @@ export const requireWhatsAppPhoneTarget = requireResourcePolicy({
     return record?.account ?? null;
   },
 });
+/**
+ * Express middleware requiring whats app onboarding.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ * @param next - Input parameter.
+ */
 export const requireWhatsAppOnboarding: RequestHandler = async (req, res, next) => {
   try {
     const tenantId = req.tenant!.id;
@@ -157,6 +169,11 @@ export const requireWhatsAppOnboarding: RequestHandler = async (req, res, next) 
   }
 };
 
+/**
+ * Checks whats app onboarding scope.
+ * @param req - Input parameter.
+ * @param next - Input parameter.
+ */
 export const checkWhatsAppOnboardingScope: RequestHandler = async (req, _res, next) => {
   try {
     const data = completeOnboardingSchema.parse(req.valid?.body ?? req.body);
@@ -201,6 +218,12 @@ async function conversationTarget(tenantId: string, id: string) {
   return record ?? null;
 }
 
+/**
+ * Express middleware requiring whats app conversation policy.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ * @param next - Input parameter.
+ */
 export const requireWhatsAppConversationPolicy: RequestHandler = (req, res, next) => {
   const id = req.path.split('/').filter(Boolean)[0];
   if (id && !z.string().uuid().safeParse(id).success)
@@ -257,6 +280,12 @@ export const requireWhatsAppOutboundPolicy = requireResourcePolicy({
   },
 });
 
+/**
+ * Express middleware requiring whats app attachment presign policy.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ * @param next - Input parameter.
+ */
 export const requireWhatsAppAttachmentPresignPolicy: RequestHandler = (req, res, next) => {
   const parsed = presignWhatsAppAttachmentSchema.safeParse(req.valid?.body ?? req.body);
   if (!parsed.success) return next();
@@ -299,6 +328,12 @@ async function campaignTarget(tenantId: string, id: string) {
   return record ?? null;
 }
 
+/**
+ * Handles whats app org scope.
+ * @param tenantId - Input parameter.
+ * @param actorUserId - Input parameter.
+ * @param input - Input parameter.
+ */
 export async function whatsAppOrgScope(
   tenantId: string,
   actorUserId: string | null | undefined,
@@ -313,6 +348,10 @@ export async function whatsAppOrgScope(
   return scope;
 }
 
+/**
+ * Handles whats app template actions.
+ * @param tenantId - Input parameter.
+ */
 export async function whatsAppTemplateActions(tenantId: string) {
   const columns = getTableColumns(whatsAppTemplates);
   const accountScope = await accountRepo.accountPolicyWhere(tenantId);
@@ -347,6 +386,10 @@ export async function whatsAppTemplateActions(tenantId: string) {
     )!,
   };
 }
+/**
+ * Handles whats app campaign actions.
+ * @param tenantId - Input parameter.
+ */
 export async function whatsAppCampaignActions(tenantId: string) {
   return {
     canManage: await resourceActionFlag(
@@ -359,6 +402,12 @@ export async function whatsAppCampaignActions(tenantId: string) {
   };
 }
 
+/**
+ * Express middleware requiring whats app template policy.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ * @param next - Input parameter.
+ */
 export const requireWhatsAppTemplatePolicy: RequestHandler = (req, res, next) => {
   const parts = req.path.split('/').filter(Boolean),
     id = parts[0];
@@ -398,6 +447,12 @@ export const requireWhatsAppTemplatePolicy: RequestHandler = (req, res, next) =>
   })(req, res, next);
 };
 
+/**
+ * Express middleware requiring whats app campaign policy.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ * @param next - Input parameter.
+ */
 export const requireWhatsAppCampaignPolicy: RequestHandler = (req, res, next) => {
   const id = req.path.split('/').filter(Boolean)[0];
   if (id && !z.string().uuid().safeParse(id).success)

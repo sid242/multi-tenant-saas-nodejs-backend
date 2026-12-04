@@ -132,6 +132,11 @@ export function isSupportDeniedRoute(req: Request): boolean {
   return false;
 }
 
+/**
+ * Express middleware requiring support or user.
+ * @param req - Input parameter.
+ * @param next - Input parameter.
+ */
 export async function requireSupportOrUser(
   req: Request,
   _res: Response,
@@ -193,21 +198,25 @@ export async function requireSupportOrUser(
       );
     }
 
+    const databaseMode = tenant.databaseMode === 'dedicated' ? 'dedicated' : 'shared';
     req.tenant = {
       id: tenant.id,
       name: tenant.name,
       slug: tenant.slug,
       status: tenant.status,
       plan: tenant.plan,
-      databaseMode: (tenant as any).databaseMode ?? 'shared',
+      databaseMode,
     };
 
     req.db = await getTenantDb({
       id: tenant.id,
-      databaseMode: (tenant as any).databaseMode ?? 'shared',
-      databaseKey: (tenant as any).databaseKey,
-      databaseSecretRef: (tenant as any).databaseSecretRef,
-      metadata: (tenant as any).metadata,
+      databaseMode,
+      databaseKey: tenant.databaseKey,
+      databaseSecretRef: tenant.databaseSecretRef,
+      metadata:
+        typeof tenant.metadata === 'object' && tenant.metadata !== null
+          ? (tenant.metadata as Record<string, unknown>)
+          : null,
     });
 
     // If session is READ_ONLY, enforce that mutating HTTP methods are immediately blocked
@@ -273,7 +282,7 @@ export async function requireSupportOrUser(
       {
         tenantId: tenant.id,
         db: req.db,
-        databaseMode: (tenant as any).databaseMode ?? 'shared',
+        databaseMode,
       },
       () => next(),
     );

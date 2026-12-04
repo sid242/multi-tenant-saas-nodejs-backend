@@ -20,6 +20,10 @@ export interface WebhookDeliveryJobData {
   attempt: number;
 }
 
+/**
+ * Processes webhook delivery.
+ * @param job - Input parameter.
+ */
 export async function processWebhookDelivery(job: Job<WebhookDeliveryJobData>): Promise<void> {
   const { deliveryId, endpointId, url, secretEncrypted, eventId, eventType, payload, attempt } =
     job.data;
@@ -36,8 +40,9 @@ export async function processWebhookDelivery(job: Job<WebhookDeliveryJobData>): 
   // 1. SSRF Safety Verification
   try {
     await assertSafeWebhookUrl(url, { allowLocalhostInDev: true });
-  } catch (ssrfErr: any) {
-    const errorSnippet = `SSRF Check Blocked: ${ssrfErr?.message ?? 'Disallowed target'}`;
+  } catch (ssrfErr: unknown) {
+    const message = ssrfErr instanceof Error ? ssrfErr.message : 'Disallowed target';
+    const errorSnippet = `SSRF Check Blocked: ${message}`;
     await db
       .update(webhookDeliveries)
       .set({
@@ -99,11 +104,13 @@ export async function processWebhookDelivery(job: Job<WebhookDeliveryJobData>): 
       responseSnippet = text.slice(0, 500); // Record up to 500 chars
       isSuccess = response.ok;
     }
-  } catch (netErr: any) {
+  } catch (netErr: unknown) {
     responseSnippet =
-      netErr?.name === 'AbortError'
+      netErr instanceof Error && netErr.name === 'AbortError'
         ? 'Request timed out (10s)'
-        : String(netErr?.message ?? 'Network error');
+        : netErr instanceof Error
+          ? netErr.message
+          : 'Network error';
     isSuccess = false;
   } finally {
     clearTimeout(timeoutId);

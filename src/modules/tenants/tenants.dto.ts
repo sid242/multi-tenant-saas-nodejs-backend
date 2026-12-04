@@ -34,6 +34,10 @@ export const RESERVED_SLUGS = [
   'metrics',
 ] as const;
 
+/**
+ * Checks whether reserved slug.
+ * @param slug - Input parameter.
+ */
 export function isReservedSlug(slug: string): boolean {
   return (RESERVED_SLUGS as readonly string[]).includes(slug.toLowerCase());
 }

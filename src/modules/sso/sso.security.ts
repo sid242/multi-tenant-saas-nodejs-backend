@@ -14,6 +14,11 @@ const oidcIdentitySchema = z.object({
   name: z.string().optional(),
   preferred_username: z.string().optional(),
 });
+/**
+ * Extracts oidc identity.
+ * @param claims - Input parameter.
+ * @param trustUnverifiedEmail - Input parameter.
+ */
 export function extractOidcIdentity(claims: unknown, trustUnverifiedEmail = false) {
   const parsed = oidcIdentitySchema.safeParse(claims);
   if (!parsed.success)
@@ -59,6 +64,11 @@ export function validateReturnTo(returnTo?: string | null): string {
 
 // Retain the public helper boundary for existing consumers while sharing one guard.
 export { safeFetch } from '@/lib/ssrf';
+/**
+ * Asserts safe url.
+ * @param url - Input parameter.
+ * @param options - Input parameter.
+ */
 export async function assertSafeUrl(
   url: string,
   options?: { allowHttpInDev?: boolean },
@@ -66,12 +76,20 @@ export async function assertSafeUrl(
   return assertSafeWebhookUrl(url, { allowLocalhostInDev: options?.allowHttpInDev });
 }
 
+/**
+ * Handles oidc discovery url.
+ * @param input - Input parameter.
+ */
 export function oidcDiscoveryUrl(input: string): string {
   const base = input.replace(/\/$/, '');
   return base.endsWith('/.well-known/openid-configuration')
     ? base
     : `${base}/.well-known/openid-configuration`;
 }
+/**
+ * Handles oidc issuer.
+ * @param input - Input parameter.
+ */
 export function oidcIssuer(input: string): string {
   return input.replace(/\/?\.well-known\/openid-configuration\/?$/, '').replace(/\/$/, '');
 }
@@ -82,6 +100,11 @@ const oidcDiscoverySchema = z.object({
   token_endpoint: z.string().url(),
   jwks_uri: z.string().url(),
 });
+/**
+ * Parses oidc discovery.
+ * @param input - Input parameter.
+ * @param expectedIssuer - Input parameter.
+ */
 export function parseOidcDiscovery(input: unknown, expectedIssuer: string) {
   const result = oidcDiscoverySchema.safeParse(input);
   if (!result.success || result.data.issuer !== expectedIssuer)

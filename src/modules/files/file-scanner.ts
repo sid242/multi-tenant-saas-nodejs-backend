@@ -3,6 +3,10 @@ import { createConnection } from 'node:net';
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
 
+/**
+ * Handles scan file bytes.
+ * @param bytes - Input parameter.
+ */
 export async function scanFileBytes(bytes: Uint8Array): Promise<'CLEAN' | 'INFECTED'> {
   if (!env.CLAMD_HOST) {
     if (env.ALLOW_UNSCANNED_FILES) {
@@ -22,9 +26,11 @@ export async function scanFileBytes(bytes: Uint8Array): Promise<'CLEAN' | 'INFEC
     socket.on('error', (err) => {
       if (env.ALLOW_UNSCANNED_FILES && (err as NodeJS.ErrnoException).code === 'ECONNREFUSED') {
         logger.warn(
-          `ClamAV daemon at ${env.CLAMD_HOST}:${env.CLAMD_PORT} is unreachable and ALLOW_UNSCANNED_FILES=true: auto-marking file as CLEAN`,
+          { host: env.CLAMD_HOST, port: env.CLAMD_PORT },
+          'ClamAV daemon is unreachable and ALLOW_UNSCANNED_FILES=true: auto-marking file as CLEAN',
         );
         clearTimeout(timer);
+        socket.destroy();
         resolve('CLEAN');
         return;
       }

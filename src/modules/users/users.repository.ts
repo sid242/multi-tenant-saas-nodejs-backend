@@ -4,11 +4,19 @@ import { db } from '@/config/db';
 import { publicUser, users, type NewUser, type PublicUser } from '@/db/schema/index';
 import type { ListUsersQueryDto } from '@/modules/users/users.dto';
 
+/**
+ * Finds by id.
+ * @param id - Input parameter.
+ */
 export async function findById(id: string): Promise<PublicUser | null> {
   const [user] = await db.select(publicUser).from(users).where(eq(users.id, id)).limit(1);
   return (user as PublicUser) ?? null;
 }
 
+/**
+ * Finds by email.
+ * @param email - Input parameter.
+ */
 export async function findByEmail(email: string): Promise<PublicUser | null> {
   const [user] = await db
     .select(publicUser)
@@ -18,6 +26,11 @@ export async function findByEmail(email: string): Promise<PublicUser | null> {
   return (user as PublicUser) ?? null;
 }
 
+/**
+ * Updates by id.
+ * @param id - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function updateById(id: string, data: Partial<NewUser>): Promise<PublicUser | null> {
   const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning(publicUser);
   return (user as PublicUser) ?? null;
@@ -30,6 +43,7 @@ export interface PaginatedUsersResult {
   limit: number;
 }
 
+/** Finds paginated. */
 export async function findPaginated({
   page,
   limit,
@@ -48,6 +62,11 @@ export async function findPaginated({
   return { items: items as PublicUser[], total, page, limit };
 }
 
+/**
+ * Updates status.
+ * @param id - Input parameter.
+ * @param status - Input parameter.
+ */
 export async function updateStatus(
   id: string,
   status: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED',
@@ -60,6 +79,10 @@ export async function updateStatus(
   return (user as PublicUser) ?? null;
 }
 
+/**
+ * Creates managed user.
+ * @param data - Input parameter.
+ */
 export async function createManagedUser(data: {
   email: string;
   firstName: string;

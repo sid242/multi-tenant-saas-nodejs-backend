@@ -31,10 +31,14 @@ export const optionalModuleKeys = Object.keys(optionalModules) as OptionalModule
 const installedModules = new Set(env.FOUNDATION_MODULES.split(',').map((key) => key.trim()));
 for (const key of installedModules) {
   if (key && !Object.hasOwn(optionalModules, key)) {
-    throw new Error('Unknown optional business module: ' + key);
+    throw new Error(`Unknown optional business module: ${key}`);
   }
 }
 
+/**
+ * Checks whether module installed.
+ * @param key - Input parameter.
+ */
 export function isModuleInstalled(key: OptionalModuleKey): boolean {
   return installedModules.has(key);
 }

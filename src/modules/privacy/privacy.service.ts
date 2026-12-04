@@ -44,6 +44,12 @@ import * as privacyRepo from './privacy.repository';
 // User Data Export (DSAR)
 // -----------------------------------------------------------------------------
 
+/**
+ * Requests user data export.
+ * @param userId - Input parameter.
+ * @param ip - Input parameter.
+ * @param userAgent - Input parameter.
+ */
 export async function requestUserDataExport(userId: string, ip?: string, userAgent?: string) {
   const recent = await privacyRepo.getRecentUserDataExport(userId, 24);
   if (recent) {
@@ -98,6 +104,11 @@ export async function requestUserDataExport(userId: string, ip?: string, userAge
   return request;
 }
 
+/**
+ * Processes user data export.
+ * @param requestId - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function processUserDataExport(requestId: string, userId: string) {
   logger.info({ requestId, userId }, 'Processing user data export');
 
@@ -275,16 +286,20 @@ export async function processUserDataExport(requestId: string, userId: string) {
     });
 
     logger.info({ requestId, userId, fileSizeBytes }, 'User data export completed successfully');
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, requestId, userId }, 'Failed to process user data export');
     await privacyRepo.updateDataExportRequest(requestId, {
       status: 'FAILED',
-      errorMessage: err?.message || 'Data export processing failed',
+      errorMessage: err instanceof Error ? err.message : 'Data export processing failed',
       completedAt: new Date(),
     });
   }
 }
 
+/**
+ * Retrieves user data exports.
+ * @param userId - Input parameter.
+ */
 export async function getUserDataExports(userId: string) {
   return privacyRepo.listUserDataExports(userId);
 }
@@ -293,6 +308,13 @@ export async function getUserDataExports(userId: string) {
 // Tenant Data Export
 // -----------------------------------------------------------------------------
 
+/**
+ * Requests tenant data export.
+ * @param tenantId - Input parameter.
+ * @param actorUserId - Input parameter.
+ * @param ip - Input parameter.
+ * @param userAgent - Input parameter.
+ */
 export async function requestTenantDataExport(
   tenantId: string,
   actorUserId: string,
@@ -351,6 +373,11 @@ export async function requestTenantDataExport(
   return request;
 }
 
+/**
+ * Processes tenant data export.
+ * @param requestId - Input parameter.
+ * @param tenantId - Input parameter.
+ */
 export async function processTenantDataExport(requestId: string, tenantId: string) {
   logger.info({ requestId, tenantId }, 'Processing tenant data export');
 
@@ -490,16 +517,20 @@ export async function processTenantDataExport(requestId: string, tenantId: strin
       { requestId, tenantId, fileSizeBytes },
       'Tenant data export completed successfully',
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, requestId, tenantId }, 'Failed to process tenant data export');
     await privacyRepo.updateDataExportRequest(requestId, {
       status: 'FAILED',
-      errorMessage: err?.message || 'Tenant data export failed',
+      errorMessage: err instanceof Error ? err.message : 'Tenant data export failed',
       completedAt: new Date(),
     });
   }
 }
 
+/**
+ * Retrieves tenant data exports.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantDataExports(tenantId: string) {
   return privacyRepo.listTenantDataExports(tenantId);
 }
@@ -508,6 +539,13 @@ export async function getTenantDataExports(tenantId: string) {
 // Account Deletion Workflow (14-day cooling period)
 // -----------------------------------------------------------------------------
 
+/**
+ * Requests account deletion.
+ * @param userId - Input parameter.
+ * @param options - Input parameter.
+ * @param ip - Input parameter.
+ * @param userAgent - Input parameter.
+ */
 export async function requestAccountDeletion(
   userId: string,
   options: { password?: string; reason?: string },
@@ -581,6 +619,12 @@ export async function requestAccountDeletion(
   };
 }
 
+/**
+ * Cancels account deletion.
+ * @param userId - Input parameter.
+ * @param ip - Input parameter.
+ * @param userAgent - Input parameter.
+ */
 export async function cancelAccountDeletion(userId: string, ip?: string, userAgent?: string) {
   const existing = await privacyRepo.getActiveAccountDeletionRequest(userId);
   if (!existing) {
@@ -606,6 +650,10 @@ export async function cancelAccountDeletion(userId: string, ip?: string, userAge
   };
 }
 
+/**
+ * Retrieves account deletion status.
+ * @param userId - Input parameter.
+ */
 export async function getAccountDeletionStatus(userId: string) {
   const request = await privacyRepo.getActiveAccountDeletionRequest(userId);
   if (!request) return null;
@@ -618,6 +666,7 @@ export async function getAccountDeletionStatus(userId: string) {
   };
 }
 
+/** Processes account deletions. */
 export async function processAccountDeletions() {
   const expired = await withPlatformTransaction(() =>
     privacyRepo.getExpiredCoolingPeriodRequests(),
@@ -675,6 +724,15 @@ export async function processAccountDeletions() {
 // Tenant Closure & Purge (30-day grace)
 // -----------------------------------------------------------------------------
 
+/**
+ * Requests tenant closure.
+ * @param tenantId - Input parameter.
+ * @param actorUserId - Input parameter.
+ * @param slugConfirmation - Input parameter.
+ * @param reason - Input parameter.
+ * @param ip - Input parameter.
+ * @param userAgent - Input parameter.
+ */
 export async function requestTenantClosure(
   tenantId: string,
   actorUserId: string,
@@ -745,6 +803,13 @@ export async function requestTenantClosure(
   };
 }
 
+/**
+ * Cancels tenant closure.
+ * @param tenantId - Input parameter.
+ * @param actorUserId - Input parameter.
+ * @param ip - Input parameter.
+ * @param userAgent - Input parameter.
+ */
 export async function cancelTenantClosure(
   tenantId: string,
   actorUserId: string,
@@ -788,6 +853,10 @@ export async function cancelTenantClosure(
   };
 }
 
+/**
+ * Retrieves tenant closure status.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantClosureStatus(tenantId: string) {
   const [tenant] = await platformDb()
     .select()
@@ -804,6 +873,10 @@ export async function getTenantClosureStatus(tenantId: string) {
   };
 }
 
+/**
+ * Processes tenant purges.
+ * @param options - Input parameter.
+ */
 export async function processTenantPurges(options?: privacyRepo.PurgeTenantOptions) {
   const dueTenants = await withPlatformTransaction(() => privacyRepo.getTenantsDueForPurge());
   let purged = 0;
@@ -870,6 +943,14 @@ export async function processTenantPurges(options?: privacyRepo.PurgeTenantOptio
 // Legal Holds
 // -----------------------------------------------------------------------------
 
+/**
+ * Handles place tenant legal hold.
+ * @param tenantId - Input parameter.
+ * @param staffId - Input parameter.
+ * @param reason - Input parameter.
+ * @param ip - Input parameter.
+ * @param userAgent - Input parameter.
+ */
 export async function placeTenantLegalHold(
   tenantId: string,
   staffId: string,
@@ -923,6 +1004,14 @@ export async function placeTenantLegalHold(
   return hold;
 }
 
+/**
+ * Handles release tenant legal hold.
+ * @param tenantId - Input parameter.
+ * @param staffId - Input parameter.
+ * @param releaseReason - Input parameter.
+ * @param ip - Input parameter.
+ * @param userAgent - Input parameter.
+ */
 export async function releaseTenantLegalHold(
   tenantId: string,
   staffId: string,
@@ -960,10 +1049,18 @@ export async function releaseTenantLegalHold(
   return updated;
 }
 
+/**
+ * Retrieves tenant legal hold.
+ * @param tenantId - Input parameter.
+ */
 export async function getTenantLegalHold(tenantId: string) {
   return privacyRepo.getActiveLegalHold(tenantId);
 }
 
+/**
+ * Lists all legal holds.
+ * @param tenantId - Input parameter.
+ */
 export async function listAllLegalHolds(tenantId?: string) {
   return privacyRepo.listLegalHolds(tenantId);
 }
@@ -972,6 +1069,13 @@ export async function listAllLegalHolds(tenantId?: string) {
 // Consent & Legal Documents
 // -----------------------------------------------------------------------------
 
+/**
+ * Records user consent.
+ * @param userId - Input parameter.
+ * @param data - Input parameter.
+ * @param ip - Input parameter.
+ * @param userAgent - Input parameter.
+ */
 export async function recordUserConsent(
   userId: string,
   data: {
@@ -1011,6 +1115,10 @@ export async function recordUserConsent(
   return record;
 }
 
+/**
+ * Retrieves user consent status.
+ * @param userId - Input parameter.
+ */
 export async function getUserConsentStatus(userId: string) {
   const activeDocs = await privacyRepo.listActiveLegalDocuments();
   const userConsents = await privacyRepo.getUserConsentRecords(userId);
@@ -1048,6 +1156,11 @@ export async function getUserConsentStatus(userId: string) {
   };
 }
 
+/**
+ * Upserts legal doc.
+ * @param data - Input parameter.
+ * @param staffId - Input parameter.
+ */
 export async function upsertLegalDoc(
   data: {
     type: 'TERMS' | 'PRIVACY' | 'MARKETING' | 'COOKIES';
@@ -1285,6 +1398,10 @@ async function sweepRetentionRows(options?: { dryRun?: boolean }) {
   return results;
 }
 
+/**
+ * Handles erase expired export objects.
+ * @param options - Input parameter.
+ */
 export async function eraseExpiredExportObjects(options?: {
   dryRun?: boolean;
   deleteObjectKey?: (key: string) => Promise<void>;
@@ -1356,6 +1473,10 @@ export async function eraseExpiredExportObjects(options?: {
   return { erased, skippedUnderHold, failed };
 }
 
+/**
+ * Executes retention sweep.
+ * @param options - Input parameter.
+ */
 export async function executeRetentionSweep(options?: {
   dryRun?: boolean;
   eraseObjects?: boolean;

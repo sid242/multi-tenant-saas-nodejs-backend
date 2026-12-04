@@ -7,6 +7,10 @@ import {
   type TenantEmailConfig,
 } from '@/db/schema/index';
 
+/**
+ * Finds tenant email config.
+ * @param tenantId - Input parameter.
+ */
 export async function findTenantEmailConfig(tenantId: string): Promise<TenantEmailConfig | null> {
   const [record] = await db
     .select()
@@ -16,6 +20,10 @@ export async function findTenantEmailConfig(tenantId: string): Promise<TenantEma
   return record ?? null;
 }
 
+/**
+ * Upserts tenant email config.
+ * @param data - Input parameter.
+ */
 export async function upsertTenantEmailConfig(
   data: NewTenantEmailConfig,
 ): Promise<TenantEmailConfig> {
@@ -41,6 +49,11 @@ export async function upsertTenantEmailConfig(
   return record!;
 }
 
+/**
+ * Updates tenant email config test status.
+ * @param tenantId - Input parameter.
+ * @param status - Input parameter.
+ */
 export async function updateTenantEmailConfigTestStatus(
   tenantId: string,
   status: string,
@@ -55,6 +68,10 @@ export async function updateTenantEmailConfigTestStatus(
     .where(eq(tenantEmailConfigs.tenantId, tenantId));
 }
 
+/**
+ * Deletes tenant email config.
+ * @param tenantId - Input parameter.
+ */
 export async function deleteTenantEmailConfig(tenantId: string): Promise<boolean> {
   const [deleted] = await db
     .delete(tenantEmailConfigs)

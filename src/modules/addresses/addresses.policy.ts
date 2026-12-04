@@ -7,6 +7,10 @@ import { requireResourcePolicy } from '@/modules/pbac/pbac.resource-scope';
 import { addressBodyDto } from './addresses.dto';
 import { findById, type OwnerScope } from './addresses.repository';
 
+/**
+ * Normalizes address resource.
+ * @param record - Input parameter.
+ */
 export function normalizeAddressResource(record: Record<string, unknown>): Record<string, unknown> {
   return {
     ...record,
@@ -19,6 +23,10 @@ export function normalizeAddressResource(record: Record<string, unknown>): Recor
   };
 }
 
+/**
+ * Express middleware requiring address policy.
+ * @param ownerType - Input parameter.
+ */
 export function requireAddressPolicy(ownerType: 'TENANT' | 'MEMBER'): RequestHandler {
   return (req, res, next) => {
     const parts = req.path.split('/').filter(Boolean);
@@ -29,13 +37,10 @@ export function requireAddressPolicy(ownerType: 'TENANT' | 'MEMBER'): RequestHan
       ownerId: ownerType === 'MEMBER' ? (parts[0] ?? '') : (req.tenant?.id ?? ''),
     };
     const isRecord = z.string().uuid().safeParse(id).success;
-    const action = ['GET', 'HEAD'].includes(req.method)
-      ? 'read'
-      : req.method === 'DELETE'
-        ? 'delete'
-        : isRecord
-          ? 'update'
-          : 'create';
+    let action: 'read' | 'delete' | 'update' | 'create' = 'create';
+    if (['GET', 'HEAD'].includes(req.method)) action = 'read';
+    else if (req.method === 'DELETE') action = 'delete';
+    else if (isRecord) action = 'update';
     const policy = requireResourcePolicy({
       resource: 'addresses',
       action,

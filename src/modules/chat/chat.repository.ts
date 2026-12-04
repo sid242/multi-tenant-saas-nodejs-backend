@@ -116,10 +116,23 @@ export interface RawReaction {
 
 const PRESENCE_TTL_SECONDS = 90;
 
+/**
+ * Handles presence key.
+ * @param scope - Input parameter.
+ * @param scopeId - Input parameter.
+ * @param actorId - Input parameter.
+ */
 export function presenceKey(scope: ChatScope, scopeId: string, actorId: string): string {
   return `chat:presence:${scope}:${scopeId}:${actorId}`;
 }
 
+/**
+ * Sets actor presence.
+ * @param scope - Input parameter.
+ * @param scopeId - Input parameter.
+ * @param actorId - Input parameter.
+ * @param online - Input parameter.
+ */
 export async function setActorPresence(
   scope: ChatScope,
   scopeId: string,
@@ -138,6 +151,12 @@ export async function setActorPresence(
   }
 }
 
+/**
+ * Retrieves online actor set.
+ * @param scope - Input parameter.
+ * @param scopeId - Input parameter.
+ * @param actorIds - Input parameter.
+ */
 export async function getOnlineActorSet(
   scope: ChatScope,
   scopeId: string,
@@ -307,6 +326,12 @@ function mapPlatformReaction(row: typeof platformChatMessageReactions.$inferSele
   };
 }
 
+/**
+ * Handles hydrate profiles.
+ * @param scope - Input parameter.
+ * @param tenantId - Input parameter.
+ * @param actorIds - Input parameter.
+ */
 export async function hydrateProfiles(
   scope: ChatScope,
   tenantId: string | null,
@@ -376,6 +401,11 @@ export async function hydrateProfiles(
   return map;
 }
 
+/**
+ * Lists active contacts.
+ * @param ctx - Input parameter.
+ * @param q - Input parameter.
+ */
 export async function listActiveContacts(
   ctx: ChatContext,
   q?: string,
@@ -472,6 +502,11 @@ export async function listActiveContacts(
   }));
 }
 
+/**
+ * Verifies active actors.
+ * @param ctx - Input parameter.
+ * @param actorIds - Input parameter.
+ */
 export async function verifyActiveActors(ctx: ChatContext, actorIds: string[]): Promise<string[]> {
   const uniqueIds = Array.from(new Set(actorIds));
   if (uniqueIds.length === 0) return [];
@@ -500,6 +535,11 @@ export async function verifyActiveActors(ctx: ChatContext, actorIds: string[]): 
   return rows.map((r) => r.id);
 }
 
+/**
+ * Finds channel by id.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ */
 export async function findChannelById(
   ctx: ChatContext,
   channelId: string,
@@ -527,6 +567,11 @@ export async function findChannelById(
   return row ? mapPlatformChannel(row) : null;
 }
 
+/**
+ * Finds channel by slug.
+ * @param ctx - Input parameter.
+ * @param slug - Input parameter.
+ */
 export async function findChannelBySlug(
   ctx: ChatContext,
   slug: string,
@@ -548,6 +593,11 @@ export async function findChannelBySlug(
   return row ? mapPlatformChannel(row) : null;
 }
 
+/**
+ * Finds direct channel by key.
+ * @param ctx - Input parameter.
+ * @param directKey - Input parameter.
+ */
 export async function findDirectChannelByKey(
   ctx: ChatContext,
   directKey: string,
@@ -569,6 +619,12 @@ export async function findDirectChannelByKey(
   return row ? mapPlatformChannel(row) : null;
 }
 
+/**
+ * Finds member.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param actorId - Input parameter.
+ */
 export async function findMember(
   ctx: ChatContext,
   channelId: string,
@@ -604,6 +660,12 @@ export async function findMember(
   return row ? mapPlatformMember(row) : null;
 }
 
+/**
+ * Handles filter active channel members.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param actorIds - Input parameter.
+ */
 export async function filterActiveChannelMembers(
   ctx: ChatContext,
   channelId: string,
@@ -641,6 +703,11 @@ export async function filterActiveChannelMembers(
   return rows.map((r) => r.actorId);
 }
 
+/**
+ * Lists channel members.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ */
 export async function listChannelMembers(
   ctx: ChatContext,
   channelId: string,
@@ -673,6 +740,11 @@ export async function listChannelMembers(
   return rows.map(mapPlatformMember);
 }
 
+/**
+ * Lists visible channels.
+ * @param ctx - Input parameter.
+ * @param opts - Input parameter.
+ */
 export async function listVisibleChannels(
   ctx: ChatContext,
   opts: { includeArchived: boolean; type?: ChatChannelType; q?: string },
@@ -858,6 +930,12 @@ export async function listVisibleChannels(
   return { channels, myMemberships, memberCounts, directMembersMap };
 }
 
+/**
+ * Creates channel with members.
+ * @param ctx - Input parameter.
+ * @param data - Input parameter.
+ * @param members - Input parameter.
+ */
 export async function createChannelWithMembers(
   ctx: ChatContext,
   data: {
@@ -952,6 +1030,12 @@ export async function createChannelWithMembers(
   });
 }
 
+/**
+ * Updates channel.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function updateChannel(
   ctx: ChatContext,
   channelId: string,
@@ -1017,6 +1101,12 @@ export async function updateChannel(
   return updated ? mapPlatformChannel(updated) : null;
 }
 
+/**
+ * Adds members.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param membersToAdd - Input parameter.
+ */
 export async function addMembers(
   ctx: ChatContext,
   channelId: string,
@@ -1080,6 +1170,12 @@ export async function addMembers(
   });
 }
 
+/**
+ * Removes member.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param actorId - Input parameter.
+ */
 export async function removeMember(
   ctx: ChatContext,
   channelId: string,
@@ -1113,6 +1209,13 @@ export async function removeMember(
     );
 }
 
+/**
+ * Updates member role.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param actorId - Input parameter.
+ * @param role - Input parameter.
+ */
 export async function updateMemberRole(
   ctx: ChatContext,
   channelId: string,
@@ -1150,6 +1253,13 @@ export async function updateMemberRole(
   return updated ? mapPlatformMember(updated) : null;
 }
 
+/**
+ * Updates member preferences.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param actorId - Input parameter.
+ * @param prefs - Input parameter.
+ */
 export async function updateMemberPreferences(
   ctx: ChatContext,
   channelId: string,
@@ -1187,6 +1297,12 @@ export async function updateMemberPreferences(
   return updated ? mapPlatformMember(updated) : null;
 }
 
+/**
+ * Finds message by id.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param messageId - Input parameter.
+ */
 export async function findMessageById(
   ctx: ChatContext,
   channelId: string,
@@ -1217,6 +1333,12 @@ export async function findMessageById(
   return row ? mapPlatformMessage(row) : null;
 }
 
+/**
+ * Lists messages.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param opts - Input parameter.
+ */
 export async function listMessages(
   ctx: ChatContext,
   channelId: string,
@@ -1348,6 +1470,12 @@ export async function listMessages(
   return { messages: mapped, hasMore };
 }
 
+/**
+ * Finds messages by ids.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param messageIds - Input parameter.
+ */
 export async function findMessagesByIds(
   ctx: ChatContext,
   channelId: string,
@@ -1383,6 +1511,12 @@ export async function findMessagesByIds(
   return rows.map(mapPlatformMessage);
 }
 
+/**
+ * Lists reactions for messages.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param messageIds - Input parameter.
+ */
 export async function listReactionsForMessages(
   ctx: ChatContext,
   channelId: string,
@@ -1420,6 +1554,11 @@ export async function listReactionsForMessages(
   return rows.map(mapPlatformReaction);
 }
 
+/**
+ * Handles group reactions.
+ * @param reactions - Input parameter.
+ * @param currentActorId - Input parameter.
+ */
 export function groupReactions(
   reactions: RawReaction[],
   currentActorId: string,
@@ -1452,6 +1591,12 @@ export function groupReactions(
   return result;
 }
 
+/**
+ * Lists attachments for messages.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param messageIds - Input parameter.
+ */
 export async function listAttachmentsForMessages(
   ctx: ChatContext,
   channelId: string,
@@ -1514,6 +1659,12 @@ export async function listAttachmentsForMessages(
   return map;
 }
 
+/**
+ * Lists mentions for messages.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param messageIds - Input parameter.
+ */
 export async function listMentionsForMessages(
   ctx: ChatContext,
   channelId: string,
@@ -1574,6 +1725,12 @@ export interface ChannelAttachmentLookup {
   deletedAt: Date | null;
 }
 
+/**
+ * Finds channel attachment.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param storageKey - Input parameter.
+ */
 export async function findChannelAttachment(
   ctx: ChatContext,
   channelId: string,
@@ -1635,6 +1792,12 @@ export async function findChannelAttachment(
   return row ?? null;
 }
 
+/**
+ * Checks whether attachment message deleted.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param storageKey - Input parameter.
+ */
 export async function isAttachmentMessageDeleted(
   ctx: ChatContext,
   channelId: string,
@@ -1644,6 +1807,11 @@ export async function isAttachmentMessageDeleted(
   return Boolean(found?.deletedAt);
 }
 
+/**
+ * Creates message.
+ * @param ctx - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function createMessage(
   ctx: ChatContext,
   data: {
@@ -1858,6 +2026,14 @@ export async function createMessage(
   });
 }
 
+/**
+ * Updates message body.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param messageId - Input parameter.
+ * @param body - Input parameter.
+ * @param mentions - Input parameter.
+ */
 export async function updateMessageBody(
   ctx: ChatContext,
   channelId: string,
@@ -1949,6 +2125,12 @@ export async function updateMessageBody(
   });
 }
 
+/**
+ * Handles soft delete message.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param messageId - Input parameter.
+ */
 export async function softDeleteMessage(
   ctx: ChatContext,
   channelId: string,
@@ -2001,6 +2183,13 @@ export async function softDeleteMessage(
   return updated ? mapPlatformMessage(updated) : null;
 }
 
+/**
+ * Sets message pin.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param messageId - Input parameter.
+ * @param isPinned - Input parameter.
+ */
 export async function setMessagePin(
   ctx: ChatContext,
   channelId: string,
@@ -2050,6 +2239,13 @@ export async function setMessagePin(
   return updated ? mapPlatformMessage(updated) : null;
 }
 
+/**
+ * Toggles reaction.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param messageId - Input parameter.
+ * @param emoji - Input parameter.
+ */
 export async function toggleReaction(
   ctx: ChatContext,
   channelId: string,
@@ -2138,6 +2334,13 @@ export async function toggleReaction(
   });
 }
 
+/**
+ * Handles mark channel read.
+ * @param ctx - Input parameter.
+ * @param channelId - Input parameter.
+ * @param lastReadMessageId - Input parameter.
+ * @param cursorAt - Input parameter.
+ */
 export async function markChannelRead(
   ctx: ChatContext,
   channelId: string,

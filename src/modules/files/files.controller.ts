@@ -191,7 +191,7 @@ export const streamEvents = asyncHandler(async (req: Request, res: Response) => 
   res.write(':connected\n\n');
 
   const subClient = createRedis(`sse-sub-${userId}`, { url: env.SOCKET_REDIS_URL });
-  const channel = 'sse:workspace-user:' + tenantId + ':' + userId;
+  const channel = `sse:workspace-user:${tenantId}:${userId}`;
 
   void subClient.subscribe(channel).catch(() => res.end());
 

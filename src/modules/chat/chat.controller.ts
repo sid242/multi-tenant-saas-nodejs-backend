@@ -56,6 +56,10 @@ function resolveChatContext(req: Request, scope: ChatScope): ChatContext {
   };
 }
 
+/**
+ * Creates chat controller.
+ * @param scope - Input parameter.
+ */
 export function createChatController(scope: ChatScope) {
   return {
     listContacts: asyncHandler(async (req: Request, res: Response) => {

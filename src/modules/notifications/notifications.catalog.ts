@@ -248,6 +248,10 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationTypeDefinition> = 
   },
 };
 
+/**
+ * Retrieves catalog entry.
+ * @param type - Input parameter.
+ */
 export function getCatalogEntry(type: string): NotificationTypeDefinition | undefined {
   return NOTIFICATION_CATALOG[type];
 }
@@ -274,6 +278,10 @@ export function resolveSafePushContent(
   };
 }
 
+/**
+ * Retrieves default preferences for category.
+ * @param category - Input parameter.
+ */
 export function getDefaultPreferencesForCategory(category: NotificationCategory) {
   const isSecurityOrBilling = category === 'SECURITY' || category === 'BILLING';
   return {

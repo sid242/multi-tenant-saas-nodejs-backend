@@ -4,6 +4,10 @@ import { z } from 'zod';
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
 import { searchQueryDto } from '@/modules/search/search.dto';
 
+/**
+ * Registers search docs.
+ * @param registry - Input parameter.
+ */
 export function registerSearchDocs(registry: OpenAPIRegistry): void {
   const SearchItemSchema = registry.register(
     'SearchItem',

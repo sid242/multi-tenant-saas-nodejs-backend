@@ -1,3 +1,7 @@
+/**
+ * Handles sleep.
+ * @param ms - Input parameter.
+ */
 export const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -5,7 +9,7 @@ export const sleep = (ms: number): Promise<void> =>
 export async function forEachConcurrent<T>(
   items: readonly T[],
   concurrency: number,
-  worker: (item: T) => Promise<any> | any,
+  worker: (item: T) => Promise<unknown> | unknown,
 ): Promise<void> {
   let next = 0;
   const run = async () => {
@@ -19,6 +23,10 @@ export async function forEachConcurrent<T>(
   await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, run));
 }
 
+/**
+ * Parses list.
+ * @param csv - Input parameter.
+ */
 export const parseList = (csv: string): string[] =>
   csv
     .split(',')
@@ -35,6 +43,10 @@ export const safeFilename = (name: string): string =>
     .replace(/_+/g, '_')
     .slice(-100);
 
+/**
+ * Handles generate slug.
+ * @param value - Input parameter.
+ */
 export const generateSlug = (value: string): string => {
   return (
     value

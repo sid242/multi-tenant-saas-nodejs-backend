@@ -4,8 +4,12 @@ export type AsyncRouteHandler = (
   req: Request,
   res: Response,
   next: NextFunction,
-) => Promise<any> | any;
+) => Promise<unknown> | unknown;
 
+/**
+ * Handles async handler.
+ * @param fn - Input parameter.
+ */
 export const asyncHandler =
   (fn: AsyncRouteHandler): RequestHandler =>
   (req, res, next) =>

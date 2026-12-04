@@ -9,6 +9,12 @@ const safeEqual = (a: string, b?: string): boolean => {
   return timingSafeEqual(digest(a), digest(b));
 };
 
+/**
+ * Handles basic auth.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ * @param next - Input parameter.
+ */
 export function basicAuth(req: Request, res: Response, next: NextFunction): void {
   const [scheme, encoded] = (req.headers.authorization || '').split(' ');
   if (scheme === 'Basic' && encoded) {

@@ -24,6 +24,11 @@ import {
 
 import { WHATSAPP_PERMISSIONS as P } from '../whatsapp.permissions';
 
+/**
+ * Handles account policy where.
+ * @param tenantId - Input parameter.
+ * @param actionOverride - Input parameter.
+ */
 export async function accountPolicyWhere(tenantId: string, actionOverride?: 'read') {
   return resourcePolicyWhere(
     tenantId,
@@ -36,6 +41,11 @@ async function phonePolicyWhere(tenantId: string, actionOverride?: 'read') {
   const scope = await accountPolicyWhere(tenantId, actionOverride);
   return sql`EXISTS (SELECT 1 FROM ${whatsAppBusinessAccounts} WHERE ${whatsAppBusinessAccounts.tenantId} = ${whatsAppPhoneNumbers.tenantId} AND ${whatsAppBusinessAccounts.id} = ${whatsAppPhoneNumbers.businessAccountId} ${scope ? sql`AND ${scope}` : sql``})`;
 }
+/**
+ * Handles account actions.
+ * @param tenantId - Input parameter.
+ * @param permission - Input parameter.
+ */
 export async function accountActions(tenantId: string, permission: string = P.ACCOUNT_MANAGE) {
   return {
     canManage: await resourceActionFlag(
@@ -54,6 +64,11 @@ async function phoneActions(tenantId: string) {
   };
 }
 
+/**
+ * Finds account by id.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function findAccountById(tenantId: string, id: string) {
   const [record] = await tenantDb()
     .select()
@@ -71,6 +86,10 @@ export async function findAccountById(tenantId: string, id: string) {
 
 export type { WhatsAppBusinessAccountRecord, WhatsAppPhoneNumberRecord };
 
+/**
+ * Finds account by tenant id.
+ * @param tenantId - Input parameter.
+ */
 export async function findAccountByTenantId(
   tenantId: string,
 ): Promise<(WhatsAppBusinessAccountRecord & { canManage?: boolean }) | undefined> {
@@ -82,6 +101,11 @@ export async function findAccountByTenantId(
   return account;
 }
 
+/**
+ * Finds account by waba id.
+ * @param tenantId - Input parameter.
+ * @param wabaId - Input parameter.
+ */
 export async function findAccountByWabaId(
   tenantId: string,
   wabaId: string,
@@ -100,6 +124,10 @@ export async function findAccountByWabaId(
   return account;
 }
 
+/**
+ * Creates or update account.
+ * @param data - Input parameter.
+ */
 export async function createOrUpdateAccount(
   data: NewWhatsAppBusinessAccountRecord,
 ): Promise<WhatsAppBusinessAccountRecord> {
@@ -178,6 +206,11 @@ export async function createOrUpdateAccount(
   return created!;
 }
 
+/**
+ * Disconnects account.
+ * @param tenantId - Input parameter.
+ * @param accountId - Input parameter.
+ */
 export async function disconnectAccount(
   tenantId: string,
   accountId: string,
@@ -220,6 +253,11 @@ export async function disconnectAccount(
   return updated;
 }
 
+/**
+ * Asserts disconnect allowed.
+ * @param tenantId - Input parameter.
+ * @param accountId - Input parameter.
+ */
 export async function assertDisconnectAllowed(tenantId: string, accountId: string) {
   const account = await findAccountById(tenantId, accountId);
   if (account)
@@ -230,6 +268,12 @@ export async function assertDisconnectAllowed(tenantId: string, accountId: strin
   return account;
 }
 
+/**
+ * Lists phone numbers.
+ * @param tenantId - Input parameter.
+ * @param businessAccountId - Input parameter.
+ * @param readOnly - Input parameter.
+ */
 export async function listPhoneNumbers(
   tenantId: string,
   businessAccountId?: string,
@@ -247,6 +291,11 @@ export async function listPhoneNumbers(
     .orderBy(desc(whatsAppPhoneNumbers.createdAt));
 }
 
+/**
+ * Finds phone number by id.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ */
 export async function findPhoneNumberById(
   tenantId: string,
   id: string,
@@ -265,6 +314,11 @@ export async function findPhoneNumberById(
   return record;
 }
 
+/**
+ * Finds phone number by provider id.
+ * @param tenantId - Input parameter.
+ * @param phoneNumberId - Input parameter.
+ */
 export async function findPhoneNumberByProviderId(
   tenantId: string,
   phoneNumberId: string,
@@ -283,6 +337,10 @@ export async function findPhoneNumberByProviderId(
   return record;
 }
 
+/**
+ * Upserts phone number.
+ * @param data - Input parameter.
+ */
 export async function upsertPhoneNumber(
   data: NewWhatsAppPhoneNumberRecord,
 ): Promise<WhatsAppPhoneNumberRecord> {
@@ -327,6 +385,11 @@ export async function upsertPhoneNumber(
   return created!;
 }
 
+/**
+ * Sets default phone number.
+ * @param tenantId - Input parameter.
+ * @param phoneNumberId - Input parameter.
+ */
 export async function setDefaultPhoneNumber(
   tenantId: string,
   phoneNumberId: string,
@@ -378,6 +441,12 @@ export async function setDefaultPhoneNumber(
   });
 }
 
+/**
+ * Updates phone number status.
+ * @param tenantId - Input parameter.
+ * @param id - Input parameter.
+ * @param isEnabled - Input parameter.
+ */
 export async function updatePhoneNumberStatus(
   tenantId: string,
   id: string,
@@ -398,6 +467,10 @@ export async function updatePhoneNumberStatus(
 }
 
 // Central Platform Registry Queries (Primary DB)
+/**
+ * Registers platform account.
+ * @param data - Input parameter.
+ */
 export async function registerPlatformAccount(
   data: NewPlatformWhatsAppAccountRegistryRecord,
 ): Promise<void> {
@@ -430,6 +503,10 @@ export async function registerPlatformAccount(
   }
 }
 
+/**
+ * Resolves tenant by phone number id.
+ * @param phoneNumberId - Input parameter.
+ */
 export async function resolveTenantByPhoneNumberId(phoneNumberId: string): Promise<
   | {
       tenantId: string;
@@ -453,6 +530,10 @@ export async function resolveTenantByPhoneNumberId(phoneNumberId: string): Promi
   return record;
 }
 
+/**
+ * Resolves tenant by waba id.
+ * @param wabaId - Input parameter.
+ */
 export async function resolveTenantByWabaId(wabaId: string): Promise<
   | {
       tenantId: string;

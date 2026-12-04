@@ -20,14 +20,17 @@ const MAX_PAYLOAD_BYTES = 3800; // Leave safe margin under the 4096-byte Web Pus
 let configuredKeyPair: string | null = null;
 let warnedMissingKeys = false;
 
+/** Retrieves vapid public key. */
 export function getVapidPublicKey(): string | null {
   return env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : null;
 }
 
+/** Checks whether web push configured. */
 export function isWebPushConfigured(): boolean {
   return Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
 }
 
+/** Handles warn if web push unconfigured. */
 export function warnIfWebPushUnconfigured(): void {
   if (isWebPushConfigured() || warnedMissingKeys) return;
   warnedMissingKeys = true;
@@ -36,6 +39,10 @@ export function warnIfWebPushUnconfigured(): void {
   );
 }
 
+/**
+ * Retrieves ttl for category.
+ * @param category - Input parameter.
+ */
 export function getTtlForCategory(category?: string): number {
   switch (category) {
     case 'SECURITY':
@@ -48,6 +55,10 @@ export function getTtlForCategory(category?: string): number {
   }
 }
 
+/**
+ * Handles serialize push payload.
+ * @param message - Input parameter.
+ */
 export function serializePushPayload(message: PushMessage): string {
   const base = {
     notificationId: message.notificationId,
@@ -97,6 +108,10 @@ function parseRetryAfterMs(
   return Number.isFinite(dateMs) ? Math.max(0, dateMs - Date.now()) : undefined;
 }
 
+/**
+ * Creates web push provider.
+ * @param client - Input parameter.
+ */
 export function createWebPushProvider(client: WebPushClient = webPush): PushProvider {
   const ensureVapid = (): boolean => {
     const publicKey = env.VAPID_PUBLIC_KEY;
@@ -120,6 +135,11 @@ export function createWebPushProvider(client: WebPushClient = webPush): PushProv
 
     isConfigured: isWebPushConfigured,
 
+    /**
+     * Sends the target value.
+     * @param device - Input parameter.
+     * @param message - Input parameter.
+     */
     async send(device: PushDevice, message: PushMessage): Promise<PushResult> {
       if (!ensureVapid()) {
         return { status: 'failed', reason: 'Web Push VAPID keys not configured' };

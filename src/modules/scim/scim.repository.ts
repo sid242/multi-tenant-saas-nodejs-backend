@@ -9,7 +9,15 @@ export interface ScimListMembersOptions {
   externalId?: string;
 }
 
+/**
+ * Drizzle repository for SCIM 2.0 user and group provisioning queries within a tenant.
+ */
 export class ScimRepository {
+  /**
+   * Finds member by user id.
+   * @param tenantId - Input parameter.
+   * @param userId - Input parameter.
+   */
   async findMemberByUserId(tenantId: string, userId: string) {
     assertTenantScope(tenantId);
     const [member] = await tenantDb()
@@ -27,6 +35,11 @@ export class ScimRepository {
     return member ?? null;
   }
 
+  /**
+   * Finds member by external id.
+   * @param tenantId - Input parameter.
+   * @param externalId - Input parameter.
+   */
   async findMemberByExternalId(tenantId: string, externalId: string) {
     assertTenantScope(tenantId);
     const [member] = await tenantDb()
@@ -44,6 +57,11 @@ export class ScimRepository {
     return member ?? null;
   }
 
+  /**
+   * Lists members.
+   * @param tenantId - Input parameter.
+   * @param options - Input parameter.
+   */
   async listMembers(tenantId: string, options: ScimListMembersOptions) {
     assertTenantScope(tenantId);
 
@@ -75,6 +93,10 @@ export class ScimRepository {
     };
   }
 
+  /**
+   * Creates member.
+   * @param data - Input parameter.
+   */
   async createMember(data: {
     tenantId: string;
     userId: string;
@@ -96,6 +118,12 @@ export class ScimRepository {
     return member!;
   }
 
+  /**
+   * Updates member.
+   * @param tenantId - Input parameter.
+   * @param memberId - Input parameter.
+   * @param data - Input parameter.
+   */
   async updateMember(
     tenantId: string,
     memberId: string,
@@ -135,6 +163,11 @@ export class ScimRepository {
     return updated ?? null;
   }
 
+  /**
+   * Removes member.
+   * @param tenantId - Input parameter.
+   * @param memberId - Input parameter.
+   */
   async removeMember(tenantId: string, memberId: string) {
     assertTenantScope(tenantId);
     const [deleted] = await tenantDb()
@@ -153,6 +186,10 @@ export class ScimRepository {
   }
 
   // Primary Database Identity Lookups (Primary DB Handle)
+  /**
+   * Finds user by id.
+   * @param userId - Input parameter.
+   */
   async findUserById(userId: string) {
     const [user] = await primaryDbHandle()
       .select()
@@ -163,6 +200,10 @@ export class ScimRepository {
     return user ?? null;
   }
 
+  /**
+   * Finds user by email.
+   * @param email - Input parameter.
+   */
   async findUserByEmail(email: string) {
     const [user] = await primaryDbHandle()
       .select()
@@ -173,6 +214,10 @@ export class ScimRepository {
     return user ?? null;
   }
 
+  /**
+   * Finds users by ids.
+   * @param userIds - Input parameter.
+   */
   async findUsersByIds(userIds: string[]) {
     if (!userIds.length) return [];
     return primaryDbHandle()
@@ -181,6 +226,10 @@ export class ScimRepository {
       .where(and(inArray(users.id, userIds), isNull(users.deletedAt)));
   }
 
+  /**
+   * Creates managed user.
+   * @param data - Input parameter.
+   */
   async createManagedUser(data: {
     email: string;
     name?: string;
@@ -210,6 +259,11 @@ export class ScimRepository {
     return created!;
   }
 
+  /**
+   * Updates user display name.
+   * @param userId - Input parameter.
+   * @param name - Input parameter.
+   */
   async updateUserDisplayName(userId: string, name: string) {
     const parts = name.trim().split(/\s+/);
     const firstName = parts[0] ?? name;

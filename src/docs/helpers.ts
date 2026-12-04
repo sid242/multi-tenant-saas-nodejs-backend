@@ -60,6 +60,11 @@ export const ErrorEnvelope = registry.register(
   }),
 );
 
+/**
+ * Handles success response.
+ * @param schema - Input parameter.
+ * @param description - Input parameter.
+ */
 export function successResponse(schema: z.ZodTypeAny, description = 'Successful operation') {
   return {
     description,
@@ -77,6 +82,10 @@ export function successResponse(schema: z.ZodTypeAny, description = 'Successful 
   };
 }
 
+/**
+ * Handles error response.
+ * @param description - Input parameter.
+ */
 export function errorResponse(description = 'Error response') {
   return {
     description,

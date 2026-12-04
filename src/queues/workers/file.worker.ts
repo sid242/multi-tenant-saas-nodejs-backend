@@ -16,6 +16,10 @@ export interface FileJobData {
   version?: number;
 }
 
+/**
+ * Processes file.
+ * @param job - Input parameter.
+ */
 export async function processFile(
   job: Job<FileJobData>,
 ): Promise<{ skipped?: boolean; ok?: boolean }> {
@@ -67,8 +71,7 @@ export async function processFile(
     }
 
     const checksumSha256 = createHash('sha256').update(bytes).digest('hex');
-    const key =
-      'private-files/verified/' + tenantId + '/' + fileId + '/' + version + '/' + checksumSha256;
+    const key = `private-files/verified/${tenantId}/${fileId}/${version}/${checksumSha256}`;
     await putObject(key, bytes, file.contentType);
     if (await complete(status, { key, checksumSha256, size: bytes.byteLength })) {
       if (file.key.startsWith('private-files/staging/'))

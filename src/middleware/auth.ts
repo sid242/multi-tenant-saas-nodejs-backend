@@ -9,6 +9,11 @@ import {
   verifySupportToken,
 } from '@/modules/auth/tokens';
 
+/**
+ * Express middleware requiring auth.
+ * @param req - Input parameter.
+ * @param next - Input parameter.
+ */
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   let token: string | undefined;
 
@@ -61,6 +66,11 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   }
 }
 
+/**
+ * Handles optional auth.
+ * @param req - Input parameter.
+ * @param next - Input parameter.
+ */
 export async function optionalAuth(
   req: Request,
   _res: Response,

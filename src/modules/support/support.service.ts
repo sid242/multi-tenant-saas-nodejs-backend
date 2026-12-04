@@ -12,6 +12,13 @@ import * as supportRepo from './support.repository';
 
 // ─── Tenant Tickets ──────────────────────────────────────────────────────────
 
+/**
+ * Creates ticket.
+ * @param tenantId - Input parameter.
+ * @param userId - Input parameter.
+ * @param userName - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function createTicket(
   tenantId: string,
   userId: string,
@@ -60,6 +67,11 @@ export async function createTicket(
   return ticket;
 }
 
+/**
+ * Retrieves ticket details.
+ * @param tenantId - Input parameter.
+ * @param ticketId - Input parameter.
+ */
 export async function getTicketDetails(tenantId: string, ticketId: string) {
   const ticket = await supportRepo.getTicketById(tenantId, ticketId);
   if (!ticket) {
@@ -70,10 +82,22 @@ export async function getTicketDetails(tenantId: string, ticketId: string) {
   return { ticket, messages };
 }
 
+/**
+ * Lists tenant tickets.
+ * @param tenantId - Input parameter.
+ * @param status - Input parameter.
+ */
 export async function listTenantTickets(tenantId: string, status?: string) {
   return supportRepo.listTenantTickets(tenantId, status);
 }
 
+/**
+ * Adds ticket message.
+ * @param tenantId - Input parameter.
+ * @param ticketId - Input parameter.
+ * @param sender - Input parameter.
+ * @param data - Input parameter.
+ */
 export async function addTicketMessage(
   tenantId: string,
   ticketId: string,
@@ -107,6 +131,13 @@ export async function addTicketMessage(
   return message;
 }
 
+/**
+ * Updates ticket.
+ * @param tenantId - Input parameter.
+ * @param ticketId - Input parameter.
+ * @param data - Input parameter.
+ * @param actorUserId - Input parameter.
+ */
 export async function updateTicket(
   tenantId: string,
   ticketId: string,
@@ -123,12 +154,21 @@ export async function updateTicket(
 
 // ─── Platform Support Queue ──────────────────────────────────────────────────
 
+/**
+ * Lists all platform tickets.
+ * @param status - Input parameter.
+ */
 export async function listAllPlatformTickets(status?: string) {
   return supportRepo.listAllPlatformTickets(status);
 }
 
 // ─── Feedback ────────────────────────────────────────────────────────────────
 
+/**
+ * Handles submit feedback.
+ * @param data - Input parameter.
+ * @param context - Input parameter.
+ */
 export async function submitFeedback(
   data: CreateFeedbackDto,
   context?: { tenantId?: string; userId?: string },
@@ -144,6 +184,10 @@ export async function submitFeedback(
   });
 }
 
+/**
+ * Lists feedback.
+ * @param limit - Input parameter.
+ */
 export async function listFeedback(limit?: number) {
   return supportRepo.listFeedbackItems(limit);
 }

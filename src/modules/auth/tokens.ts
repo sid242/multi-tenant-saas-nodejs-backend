@@ -45,12 +45,21 @@ export interface AuthTokens {
   refreshToken: string;
 }
 
+/**
+ * Verifies access token.
+ * @param token - Input parameter.
+ */
 export const verifyAccessToken = (token: string): AccessTokenPayload =>
   jwt.verify(token, env.JWT_ACCESS_SECRET, {
     audience: 'customer-api',
     algorithms: ['HS256'],
   }) as AccessTokenPayload;
 
+/**
+ * Issues support token.
+ * @param claims - Input parameter.
+ * @param durationMinutes - Input parameter.
+ */
 export function issueSupportToken(
   claims: {
     sess: string;
@@ -82,6 +91,10 @@ export function issueSupportToken(
   return { token, expiresInSeconds: ttlSeconds };
 }
 
+/**
+ * Verifies support token.
+ * @param token - Input parameter.
+ */
 export function verifySupportToken(token: string): SupportTokenPayload {
   const payload = jwt.verify(token, env.JWT_SUPPORT_SECRET, {
     audience: 'customer-api',
@@ -93,6 +106,13 @@ export function verifySupportToken(token: string): SupportTokenPayload {
   return payload;
 }
 
+/**
+ * Issues impersonation token.
+ * @param targetUser - Input parameter.
+ * @param impersonator - Input parameter.
+ * @param durationMinutes - Input parameter.
+ * @param sessionId - Input parameter.
+ */
 export async function issueImpersonationToken(
   targetUser: TokenUser,
   impersonator: { id: string; type: 'USER' | 'STAFF'; role?: string },
@@ -158,6 +178,10 @@ export async function consumeRefreshToken(token: string): Promise<string> {
   return details.userId;
 }
 
+/**
+ * Handles consume refresh token details.
+ * @param token - Input parameter.
+ */
 export async function consumeRefreshTokenDetails(
   token: string,
 ): Promise<{ userId: string; authMethod: string; tokenVersion: number }> {
@@ -186,6 +210,11 @@ export async function consumeRefreshTokenDetails(
   };
 }
 
+/**
+ * Revokes refresh token.
+ * @param token - Input parameter.
+ * @param reason - Input parameter.
+ */
 export async function revokeRefreshToken(token: string, reason = 'USER_LOGOUT'): Promise<void> {
   let payload: JwtPayload;
   try {
@@ -287,6 +316,10 @@ export async function assertAccessTokenActive(
   }
 }
 
+/**
+ * Creates password reset token.
+ * @param userId - Input parameter.
+ */
 export async function createPasswordResetToken(userId: string): Promise<string> {
   const { rawToken } = await createHashedVerificationToken({
     userId,
@@ -296,11 +329,19 @@ export async function createPasswordResetToken(userId: string): Promise<string> 
   return rawToken;
 }
 
+/**
+ * Verifies and consume password reset token.
+ * @param token - Input parameter.
+ */
 export async function verifyAndConsumePasswordResetToken(token: string): Promise<string> {
   const record = await verifyAndConsumeHashedToken(token, 'PASSWORD_RESET');
   return record.userId;
 }
 
+/**
+ * Creates email verification token.
+ * @param userId - Input parameter.
+ */
 export async function createEmailVerificationToken(userId: string): Promise<string> {
   const { rawToken } = await createHashedVerificationToken({
     userId,
@@ -310,6 +351,10 @@ export async function createEmailVerificationToken(userId: string): Promise<stri
   return rawToken;
 }
 
+/**
+ * Verifies and consume email verification token.
+ * @param token - Input parameter.
+ */
 export async function verifyAndConsumeEmailVerificationToken(token: string): Promise<string> {
   const record = await verifyAndConsumeHashedToken(token, 'EMAIL_VERIFICATION');
   return record.userId;
@@ -320,6 +365,12 @@ export interface MagicLinkVerificationResult {
   target?: string | null;
 }
 
+/**
+ * Creates magic link token.
+ * @param userId - Input parameter.
+ * @param ttlSeconds - Input parameter.
+ * @param target - Input parameter.
+ */
 export async function createMagicLinkToken(
   userId: string,
   ttlSeconds = 15 * 60,
@@ -334,6 +385,10 @@ export async function createMagicLinkToken(
   return rawToken;
 }
 
+/**
+ * Verifies and consume magic link token.
+ * @param token - Input parameter.
+ */
 export async function verifyAndConsumeMagicLinkToken(
   token: string,
 ): Promise<MagicLinkVerificationResult> {
@@ -343,6 +398,10 @@ export async function verifyAndConsumeMagicLinkToken(
   return { userId: record.userId, target: record.target };
 }
 
+/**
+ * Verifies and consume targeted invite token.
+ * @param token - Input parameter.
+ */
 export async function verifyAndConsumeTargetedInviteToken(
   token: string,
 ): Promise<MagicLinkVerificationResult> {

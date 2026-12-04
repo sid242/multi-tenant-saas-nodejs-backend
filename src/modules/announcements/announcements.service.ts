@@ -8,6 +8,10 @@ import type {
 } from './announcements.dto';
 import * as repo from './announcements.repository';
 
+/**
+ * Retrieves active announcements.
+ * @param context - Input parameter.
+ */
 export async function getActiveAnnouncements(context: {
   userId?: string;
   tenantId?: string;
@@ -58,6 +62,11 @@ export async function getActiveAnnouncements(context: {
   });
 }
 
+/**
+ * Handles dismiss announcement.
+ * @param announcementId - Input parameter.
+ * @param userId - Input parameter.
+ */
 export async function dismissAnnouncement(announcementId: string, userId: string) {
   const announcement = await repo.findAnnouncementById(announcementId);
   if (!announcement) throw AppError.notFound('Announcement not found');
@@ -71,16 +80,26 @@ export async function dismissAnnouncement(announcementId: string, userId: string
 
 // ─── Platform CRUD ───────────────────────────────────────────────────────────
 
+/** Lists all announcements. */
 export async function listAllAnnouncements() {
   return repo.listAllAnnouncements();
 }
 
+/**
+ * Retrieves announcement.
+ * @param id - Input parameter.
+ */
 export async function getAnnouncement(id: string) {
   const ann = await repo.findAnnouncementById(id);
   if (!ann) throw AppError.notFound('Announcement not found');
   return ann;
 }
 
+/**
+ * Creates announcement.
+ * @param dto - Input parameter.
+ * @param staffId - Input parameter.
+ */
 export async function createAnnouncement(dto: CreateAnnouncementDto, staffId?: string) {
   return repo.createAnnouncement({
     title: dto.title,
@@ -97,6 +116,11 @@ export async function createAnnouncement(dto: CreateAnnouncementDto, staffId?: s
   });
 }
 
+/**
+ * Updates announcement.
+ * @param id - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function updateAnnouncement(id: string, dto: UpdateAnnouncementDto) {
   const existing = await repo.findAnnouncementById(id);
   if (!existing) throw AppError.notFound('Announcement not found');
@@ -115,6 +139,10 @@ export async function updateAnnouncement(id: string, dto: UpdateAnnouncementDto)
   });
 }
 
+/**
+ * Deletes announcement.
+ * @param id - Input parameter.
+ */
 export async function deleteAnnouncement(id: string) {
   const existing = await repo.findAnnouncementById(id);
   if (!existing) throw AppError.notFound('Announcement not found');
@@ -124,6 +152,11 @@ export async function deleteAnnouncement(id: string) {
 
 // ─── Changelog Service ───────────────────────────────────────────────────────
 
+/**
+ * Lists changelog.
+ * @param page - Input parameter.
+ * @param limit - Input parameter.
+ */
 export async function listChangelog(page = 1, limit = 20) {
   const offset = (page - 1) * limit;
   const result = await repo.listChangelog(limit, offset);
@@ -138,6 +171,10 @@ export async function listChangelog(page = 1, limit = 20) {
   };
 }
 
+/**
+ * Creates changelog.
+ * @param dto - Input parameter.
+ */
 export async function createChangelog(dto: CreateChangelogDto) {
   return repo.createChangelog({
     version: dto.version,
@@ -148,6 +185,11 @@ export async function createChangelog(dto: CreateChangelogDto) {
   });
 }
 
+/**
+ * Updates changelog.
+ * @param id - Input parameter.
+ * @param dto - Input parameter.
+ */
 export async function updateChangelog(id: string, dto: UpdateChangelogDto) {
   const updated = await repo.updateChangelog(id, {
     version: dto.version,
@@ -160,6 +202,10 @@ export async function updateChangelog(id: string, dto: UpdateChangelogDto) {
   return updated;
 }
 
+/**
+ * Deletes changelog.
+ * @param id - Input parameter.
+ */
 export async function deleteChangelog(id: string) {
   const deleted = await repo.deleteChangelog(id);
   if (!deleted) throw AppError.notFound('Changelog entry not found');

@@ -60,6 +60,10 @@ export class PasswordHashPool {
       throw new Error('Invalid password pool bounds');
   }
 
+  /**
+   * Runs the target value.
+   * @param input - Input parameter.
+   */
   run(input: HashInput): Promise<string | boolean> {
     if (
       input.value.length > 8192 ||
@@ -162,6 +166,7 @@ export class PasswordHashPool {
     }
   }
 
+  /** Retrieves stats. */
   getStats() {
     return {
       workers: this.slots.size,
@@ -171,6 +176,7 @@ export class PasswordHashPool {
     };
   }
 
+  /** Closes the target value. */
   async close(): Promise<void> {
     this.closed = true;
     for (const job of this.queue.splice(0))
@@ -186,14 +192,26 @@ export class PasswordHashPool {
 }
 
 const pool = new PasswordHashPool();
+/** Closes password hash pool. */
 export const closePasswordHashPool = () => pool.close();
+/** Retrieves password hash pool stats. */
 export const getPasswordHashPoolStats = () => pool.getStats();
 export const passwordHasher = {
+  /**
+   * Handles hash.
+   * @param value - Input parameter.
+   * @param rounds - Input parameter.
+   */
   async hash(value: string, rounds = 12): Promise<string> {
     const result = await pool.run({ operation: 'hash', value, rounds });
     if (typeof result !== 'string') throw AppError.internal('Invalid password worker result');
     return result;
   },
+  /**
+   * Handles compare.
+   * @param value - Input parameter.
+   * @param hash - Input parameter.
+   */
   async compare(value: string, hash: string): Promise<boolean> {
     const result = await pool.run({ operation: 'compare', value, hash });
     if (typeof result !== 'boolean') throw AppError.internal('Invalid password worker result');

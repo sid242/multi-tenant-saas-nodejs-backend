@@ -9,6 +9,10 @@ import {
   resetStaffPasswordDto,
 } from '@/modules/platform/platform.dto';
 
+/**
+ * Registers platform auth docs.
+ * @param registry - Input parameter.
+ */
 export function registerPlatformAuthDocs(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'post',

@@ -60,6 +60,11 @@ function isIpAllowedByList(clientIp: string | undefined, allowlist: string[]): b
   return false;
 }
 
+/**
+ * Checks whether rls pilot enabled.
+ * @param tenant - Input parameter.
+ * @param req - Input parameter.
+ */
 export function isRlsPilotEnabled(
   tenant?: { databaseMode?: string; metadata?: unknown },
   req?: Request,
@@ -109,63 +114,197 @@ export function isRlsPilotEnabled(
 
 export { hasValidBffSecret } from '@/lib/bff-secret';
 
-export async function resolveTenantContext(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  if (req.isSupportSession && req.tenant) {
-    return next();
-  }
-
-  if (!req.user && !req.staff) {
-    return next();
-  }
-
-  // 1. Identify tenant from accepted sources in strict order:
-  // (a) x-tenant-id ONLY when carrying valid x-bff-secret header
-  // (b) route param :tenantId
-  // (c) token claim / single-tenant auto-fallback
-  let tenantIdentifier: string | undefined;
-
+async function extractTenantIdentifier(req: Request): Promise<string | undefined> {
   const rawHeader = req.headers?.['x-tenant-id'];
   const headerTenantId = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
-
   if (headerTenantId && hasValidBffSecret(req)) {
-    tenantIdentifier = headerTenantId;
+    return headerTenantId;
   }
 
-  if (!tenantIdentifier && typeof req.params?.tenantId === 'string') {
-    tenantIdentifier = req.params.tenantId;
+  if (typeof req.params?.tenantId === 'string') {
+    return req.params.tenantId;
   }
 
-  if (!tenantIdentifier && (req.user as any)?.tenantId) {
-    tenantIdentifier = (req.user as any).tenantId;
+  if (req.user && 'tenantId' in req.user) {
+    const userTenantId = (req.user as { tenantId?: unknown }).tenantId;
+    if (typeof userTenantId === 'string') return userTenantId;
   }
 
-  // If omitted and user is authenticated, auto-resolve if user has exactly one active tenant
-  if (!tenantIdentifier && req.user?.id) {
+  if (req.user?.id) {
     try {
       const userTenants = await tenantsRepo.findUserTenants(req.user.id);
       if (userTenants?.length === 1 && userTenants?.[0]?.id) {
-        tenantIdentifier = userTenants[0].id;
+        return userTenants[0].id;
       }
     } catch {
       /* ignore lookup failure */
     }
   }
 
-  if (!tenantIdentifier) {
-    return next();
+  return undefined;
+}
+
+async function applySupportSessionContext(
+  req: Request,
+  tenantId: string,
+): Promise<Awaited<ReturnType<typeof platformRepo.findSupportSessionById>> | null> {
+  const supportSessionHeader = req.headers['x-support-session-id'];
+  const supportSessionId = Array.isArray(supportSessionHeader)
+    ? supportSessionHeader[0]
+    : supportSessionHeader;
+
+  if (!supportSessionId || !req.staff?.id) return null;
+
+  const session = await platformRepo.findSupportSessionById(supportSessionId);
+  const isSessionActive =
+    Boolean(session) &&
+    session?.status === 'ACTIVE' &&
+    session?.tenantId === tenantId &&
+    session?.staffId === req.staff.id &&
+    new Date(session!.expiresAt) > new Date();
+
+  if (!isSessionActive || !session) return null;
+
+  req.supportSession = {
+    id: session.id,
+    sessionId: session.id,
+    staffId: session.staffId,
+    tenantId: session.tenantId,
+    mode: session.mode as 'TENANT_SCOPED' | 'AS_MEMBER',
+    scope: session.scope as 'READ_ONLY' | 'ASSIST' | 'FULL' | 'FULL_ADMIN',
+    targetUserId: session.targetUserId,
+    targetMemberId: session.targetMemberId,
+    reason: session.reason,
+    expiresAt: session.expiresAt,
+  };
+  req.isImpersonated = true;
+
+  if (session.targetUserId) {
+    const targetUser = await usersRepo.findById(session.targetUserId);
+    if (targetUser) {
+      req.impersonator = {
+        userId: req.user?.id ?? req.staff?.id ?? session.staffId,
+        role: 'SUPPORT_STAFF',
+        reason: session.reason,
+        sessionId: session.id,
+      };
+      req.user = { id: targetUser.id, status: targetUser.status };
+    }
   }
 
+  return session;
+}
+
+async function enforceWorkspaceSso(
+  req: Request,
+  tenant: NonNullable<Awaited<ReturnType<typeof tenantsRepo.findTenantById>>>,
+  member: NonNullable<Awaited<ReturnType<typeof tenantsRepo.findTenantMember>>>,
+): Promise<void> {
+  if (!req.user?.id) return;
+
+  const ssoConfig = await ssoRepo.findConfigByTenantId(tenant.id);
+  if (ssoConfig?.status !== 'ACTIVE' || !ssoConfig?.enforceSso) return;
+
+  const resolved = await resolveUserPermissions(tenant.id, req.user.id);
+  const isOwner = resolved.roles.some((r) => r.toUpperCase() === SYSTEM_ROLES.OWNER);
+  if (member.ssoBypass && isOwner) return;
+
+  const enforcedAt = ssoConfig.enforcedAt ? new Date(ssoConfig.enforcedAt).getTime() : 0;
+  const isPastGracePeriod = Date.now() - enforcedAt > 24 * 60 * 60 * 1000;
+  const tokenIat = (req.tokenIat ?? 0) * 1000;
+  const authMethod = req.authMethod || req.user?.authMethod || 'PASSWORD';
+
+  if ((authMethod === 'PASSWORD' || (tokenIat > 0 && tokenIat < enforcedAt)) && isPastGracePeriod) {
+    throw new AppError(
+      403,
+      'Single Sign-On is required for this workspace. Please re-authenticate via SSO.',
+      'SSO_REQUIRED',
+      {
+        ssoRequired: true,
+        ssoLoginUrl: `/api/v1/auth/sso/initiate?tenantId=${tenant.id}`,
+        tenantId: tenant.id,
+        tenantSlug: tenant.slug,
+      },
+    );
+  }
+}
+
+async function enforceWorkspaceSecurityPolicy(
+  req: Request,
+  tenantId: string,
+  userId: string,
+  roles: string[],
+): Promise<void> {
+  const policy = await tenantSettingsRepo.findSecurityPolicyByTenantId(tenantId);
+  if (!policy) return;
+
+  if (Array.isArray(policy.ipAllowlist) && policy.ipAllowlist.length > 0) {
+    if (!isIpAllowedByList(getClientIp(req), policy.ipAllowlist)) {
+      throw new AppError(
+        403,
+        'Access denied from your IP address by workspace security policy.',
+        'IP_NOT_ALLOWED',
+      );
+    }
+  }
+
+  if (Array.isArray(policy.allowedAuthMethods) && policy.allowedAuthMethods.length > 0) {
+    const rawMethod = req.authMethod || req.user?.authMethod || 'PASSWORD';
+    const normalizedMethod = rawMethod === 'MAGIC_LINK' ? 'MAGIC' : rawMethod;
+    if (!policy.allowedAuthMethods.includes(normalizedMethod)) {
+      throw new AppError(
+        403,
+        'Your sign-in method is not permitted by this workspace security policy.',
+        'AUTH_METHOD_NOT_ALLOWED',
+      );
+    }
+  }
+
+  if (policy.sessionMaxHours && req.tokenIat) {
+    const sessionAgeMs = Date.now() - req.tokenIat * 1000;
+    if (sessionAgeMs > policy.sessionMaxHours * 3600 * 1000) {
+      throw AppError.unauthorized(
+        'Session exceeded workspace maximum lifetime. Please sign in again.',
+      );
+    }
+  }
+
+  const needsMfa =
+    policy.requireMfa === 'ALL' ||
+    (policy.requireMfa === 'ADMINS' &&
+      (roles.includes(SYSTEM_ROLES.OWNER) || roles.includes(SYSTEM_ROLES.ADMIN)));
+  if (needsMfa) {
+    const userRecord = await usersRepo.findById(userId);
+    if (!userRecord?.twoFactorEnabledAt) {
+      throw new AppError(
+        403,
+        'Two-factor authentication is required by this workspace security policy.',
+        'MFA_REQUIRED',
+      );
+    }
+  }
+}
+
+/**
+ * Resolves the active tenant workspace, enforces maintenance/schema/SSO/security policies,
+ * and binds the tenant database context and effective permissions onto `req`.
+ */
+export async function resolveTenantContext(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  if (req.isSupportSession && req.tenant) return next();
+  if (!req.user && !req.staff) return next();
+
+  const tenantIdentifier = await extractTenantIdentifier(req);
+  if (!tenantIdentifier) return next();
+
   try {
-    // 2. Fetch tenant by UUID or by slug (short-TTL cache, invalidated on tenant mutations)
     const normalizedIdentifier = tenantIdentifier.trim().toLowerCase();
     const tenant = await cache.wrap(`tenant:ctx:${normalizedIdentifier}`, 30, async () => {
       const byId = await tenantsRepo.findTenantById(tenantIdentifier);
-      if (byId) return byId;
-      return tenantsRepo.findTenantBySlug(normalizedIdentifier);
+      return byId ?? tenantsRepo.findTenantBySlug(normalizedIdentifier);
     });
 
     if (!tenant || tenant.deletedAt) {
@@ -176,7 +315,6 @@ export async function resolveTenantContext(
       return next(AppError.forbidden(`Tenant is currently ${tenant.status.toLowerCase()}`));
     }
 
-    // Maintenance window check: during database switchover / migrations, block mutation writes
     const isMaintenance = await redis.get(`tenant:${tenant.id}:maintenance`);
     if (isMaintenance && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       return next(
@@ -187,7 +325,6 @@ export async function resolveTenantContext(
       );
     }
 
-    // Schema version check for dedicated database tenants
     if (tenant.databaseMode === 'dedicated' && !isSchemaVersionCurrent(tenant.schemaVersion)) {
       logger.error(
         {
@@ -209,62 +346,8 @@ export async function resolveTenantContext(
       );
     }
 
-    // 3. Check for an active, audited support delegation session
-    // Strict caller binding: only honor support session if caller is authenticated as platform staff
-    // and the support session belongs to that specific staff member.
-    const supportSessionHeader = req.headers['x-support-session-id'];
-    const supportSessionId = Array.isArray(supportSessionHeader)
-      ? supportSessionHeader[0]
-      : supportSessionHeader;
-
-    let activeSupportSession = null;
-    if (supportSessionId && req.staff?.id) {
-      const session = await platformRepo.findSupportSessionById(supportSessionId);
-      if (
-        session &&
-        session.status === 'ACTIVE' &&
-        session.tenantId === tenant.id &&
-        session.staffId === req.staff.id &&
-        new Date(session.expiresAt) > new Date()
-      ) {
-        activeSupportSession = session;
-        req.supportSession = {
-          id: session.id,
-          sessionId: session.id,
-          staffId: session.staffId,
-          tenantId: session.tenantId,
-          mode: session.mode as any,
-          scope: session.scope as any,
-          targetUserId: session.targetUserId,
-          targetMemberId: session.targetMemberId,
-          reason: session.reason,
-          expiresAt: session.expiresAt,
-        };
-        req.isImpersonated = true;
-
-        if (session.targetUserId) {
-          const targetUser = await usersRepo.findById(session.targetUserId);
-          if (targetUser) {
-            req.impersonator = {
-              userId: req.user?.id ?? req.staff?.id ?? session.staffId,
-              role: 'SUPPORT_STAFF',
-              reason: session.reason,
-              sessionId: session.id,
-            };
-            req.user = {
-              id: targetUser.id,
-              status: targetUser.status,
-            };
-          }
-        }
-      }
-    }
-
-    // 4. Verify user membership in tenant (Strict isolation: no blanket platform staff bypass)
-    let member = null;
-    if (req.user?.id) {
-      member = await tenantsRepo.findTenantMember(tenant.id, req.user.id);
-    }
+    const activeSupportSession = await applySupportSessionContext(req, tenant.id);
+    const member = req.user?.id ? await tenantsRepo.findTenantMember(tenant.id, req.user.id) : null;
 
     if (!member && !activeSupportSession) {
       return next(
@@ -280,44 +363,10 @@ export async function resolveTenantContext(
       );
     }
 
-    // 4b. Mandatory SSO enforcement check for existing user sessions
-    if (member && req.user?.id) {
-      const ssoConfig = await ssoRepo.findConfigByTenantId(tenant.id);
-      if (ssoConfig?.status === 'ACTIVE' && ssoConfig?.enforceSso) {
-        const resolved = await resolveUserPermissions(tenant.id, req.user.id);
-        const isOwner = resolved.roles.some((r) => r.toUpperCase() === SYSTEM_ROLES.OWNER);
-
-        if (member.ssoBypass && isOwner) {
-          // Break-glass owner allowed
-        } else {
-          const enforcedAt = ssoConfig.enforcedAt ? new Date(ssoConfig.enforcedAt).getTime() : 0;
-          const now = Date.now();
-          const isPastGracePeriod = now - enforcedAt > 24 * 60 * 60 * 1000;
-          const tokenIat = (req.tokenIat ?? 0) * 1000;
-          const authMethod = req.authMethod || req.user?.authMethod || 'PASSWORD';
-
-          if (authMethod === 'PASSWORD' || (tokenIat > 0 && tokenIat < enforcedAt)) {
-            if (isPastGracePeriod) {
-              return next(
-                new AppError(
-                  403,
-                  'Single Sign-On is required for this workspace. Please re-authenticate via SSO.',
-                  'SSO_REQUIRED',
-                  {
-                    ssoRequired: true,
-                    ssoLoginUrl: `/api/v1/auth/sso/initiate?tenantId=${tenant.id}`,
-                    tenantId: tenant.id,
-                    tenantSlug: tenant.slug,
-                  },
-                ),
-              );
-            }
-          }
-        }
-      }
+    if (member) {
+      await enforceWorkspaceSso(req, tenant, member);
     }
 
-    // 5. Resolve permissions
     let effectivePermissions: string[] = [];
     let roles: string[] = [];
     let roleIds: string[] = [];
@@ -325,13 +374,12 @@ export async function resolveTenantContext(
     let groupSlugs: string[] = [];
 
     if (activeSupportSession) {
-      // Under audited support delegation, staff access is granted with specific support scope
       roles = ['SUPPORT_STAFF'];
-      roleIds = [];
       const scopeKey =
         (activeSupportSession.scope as keyof typeof SUPPORT_SCOPE_PRESETS) || 'READ_ONLY';
-      const preset = SUPPORT_SCOPE_PRESETS[scopeKey] ?? SUPPORT_SCOPE_PRESETS.READ_ONLY;
-      effectivePermissions = [...preset];
+      effectivePermissions = [
+        ...(SUPPORT_SCOPE_PRESETS[scopeKey] ?? SUPPORT_SCOPE_PRESETS.READ_ONLY),
+      ];
     } else if (member && req.user?.id) {
       const resolved = await resolveUserPermissions(tenant.id, req.user.id);
       roles = resolved.roles;
@@ -339,83 +387,30 @@ export async function resolveTenantContext(
       groupIds = resolved.groupIds ?? [];
       groupSlugs = resolved.groupSlugs ?? [];
       effectivePermissions = roles.includes(SYSTEM_ROLES.OWNER) ? ['*'] : resolved.permissions;
-
-      // Enforce workspace security policy (H4)
-      const policy = await tenantSettingsRepo.findSecurityPolicyByTenantId(tenant.id);
-      if (policy) {
-        if (Array.isArray(policy.ipAllowlist) && policy.ipAllowlist.length > 0) {
-          const clientIp = getClientIp(req);
-          if (!isIpAllowedByList(clientIp, policy.ipAllowlist)) {
-            return next(
-              new AppError(
-                403,
-                'Access denied from your IP address by workspace security policy.',
-                'IP_NOT_ALLOWED',
-              ),
-            );
-          }
-        }
-
-        if (Array.isArray(policy.allowedAuthMethods) && policy.allowedAuthMethods.length > 0) {
-          const rawMethod = req.authMethod || req.user?.authMethod || 'PASSWORD';
-          const normalizedMethod = rawMethod === 'MAGIC_LINK' ? 'MAGIC' : rawMethod;
-          if (!policy.allowedAuthMethods.includes(normalizedMethod)) {
-            return next(
-              new AppError(
-                403,
-                'Your sign-in method is not permitted by this workspace security policy.',
-                'AUTH_METHOD_NOT_ALLOWED',
-              ),
-            );
-          }
-        }
-
-        if (policy.sessionMaxHours && req.tokenIat) {
-          const sessionAgeMs = Date.now() - req.tokenIat * 1000;
-          if (sessionAgeMs > policy.sessionMaxHours * 3600 * 1000) {
-            return next(
-              AppError.unauthorized(
-                'Session exceeded workspace maximum lifetime. Please sign in again.',
-              ),
-            );
-          }
-        }
-
-        const needsMfa =
-          policy.requireMfa === 'ALL' ||
-          (policy.requireMfa === 'ADMINS' &&
-            (roles.includes(SYSTEM_ROLES.OWNER) || roles.includes(SYSTEM_ROLES.ADMIN)));
-        if (needsMfa) {
-          const userRecord = await usersRepo.findById(req.user.id);
-          if (!userRecord?.twoFactorEnabledAt) {
-            return next(
-              new AppError(
-                403,
-                'Two-factor authentication is required by this workspace security policy.',
-                'MFA_REQUIRED',
-              ),
-            );
-          }
-        }
-      }
+      await enforceWorkspaceSecurityPolicy(req, tenant.id, req.user.id, roles);
     }
 
+    const databaseMode = tenant.databaseMode === 'dedicated' ? 'dedicated' : 'shared';
+    const tenantMetadata =
+      typeof tenant.metadata === 'object' && tenant.metadata !== null
+        ? (tenant.metadata as Record<string, unknown>)
+        : null;
     req.tenant = {
       id: tenant.id,
       name: tenant.name,
       slug: tenant.slug,
       status: tenant.status,
       plan: tenant.plan,
-      databaseMode: (tenant as any).databaseMode ?? 'shared',
-      metadata: (tenant as any).metadata,
+      databaseMode,
+      metadata: tenantMetadata,
     };
 
     req.db = await getTenantDb({
       id: tenant.id,
-      databaseMode: (tenant as any).databaseMode ?? 'shared',
-      databaseKey: (tenant as any).databaseKey,
-      databaseSecretRef: (tenant as any).databaseSecretRef,
-      metadata: (tenant as any).metadata,
+      databaseMode,
+      databaseKey: tenant.databaseKey,
+      databaseSecretRef: tenant.databaseSecretRef,
+      metadata: tenantMetadata,
     });
 
     if (member) {
@@ -446,7 +441,7 @@ export async function resolveTenantContext(
         tenantId: tenant.id,
         db: req.db,
         enforceRls: isRlsPilotEnabled(req.tenant, req),
-        databaseMode: (tenant as any).databaseMode ?? 'shared',
+        databaseMode,
       },
       () => {
         req.db = tenantDb();
@@ -458,6 +453,12 @@ export async function resolveTenantContext(
   }
 }
 
+/**
+ * Express middleware requiring tenant.
+ * @param req - Input parameter.
+ * @param res - Input parameter.
+ * @param next - Input parameter.
+ */
 export async function requireTenant(
   req: Request,
   res: Response,

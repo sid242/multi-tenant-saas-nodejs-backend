@@ -14,7 +14,11 @@ import { disconnectWorkspaceMember, emitToWorkspaceUser } from '@/sockets/emitte
 import { ScimCreateUserDto, ScimError, ScimPatchUserDto, ScimQueryDto } from './scim.dto';
 import { scimRepo } from './scim.repository';
 
+/**
+ * SCIM 2.0 directory provisioning service for user/group sync, filtering, and membership lifecycle.
+ */
 export class ScimService {
+  /** Retrieves service provider config. */
   getServiceProviderConfig() {
     return {
       schemas: ['urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig'],
@@ -41,6 +45,7 @@ export class ScimService {
     };
   }
 
+  /** Retrieves schemas. */
   getSchemas() {
     return {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
@@ -54,6 +59,10 @@ export class ScimService {
     };
   }
 
+  /**
+   * Retrieves schema by id.
+   * @param id - Input parameter.
+   */
   getSchemaById(id: string) {
     if (id === 'urn:ietf:params:scim:schemas:core:2.0:User' || id === 'User') {
       return {
@@ -89,6 +98,7 @@ export class ScimService {
     };
   }
 
+  /** Retrieves resource types. */
   getResourceTypes() {
     return {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
@@ -99,6 +109,10 @@ export class ScimService {
     };
   }
 
+  /**
+   * Retrieves resource type by id.
+   * @param id - Input parameter.
+   */
   getResourceTypeById(id: string) {
     if (id.toLowerCase() === 'user') {
       return {
@@ -186,6 +200,11 @@ export class ScimService {
     }
   }
 
+  /**
+   * Lists users.
+   * @param tenantId - Input parameter.
+   * @param query - Input parameter.
+   */
   async listUsers(tenantId: string, query: ScimQueryDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
 
@@ -300,12 +319,14 @@ export class ScimService {
 
     const userIds = members.map((m) => m.userId);
     const userRecords = await scimRepo.findUsersByIds(userIds);
-    const userMap = new Map<string, any>(userRecords.map((u) => [u.id, u]));
+    const userMap = new Map<string, (typeof userRecords)[number]>(
+      userRecords.map((u) => [u.id, u]),
+    );
 
     const resources = members
       .map((m) => {
-        const u = userMap.get(m.userId);
-        return u ? this.formatScimUser(u, m) : null;
+        const scimUser = userMap.get(m.userId);
+        return scimUser ? this.formatScimUser(scimUser, m) : null;
       })
       .filter(Boolean);
 
@@ -318,6 +339,11 @@ export class ScimService {
     };
   }
 
+  /**
+   * Retrieves user.
+   * @param tenantId - Input parameter.
+   * @param userId - Input parameter.
+   */
   async getUser(tenantId: string, userId: string) {
     await billingService.assertQuota(tenantId, 'sso.scim');
 
@@ -334,6 +360,11 @@ export class ScimService {
     return this.formatScimUser(user, membership);
   }
 
+  /**
+   * Creates user.
+   * @param tenantId - Input parameter.
+   * @param payload - Input parameter.
+   */
   async createUser(tenantId: string, payload: ScimCreateUserDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
 
@@ -412,6 +443,12 @@ export class ScimService {
     return this.formatScimUser(user, membership);
   }
 
+  /**
+   * Updates user.
+   * @param tenantId - Input parameter.
+   * @param userId - Input parameter.
+   * @param payload - Input parameter.
+   */
   async updateUser(tenantId: string, userId: string, payload: ScimCreateUserDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
 
@@ -457,6 +494,12 @@ export class ScimService {
     return this.formatScimUser(user, updatedMembership);
   }
 
+  /**
+   * Patches user.
+   * @param tenantId - Input parameter.
+   * @param userId - Input parameter.
+   * @param payload - Input parameter.
+   */
   async patchUser(tenantId: string, userId: string, payload: ScimPatchUserDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
 
@@ -532,6 +575,11 @@ export class ScimService {
     return this.formatScimUser(user, updatedMembership);
   }
 
+  /**
+   * Deletes user.
+   * @param tenantId - Input parameter.
+   * @param userId - Input parameter.
+   */
   async deleteUser(tenantId: string, userId: string) {
     await billingService.assertQuota(tenantId, 'sso.scim');
 
@@ -552,6 +600,11 @@ export class ScimService {
     });
   }
 
+  /**
+   * Lists groups.
+   * @param tenantId - Input parameter.
+   * @param query - Input parameter.
+   */
   async listGroups(tenantId: string, query: ScimQueryDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
 
@@ -562,7 +615,7 @@ export class ScimService {
       limit: Math.min(query.count, 200),
     });
 
-    const resources = groups.items.map((g: any) => ({
+    const resources = groups.items.map((g) => ({
       schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
       id: g.id,
       displayName: g.name,
@@ -583,6 +636,11 @@ export class ScimService {
     };
   }
 
+  /**
+   * Retrieves group.
+   * @param tenantId - Input parameter.
+   * @param groupId - Input parameter.
+   */
   async getGroup(tenantId: string, groupId: string) {
     await billingService.assertQuota(tenantId, 'sso.scim');
 
@@ -597,7 +655,7 @@ export class ScimService {
       schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
       id: group.id,
       displayName: group.name,
-      members: members.items.map((m: any) => ({
+      members: members.items.map((m) => ({
         value: m.userId,
         display: m.name || m.email,
       })),

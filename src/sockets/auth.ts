@@ -25,6 +25,10 @@ const workspaceSlugSchema = z
 
 const handshakeScopeSchema = z.enum(['tenant', 'platform']).optional();
 
+/**
+ * Verifies platform staff socket token.
+ * @param token - Input parameter.
+ */
 export function verifyPlatformStaffSocketToken(token: string): string | null {
   try {
     const decoded = jwt.verify(token, env.JWT_PLATFORM_SECRET, {
