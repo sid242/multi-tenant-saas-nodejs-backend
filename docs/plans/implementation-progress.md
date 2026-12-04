@@ -214,6 +214,7 @@ Retention correction verification: **723 backend tests passed, none skipped**; b
 - **Org Scopes, Geo Picker & Assignments (`Task 8`)**: Added `MemberScopesPanel` (`src/features/org/components/member-scopes-panel.tsx`) with department, shift, and `/geo/states` scope management plus empty-scope hint inside `OrgManagementView`, and added reusable `EntityAssignmentsControl` (`src/features/assignments/`).
 - **Documentation, ADRs & ERDs (`Task 9`)**: Added `docs/AUTHORIZATION.md`, 6 ADRs under `docs/adr/0001–0006`, extracted `DB_ERD_GUIDE.md` + 12 `.mermaid` diagrams into `docs/erd/`, and appended the New Tenant Table Checklist to `AGENTS.md`.
 - **Verification**: Backend `npm run typecheck`, `npm run db:check`, `npm run lint` (`0` errors, `lint:schema-actors` passed for `132` tables). Frontend `npm run check` (**446 tests across 82 files: 446 passed**) and `npm run build` passed.
+- **Wave 0 local paired browser & latency verification**: Seeded `foundation_e2e_leads` (`0000..0106`), ran paired backend API (`:3009`), worker, and production frontend (`:3001`), and passed all **19 / 19 Playwright E2E tests** (`e2e/foundation-flow.e2e.ts`, `shared-select.e2e.ts`, `staff-security.e2e.ts`, `support-approvals.e2e.ts`, `whatsapp-and-i18n.e2e.ts`). Warm API readiness latency probe (30 requests): `p50=4.56ms`, `p95=12.44ms` (`<50ms` target).
 
 ## 2 December continuation — implementation in progress
 
