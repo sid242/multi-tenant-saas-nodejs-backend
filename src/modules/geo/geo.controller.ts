@@ -6,6 +6,11 @@ import { AppResponse } from '@/lib/responses';
 import type { GetChildrenQuery, LookupQuery, PinParam } from './geo.dto';
 import * as geoService from './geo.service';
 
+export const getCountries = asyncHandler(async (_req: Request, res: Response) => {
+  const data = await geoService.getCountries();
+  return AppResponse.ok(data).send(res);
+});
+
 export const getStates = asyncHandler(async (_req: Request, res: Response) => {
   const data = await geoService.getStates();
   return AppResponse.ok(data).send(res);

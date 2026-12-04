@@ -12,6 +12,7 @@ const router = Router();
 router.use(requireAuth);
 router.use(geoLimiter);
 
+router.get('/countries', controller.getCountries);
 router.get('/states', controller.getStates);
 router.get('/children', validate({ query: getChildrenQueryDto }), controller.getChildren);
 router.get('/pincode/:pin', validate({ params: pinParamDto }), controller.getPin);

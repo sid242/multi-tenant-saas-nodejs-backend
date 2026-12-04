@@ -46,6 +46,9 @@ export interface ActorContext {
   shiftIds?: string[];
   regionId?: string | null;
   geoIds?: string[];
+  geoStateIds?: number[];
+  geoDistrictIds?: number[];
+  geoLocalityIds?: number[];
   teamMemberIds?: string[] | null;
   attributes?: Record<string, unknown>;
 }

@@ -12,6 +12,28 @@ export interface GeoItem {
   levelId?: number;
 }
 
+export async function listCountries(): Promise<GeoItem[]> {
+  const rows = await db
+    .select({
+      id: geoEntities.id,
+      name: geoEntities.name,
+      code: geoEntities.sourceCode,
+      levelId: geoEntities.levelId,
+    })
+    .from(geoEntities)
+    .where(and(eq(geoEntities.levelId, GEO_LEVEL.COUNTRY), eq(geoEntities.isActive, true)))
+    .orderBy(asc(geoEntities.name));
+
+  return (
+    rows?.map((r) => ({
+      id: r.id,
+      name: r.name,
+      code: r.code,
+      levelId: r.levelId,
+    })) ?? []
+  );
+}
+
 export async function listStates(): Promise<GeoItem[]> {
   const rows = await db
     .select({

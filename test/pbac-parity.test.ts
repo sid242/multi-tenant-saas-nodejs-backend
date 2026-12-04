@@ -287,3 +287,150 @@ test('Task 5.1 & 5.3: buildActorContext caching/invalidation and policy template
     true,
   );
 });
+
+test('Hierarchical Geo PBAC: All India vs Gujarat State vs Ahmedabad District parity', async () => {
+  const { tenantId, memberIds } = await seedTenantWithMembers(1);
+  const memberId = memberIds[0]!;
+  const cols = leads as unknown as Record<string, PgColumn>;
+
+  const INDIA_ID = 100;
+  const GUJARAT_ID = 24;
+  const MAHARASHTRA_ID = 27;
+  const AHMEDABAD_ID = 2401;
+  const SURAT_ID = 2402;
+  const MUMBAI_ID = 2701;
+
+  const leadAhmedabadId = randomUUID();
+  const leadSuratId = randomUUID();
+  const leadMumbaiId = randomUUID();
+
+  await withTenantTransaction(tenantId, async (tx) => {
+    await tx.insert(leads).values([
+      {
+        id: leadAhmedabadId,
+        tenantId,
+        name: 'Ahmedabad Prospect',
+        email: 'amd@example.com',
+        stateGeoId: GUJARAT_ID,
+        districtGeoId: AHMEDABAD_ID,
+      },
+      {
+        id: leadSuratId,
+        tenantId,
+        name: 'Surat Prospect',
+        email: 'srt@example.com',
+        stateGeoId: GUJARAT_ID,
+        districtGeoId: SURAT_ID,
+      },
+      {
+        id: leadMumbaiId,
+        tenantId,
+        name: 'Mumbai Prospect',
+        email: 'bom@example.com',
+        stateGeoId: MAHARASHTRA_ID,
+        districtGeoId: MUMBAI_ID,
+      },
+    ]);
+  });
+
+  const geoPolicy = await policiesService.createPolicyFromTemplate(tenantId, {
+    templateKey: 'GEO',
+    resource: 'leads',
+    action: 'read',
+    priority: 10,
+  });
+  const tree = geoPolicy.conditions as PolicyConditionTree;
+
+  // 1. All-India actor (expanded country + all states + all districts)
+  const indiaActor: ActorContext = {
+    userId: 'u-india',
+    tenantId,
+    memberId,
+    roleKeys: ['NATIONAL_HEAD'],
+    geoIds: [
+      String(INDIA_ID),
+      String(GUJARAT_ID),
+      String(MAHARASHTRA_ID),
+      String(AHMEDABAD_ID),
+      String(SURAT_ID),
+      String(MUMBAI_ID),
+    ],
+  };
+  const indiaRows = await withTenantTransaction(tenantId, async (tx) =>
+    tx
+      .select({ id: leads.id })
+      .from(leads)
+      .where(and(eq(leads.tenantId, tenantId), compileConditionTreeToSql(tree, cols, indiaActor))),
+  );
+  assert.equal(indiaRows.length, 3);
+  assert.equal(
+    evaluateConditionTree(tree, {
+      actor: indiaActor,
+      resource: { stateGeoId: MAHARASHTRA_ID, districtGeoId: MUMBAI_ID },
+    }),
+    true,
+  );
+
+  // 2. Gujarat-level actor (Gujarat + Ahmedabad + Surat)
+  const gujaratActor: ActorContext = {
+    ...indiaActor,
+    roleKeys: ['STATE_HEAD'],
+    geoIds: [String(GUJARAT_ID), String(AHMEDABAD_ID), String(SURAT_ID)],
+  };
+  const gujaratRows = await withTenantTransaction(tenantId, async (tx) =>
+    tx
+      .select({ id: leads.id })
+      .from(leads)
+      .where(
+        and(eq(leads.tenantId, tenantId), compileConditionTreeToSql(tree, cols, gujaratActor)),
+      ),
+  );
+  assert.deepEqual(new Set(gujaratRows.map((r) => r.id)), new Set([leadAhmedabadId, leadSuratId]));
+  assert.equal(
+    evaluateConditionTree(tree, {
+      actor: gujaratActor,
+      resource: { stateGeoId: GUJARAT_ID, districtGeoId: SURAT_ID },
+    }),
+    true,
+  );
+  assert.equal(
+    evaluateConditionTree(tree, {
+      actor: gujaratActor,
+      resource: { stateGeoId: MAHARASHTRA_ID, districtGeoId: MUMBAI_ID },
+    }),
+    false,
+  );
+
+  // 3. Ahmedabad-only actor (Ahmedabad district only, NOT Surat or Mumbai)
+  const ahmedabadActor: ActorContext = {
+    ...indiaActor,
+    roleKeys: ['CITY_AGENT'],
+    geoIds: [String(AHMEDABAD_ID)],
+  };
+  const ahmedabadRows = await withTenantTransaction(tenantId, async (tx) =>
+    tx
+      .select({ id: leads.id })
+      .from(leads)
+      .where(
+        and(eq(leads.tenantId, tenantId), compileConditionTreeToSql(tree, cols, ahmedabadActor)),
+      ),
+  );
+  assert.deepEqual(
+    ahmedabadRows.map((r) => r.id),
+    [leadAhmedabadId],
+  );
+  assert.equal(
+    evaluateConditionTree(tree, {
+      actor: ahmedabadActor,
+      resource: { stateGeoId: GUJARAT_ID, districtGeoId: AHMEDABAD_ID },
+    }),
+    true,
+  );
+  assert.equal(
+    evaluateConditionTree(tree, {
+      actor: ahmedabadActor,
+      resource: { stateGeoId: GUJARAT_ID, districtGeoId: SURAT_ID },
+    }),
+    false,
+  );
+});

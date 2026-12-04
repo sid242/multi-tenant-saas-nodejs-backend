@@ -8,6 +8,12 @@ const GEO_TTL_SECONDS = 86400; // 24 hours
 const GEO_SEARCH_TTL_SECONDS = 120; // 2 minutes for >=3-char filtered queries
 const GEO_SEARCH_LIMIT = 200;
 
+export async function getCountries() {
+  return cache.wrap('geo:countries', GEO_TTL_SECONDS, async () => {
+    return geoRepo.listCountries();
+  });
+}
+
 export async function getStates() {
   return cache.wrap('geo:states', GEO_TTL_SECONDS, async () => {
     return geoRepo.listStates();

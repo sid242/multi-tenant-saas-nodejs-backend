@@ -27,13 +27,13 @@ export interface BuildActorContextInput {
 }
 
 async function expandGeoDescendants(
-  seeds: Array<{ geoEntityId: number; includeChildren: boolean }>,
-): Promise<Set<string>> {
-  const result = new Set<string>();
+  seeds: Array<{ geoLevel?: number; geoEntityId: number; includeChildren: boolean }>,
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>();
   if (seeds.length === 0) return result;
 
   for (const s of seeds) {
-    result.add(String(s.geoEntityId));
+    result.set(String(s.geoEntityId), s.geoLevel ?? 0);
   }
 
   const expandIds = seeds.filter((s) => s.includeChildren).map((s) => s.geoEntityId);
@@ -46,15 +46,17 @@ async function expandGeoDescendants(
     );
     const rows = await db.execute(sql`
       WITH RECURSIVE tree AS (
-        SELECT id FROM geo.geo_entities WHERE id IN (${idList})
+        SELECT id, level_id FROM geo.geo_entities WHERE id IN (${idList})
         UNION ALL
-        SELECT e.id FROM geo.geo_entities e JOIN tree t ON e.parent_id = t.id
+        SELECT e.id, e.level_id FROM geo.geo_entities e JOIN tree t ON e.parent_id = t.id
       )
-      SELECT id::text AS id FROM tree
+      SELECT id::text AS id, level_id::int AS "levelId" FROM tree
     `);
     for (const row of rows) {
-      const id = (row as { id?: string })?.id;
-      if (id) result.add(id);
+      const r = row as { id?: string; levelId?: number };
+      if (r.id) {
+        result.set(r.id, r.levelId ?? result.get(r.id) ?? 0);
+      }
     }
   } catch (err) {
     // Dedicated/test DBs without geo schema or seeded rows gracefully keep explicit IDs
@@ -189,6 +191,7 @@ export async function buildActorContextForMember(
   const memberGeoSeeds = scopeRows
     .filter((s) => s.dimension === 'GEO' && s.geoEntityId !== null)
     .map((s) => ({
+      geoLevel: s.geoLevel ?? 0,
       geoEntityId: s.geoEntityId!,
       includeChildren: s.includeChildren,
     }));
@@ -196,11 +199,22 @@ export async function buildActorContextForMember(
   const expandedMemberGeo = await expandGeoDescendants(memberGeoSeeds);
   if (tenantGeoRows.length > 0 && expandedMemberGeo.size > 0) {
     const allowedTenantGeo = await expandGeoDescendants(tenantGeoRows);
-    for (const id of Array.from(expandedMemberGeo)) {
+    for (const id of Array.from(expandedMemberGeo.keys())) {
       if (!allowedTenantGeo.has(id)) {
         expandedMemberGeo.delete(id);
       }
     }
+  }
+
+  const geoStateIds: number[] = [];
+  const geoDistrictIds: number[] = [];
+  const geoLocalityIds: number[] = [];
+  for (const [idStr, level] of expandedMemberGeo.entries()) {
+    const num = Number(idStr);
+    if (!Number.isFinite(num)) continue;
+    if (level === 2) geoStateIds.push(num);
+    else if (level === 3) geoDistrictIds.push(num);
+    else if (level >= 4) geoLocalityIds.push(num);
   }
 
   let teamMemberIds: string[] | null;
@@ -229,7 +243,10 @@ export async function buildActorContextForMember(
     shiftId,
     shiftIds: Array.from(shiftSet),
     regionId: legacyRegionId,
-    geoIds: Array.from(expandedMemberGeo),
+    geoIds: Array.from(expandedMemberGeo.keys()),
+    geoStateIds,
+    geoDistrictIds,
+    geoLocalityIds,
     teamMemberIds,
   };
 
@@ -244,6 +261,9 @@ export async function buildActorContextForMember(
         shiftIds: resolved.shiftIds,
         regionId: resolved.regionId,
         geoIds: resolved.geoIds,
+        geoStateIds: resolved.geoStateIds,
+        geoDistrictIds: resolved.geoDistrictIds,
+        geoLocalityIds: resolved.geoLocalityIds,
         teamMemberIds: resolved.teamMemberIds,
       }),
       'EX',

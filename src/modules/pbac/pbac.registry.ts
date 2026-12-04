@@ -71,6 +71,24 @@ export const COMMON_ACTOR_ATTRIBUTES: AttributeDefinition[] = [
     description: 'Expanded geographic entity IDs scoped to the member',
   },
   {
+    name: 'Geo State IDs',
+    path: 'actor.geoStateIds',
+    type: 'array',
+    description: 'Expanded state-level geo entity IDs scoped to the member',
+  },
+  {
+    name: 'Geo District IDs',
+    path: 'actor.geoDistrictIds',
+    type: 'array',
+    description: 'Expanded district-level geo entity IDs scoped to the member',
+  },
+  {
+    name: 'Geo Locality IDs',
+    path: 'actor.geoLocalityIds',
+    type: 'array',
+    description: 'Expanded city/subdistrict/area geo entity IDs scoped to the member',
+  },
+  {
     name: 'Team Member IDs',
     path: 'actor.teamMemberIds',
     type: 'array',

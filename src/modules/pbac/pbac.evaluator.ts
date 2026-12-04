@@ -131,7 +131,14 @@ export function evaluateAttributeCondition(
         if (item === null || item === undefined) {
           return actualRaw === null || actualRaw === undefined;
         }
-        return item === actualRaw;
+        if (item === actualRaw) return true;
+        if (
+          (typeof item === 'number' && typeof actualRaw === 'string') ||
+          (typeof item === 'string' && typeof actualRaw === 'number')
+        ) {
+          return String(item) === String(actualRaw);
+        }
+        return false;
       });
     }
 
@@ -141,7 +148,14 @@ export function evaluateAttributeCondition(
         if (item === null || item === undefined) {
           return actualRaw === null || actualRaw === undefined;
         }
-        return item === actualRaw;
+        if (item === actualRaw) return true;
+        if (
+          (typeof item === 'number' && typeof actualRaw === 'string') ||
+          (typeof item === 'string' && typeof actualRaw === 'number')
+        ) {
+          return String(item) === String(actualRaw);
+        }
+        return false;
       });
     }
 
