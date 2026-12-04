@@ -442,6 +442,15 @@ export async function joinChannel(ctx: ChatContext, channelId: string): Promise<
     throw AppError.badRequest('Cannot join an archived channel');
   }
 
+  const existingMembers = await chatRepo.listChannelMembers(ctx, channelId);
+  const MAX_PUBLIC_CHANNEL_MEMBERS = 5000;
+  if (
+    !existingMembers.some((m) => m.actorId === ctx.actorId) &&
+    existingMembers.length >= MAX_PUBLIC_CHANNEL_MEMBERS
+  ) {
+    throw AppError.badRequest('Public channel member limit reached');
+  }
+
   await chatRepo.addMembers(ctx, channelId, [{ actorId: ctx.actorId, role: 'MEMBER' }]);
   emitToChatChannel(ctx.scope, scopeKey(ctx), channelId, 'chat:channel:updated', {
     channelId,
@@ -677,16 +686,14 @@ export async function sendMessage(
     message: messageView,
   });
 
-  const members = await chatRepo.listChannelMembers(ctx, channelId);
-  for (const m of members) {
-    emitToChatActor(ctx.scope, sKey, m.actorId, 'chat:channel:updated', {
-      scope: ctx.scope,
-      channelId,
-      lastMessageAt: created.createdAt.toISOString(),
-      lastMessagePreview: previewText,
-      lastMessageSenderId: ctx.actorId,
-    });
-  }
+  // Emit channel metadata update once to the channel room (avoids O(N) member fan-out)
+  emitToChatChannel(ctx.scope, sKey, channelId, 'chat:channel:updated', {
+    scope: ctx.scope,
+    channelId,
+    lastMessageAt: created.createdAt.toISOString(),
+    lastMessagePreview: previewText,
+    lastMessageSenderId: ctx.actorId,
+  });
 
   if (ctx.scope === 'tenant') {
     const notifyMentionIds = validMentions.filter((id) => id !== ctx.actorId);
@@ -704,6 +711,7 @@ export async function sendMessage(
         data: { channelId, messageId: created.id },
       }).catch(() => {});
     } else if (channel.type === 'DIRECT') {
+      const members = await chatRepo.listChannelMembers(ctx, channelId);
       const recipients = members
         .filter((m) => m.actorId !== ctx.actorId && !m.isMuted)
         .map((m) => m.actorId);
@@ -733,6 +741,7 @@ export async function sendMessage(
         referenceId: created.id,
       }).catch(() => {});
     } else if (channel.type === 'DIRECT') {
+      const members = await chatRepo.listChannelMembers(ctx, channelId);
       const recipients = members
         .filter((m) => m.actorId !== ctx.actorId && !m.isMuted)
         .map((m) => m.actorId);

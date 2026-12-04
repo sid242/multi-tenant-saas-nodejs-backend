@@ -5,6 +5,8 @@ import { AppError } from '@/lib/errors';
 import * as geoRepo from './geo.repository';
 
 const GEO_TTL_SECONDS = 86400; // 24 hours
+const GEO_SEARCH_TTL_SECONDS = 120; // 2 minutes for >=3-char filtered queries
+const GEO_SEARCH_LIMIT = 200;
 
 export async function getStates() {
   return cache.wrap('geo:states', GEO_TTL_SECONDS, async () => {
@@ -13,9 +15,22 @@ export async function getStates() {
 }
 
 export async function getChildren(parentId: number, levelId: number, q?: string) {
-  const cacheKey = `geo:children:${parentId}:${levelId}:${q?.toLowerCase() ?? ''}`;
-  return cache.wrap(cacheKey, GEO_TTL_SECONDS, async () => {
-    return geoRepo.listChildren(parentId, levelId, q);
+  const normalizedQ = q?.trim().toLowerCase() ?? '';
+  if (!normalizedQ) {
+    const cacheKey = `geo:children:${parentId}:${levelId}`;
+    return cache.wrap(cacheKey, GEO_TTL_SECONDS, async () => {
+      return geoRepo.listChildren(parentId, levelId);
+    });
+  }
+
+  // Avoid Redis key proliferation on 1-2 char queries; short TTL for >=3 char searches
+  if (normalizedQ.length < 3) {
+    return geoRepo.listChildren(parentId, levelId, normalizedQ, GEO_SEARCH_LIMIT);
+  }
+
+  const cacheKey = `geo:children:${parentId}:${levelId}:${normalizedQ}`;
+  return cache.wrap(cacheKey, GEO_SEARCH_TTL_SECONDS, async () => {
+    return geoRepo.listChildren(parentId, levelId, normalizedQ, GEO_SEARCH_LIMIT);
   });
 }
 

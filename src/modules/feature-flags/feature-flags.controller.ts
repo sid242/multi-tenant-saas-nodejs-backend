@@ -7,24 +7,26 @@ import * as service from './feature-flags.service';
 
 export const evaluateFlag = asyncHandler(async (req: Request, res: Response) => {
   const flagKey = String(req.params.key);
+  const isAuthenticated = Boolean(req.user || req.staff);
   const context = {
-    tenantId: req.tenant?.id ?? (req.query.tenantId as string),
-    userId: req.user?.id ?? (req.query.userId as string),
-    plan: req.query.plan as string,
+    tenantId: isAuthenticated ? (req.tenant?.id ?? (req.query.tenantId as string)) : undefined,
+    userId: isAuthenticated ? (req.user?.id ?? (req.query.userId as string)) : undefined,
+    plan: isAuthenticated ? (req.query.plan as string) : undefined,
   };
 
-  const value = await service.evaluate(flagKey, context);
+  const value = await service.evaluate(flagKey, context, { publicOnly: !isAuthenticated });
   return AppResponse.ok({ key: flagKey, value }).send(res);
 });
 
 export const evaluateAllFlags = asyncHandler(async (req: Request, res: Response) => {
+  const isAuthenticated = Boolean(req.user || req.staff);
   const context = {
-    tenantId: req.tenant?.id ?? (req.query.tenantId as string),
-    userId: req.user?.id ?? (req.query.userId as string),
-    plan: req.query.plan as string,
+    tenantId: isAuthenticated ? (req.tenant?.id ?? (req.query.tenantId as string)) : undefined,
+    userId: isAuthenticated ? (req.user?.id ?? (req.query.userId as string)) : undefined,
+    plan: isAuthenticated ? (req.query.plan as string) : undefined,
   };
 
-  const flags = await service.evaluateAll(context);
+  const flags = await service.evaluateAll(context, { publicOnly: !isAuthenticated });
   return AppResponse.ok(flags).send(res);
 });
 

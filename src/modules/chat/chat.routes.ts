@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 
 import { requireAuth } from '@/middleware/auth';
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
+import { chatChannelCreateLimiter, chatMessageLimiter } from '@/middleware/rate-limit';
 import { requirePermission } from '@/middleware/rbac';
 import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
@@ -59,12 +60,14 @@ function buildChatRouter(
   router.post(
     '/channels',
     guards.write,
+    chatChannelCreateLimiter,
     validate({ body: dto.createChannelDto }),
     ctrl.createChannel,
   );
   router.post(
     '/channels/direct',
     guards.write,
+    chatChannelCreateLimiter,
     validate({ body: dto.createDirectChannelDto }),
     ctrl.createDirectChannel,
   );
@@ -136,6 +139,7 @@ function buildChatRouter(
   router.post(
     '/channels/:channelId/messages',
     guards.write,
+    chatMessageLimiter,
     validate({ params: dto.channelIdParamDto, body: dto.sendMessageDto }),
     ctrl.sendMessage,
   );

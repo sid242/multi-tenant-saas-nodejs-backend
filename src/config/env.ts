@@ -224,6 +224,43 @@ if (parsed.data.NODE_ENV === 'production') {
     process.exit(1);
   }
 
+  const distinctSecrets = new Map<string, string>([
+    ['JWT_ACCESS_SECRET', parsed.data.JWT_ACCESS_SECRET],
+    ['JWT_REFRESH_SECRET', parsed.data.JWT_REFRESH_SECRET],
+    ['JWT_PLATFORM_SECRET', parsed.data.JWT_PLATFORM_SECRET],
+    ['JWT_SUPPORT_SECRET', parsed.data.JWT_SUPPORT_SECRET],
+    ['BFF_SHARED_SECRET', parsed.data.BFF_SHARED_SECRET],
+    ['INTERNAL_API_SECRET', parsed.data.INTERNAL_API_SECRET],
+  ]);
+  if (parsed.data.ENCRYPTION_KEY) {
+    distinctSecrets.set('ENCRYPTION_KEY', parsed.data.ENCRYPTION_KEY);
+  }
+  const seenValues = new Map<string, string>();
+  for (const [name, value] of distinctSecrets) {
+    const existingName = seenValues.get(value);
+    if (existingName) {
+      console.error(
+        `Invalid environment variables: ${name} must be distinct from ${existingName} in production.`,
+      );
+      process.exit(1);
+    }
+    seenValues.set(value, name);
+  }
+
+  if (parsed.data.RAZORPAY_KEY_ID && !parsed.data.RAZORPAY_WEBHOOK_SECRET) {
+    console.error(
+      'Invalid environment variables: RAZORPAY_WEBHOOK_SECRET is required when Razorpay billing is enabled in production.',
+    );
+    process.exit(1);
+  }
+
+  if (parsed.data.SENTRY_DSN && parsed.data.SENTRY_SAMPLE_RATE >= 1) {
+    console.error(
+      'Invalid environment variables: SENTRY_SAMPLE_RATE must be below 1.0 in production.',
+    );
+    process.exit(1);
+  }
+
   if (parsed.data.ALLOW_UNSCANNED_FILES) {
     console.error(
       'Invalid environment variables: ALLOW_UNSCANNED_FILES is strictly forbidden in production.',

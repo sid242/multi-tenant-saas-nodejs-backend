@@ -232,6 +232,22 @@ export const searchLimiter = make({
   byUser: true,
 });
 
+// Chat message burst limiter (20 messages / 10 seconds per user)
+export const chatMessageLimiter = make({
+  name: 'chat-message',
+  limit: 20,
+  windowMs: 10_000,
+  byUser: true,
+});
+
+// Chat channel creation limiter (5 channels / hour per user)
+export const chatChannelCreateLimiter = make({
+  name: 'chat-channel-create',
+  limit: 5,
+  windowMs: 60 * 60_000,
+  byUser: true,
+});
+
 // Caddy / internal reverse-proxy TLS verification ask queries
 export const internalLimiter = make({
   name: 'internal',

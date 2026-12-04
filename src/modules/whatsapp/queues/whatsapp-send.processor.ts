@@ -7,6 +7,7 @@ import { getTenantDb } from '@/db/tenancy/tenant-db';
 import * as campaignRepo from '../repositories/whatsapp-campaign.repository';
 import * as contactRepo from '../repositories/whatsapp-contact.repository';
 import * as templateRepo from '../repositories/whatsapp-template.repository';
+import { isRecipientConsentSuppressed } from '../services/whatsapp-campaign.service';
 import { sendTemplateMessage } from '../services/whatsapp-message.service';
 
 export interface CampaignJobData {
@@ -68,26 +69,52 @@ export async function processWhatsAppCampaignJob(job: Job<CampaignJobData>): Pro
           continue;
         }
 
-        try {
-          const sentMessage = await sendTemplateMessage(tenantId, campaign.createdBy || 'system', {
-            phoneNumberId: campaign.phoneNumberId,
-            to: contact.phoneNumber,
-            template: {
-              name: template.name,
-              language: template.language,
-            },
-            idempotencyKey: `campaign:${campaign.id}:recipient:${r.id}`,
+        // Re-check opt-in/opt-out consent right before dispatch
+        const purpose =
+          template.category === 'MARKETING'
+            ? 'MARKETING'
+            : template.category === 'AUTHENTICATION'
+              ? 'AUTHENTICATION'
+              : 'TRANSACTIONAL';
+        const latestConsent = await contactRepo.findConsent(tenantId, contact.id, purpose);
+        if (isRecipientConsentSuppressed(template.category, latestConsent)) {
+          await campaignRepo.updateCampaignRecipient(tenantId, r.id, {
+            status: 'FAILED',
+            errorCode: 'CONSENT_OPTED_OUT',
           });
+          continue;
+        }
+
+        try {
+          const sentMessage = await sendTemplateMessage(
+            tenantId,
+            campaign.createdByMemberId ?? campaign.createdBy ?? 'system',
+            {
+              phoneNumberId: campaign.phoneNumberId,
+              to: contact.phoneNumber,
+              template: {
+                name: template.name,
+                language: template.language,
+              },
+              idempotencyKey: `campaign:${campaign.id}:recipient:${r.id}`,
+            },
+          );
 
           await campaignRepo.updateCampaignRecipient(tenantId, r.id, {
             status: 'SENT',
             messageId: sentMessage?.id,
           });
         } catch (err) {
+          const status = (err as { status?: number })?.status;
           const errorCode =
             err && typeof err === 'object' && 'code' in err
               ? String(err.code)
               : 'WHATSAPP_SEND_FAILED';
+          if (status === 429 || errorCode === 'RATE_LIMIT_EXCEEDED') {
+            await campaignRepo.updateCampaign(tenantId, campaignId, { status: 'PAUSED' });
+            logger.warn({ tenantId, campaignId }, 'WhatsApp campaign paused due to provider 429');
+            return;
+          }
 
           await campaignRepo.updateCampaignRecipient(tenantId, r.id, {
             status: 'FAILED',

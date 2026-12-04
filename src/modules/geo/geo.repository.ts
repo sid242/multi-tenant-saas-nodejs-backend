@@ -71,7 +71,10 @@ export async function listChildren(
 
 export async function findByIds(ids: number[]) {
   if (!ids?.length) return [];
-  const rows = await db.select().from(geoEntities).where(inArray(geoEntities.id, ids));
+  const rows = await db
+    .select()
+    .from(geoEntities)
+    .where(and(inArray(geoEntities.id, ids), eq(geoEntities.isActive, true)));
   return rows ?? [];
 }
 

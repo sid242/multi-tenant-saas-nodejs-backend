@@ -16,7 +16,27 @@
       "image": "PLACEHOLDER",
       "essential": true,
       "user": "node",
-      "readonlyRootFilesystem": false,
+      "readonlyRootFilesystem": true,
+      "linuxParameters": {
+        "initProcessEnabled": true,
+        "capabilities": {
+          "drop": ["ALL"]
+        }
+      },
+      "ulimits": [
+        {
+          "name": "nofile",
+          "softLimit": 65536,
+          "hardLimit": 65536
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "tmp",
+          "containerPath": "/tmp",
+          "readOnly": false
+        }
+      ],
       "stopTimeout": 60,
       "portMappings": [
         {
@@ -129,6 +149,11 @@
           "awslogs-stream-prefix": "api"
         }
       }
+    }
+  ],
+  "volumes": [
+    {
+      "name": "tmp"
     }
   ]
 }

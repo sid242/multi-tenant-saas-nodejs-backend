@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import { optionalAuth } from '@/middleware/auth';
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
+import { resolveLimiter } from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
 import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 
@@ -12,8 +13,8 @@ const router: Router = Router({ mergeParams: true });
 
 // ─── Public / Client Evaluation Routes ───────────────────────────────────────
 
-router.get('/resolve', optionalAuth, controller.evaluateAllFlags);
-router.get('/evaluate/:key', optionalAuth, controller.evaluateFlag);
+router.get('/resolve', resolveLimiter, optionalAuth, controller.evaluateAllFlags);
+router.get('/evaluate/:key', resolveLimiter, optionalAuth, controller.evaluateFlag);
 
 // ─── Platform Control Plane Routes ───────────────────────────────────────────
 

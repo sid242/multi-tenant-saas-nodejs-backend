@@ -28,8 +28,8 @@ const defaultJobOptions: DefaultJobOptions = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 2000 },
   removeOnComplete: { age: 3600, count: 1000 },
-  // Bound both age and count: an outage must not consume Redis indefinitely.
-  removeOnFail: { age: 7 * 24 * 3600, count: 10_000 },
+  // Bound both age and count: keep failed jobs 48h max to limit PII retention in Redis.
+  removeOnFail: { age: 48 * 3600, count: 1000 },
 };
 
 const make = (name: string): Queue =>

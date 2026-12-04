@@ -44,7 +44,7 @@ function createWorker(
         ? `[ALERT] Job permanently failed in queue "${name}" (exhausted all attempts)`
         : 'Job attempt failed',
     );
-    if (job) {
+    if (job && isExhausted) {
       captureJobException(err, {
         id: job.id,
         name: job.name,
@@ -81,6 +81,7 @@ export function startWorkers(): Worker[] {
     }),
     createWorker(QUEUES.WHATSAPP_SEND, processWhatsAppCampaignJob as Processor, {
       concurrency: 5,
+      limiter: { max: 20, duration: 1000 }, // Paced to protect Meta tier & quality rating
     }),
     createWorker(QUEUES.WHATSAPP_WEBHOOK, processWhatsAppWebhookJob as Processor, {
       concurrency: 10,

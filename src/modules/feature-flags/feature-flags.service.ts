@@ -24,8 +24,17 @@ function getStickyPercentage(key: string, seed: string): number {
   return hash.readUInt32BE(0) % 100;
 }
 
-export async function evaluate(flagKey: string, context: EvaluationContextDto = {}): Promise<any> {
-  const cacheKey = `${CACHE_PREFIX}${flagKey}:${context.tenantId ?? '_'}:${context.userId ?? '_'}:${context.plan ?? '_'}`;
+export interface EvaluateOptions {
+  publicOnly?: boolean;
+}
+
+export async function evaluate(
+  flagKey: string,
+  context: EvaluationContextDto = {},
+  options: EvaluateOptions = {},
+): Promise<any> {
+  const scopeTag = options.publicOnly ? 'public' : 'auth';
+  const cacheKey = `${CACHE_PREFIX}${scopeTag}:${flagKey}:${context.tenantId ?? '_'}:${context.userId ?? '_'}:${context.plan ?? '_'}`;
 
   try {
     const cached = await redis.get(cacheKey);
@@ -41,8 +50,18 @@ export async function evaluate(flagKey: string, context: EvaluationContextDto = 
     return false;
   }
 
+  // Unauthenticated callers may only evaluate flags explicitly tagged 'public'
+  if (options.publicOnly && !flag.tags?.includes('public')) {
+    return false;
+  }
+
   // Emergency Kill Switch
   if (flag.killSwitch) {
+    return flag.defaultValue;
+  }
+
+  // For anonymous public evaluation, return defaultValue without exposing targeting/rollout rules
+  if (options.publicOnly) {
     return flag.defaultValue;
   }
 
@@ -103,13 +122,17 @@ export async function evaluate(flagKey: string, context: EvaluationContextDto = 
 
 export async function evaluateAll(
   context: EvaluationContextDto = {},
+  options: EvaluateOptions = {},
 ): Promise<Record<string, any>> {
   const flags = await repo.listFeatureFlags();
+  const eligibleFlags = options.publicOnly
+    ? flags.filter((flag) => flag.tags?.includes('public'))
+    : flags;
   const results: Record<string, any> = {};
 
   await Promise.all(
-    flags.map(async (flag) => {
-      results[flag.key] = await evaluate(flag.key, context);
+    eligibleFlags.map(async (flag) => {
+      results[flag.key] = await evaluate(flag.key, context, options);
     }),
   );
 
