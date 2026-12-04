@@ -3,8 +3,10 @@ import crypto from 'node:crypto';
 import { cache } from '@/lib/cache';
 import { encrypt } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
+import { mergeDefined } from '@/lib/merge-defined';
 import { assertSafeWebhookUrl } from '@/lib/ssrf';
 import * as auditService from '@/modules/audit/audit.service';
+import { enforceProposedResource } from '@/modules/pbac/pbac.resource-scope';
 import { resolveUserPermissions } from '@/modules/rbac/rbac.service';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 import { webhookQueue } from '@/queues/index';
@@ -79,6 +81,8 @@ export async function createApiKey(
     keyHash,
     scopes: dto.scopes,
     createdByMemberId: actor.memberId,
+    departmentId: dto.departmentId,
+    shiftId: dto.shiftId,
     expiresAt,
     rateLimitPerMin: dto.rateLimitPerMin ?? 60,
     allowedIps: dto.allowedIps ?? [],
@@ -155,6 +159,8 @@ export async function rotateApiKey(tenantId: string, keyId: string, actorMemberI
     keyHash,
     scopes: oldKey.scopes,
     createdByMemberId: actor.memberId,
+    departmentId: oldKey.departmentId,
+    shiftId: oldKey.shiftId,
     expiresAt: oldKey.expiresAt,
     rateLimitPerMin: oldKey.rateLimitPerMin,
     allowedIps: oldKey.allowedIps,
@@ -186,6 +192,7 @@ export async function createWebhookEndpoint(
 ) {
   // Enforce HTTPS & SSRF safety check
   await assertSafeWebhookUrl(dto.url, { allowLocalhostInDev: true });
+  const actor = await resolveActorIdentity(tenantId, actorMemberId);
 
   const rawSecret = `whsec_${crypto.randomBytes(24).toString('hex')}`;
   const secretEncrypted = encrypt(rawSecret);
@@ -197,12 +204,15 @@ export async function createWebhookEndpoint(
     secretEncrypted,
     events: dto.events,
     status: 'ACTIVE',
-    createdByMemberId: actorMemberId,
+    createdByMemberId: actor.memberId,
+    updatedByMemberId: actor.memberId,
+    departmentId: dto.departmentId,
+    shiftId: dto.shiftId,
   });
 
   await auditService.logSecurityEvent({
     tenantId,
-    userId: actorMemberId,
+    userId: actor.userId,
     action: 'WEBHOOK.CREATED',
     entityType: 'WebhookEndpoint',
     entityId: created.id,
@@ -236,13 +246,26 @@ export async function updateWebhookEndpoint(
   if (dto.url) {
     await assertSafeWebhookUrl(dto.url, { allowLocalhostInDev: true });
   }
+  const actor = await resolveActorIdentity(tenantId, actorMemberId);
+  const existing = await repo.findWebhookEndpointById(tenantId, endpointId);
+  if (!existing) throw AppError.notFound('Webhook endpoint not found');
 
-  const updated = await repo.updateWebhookEndpoint(tenantId, endpointId, dto);
+  await enforceProposedResource('webhooks', {
+    ...mergeDefined(existing, dto),
+    tenantId,
+    id: endpointId,
+    createdByMemberId: existing.createdByMemberId,
+  });
+
+  const updated = await repo.updateWebhookEndpoint(tenantId, endpointId, {
+    ...dto,
+    ...(actor.memberId !== undefined ? { updatedByMemberId: actor.memberId } : {}),
+  });
   if (!updated) throw AppError.notFound('Webhook endpoint not found');
 
   await auditService.logSecurityEvent({
     tenantId,
-    userId: actorMemberId,
+    userId: actor.userId,
     action: 'WEBHOOK.UPDATED',
     entityType: 'WebhookEndpoint',
     entityId: updated.id,

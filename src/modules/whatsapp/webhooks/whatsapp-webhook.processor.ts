@@ -6,6 +6,7 @@ import { runWithTenantDb } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { emitToRoom } from '@/sockets/emitter';
 
+import * as attachmentRepo from '../repositories/whatsapp-attachment.repository';
 import * as contactRepo from '../repositories/whatsapp-contact.repository';
 import * as convRepo from '../repositories/whatsapp-conversation.repository';
 import * as messageRepo from '../repositories/whatsapp-message.repository';
@@ -195,7 +196,7 @@ export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promi
           }
 
           // Store Inbound Message Record
-          await messageRepo.createMessage({
+          const createdMessage = await messageRepo.createMessage({
             tenantId,
             phoneNumberId,
             contactId: contact.id,
@@ -208,6 +209,25 @@ export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promi
             internalStatus: 'DELIVERED',
             deliveredAt: timestamp,
           });
+
+          // Track inbound media attachment metadata with parent message integrity
+          if (['image', 'document', 'video', 'audio', 'sticker'].includes(msgType)) {
+            const mediaObj = msgObj[msgType] as Record<string, unknown> | undefined;
+            const providerMediaId = mediaObj?.id ? String(mediaObj.id) : null;
+            if (providerMediaId) {
+              const mimeType = String(mediaObj?.mime_type ?? 'application/octet-stream');
+              const filename = String(mediaObj?.filename ?? `${msgType}-${wamid}`);
+              await attachmentRepo.createAttachment({
+                tenantId,
+                messageId: createdMessage.id,
+                storageKey: `whatsapp-inbound/${tenantId}/${wamid}`,
+                providerMediaId,
+                mimeType,
+                filename,
+                sizeBytes: null,
+              });
+            }
+          }
 
           // Process inbound opt-out keywords (W6: STOP, UNSUBSCRIBE, CANCEL, QUIT, END, ROK)
           const trimmedUpper = bodyText.trim().toUpperCase();

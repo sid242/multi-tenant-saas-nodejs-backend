@@ -1,6 +1,20 @@
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 import type { DbExecutor } from '@/config/db';
 import { logger } from '@/config/logger';
@@ -17,6 +31,7 @@ import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
 import { AppError } from '@/lib/errors';
 import { putObject } from '@/lib/s3';
+import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import { computeAuditRowHash } from './audit.crypto';
 
@@ -175,6 +190,14 @@ export async function findAuditLogs(
   const offset = (page - 1) * limit;
 
   const conditions = buildConditions(filters);
+  if (filters.tenantId) {
+    const policyWhere = await resourcePolicyWhere(
+      filters.tenantId,
+      'audit',
+      getTableColumns(auditLogs),
+    );
+    if (policyWhere) conditions.push(policyWhere);
+  }
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
   const [rawLogs, totalResult] = await Promise.all([
@@ -208,6 +231,14 @@ export async function findAuditLogsForExport(
 ): Promise<EnrichedAuditLog[]> {
   const exec = resolveAuditExecutor(filters.tenantId, executor);
   const conditions = buildConditions(filters);
+  if (filters.tenantId) {
+    const policyWhere = await resourcePolicyWhere(
+      filters.tenantId,
+      'audit',
+      getTableColumns(auditLogs),
+    );
+    if (policyWhere) conditions.push(policyWhere);
+  }
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
   const rawLogs = await exec

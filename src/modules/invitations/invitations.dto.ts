@@ -11,6 +11,8 @@ export const createInvitationDto = z
     memberCode: z.string().trim().max(50).optional(),
     jobTitle: z.string().trim().max(100).optional(),
     department: z.string().trim().max(100).optional(),
+    departmentId: z.string().uuid().nullable().optional(),
+    shiftId: z.string().uuid().nullable().optional(),
     message: z.string().trim().max(1000).optional(),
     expiresInHours: z.coerce.number().int().min(1).max(168).default(48),
   })

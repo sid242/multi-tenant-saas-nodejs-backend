@@ -1,4 +1,15 @@
-import { and, count, desc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  isNotNull,
+  lt,
+  sql,
+} from 'drizzle-orm';
 
 import { db, type DbExecutor } from '@/config/db';
 import {
@@ -43,6 +54,7 @@ import {
 } from '@/db/schema';
 import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { resolveActorStaffId } from '@/db/tenancy/actor-staff';
+import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import type {
   ListPaymentsQueryDto,
@@ -892,7 +904,9 @@ export async function findInvoicesByTenantId(
   const limit = Math.min(100, Math.max(1, options?.limit ?? 20));
   const offset = (page - 1) * limit;
 
+  const policyWhere = await resourcePolicyWhere(tenantId, 'billing', getTableColumns(invoices));
   const conditions = [eq(invoices.tenantId, tenantId)];
+  if (policyWhere) conditions.push(policyWhere);
   if (options?.status) {
     conditions.push(eq(invoices.status, options.status));
   }
@@ -1107,7 +1121,9 @@ export async function findPaymentsByTenantId(
   const limit = Math.min(100, Math.max(1, options?.limit ?? 20));
   const offset = (page - 1) * limit;
 
+  const policyWhere = await resourcePolicyWhere(tenantId, 'billing', getTableColumns(payments));
   const conditions = [eq(payments.tenantId, tenantId)];
+  if (policyWhere) conditions.push(policyWhere);
   if (options?.status) {
     conditions.push(eq(payments.status, options.status));
   }

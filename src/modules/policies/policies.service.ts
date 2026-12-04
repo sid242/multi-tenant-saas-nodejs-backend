@@ -66,8 +66,18 @@ function buildTemplateConditionTree(
   resource: string,
 ): PolicyConditionTree {
   const entityType = resource === 'leads' ? 'Lead' : resource;
+  const ownAttr =
+    resource === 'activity'
+      ? 'resource.actorMemberId'
+      : resource === 'members'
+        ? 'resource.id'
+        : resource === 'invitations'
+          ? 'resource.invitedByMemberId'
+          : resource === 'onboarding'
+            ? 'resource.updatedByMemberId'
+            : 'resource.createdByMemberId';
   const ownCond = {
-    attribute: resource === 'activity' ? 'resource.actorMemberId' : 'resource.createdByMemberId',
+    attribute: ownAttr,
     operator: '$eq' as const,
     value: 'actor.memberId',
   };
@@ -86,7 +96,12 @@ function buildTemplateConditionTree(
     ],
   };
   const deptCond = {
-    attribute: resource === 'leads' ? 'resource.departmentScopeId' : 'resource.departmentId',
+    attribute:
+      resource === 'leads'
+        ? 'resource.departmentScopeId'
+        : resource === 'members'
+          ? 'resource.primaryDepartmentId'
+          : 'resource.departmentId',
     operator: '$in' as const,
     value: 'actor.departmentIds',
   };
@@ -111,6 +126,15 @@ function buildTemplateConditionTree(
           'addresses',
           'reports',
           'email-templates',
+          'email-delivery-logs',
+          'email-suppressions',
+          'api-keys',
+          'webhooks',
+          'support-tickets',
+          'chat',
+          'members',
+          'invitations',
+          'policies',
           'whatsapp-templates',
           'whatsapp-campaigns',
           'whatsapp-accounts',
@@ -119,8 +143,7 @@ function buildTemplateConditionTree(
         ].includes(resource)
       )
         return {
-          attribute:
-            resource === 'activity' ? 'resource.actorMemberId' : 'resource.createdByMemberId',
+          attribute: ownAttr,
           operator: '$in',
           value: 'actor.teamMemberIds',
         };
@@ -150,6 +173,7 @@ function buildTemplateConditionTree(
     case 'DEPARTMENT_AND_SHIFT':
       return { all: [deptCond, shiftCond] };
     case 'ALL':
+      if (resource === 'roles') return { always: true };
       return {
         attribute: 'resource.tenantId',
         operator: '$eq',

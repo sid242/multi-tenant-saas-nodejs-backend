@@ -32,7 +32,12 @@ function summarizeConditionsScope(conditionsJson: string): PbacCapabilityLevel {
   ) {
     return 'ASSIGNED';
   }
-  if (conditionsJson.includes('"resource.createdByMemberId"')) {
+  if (
+    conditionsJson.includes('"resource.createdByMemberId"') ||
+    conditionsJson.includes('"resource.invitedByMemberId"') ||
+    conditionsJson.includes('"resource.actorMemberId"') ||
+    (conditionsJson.includes('"resource.id"') && conditionsJson.includes('"actor.memberId"'))
+  ) {
     return 'OWN';
   }
   if (

@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { db } from '@/config/db';
 import { env } from '@/config/env';
 import { userGroupMembers, type PublicUser, type TenantMember } from '@/db/schema/index';
+import { tenantDb } from '@/db/tenancy/context';
+import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
 import { passwordHasher as bcrypt } from '@/lib/password-hasher';
@@ -19,6 +21,7 @@ import * as filesRepo from '@/modules/files/files.repository';
 import * as assignmentsService from '@/modules/org/assignments.service';
 import * as hierarchyService from '@/modules/org/hierarchy.service';
 import * as orgService from '@/modules/org/org.service';
+import { enforceProposedResource } from '@/modules/pbac/pbac.resource-scope';
 import { rbacRepo } from '@/modules/rbac/rbac.repository';
 import * as rbacService from '@/modules/rbac/rbac.service';
 import { canonicalTenantRoleKey } from '@/modules/rbac/role-keys';
@@ -149,7 +152,7 @@ export async function updateMemberDetails(
     await hierarchyService.setManager(tenantId, memberId, data.managerMemberId);
   }
 
-  const updated = await tenantsRepo.updateTenantMemberMetadata(tenantId, memberId, {
+  const updates = {
     ...(data.phone !== undefined ? { phone: data.phone } : {}),
     ...(data.memberCode !== undefined ? { memberCode: data.memberCode } : {}),
     ...(data.jobTitle !== undefined ? { jobTitle: data.jobTitle } : {}),
@@ -164,7 +167,16 @@ export async function updateMemberDetails(
     ...(data.endDate !== undefined ? { endDate: data.endDate } : {}),
     ...(data.workEmail !== undefined ? { workEmail: data.workEmail } : {}),
     ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+  };
+
+  await enforceProposedResource('members', {
+    ...member,
+    ...updates,
+    ...(data.managerMemberId !== undefined ? { managerMemberId: data.managerMemberId } : {}),
+    tenantId,
   });
+
+  const updated = await tenantsRepo.updateTenantMemberMetadata(tenantId, memberId, updates);
 
   if (data.primaryDepartmentId !== undefined || data.shiftId !== undefined) {
     await hierarchyService.bumpTenantActorContextVersion(tenantId);
@@ -277,19 +289,42 @@ export async function addMemberToTenant(
 
   const existing = await tenantsRepo.findTenantMember(tenantId, targetUser.id);
 
+  const orgDefaults = await memberOrgDefaults(tenantId, operatorUserId, tenantDb());
+  const primaryDepartmentId =
+    dto.primaryDepartmentId === undefined ? orgDefaults.departmentId : dto.primaryDepartmentId;
+  const shiftId = dto.shiftId === undefined ? orgDefaults.shiftId : dto.shiftId;
+  await validateOrgScope(tenantId, { departmentId: primaryDepartmentId, shiftId }, tenantDb());
+
   let member: TenantMember;
   if (existing) {
+    await enforceProposedResource('members', {
+      ...existing,
+      status: 'INVITED',
+      primaryDepartmentId,
+      shiftId,
+      departmentId: primaryDepartmentId,
+      tenantId,
+    });
     const updated = await tenantsRepo.updateTenantMemberMetadata(tenantId, existing.id, {
       status: 'INVITED',
       memberCode: dto.memberCode?.trim() ?? existing.memberCode,
       phone: dto.phone?.trim() ?? existing.phone,
       jobTitle: dto.jobTitle?.trim() ?? existing.jobTitle,
       department: dto.department?.trim() ?? existing.department,
+      primaryDepartmentId,
+      shiftId,
       invitedAt: new Date(),
       deletedAt: null,
     });
     member = updated ?? existing;
   } else {
+    await enforceProposedResource('members', {
+      tenantId,
+      status: 'INVITED',
+      primaryDepartmentId,
+      shiftId,
+      departmentId: primaryDepartmentId,
+    });
     member = await tenantsRepo.addTenantMember({
       tenantId,
       userId: targetUser.id,
@@ -298,6 +333,8 @@ export async function addMemberToTenant(
       phone: dto.phone?.trim() ?? null,
       jobTitle: dto.jobTitle?.trim() ?? null,
       department: dto.department?.trim() ?? null,
+      primaryDepartmentId,
+      shiftId,
       invitedAt: new Date(),
     });
   }

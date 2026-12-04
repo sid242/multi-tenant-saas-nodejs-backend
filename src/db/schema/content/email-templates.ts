@@ -159,6 +159,9 @@ export const emailMessages = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     templateId: uuid('templateId').references(() => emailTemplates.id, { onDelete: 'set null' }),
     templateSlug: text('templateSlug'),
+    createdByMemberId: uuid('createdByMemberId'),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
     to: text('to').notNull(),
     subject: text('subject').notNull(),
     status: emailDeliveryStatusEnum('status').notNull().default('QUEUED'),
@@ -178,6 +181,29 @@ export const emailMessages = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    foreignKey({
+      name: 'EmailMessage_tenant_template_fk',
+      columns: [table.tenantId, table.templateId],
+      foreignColumns: [emailTemplates.tenantId, emailTemplates.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'EmailMessage_tenant_creator_fk',
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'EmailMessage_tenant_department_fk',
+      columns: [table.tenantId, table.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'EmailMessage_tenant_shift_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
+    index('EmailMessage_tenant_creator_idx').on(table.tenantId, table.createdByMemberId),
+    index('EmailMessage_tenant_department_idx').on(table.tenantId, table.departmentId),
+    index('EmailMessage_tenant_shift_idx').on(table.tenantId, table.shiftId),
     index('EmailMessage_tenantId_status_createdAt_idx').on(
       table.tenantId,
       table.status,
@@ -203,9 +229,40 @@ export const emailSuppressions = pgTable(
     email: text('email').notNull(),
     reason: emailSuppressionReasonEnum('reason').notNull().default('BOUNCE'),
     details: text('details'),
+    createdByMemberId: uuid('createdByMemberId'),
+    updatedByMemberId: uuid('updatedByMemberId'),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
     createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
+    foreignKey({
+      name: 'EmailSuppression_tenant_creator_fk',
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'EmailSuppression_tenant_updater_fk',
+      columns: [table.tenantId, table.updatedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'EmailSuppression_tenant_department_fk',
+      columns: [table.tenantId, table.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'EmailSuppression_tenant_shift_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
+    index('EmailSuppression_tenant_creator_idx').on(table.tenantId, table.createdByMemberId),
+    index('EmailSuppression_tenant_department_idx').on(table.tenantId, table.departmentId),
+    index('EmailSuppression_tenant_shift_idx').on(table.tenantId, table.shiftId),
     uniqueIndex('EmailSuppression_tenantId_email_unique').on(table.tenantId, table.email),
     index('EmailSuppression_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),
   ],

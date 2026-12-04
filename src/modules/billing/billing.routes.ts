@@ -10,6 +10,15 @@ import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 
 import * as controller from './billing.controller';
 import * as dto from './billing.dto';
+import {
+  requireBillingCheckout,
+  requireBillingInvoiceGet,
+  requireBillingInvoiceList,
+  requireBillingManage,
+  requireBillingPaymentGet,
+  requireBillingPaymentList,
+  requireBillingReadTarget,
+} from './billing.policy';
 
 const router: Router = Router();
 
@@ -185,6 +194,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('billing:read'),
+  requireBillingReadTarget,
   controller.getTenantBillingOverview,
 );
 
@@ -193,6 +203,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('billing:read'),
+  requireBillingReadTarget,
   controller.getTenantEntitlements,
 );
 
@@ -201,6 +212,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('billing:manage'),
+  requireBillingManage,
   validate({ body: dto.subscriptionChangeRequestDto }),
   controller.requestSubscriptionChange,
 );
@@ -210,6 +222,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('billing:manage'),
+  requireBillingCheckout,
   validate({ body: dto.checkoutOrderDto }),
   controller.createCheckoutOrder,
 );
@@ -219,6 +232,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('billing:manage'),
+  requireBillingCheckout,
   validate({ body: dto.verifyOrderPaymentDto }),
   controller.verifyOrderPayment,
 );
@@ -228,6 +242,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('billing:manage'),
+  requireBillingCheckout,
   validate({ body: dto.checkoutSubscriptionDto }),
   controller.createSubscriptionCheckout,
 );
@@ -237,6 +252,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('billing:manage'),
+  requireBillingCheckout,
   validate({ body: dto.verifySubscriptionPaymentDto }),
   controller.verifySubscriptionPayment,
 );
@@ -246,6 +262,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('billing:manage'),
+  requireBillingManage,
   validate({ body: dto.cancelSubscriptionDto }),
   controller.cancelSubscription,
 );
@@ -255,6 +272,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('billing:read'),
+  requireBillingPaymentList,
   validate({ query: dto.listPaymentsQueryDto }),
   controller.listTenantPayments,
 );
@@ -265,6 +283,7 @@ router.get(
   requireTenant,
   requirePermission('billing:read'),
   validate({ params: dto.paymentIdParamDto }),
+  requireBillingPaymentGet,
   controller.getTenantPaymentById,
 );
 
@@ -273,6 +292,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('billing:read'),
+  requireBillingInvoiceList,
   validate({ query: dto.listInvoicesQueryDto }),
   controller.getTenantInvoices,
 );
@@ -282,6 +302,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('billing:read'),
+  requireBillingInvoiceGet,
   controller.getTenantInvoiceById,
 );
 
@@ -290,6 +311,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('billing:read'),
+  requireBillingInvoiceGet,
   controller.downloadTenantInvoice,
 );
 

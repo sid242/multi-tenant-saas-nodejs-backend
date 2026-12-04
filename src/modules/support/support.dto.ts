@@ -5,6 +5,8 @@ export const createTicketDto = z.object({
   description: z.string().min(10),
   category: z.enum(['GENERAL', 'BILLING', 'TECHNICAL', 'SECURITY']).default('GENERAL'),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).default('MEDIUM'),
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -21,6 +23,8 @@ export const updateTicketDto = z.object({
   status: z.enum(['OPEN', 'PENDING', 'RESOLVED', 'CLOSED']).optional(),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional(),
   assigneeStaffId: z.string().uuid().nullable().optional(),
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
 });
 
 export type UpdateTicketDto = z.infer<typeof updateTicketDto>;

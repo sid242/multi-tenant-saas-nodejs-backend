@@ -30,6 +30,8 @@ export const createApiKeyDto = z.object({
     .max(100)
     .optional()
     .default([]),
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
 });
 
 export type CreateApiKeyDto = z.infer<typeof createApiKeyDto>;
@@ -80,6 +82,8 @@ export const createWebhookEndpointDto = z.object({
   url: webhookUrlSchema,
   description: z.string().trim().max(200).optional(),
   events: z.array(z.string().trim()).min(1, 'Select at least one event type'),
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
 });
 
 export type CreateWebhookEndpointDto = z.infer<typeof createWebhookEndpointDto>;
@@ -89,6 +93,8 @@ export const updateWebhookEndpointDto = z.object({
   description: z.string().trim().max(200).optional(),
   events: z.array(z.string().trim()).min(1).optional(),
   status: z.enum(['ACTIVE', 'DISABLED']).optional(),
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
 });
 
 export type UpdateWebhookEndpointDto = z.infer<typeof updateWebhookEndpointDto>;

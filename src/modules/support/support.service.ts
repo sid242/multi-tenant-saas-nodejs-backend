@@ -29,6 +29,8 @@ export async function createTicket(
     description: data.description,
     priority: data.priority,
     category: data.category,
+    departmentId: data.departmentId,
+    shiftId: data.shiftId,
     metadata: data.metadata,
   });
 
@@ -99,19 +101,24 @@ export async function addTicketMessage(
 
   // If ticket was pending and user replies, move to open
   if (ticket.status === 'PENDING' && sender.type === 'USER') {
-    await supportRepo.updateTicket(tenantId, ticketId, { status: 'OPEN' });
+    await supportRepo.updateTicket(tenantId, ticketId, { status: 'OPEN' }, sender.id);
   }
 
   return message;
 }
 
-export async function updateTicket(tenantId: string, ticketId: string, data: UpdateTicketDto) {
+export async function updateTicket(
+  tenantId: string,
+  ticketId: string,
+  data: UpdateTicketDto,
+  actorUserId?: string,
+) {
   const ticket = await supportRepo.getTicketById(tenantId, ticketId);
   if (!ticket) {
     throw AppError.notFound('Support ticket not found');
   }
 
-  return supportRepo.updateTicket(tenantId, ticketId, data);
+  return supportRepo.updateTicket(tenantId, ticketId, data, actorUserId);
 }
 
 // ─── Platform Support Queue ──────────────────────────────────────────────────

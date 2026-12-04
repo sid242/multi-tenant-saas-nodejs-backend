@@ -3,6 +3,7 @@ import {
   asc,
   desc,
   eq,
+  getTableColumns,
   gt,
   ilike,
   inArray,
@@ -34,7 +35,12 @@ import {
   users,
   type ChatAttachmentMetadata,
 } from '@/db/schema/index';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
+import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
+import { mergeDefined } from '@/lib/merge-defined';
+import { escapeLike } from '@/lib/utils';
+import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import type {
   ChatChannelType,
@@ -503,7 +509,13 @@ export async function findChannelById(
     const [row] = await dbHandle
       .select()
       .from(chatChannels)
-      .where(and(eq(chatChannels.tenantId, ctx.tenantId), eq(chatChannels.id, channelId)))
+      .where(
+        and(
+          eq(chatChannels.tenantId, ctx.tenantId),
+          eq(chatChannels.id, channelId),
+          await resourcePolicyWhere(ctx.tenantId, 'chat', getTableColumns(chatChannels)),
+        ),
+      )
       .limit(1);
     return row ? mapTenantChannel(row) : null;
   }
@@ -692,6 +704,11 @@ export async function listVisibleChannels(
         ? or(eq(chatChannels.type, 'PUBLIC'), inArray(chatChannels.id, joinedIds))
         : eq(chatChannels.type, 'PUBLIC');
 
+    const policyScope = await resourcePolicyWhere(
+      ctx.tenantId,
+      'chat',
+      getTableColumns(chatChannels),
+    );
     const channelRows = await dbHandle
       .select()
       .from(chatChannels)
@@ -699,10 +716,14 @@ export async function listVisibleChannels(
         and(
           eq(chatChannels.tenantId, ctx.tenantId),
           visibilityCond,
+          policyScope,
           opts.includeArchived ? undefined : eq(chatChannels.isArchived, false),
           opts.type ? eq(chatChannels.type, opts.type) : undefined,
           term
-            ? or(ilike(chatChannels.name, `%${term}%`), ilike(chatChannels.topic, `%${term}%`))
+            ? or(
+                ilike(chatChannels.name, `%${escapeLike(term)}%`),
+                ilike(chatChannels.topic, `%${escapeLike(term)}%`),
+              )
             : undefined,
         ),
       )
@@ -846,6 +867,8 @@ export async function createChannelWithMembers(
     description: string | null;
     topic: string | null;
     directKey: string | null;
+    departmentId?: string | null;
+    shiftId?: string | null;
   },
   members: Array<{ actorId: string; role: ChatParticipantRole }>,
 ): Promise<RawChannel> {
@@ -853,6 +876,20 @@ export async function createChannelWithMembers(
 
   return dbHandle.transaction(async (tx) => {
     if (ctx.scope === 'tenant') {
+      const createdByMemberId = await resolveActorMemberId(ctx.tenantId, ctx.actorId, tx);
+      const defaults = await memberOrgDefaults(ctx.tenantId, ctx.actorId, tx);
+      const scope = {
+        departmentId: data.departmentId === undefined ? defaults.departmentId : data.departmentId,
+        shiftId: data.shiftId === undefined ? defaults.shiftId : data.shiftId,
+      };
+      await validateOrgScope(ctx.tenantId, scope, tx);
+      await enforceProposedResource('chat', {
+        ...data,
+        ...scope,
+        tenantId: ctx.tenantId,
+        createdByMemberId,
+      });
+
       const [created] = await tx
         .insert(chatChannels)
         .values({
@@ -864,6 +901,9 @@ export async function createChannelWithMembers(
           topic: data.topic,
           directKey: data.directKey,
           createdByUserId: ctx.actorId,
+          createdByMemberId,
+          departmentId: scope.departmentId,
+          shiftId: scope.shiftId,
         })
         .returning();
 
@@ -921,6 +961,8 @@ export async function updateChannel(
     topic?: string | null;
     isArchived?: boolean;
     archivedAt?: Date | null;
+    departmentId?: string | null;
+    shiftId?: string | null;
   },
 ): Promise<RawChannel | null> {
   const dbHandle = getScopeDb(ctx);
@@ -930,10 +972,39 @@ export async function updateChannel(
   };
 
   if (ctx.scope === 'tenant') {
+    const [existing] = await dbHandle
+      .select()
+      .from(chatChannels)
+      .where(
+        and(
+          eq(chatChannels.tenantId, ctx.tenantId),
+          eq(chatChannels.id, channelId),
+          await resourcePolicyWhere(ctx.tenantId, 'chat', getTableColumns(chatChannels)),
+        ),
+      )
+      .limit(1);
+    if (!existing) return null;
+    await validateOrgScope(
+      ctx.tenantId,
+      { departmentId: data.departmentId, shiftId: data.shiftId },
+      dbHandle,
+    );
+    await enforceProposedResource('chat', {
+      ...mergeDefined(existing, patch),
+      tenantId: ctx.tenantId,
+      id: channelId,
+      createdByMemberId: existing.createdByMemberId,
+    });
     const [updated] = await dbHandle
       .update(chatChannels)
       .set(patch)
-      .where(and(eq(chatChannels.tenantId, ctx.tenantId), eq(chatChannels.id, channelId)))
+      .where(
+        and(
+          eq(chatChannels.tenantId, ctx.tenantId),
+          eq(chatChannels.id, channelId),
+          await resourcePolicyWhere(ctx.tenantId, 'chat', getTableColumns(chatChannels)),
+        ),
+      )
       .returning();
     return updated ? mapTenantChannel(updated) : null;
   }

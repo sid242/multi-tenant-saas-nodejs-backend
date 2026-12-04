@@ -5,6 +5,7 @@ import { ssoLimiter } from '@/middleware/rate-limit';
 import { requirePermission } from '@/middleware/rbac';
 import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
+import { requireTenantRead, requireTenantUpdate } from '@/modules/tenants/tenants.policy';
 
 import {
   claimSsoDomain,
@@ -78,40 +79,60 @@ export const tenantSsoRouter = Router({ mergeParams: true });
 
 tenantSsoRouter.use(requireAuth, requireTenant, requirePermission('tenants:update'));
 
-tenantSsoRouter.get('/', getTenantSsoConfig);
-tenantSsoRouter.get('/domains', ssoLimiter, listSsoDomains);
-tenantSsoRouter.post('/domains', ssoLimiter, validate({ body: ssoDomainDto }), claimSsoDomain);
+tenantSsoRouter.get('/', requireTenantRead, getTenantSsoConfig);
+tenantSsoRouter.get('/domains', ssoLimiter, requireTenantRead, listSsoDomains);
+tenantSsoRouter.post(
+  '/domains',
+  ssoLimiter,
+  requireTenantUpdate,
+  validate({ body: ssoDomainDto }),
+  claimSsoDomain,
+);
 tenantSsoRouter.post(
   '/domains/:domainId/verify',
   ssoLimiter,
+  requireTenantUpdate,
   validate({ params: ssoDomainParamDto }),
   verifySsoDomain,
 );
 tenantSsoRouter.delete(
   '/domains/:domainId',
   ssoLimiter,
+  requireTenantUpdate,
   validate({ params: ssoDomainParamDto }),
   removeSsoDomain,
 );
-tenantSsoRouter.put('/', validate({ body: updateTenantSsoConfigDto }), updateTenantSsoConfig);
+tenantSsoRouter.put(
+  '/',
+  requireTenantUpdate,
+  validate({ body: updateTenantSsoConfigDto }),
+  updateTenantSsoConfig,
+);
 tenantSsoRouter.post(
   '/test',
   ssoLimiter,
+  requireTenantUpdate,
   validate({ body: testSsoConnectionDto }),
   testSsoConnection,
 );
-tenantSsoRouter.get('/metadata', getSpMetadata);
+tenantSsoRouter.get('/metadata', requireTenantRead, getSpMetadata);
 
 // Tenant SCIM Management Router (/api/v1/tenants/:tenantId/scim)
 export const tenantScimManagementRouter = Router({ mergeParams: true });
 
 tenantScimManagementRouter.use(requireAuth, requireTenant, requirePermission('tenants:update'));
 
-tenantScimManagementRouter.get('/tokens', listScimTokens);
-tenantScimManagementRouter.post('/tokens', validate({ body: createScimTokenDto }), createScimToken);
+tenantScimManagementRouter.get('/tokens', requireTenantRead, listScimTokens);
+tenantScimManagementRouter.post(
+  '/tokens',
+  requireTenantUpdate,
+  validate({ body: createScimTokenDto }),
+  createScimToken,
+);
 tenantScimManagementRouter.post(
   '/tokens/:tokenId/rotate',
+  requireTenantUpdate,
   validate({ body: rotateScimTokenDto }),
   rotateScimToken,
 );
-tenantScimManagementRouter.delete('/tokens/:tokenId', revokeScimToken);
+tenantScimManagementRouter.delete('/tokens/:tokenId', requireTenantUpdate, revokeScimToken);

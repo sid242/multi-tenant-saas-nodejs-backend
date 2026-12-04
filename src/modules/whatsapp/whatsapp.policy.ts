@@ -28,6 +28,7 @@ import {
   createContactSchema,
   createTemplateSchema,
   onboardingSessionSchema,
+  presignWhatsAppAttachmentSchema,
 } from './validators/whatsapp.dto';
 import { WHATSAPP_PERMISSIONS as P } from './whatsapp.permissions';
 
@@ -255,6 +256,31 @@ export const requireWhatsAppOutboundPolicy = requireResourcePolicy({
     };
   },
 });
+
+export const requireWhatsAppAttachmentPresignPolicy: RequestHandler = (req, res, next) => {
+  const parsed = presignWhatsAppAttachmentSchema.safeParse(req.valid?.body ?? req.body);
+  if (!parsed.success) return next();
+  if (parsed.data.conversationId) {
+    return requireResourcePolicy({
+      resource: 'whatsapp-conversations',
+      action: 'reply',
+      getTargetResource: () => conversationTarget(req.tenant!.id, parsed.data.conversationId!),
+    })(req, res, next);
+  }
+  if (parsed.data.to) {
+    return requireWhatsAppOutboundPolicy(req, res, next);
+  }
+  return requireResourcePolicy({
+    resource: 'whatsapp-conversations',
+    action: 'reply',
+    getTargetResource: async () => ({
+      tenantId: req.tenant!.id,
+      createdByMemberId: req.membership?.id,
+      assignedMemberId: null,
+      ...(await memberOrgDefaults(req.tenant!.id, req.user?.id, tenantDb())),
+    }),
+  })(req, res, next);
+};
 
 async function templateTarget(tenantId: string, id: string) {
   const [record] = await tenantDb()

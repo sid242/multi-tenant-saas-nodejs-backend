@@ -130,7 +130,7 @@ export const createSuppression = asyncHandler(async (req: Request, res: Response
   if (!tenantId) {
     throw AppError.badRequest('Tenant context is required');
   }
-  const suppression = await service.createSuppression(tenantId, req.valid?.body);
+  const suppression = await service.createSuppression(tenantId, req.valid?.body, req.user?.id);
   AppResponse.created(suppression, 'Email address added to suppression list').send(res);
 });
 

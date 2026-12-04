@@ -7,6 +7,16 @@ import { validate } from '@/middleware/validate';
 
 import * as controller from './rbac.controller';
 import * as dto from './rbac.dto';
+import {
+  requireRoleCatalogRead,
+  requireRoleClone,
+  requireRoleCreate,
+  requireRoleDelete,
+  requireRoleGet,
+  requireRoleRead,
+  requireRoleUpdate,
+  requireTenantModuleToggle,
+} from './rbac.policy';
 
 const router: Router = Router();
 
@@ -18,6 +28,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('roles:read'),
+  requireRoleCatalogRead,
   controller.listModules,
 );
 
@@ -26,6 +37,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('roles:read'),
+  requireRoleCatalogRead,
   controller.getModule,
 );
 
@@ -34,6 +46,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('roles:read'),
+  requireRoleCatalogRead,
   controller.listPermissions,
 );
 
@@ -42,6 +55,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('roles:read'),
+  requireRoleCatalogRead,
   controller.getPermission,
 );
 
@@ -53,6 +67,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('roles:read'),
+  requireRoleRead,
   validate({ query: dto.listRolesFilterDto }),
   controller.listTenantRoles,
 );
@@ -62,6 +77,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('roles:read'),
+  requireRoleGet,
   controller.getTenantRole,
 );
 
@@ -70,6 +86,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('roles:create'),
+  requireRoleCreate,
   validate({ body: dto.createRoleDto }),
   controller.createTenantRole,
 );
@@ -79,6 +96,7 @@ router.patch(
   requireAuth,
   requireTenant,
   requirePermission('roles:update'),
+  requireRoleUpdate,
   validate({ body: dto.updateRoleDto }),
   controller.updateTenantRole,
 );
@@ -88,6 +106,7 @@ router.delete(
   requireAuth,
   requireTenant,
   requirePermission('roles:delete'),
+  requireRoleDelete,
   controller.deleteTenantRole,
 );
 
@@ -96,6 +115,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('roles:create'),
+  requireRoleClone,
   validate({ body: dto.cloneRoleDto }),
   controller.cloneTenantRole,
 );
@@ -105,6 +125,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('roles:read'),
+  requireRoleCatalogRead,
   validate({ query: dto.explainAccessQueryDto }),
   controller.explainMemberAccess,
 );
@@ -119,6 +140,7 @@ router.patch(
   requireAuth,
   requireTenant,
   requirePermission('tenants:update'),
+  requireTenantModuleToggle,
   validate({ body: dto.toggleModuleDto }),
   controller.toggleTenantModule,
 );

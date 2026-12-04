@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, isNull, or, sql, SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, ilike, isNull, or, sql, SQL } from 'drizzle-orm';
 
 import { db, type DbExecutor } from '@/config/db';
 import { platformRolePolicies, policies, Policy, rolePolicies } from '@/db/schema/access/policies';
@@ -6,6 +6,7 @@ import { roles } from '@/db/schema/access/rbac';
 import { platformRoles } from '@/db/schema/platform/platform-roles';
 import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope } from '@/db/tenancy/context';
+import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import { CreatePolicyDto, ListPoliciesQueryDto, UpdatePolicyDto } from './policies.dto';
 
@@ -34,7 +35,9 @@ export class PoliciesRepository {
     tenantId: string,
     filters: ListPoliciesQueryDto,
   ): Promise<{ items: Policy[]; total: number; page: number; limit: number }> {
+    const policyWhere = await resourcePolicyWhere(tenantId, 'policies', getTableColumns(policies));
     const conditions: SQL[] = [eq(policies.tenantId, tenantId)];
+    if (policyWhere) conditions.push(policyWhere);
 
     if (filters?.resource) {
       conditions.push(eq(policies.resource, filters.resource));

@@ -604,8 +604,11 @@ export interface PurgeTenantOptions {
   deleteObjectKeys?: (keys: string[]) => Promise<void>;
 }
 
-async function collectTenantObjectKeys(executor: DbExecutor, tenantId: string): Promise<string[]> {
-  const [fileRows, versionRows, attachmentRows] = await Promise.all([
+export async function collectTenantObjectKeys(
+  executor: DbExecutor,
+  tenantId: string,
+): Promise<string[]> {
+  const [fileRows, versionRows, attachmentRows, waAttachmentRows] = await Promise.all([
     executor
       .select({ key: schema.files.key })
       .from(schema.files)
@@ -618,6 +621,10 @@ async function collectTenantObjectKeys(executor: DbExecutor, tenantId: string): 
       .select({ key: schema.chatMessageAttachments.storageKey })
       .from(schema.chatMessageAttachments)
       .where(eq(schema.chatMessageAttachments.tenantId, tenantId)),
+    executor
+      .select({ key: schema.whatsAppMessageAttachments.storageKey })
+      .from(schema.whatsAppMessageAttachments)
+      .where(eq(schema.whatsAppMessageAttachments.tenantId, tenantId)),
   ]);
 
   return [
@@ -625,6 +632,9 @@ async function collectTenantObjectKeys(executor: DbExecutor, tenantId: string): 
       ...fileRows.map((r) => r.key),
       ...versionRows.map((r) => r.key),
       ...attachmentRows.map((r) => r.key),
+      ...waAttachmentRows
+        .map((r) => r.key)
+        .filter((key) => key && !key.startsWith('whatsapp-inbound/')),
     ]),
   ].filter(Boolean);
 }

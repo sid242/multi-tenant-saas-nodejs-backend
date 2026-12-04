@@ -15,9 +15,11 @@ import {
   listMessagesSchema,
   listTemplatesSchema,
   onboardingSessionSchema,
+  presignWhatsAppAttachmentSchema,
   scheduleCampaignSchema,
   updatePhoneNumberSchema,
   updateTemplateSchema,
+  whatsAppAttachmentParamsSchema,
   whatsAppPaginationSchema,
 } from '@/modules/whatsapp/validators/whatsapp.dto';
 
@@ -505,4 +507,30 @@ export function registerWhatsAppDocs(registry: OpenAPIRegistry): void {
       },
       responses: { 200: successResponse(z.unknown()), ...errors },
     });
+  registry.registerPath({
+    ...inbox,
+    method: 'post',
+    path: '/api/v1/whatsapp/messages/attachments/presign',
+    summary: 'Generate presigned S3 upload parameters for a WhatsApp message attachment',
+    request: {
+      body: { content: { 'application/json': { schema: presignWhatsAppAttachmentSchema } } },
+    },
+    responses: { 201: successResponse(z.unknown()), ...inboxErrors },
+  });
+  registry.registerPath({
+    ...inbox,
+    method: 'get',
+    path: '/api/v1/whatsapp/messages/{id}/attachments',
+    summary: 'List attachments on a policy-visible WhatsApp message',
+    request: { params: inboxParams },
+    responses: { 200: successResponse(z.array(z.unknown())), ...inboxErrors },
+  });
+  registry.registerPath({
+    ...inbox,
+    method: 'get',
+    path: '/api/v1/whatsapp/messages/{id}/attachments/{attachmentId}/download',
+    summary: 'Generate presigned download URL for a WhatsApp message attachment',
+    request: { params: whatsAppAttachmentParamsSchema },
+    responses: { 200: successResponse(z.unknown()), ...inboxErrors },
+  });
 }

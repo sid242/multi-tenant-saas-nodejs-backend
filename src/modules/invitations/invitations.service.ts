@@ -34,6 +34,8 @@ export interface CreateInvitationDto {
   memberCode?: string;
   jobTitle?: string;
   department?: string;
+  departmentId?: string | null;
+  shiftId?: string | null;
   message?: string;
   expiresInHours?: number;
 }
@@ -141,6 +143,8 @@ export async function createTenantInvitation(
     memberCode: dto.memberCode?.trim() ?? null,
     jobTitle: dto.jobTitle?.trim() ?? null,
     department: dto.department?.trim() ?? null,
+    departmentId: dto.departmentId,
+    shiftId: dto.shiftId,
     message: dto.message?.trim() ?? null,
     expiresAt,
   });
@@ -453,6 +457,8 @@ export async function acceptTenantInvitation(
         phone: invitation.phone,
         jobTitle: invitation.jobTitle,
         department: invitation.department,
+        primaryDepartmentId: invitation.departmentId,
+        shiftId: invitation.shiftId,
       },
     });
 

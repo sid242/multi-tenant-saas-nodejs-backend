@@ -1,4 +1,4 @@
-import { bigint, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { bigint, foreignKey, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
@@ -23,6 +23,15 @@ export const whatsAppMessageAttachments = pgTable(
     createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: 'WhatsAppMessageAttachment_tenant_message_fk',
+      columns: [table.tenantId, table.messageId],
+      foreignColumns: [whatsAppMessages.tenantId, whatsAppMessages.id],
+    }).onDelete('cascade'),
+    uniqueIndex('WhatsAppMessageAttachment_tenant_storage_unique').on(
+      table.tenantId,
+      table.storageKey,
+    ),
     index('WhatsAppAttachment_messageId_idx').on(table.messageId),
     index('WhatsAppAttachment_tenantId_idx').on(table.tenantId),
     index('WhatsAppAttachment_providerMediaId_idx').on(table.providerMediaId),

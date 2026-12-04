@@ -7,6 +7,14 @@ import { validate } from '@/middleware/validate';
 
 import * as controller from './policies.controller';
 import * as dto from './policies.dto';
+import {
+  requirePolicyCreate,
+  requirePolicyDelete,
+  requirePolicyGet,
+  requirePolicyList,
+  requirePolicyMetadataRead,
+  requirePolicyUpdate,
+} from './policies.policy';
 
 const router: Router = Router();
 
@@ -17,6 +25,7 @@ router.use(requireAuth, requireTenant);
 router.get(
   '/',
   requirePermission('roles:read'),
+  requirePolicyList,
   validate({ query: dto.listPoliciesQueryDto }),
   controller.listPolicies,
 );
@@ -24,17 +33,24 @@ router.get(
 router.post(
   '/',
   requirePermission('roles:update'),
+  requirePolicyCreate,
   validate({ body: dto.createPolicyDto }),
   controller.createPolicy,
 );
 
 // PBAC Registry (for dynamic UI builder)
-router.get('/registry', requirePermission('roles:read'), controller.getPolicyRegistry);
+router.get(
+  '/registry',
+  requirePermission('roles:read'),
+  requirePolicyMetadataRead,
+  controller.getPolicyRegistry,
+);
 
 // Policy Templates (expands into normal Policy rows)
 router.post(
   '/from-template',
   requirePermission('roles:update'),
+  requirePolicyCreate,
   validate({ body: dto.createPolicyFromTemplateDto }),
   controller.createPolicyFromTemplate,
 );
@@ -43,6 +59,7 @@ router.post(
 router.post(
   '/evaluate',
   requirePermission('roles:read'),
+  requirePolicyMetadataRead,
   validate({ body: dto.evaluatePolicyDto }),
   controller.evaluateDryRun,
 );
@@ -51,6 +68,7 @@ router.get(
   '/:policyId',
   requirePermission('roles:read'),
   validate({ params: dto.policyIdParamDto }),
+  requirePolicyGet,
   controller.getPolicy,
 );
 
@@ -58,6 +76,7 @@ router.patch(
   '/:policyId',
   requirePermission('roles:update'),
   validate({ params: dto.policyIdParamDto, body: dto.updatePolicyDto }),
+  requirePolicyUpdate,
   controller.updatePolicy,
 );
 
@@ -65,6 +84,7 @@ router.delete(
   '/:policyId',
   requirePermission('roles:delete'),
   validate({ params: dto.policyIdParamDto }),
+  requirePolicyDelete,
   controller.deletePolicy,
 );
 
@@ -73,6 +93,7 @@ router.post(
   '/:policyId/roles/:roleId',
   requirePermission('roles:update'),
   validate({ params: dto.policyRoleParamDto }),
+  requirePolicyUpdate,
   controller.attachPolicyToRole,
 );
 
@@ -80,6 +101,7 @@ router.delete(
   '/:policyId/roles/:roleId',
   requirePermission('roles:update'),
   validate({ params: dto.policyRoleParamDto }),
+  requirePolicyUpdate,
   controller.detachPolicyFromRole,
 );
 
@@ -87,6 +109,7 @@ router.get(
   '/roles/:roleId',
   requirePermission('roles:read'),
   validate({ params: dto.roleIdParamDto }),
+  requirePolicyMetadataRead,
   controller.getPoliciesForRole,
 );
 

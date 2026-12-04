@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import type { DbExecutor } from '@/config/db';
 import {
@@ -14,6 +14,14 @@ import {
   type WebhookEndpointRecord,
 } from '@/db/schema/index';
 import { assertTenantScope, tenantDb } from '@/db/tenancy/context';
+import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
+import {
+  enforceProposedResource,
+  resourcePolicyWhere,
+  resourceRequest,
+} from '@/modules/pbac/pbac.resource-scope';
+
+import { apiKeyActionColumns, webhookActionColumns } from './developers.policy';
 
 export const publicApiKey = {
   id: apiKeys.id,
@@ -62,7 +70,20 @@ export async function createApiKey(
   executor: DbExecutor = tenantDb(),
 ): Promise<ApiKeyRecord> {
   assertTenantScope(data.tenantId);
-  const [created] = await executor.insert(apiKeys).values(data).returning();
+  const actorUserId = resourceRequest()?.user?.id;
+  const defaults = actorUserId
+    ? await memberOrgDefaults(data.tenantId, actorUserId, executor)
+    : { departmentId: null, shiftId: null };
+  const scope = {
+    departmentId: data.departmentId === undefined ? defaults.departmentId : data.departmentId,
+    shiftId: data.shiftId === undefined ? defaults.shiftId : data.shiftId,
+  };
+  await validateOrgScope(data.tenantId, scope, executor);
+  await enforceProposedResource('api-keys', { ...data, ...scope });
+  const [created] = await executor
+    .insert(apiKeys)
+    .values({ ...data, ...scope })
+    .returning();
   if (!created) throw new Error('Failed to create API key');
   return created;
 }
@@ -74,9 +95,15 @@ export async function findApiKeyById(
 ): Promise<ApiKeyRecord | null> {
   assertTenantScope(tenantId);
   const [key] = await executor
-    .select()
+    .select({ ...getTableColumns(apiKeys), ...(await apiKeyActionColumns(tenantId)) })
     .from(apiKeys)
-    .where(and(eq(apiKeys.tenantId, tenantId), eq(apiKeys.id, keyId)))
+    .where(
+      and(
+        eq(apiKeys.tenantId, tenantId),
+        eq(apiKeys.id, keyId),
+        await resourcePolicyWhere(tenantId, 'api-keys', getTableColumns(apiKeys)),
+      ),
+    )
     .limit(1);
   return key ?? null;
 }
@@ -97,7 +124,8 @@ export async function listApiKeys(
   assertTenantScope(tenantId);
 
   const conditions = [eq(apiKeys.tenantId, tenantId)];
-  const now = new Date();
+  const scope = await resourcePolicyWhere(tenantId, 'api-keys', getTableColumns(apiKeys));
+  if (scope) conditions.push(scope);
 
   if (filter.status === 'active') {
     conditions.push(isNull(apiKeys.revokedAt));
@@ -109,7 +137,7 @@ export async function listApiKeys(
 
   const [items, countResult] = await Promise.all([
     executor
-      .select()
+      .select({ ...getTableColumns(apiKeys), ...(await apiKeyActionColumns(tenantId)) })
       .from(apiKeys)
       .where(and(...conditions))
       .orderBy(desc(apiKeys.createdAt))
@@ -138,7 +166,13 @@ export async function revokeApiKey(
   const [revoked] = await executor
     .update(apiKeys)
     .set({ revokedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(apiKeys.tenantId, tenantId), eq(apiKeys.id, keyId)))
+    .where(
+      and(
+        eq(apiKeys.tenantId, tenantId),
+        eq(apiKeys.id, keyId),
+        await resourcePolicyWhere(tenantId, 'api-keys', getTableColumns(apiKeys)),
+      ),
+    )
     .returning();
   return revoked ?? null;
 }
@@ -179,7 +213,20 @@ export async function createWebhookEndpoint(
   executor: DbExecutor = tenantDb(),
 ): Promise<WebhookEndpointRecord> {
   assertTenantScope(data.tenantId);
-  const [created] = await executor.insert(webhookEndpoints).values(data).returning();
+  const actorUserId = resourceRequest()?.user?.id;
+  const defaults = actorUserId
+    ? await memberOrgDefaults(data.tenantId, actorUserId, executor)
+    : { departmentId: null, shiftId: null };
+  const scope = {
+    departmentId: data.departmentId === undefined ? defaults.departmentId : data.departmentId,
+    shiftId: data.shiftId === undefined ? defaults.shiftId : data.shiftId,
+  };
+  await validateOrgScope(data.tenantId, scope, executor);
+  await enforceProposedResource('webhooks', { ...data, ...scope });
+  const [created] = await executor
+    .insert(webhookEndpoints)
+    .values({ ...data, ...scope })
+    .returning();
   if (!created) throw new Error('Failed to create webhook endpoint');
   return created;
 }
@@ -191,9 +238,15 @@ export async function findWebhookEndpointById(
 ): Promise<WebhookEndpointRecord | null> {
   assertTenantScope(tenantId);
   const [endpoint] = await executor
-    .select()
+    .select({ ...getTableColumns(webhookEndpoints), ...(await webhookActionColumns(tenantId)) })
     .from(webhookEndpoints)
-    .where(and(eq(webhookEndpoints.tenantId, tenantId), eq(webhookEndpoints.id, endpointId)))
+    .where(
+      and(
+        eq(webhookEndpoints.tenantId, tenantId),
+        eq(webhookEndpoints.id, endpointId),
+        await resourcePolicyWhere(tenantId, 'webhooks', getTableColumns(webhookEndpoints)),
+      ),
+    )
     .limit(1);
   return endpoint ?? null;
 }
@@ -204,9 +257,14 @@ export async function listWebhookEndpoints(
 ): Promise<WebhookEndpointRecord[]> {
   assertTenantScope(tenantId);
   return executor
-    .select()
+    .select({ ...getTableColumns(webhookEndpoints), ...(await webhookActionColumns(tenantId)) })
     .from(webhookEndpoints)
-    .where(eq(webhookEndpoints.tenantId, tenantId))
+    .where(
+      and(
+        eq(webhookEndpoints.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'webhooks', getTableColumns(webhookEndpoints)),
+      ),
+    )
     .orderBy(desc(webhookEndpoints.createdAt));
 }
 
@@ -217,10 +275,21 @@ export async function updateWebhookEndpoint(
   executor: DbExecutor = tenantDb(),
 ): Promise<WebhookEndpointRecord | null> {
   assertTenantScope(tenantId);
+  await validateOrgScope(
+    tenantId,
+    { departmentId: data.departmentId, shiftId: data.shiftId },
+    executor,
+  );
   const [updated] = await executor
     .update(webhookEndpoints)
     .set({ ...data, updatedAt: new Date() })
-    .where(and(eq(webhookEndpoints.tenantId, tenantId), eq(webhookEndpoints.id, endpointId)))
+    .where(
+      and(
+        eq(webhookEndpoints.tenantId, tenantId),
+        eq(webhookEndpoints.id, endpointId),
+        await resourcePolicyWhere(tenantId, 'webhooks', getTableColumns(webhookEndpoints)),
+      ),
+    )
     .returning();
   return updated ?? null;
 }
@@ -233,7 +302,13 @@ export async function deleteWebhookEndpoint(
   assertTenantScope(tenantId);
   const result = await executor
     .delete(webhookEndpoints)
-    .where(and(eq(webhookEndpoints.tenantId, tenantId), eq(webhookEndpoints.id, endpointId)))
+    .where(
+      and(
+        eq(webhookEndpoints.tenantId, tenantId),
+        eq(webhookEndpoints.id, endpointId),
+        await resourcePolicyWhere(tenantId, 'webhooks', getTableColumns(webhookEndpoints)),
+      ),
+    )
     .returning({ id: webhookEndpoints.id });
   return result.length > 0;
 }
@@ -276,6 +351,17 @@ export async function listWebhookDeliveries(
     eq(webhookDeliveries.tenantId, tenantId),
     eq(webhookDeliveries.endpointId, endpointId),
   ];
+  const endpointScope = await resourcePolicyWhere(
+    tenantId,
+    'webhooks',
+    getTableColumns(webhookEndpoints),
+    'read',
+  );
+  if (endpointScope) {
+    conditions.push(
+      sql`EXISTS (SELECT 1 FROM ${webhookEndpoints} WHERE ${webhookEndpoints.tenantId} = ${webhookDeliveries.tenantId} AND ${webhookEndpoints.id} = ${webhookDeliveries.endpointId} AND ${endpointScope})`,
+    );
+  }
 
   if (filter.status && filter.status !== 'all') {
     conditions.push(eq(webhookDeliveries.status, filter.status));
@@ -312,6 +398,12 @@ export async function findWebhookDeliveryById(
   executor: DbExecutor = tenantDb(),
 ): Promise<WebhookDeliveryRecord | null> {
   assertTenantScope(tenantId);
+  const endpointScope = await resourcePolicyWhere(
+    tenantId,
+    'webhooks',
+    getTableColumns(webhookEndpoints),
+    'read',
+  );
   const [delivery] = await executor
     .select()
     .from(webhookDeliveries)
@@ -320,6 +412,9 @@ export async function findWebhookDeliveryById(
         eq(webhookDeliveries.tenantId, tenantId),
         eq(webhookDeliveries.endpointId, endpointId),
         eq(webhookDeliveries.id, deliveryId),
+        endpointScope
+          ? sql`EXISTS (SELECT 1 FROM ${webhookEndpoints} WHERE ${webhookEndpoints.tenantId} = ${webhookDeliveries.tenantId} AND ${webhookEndpoints.id} = ${webhookDeliveries.endpointId} AND ${endpointScope})`
+          : undefined,
       ),
     )
     .limit(1);

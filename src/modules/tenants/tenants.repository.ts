@@ -3,6 +3,7 @@ import {
   asc,
   desc,
   eq,
+  getTableColumns,
   gt,
   ilike,
   inArray,
@@ -44,9 +45,11 @@ import {
 } from '@/db/tenancy/context';
 import { attachUsers } from '@/lib/attach-users';
 import { cache } from '@/lib/cache';
+import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 import * as rbacRepo from '@/modules/rbac/rbac.repository';
 import * as rbacService from '@/modules/rbac/rbac.service';
 
+import { memberActionColumns } from './members.policy';
 import type { ListMembersQueryDto } from './tenants.dto';
 
 export async function createTenant(data: NewTenant, executor?: DbExecutor): Promise<Tenant> {
@@ -134,6 +137,8 @@ export async function addTenantMember(
     phone?: string | null;
     jobTitle?: string | null;
     department?: string | null;
+    primaryDepartmentId?: string | null;
+    shiftId?: string | null;
     invitedAt?: Date | null;
   },
   executor?: DbExecutor,
@@ -150,6 +155,8 @@ export async function addTenantMember(
       phone: data.phone ?? null,
       jobTitle: data.jobTitle ?? null,
       department: data.department ?? null,
+      primaryDepartmentId: data.primaryDepartmentId ?? null,
+      shiftId: data.shiftId ?? null,
       invitedAt: data.invitedAt ?? null,
     })
     .returning();
@@ -182,7 +189,11 @@ export async function findTenantMemberById(memberId: string): Promise<TenantMemb
 export async function findTenantMembersPaginated(tenantId: string, filters: ListMembersQueryDto) {
   assertTenantScope(tenantId);
   const exec = tenantDb();
+  const columns = getTableColumns(tenantMembers);
+  const policyWhere = await resourcePolicyWhere(tenantId, 'members', columns);
+  const actionFlags = await memberActionColumns(tenantId);
   const conditions = [eq(tenantMembers.tenantId, tenantId)];
+  if (policyWhere) conditions.push(policyWhere);
 
   if (filters?.status === 'REMOVED') {
     conditions.push(isNotNull(tenantMembers.deletedAt));
@@ -260,6 +271,8 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
         phone: tenantMembers.phone,
         jobTitle: tenantMembers.jobTitle,
         department: tenantMembers.department,
+        primaryDepartmentId: tenantMembers.primaryDepartmentId,
+        shiftId: tenantMembers.shiftId,
         location: tenantMembers.location,
         employmentType: tenantMembers.employmentType,
         workEmail: tenantMembers.workEmail,
@@ -268,6 +281,9 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
         startDate: tenantMembers.startDate,
         endDate: tenantMembers.endDate,
         offboardedAt: tenantMembers.offboardedAt,
+        canUpdate: actionFlags.canUpdate,
+        canDelete: actionFlags.canDelete,
+        canAssignRole: actionFlags.canAssignRole,
         role: sql<string>`coalesce((
           SELECT UPPER(r."name")
           FROM "TenantMemberRole" tmr
@@ -329,6 +345,8 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
     phone: r.phone,
     jobTitle: r.jobTitle,
     department: r.department,
+    primaryDepartmentId: r.primaryDepartmentId,
+    shiftId: r.shiftId,
     location: r.location,
     employmentType: r.employmentType,
     workEmail: r.workEmail,
@@ -337,6 +355,9 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
     startDate: r.startDate,
     endDate: r.endDate,
     offboardedAt: r.offboardedAt,
+    canUpdate: r.canUpdate,
+    canDelete: r.canDelete,
+    canAssignRole: r.canAssignRole,
     role: r.role,
     roleId: r.roleId,
     joinedAt: r.joinedAt,
@@ -356,6 +377,9 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
 export async function findTenantMemberDetail(tenantId: string, memberId: string) {
   assertTenantScope(tenantId);
   const exec = tenantDb();
+  const columns = getTableColumns(tenantMembers);
+  const policyWhere = await resourcePolicyWhere(tenantId, 'members', columns);
+  const actionFlags = await memberActionColumns(tenantId);
   const [member] = await exec
     .select({
       id: tenantMembers.id,
@@ -366,6 +390,8 @@ export async function findTenantMemberDetail(tenantId: string, memberId: string)
       phone: tenantMembers.phone,
       jobTitle: tenantMembers.jobTitle,
       department: tenantMembers.department,
+      primaryDepartmentId: tenantMembers.primaryDepartmentId,
+      shiftId: tenantMembers.shiftId,
       managerMemberId: tenantMembers.managerMemberId,
       location: tenantMembers.location,
       employmentType: tenantMembers.employmentType,
@@ -381,9 +407,12 @@ export async function findTenantMemberDetail(tenantId: string, memberId: string)
       lastLoginAt: tenantMembers.lastLoginAt,
       deletedAt: tenantMembers.deletedAt,
       createdAt: tenantMembers.createdAt,
+      canUpdate: actionFlags.canUpdate,
+      canDelete: actionFlags.canDelete,
+      canAssignRole: actionFlags.canAssignRole,
     })
     .from(tenantMembers)
-    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId)))
+    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId), policyWhere))
     .limit(1);
 
   if (!member) return null;
@@ -468,19 +497,29 @@ export async function updateTenantMemberMetadata(
   data: Partial<NewTenantMember>,
 ): Promise<TenantMember | null> {
   assertTenantScope(tenantId);
+  const policyWhere = await resourcePolicyWhere(
+    tenantId,
+    'members',
+    getTableColumns(tenantMembers),
+  );
   const [updated] = await tenantDb()
     .update(tenantMembers)
     .set({
       ...data,
       updatedAt: new Date(),
     })
-    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId)))
+    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId), policyWhere))
     .returning();
   return updated ?? null;
 }
 
 export async function softDeleteTenantMember(tenantId: string, memberId: string): Promise<boolean> {
   assertTenantScope(tenantId);
+  const policyWhere = await resourcePolicyWhere(
+    tenantId,
+    'members',
+    getTableColumns(tenantMembers),
+  );
   const [updated] = await tenantDb()
     .update(tenantMembers)
     .set({
@@ -488,7 +527,7 @@ export async function softDeleteTenantMember(tenantId: string, memberId: string)
       deletedAt: new Date(),
       updatedAt: new Date(),
     })
-    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId)))
+    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId), policyWhere))
     .returning();
   return !!updated;
 }
@@ -506,13 +545,19 @@ export async function findTenantMembers(tenantId: string): Promise<
     phone: string | null;
     jobTitle: string | null;
     department: string | null;
+    primaryDepartmentId: string | null;
+    shiftId: string | null;
     location: string | null;
     employmentType: string | null;
     workEmail: string | null;
     avatarUrl: string | null;
+    managerMemberId: string | null;
     startDate: Date | null;
     endDate: Date | null;
     offboardedAt: Date | null;
+    canUpdate: boolean;
+    canDelete: boolean;
+    canAssignRole: boolean;
     role: string;
     joinedAt: Date;
     invitedAt: Date | null;
@@ -520,6 +565,9 @@ export async function findTenantMembers(tenantId: string): Promise<
   }>
 > {
   assertTenantScope(tenantId);
+  const columns = getTableColumns(tenantMembers);
+  const policyWhere = await resourcePolicyWhere(tenantId, 'members', columns);
+  const actionFlags = await memberActionColumns(tenantId);
   const rawMembers = await tenantDb()
     .select({
       id: tenantMembers.id,
@@ -529,13 +577,19 @@ export async function findTenantMembers(tenantId: string): Promise<
       phone: tenantMembers.phone,
       jobTitle: tenantMembers.jobTitle,
       department: tenantMembers.department,
+      primaryDepartmentId: tenantMembers.primaryDepartmentId,
+      shiftId: tenantMembers.shiftId,
       location: tenantMembers.location,
       employmentType: tenantMembers.employmentType,
       workEmail: tenantMembers.workEmail,
       avatarUrl: tenantMembers.avatarUrl,
+      managerMemberId: tenantMembers.managerMemberId,
       startDate: tenantMembers.startDate,
       endDate: tenantMembers.endDate,
       offboardedAt: tenantMembers.offboardedAt,
+      canUpdate: actionFlags.canUpdate,
+      canDelete: actionFlags.canDelete,
+      canAssignRole: actionFlags.canAssignRole,
       role: sql<string>`coalesce((
         SELECT UPPER(r."name")
         FROM "TenantMemberRole" tmr
@@ -556,7 +610,7 @@ export async function findTenantMembers(tenantId: string): Promise<
       lastLoginAt: tenantMembers.lastLoginAt,
     })
     .from(tenantMembers)
-    .where(eq(tenantMembers.tenantId, tenantId))
+    .where(and(eq(tenantMembers.tenantId, tenantId), policyWhere))
     .orderBy(desc(tenantMembers.joinedAt));
 
   const enriched = await attachUsers(rawMembers, 'userId', 'user');
@@ -573,6 +627,8 @@ export async function findTenantMembers(tenantId: string): Promise<
     phone: r.phone,
     jobTitle: r.jobTitle,
     department: r.department,
+    primaryDepartmentId: r.primaryDepartmentId,
+    shiftId: r.shiftId,
     location: r.location,
     employmentType: r.employmentType,
     workEmail: r.workEmail,
@@ -581,6 +637,9 @@ export async function findTenantMembers(tenantId: string): Promise<
     startDate: r.startDate,
     endDate: r.endDate,
     offboardedAt: r.offboardedAt,
+    canUpdate: r.canUpdate,
+    canDelete: r.canDelete,
+    canAssignRole: r.canAssignRole,
     role: r.role,
     joinedAt: r.joinedAt,
     invitedAt: r.invitedAt,
@@ -590,9 +649,14 @@ export async function findTenantMembers(tenantId: string): Promise<
 
 export async function removeTenantMember(tenantId: string, memberId: string): Promise<boolean> {
   assertTenantScope(tenantId);
+  const policyWhere = await resourcePolicyWhere(
+    tenantId,
+    'members',
+    getTableColumns(tenantMembers),
+  );
   const [deleted] = await tenantDb()
     .delete(tenantMembers)
-    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId)))
+    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId), policyWhere))
     .returning();
   return !!deleted;
 }
@@ -603,10 +667,15 @@ export async function updateTenantMemberStatus(
   status: 'ACTIVE' | 'INVITED' | 'SUSPENDED',
 ): Promise<TenantMember | null> {
   assertTenantScope(tenantId);
+  const policyWhere = await resourcePolicyWhere(
+    tenantId,
+    'members',
+    getTableColumns(tenantMembers),
+  );
   const [record] = await tenantDb()
     .update(tenantMembers)
     .set({ status })
-    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId)))
+    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId), policyWhere))
     .returning();
   return record ?? null;
 }
@@ -620,6 +689,11 @@ export async function findMemberByEmail(
   email: string,
 ): Promise<TenantMember | null> {
   assertTenantScope(tenantId);
+  const policyWhere = await resourcePolicyWhere(
+    tenantId,
+    'members',
+    getTableColumns(tenantMembers),
+  );
   // Find matching user from primary cluster
   const [user] = await primaryDbHandle()
     .select({ id: users.id })
@@ -637,6 +711,7 @@ export async function findMemberByEmail(
         eq(tenantMembers.tenantId, tenantId),
         eq(tenantMembers.userId, user.id),
         isNull(tenantMembers.deletedAt),
+        policyWhere,
       ),
     )
     .limit(1);
