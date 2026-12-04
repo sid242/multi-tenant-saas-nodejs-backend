@@ -33,6 +33,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       req.user = { id: payload.sub as string, authMethod: payload.authMethod ?? 'PASSWORD' };
       req.authMethod = payload.authMethod ?? 'PASSWORD';
       req.tokenIat = payload.iat;
+      req.sid = typeof payload.sid === 'string' ? payload.sid : undefined;
 
       if (payload.impersonated) {
         req.isImpersonated = true;

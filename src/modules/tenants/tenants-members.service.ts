@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import { env } from '@/config/env';
-import { userGroupMembers, type PublicUser, type TenantMember } from '@/db/schema/index';
+import {
+  userGroupMembers,
+  userGroups,
+  type PublicUser,
+  type TenantMember,
+} from '@/db/schema/index';
 import { tenantDb } from '@/db/tenancy/context';
 import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { withTenantTransaction } from '@/db/tenancy/rls';
@@ -14,7 +20,7 @@ import * as authRepo from '@/modules/auth/auth.repository';
 import {
   createMagicLinkToken,
   issueTokens,
-  verifyAndConsumeMagicLinkToken,
+  verifyAndConsumeTargetedInviteToken,
 } from '@/modules/auth/tokens';
 import * as billingService from '@/modules/billing/billing.service';
 import * as filesRepo from '@/modules/files/files.repository';
@@ -297,6 +303,11 @@ export async function addMemberToTenant(
 
   let member: TenantMember;
   if (existing) {
+    if (existing.status === 'SUSPENDED') {
+      throw AppError.badRequest(
+        'This member is currently suspended. Reactivate their membership status instead of re-inviting.',
+      );
+    }
     await enforceProposedResource('members', {
       ...existing,
       status: 'INVITED',
@@ -341,12 +352,22 @@ export async function addMemberToTenant(
 
   await rbacRepo.assignRoleToMember(member.id, matchedRole.id);
 
-  // If user groups were provided, associate them
+  // If user groups were provided, validate tenant ownership and associate them with tenantId
   if (dto.groupIds && dto.groupIds.length > 0) {
-    for (const groupId of dto.groupIds) {
-      await db
+    const uniqueGroupIds = Array.from(new Set(dto.groupIds));
+    const validGroups = await tenantDb()
+      .select({ id: userGroups.id })
+      .from(userGroups)
+      .where(and(eq(userGroups.tenantId, tenantId), inArray(userGroups.id, uniqueGroupIds)));
+    if (validGroups.length !== uniqueGroupIds.length) {
+      throw AppError.badRequest('One or more user groups do not belong to this workspace');
+    }
+
+    for (const groupId of uniqueGroupIds) {
+      await tenantDb()
         .insert(userGroupMembers)
         .values({
+          tenantId,
           groupId,
           userId: targetUser.id,
         })
@@ -412,7 +433,7 @@ export async function acceptTenantInvitation(
   refreshToken: string;
   activeTenantId?: string;
 }> {
-  const { userId, target: boundTenantId } = await verifyAndConsumeMagicLinkToken(token);
+  const { userId, target: boundTenantId } = await verifyAndConsumeTargetedInviteToken(token);
 
   if (!boundTenantId) {
     throw AppError.badRequest('Invitation token is not bound to a workspace');
@@ -580,6 +601,22 @@ export async function updateMemberRole(
 
     if (!operatorIsOwner && (willBeOwner || wasOwner)) {
       throw AppError.forbidden('Only an Owner can grant or revoke the Owner role');
+    }
+
+    if (!operatorIsOwner) {
+      const [operatorEffective, targetRolePerms] = await Promise.all([
+        rbacService.resolveUserPermissions(tenantId, operatorUserId),
+        rbacRepo.getRolePermissionKeys(matchedRole.id),
+      ]);
+      const held = new Set(operatorEffective.permissions ?? []);
+      if (!held.has('*')) {
+        const missing = targetRolePerms.filter((p) => !held.has(p));
+        if (missing.length > 0) {
+          throw AppError.forbidden(
+            'You cannot assign a role containing permissions you do not hold',
+          );
+        }
+      }
     }
   }
 

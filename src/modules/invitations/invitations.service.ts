@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import { env } from '@/config/env';
@@ -535,8 +535,8 @@ export async function acceptTenantInvitation(
 
   let userForTokens: PublicUser;
 
-  if (isPendingUser || dto.password) {
-    // New user path setting their password
+  if (isPendingUser) {
+    // New pending user path setting their initial password
     if (dto.password) {
       if (dto.password.length < 8) {
         throw AppError.badRequest('Password must be at least 8 characters');
@@ -561,7 +561,7 @@ export async function acceptTenantInvitation(
     if (!updatedUser) throw AppError.internal('Failed to retrieve user status');
     userForTokens = updatedUser;
   } else {
-    // Existing user path
+    // Existing verified user path: never overwrite password from an invite (C1)
     if (!clientUser) {
       return {
         requiresLogin: true,
@@ -577,6 +577,17 @@ export async function acceptTenantInvitation(
     }
 
     userForTokens = clientUser;
+  }
+
+  // Atomically mark invite token as consumed before activating membership
+  const [consumedInvite] = await db
+    .update(verificationTokens)
+    .set({ usedAt: new Date() })
+    .where(and(eq(verificationTokens.id, magicToken.id), isNull(verificationTokens.usedAt)))
+    .returning({ id: verificationTokens.id });
+
+  if (!consumedInvite) {
+    throw AppError.badRequest('This invitation has already been used');
   }
 
   // Activate tenant membership for this workspace

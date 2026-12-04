@@ -12,7 +12,10 @@ import { AppError } from '../src/lib/errors';
 import { requirePlatformAuth, requirePlatformPermission } from '../src/middleware/platform';
 import { resolveTenantContext } from '../src/middleware/tenant';
 import * as authRepo from '../src/modules/auth/auth.repository';
-import { createMagicLinkToken, verifyAndConsumeMagicLinkToken } from '../src/modules/auth/tokens';
+import {
+  createMagicLinkToken,
+  verifyAndConsumeTargetedInviteToken,
+} from '../src/modules/auth/tokens';
 import * as billingService from '../src/modules/billing/billing.service';
 import * as platformService from '../src/modules/platform/platform.service';
 import { rbacRepo } from '../src/modules/rbac/rbac.repository';
@@ -223,14 +226,14 @@ test('Release Checklist 6 & 7: Expired or Single-Use Invitation Tokens Cannot be
 
   try {
     const token = await createMagicLinkToken(testUser.id, 60, dummyTenantId);
-    const consumed = await verifyAndConsumeMagicLinkToken(token);
+    const consumed = await verifyAndConsumeTargetedInviteToken(token);
     assert.equal(consumed.userId, testUser.id);
     assert.equal(consumed.target, dummyTenantId);
 
     // Immediate second consumption MUST FAIL
     await assert.rejects(
       async () => {
-        await verifyAndConsumeMagicLinkToken(token);
+        await verifyAndConsumeTargetedInviteToken(token);
       },
       (err: any) => {
         assert.equal(err.status, 400);

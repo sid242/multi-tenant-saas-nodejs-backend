@@ -67,10 +67,16 @@ export interface AuthResult extends AuthTokens {
   memberships: UserMembershipSummary[];
 }
 
+export interface RegisterResult {
+  user: PublicUser;
+  emailVerificationRequired: true;
+  message: string;
+}
+
 export async function register(
   { email, password, firstName, lastName }: RegisterDto,
-  clientContext?: ClientContext,
-): Promise<AuthResult> {
+  _clientContext?: ClientContext,
+): Promise<RegisterResult> {
   const passwordHash = await bcrypt.hash(password, 12);
 
   const user = await authRepo.createUser({
@@ -83,6 +89,9 @@ export async function register(
 
   // Slow/unreliable work goes to the queue, not the request path. jobId makes it idempotent.
   const verificationToken = await createEmailVerificationToken(user.id);
+  const verifyUrl = buildPlatformUrl(
+    `/verify-email?token=${encodeURIComponent(verificationToken)}`,
+  );
   await Promise.all([
     emailQueue.add(
       'welcome',
@@ -91,27 +100,16 @@ export async function register(
     ),
     emailQueue.add(
       'verify-email',
-      { to: user.email, name: user.firstName, token: verificationToken },
+      { to: user.email, name: user.firstName, token: verificationToken, verifyUrl },
       { jobId: `verify-email-${user.id}-${Date.now()}` },
     ),
   ]);
 
-  const tokens = await issueTokens(user);
-  if (tokens.refreshToken) {
-    await sessionsRepo.createSessionRecord({
-      userId: user.id,
-      refreshToken: tokens.refreshToken,
-      userAgent: clientContext?.userAgent,
-      ipAddress: clientContext?.ip,
-      deviceName: clientContext?.deviceName,
-      country: clientContext?.country,
-      city: clientContext?.city,
-      expiresInSeconds: 30 * 24 * 3600,
-    });
-  }
-
-  const memberships = await getUserMembershipsWithCanonicalUrls(user.id);
-  return { user, ...tokens, memberships };
+  return {
+    user,
+    emailVerificationRequired: true,
+    message: 'Registration successful. Please check your email to verify your account.',
+  };
 }
 
 export async function login(
@@ -147,7 +145,7 @@ export async function login(
       country: clientContext?.country,
       city: clientContext?.city,
     });
-    throw AppError.unauthorized('Account is managed via Single Sign-On. Please sign in with SSO.');
+    throw AppError.unauthorized(AUTH_MESSAGES.INVALID_CREDENTIALS);
   }
 
   // Account Lockout check with timing parity
@@ -162,25 +160,12 @@ export async function login(
       country: clientContext?.country,
       city: clientContext?.city,
     });
-    const remainingMins = Math.max(
-      1,
-      Math.ceil((new Date(record.lockedUntil).getTime() - Date.now()) / (60 * 1000)),
-    );
-    throw AppError.unauthorized(
-      `Account is temporarily locked due to multiple failed login attempts. Please try again in ${remainingMins} minute(s).`,
-    );
+    throw AppError.unauthorized(AUTH_MESSAGES.INVALID_CREDENTIALS);
   }
 
   const ok = await bcrypt.compare(password, record.passwordHash);
   if (!ok || record.deletedAt) {
-    const attempts = (record.failedLoginAttempts ?? 0) + 1;
-    let lockedUntil: Date | null = null;
-    if (attempts >= 5) {
-      // 15 minutes, doubling with subsequent failed attempts
-      const lockMins = 15 * Math.pow(2, Math.min(attempts - 5, 4));
-      lockedUntil = new Date(Date.now() + lockMins * 60 * 1000);
-    }
-    await authRepo.recordFailedLogin(record.id, attempts, lockedUntil);
+    const { lockedUntil } = await authRepo.recordFailedLogin(record.id);
     await loginEventsRepo.recordLoginEvent({
       userId: record.id,
       result: lockedUntil ? 'LOCKED' : 'FAILED',
@@ -191,11 +176,6 @@ export async function login(
       city: clientContext?.city,
     });
 
-    if (lockedUntil) {
-      throw AppError.unauthorized(
-        'Account is temporarily locked due to multiple failed login attempts. Please try again later.',
-      );
-    }
     throw AppError.unauthorized(AUTH_MESSAGES.INVALID_CREDENTIALS);
   }
 
@@ -273,9 +253,24 @@ export async function refresh(
   const refreshTokenHash = hashToken(refreshToken);
   const existingSession = await sessionsRepo.findSessionByRefreshTokenHash(refreshTokenHash);
 
-  // Refresh token rotation reuse detection
+  // Refresh token rotation reuse detection (H6)
   if (existingSession && (existingSession.isRevoked || existingSession.rotatedAt)) {
-    // Reuse of an already rotated or revoked session detected! Revoke entire family
+    const isRotatedOrConsumed =
+      Boolean(existingSession.rotatedAt) || existingSession.revokedReason === 'TOKEN_CONSUMED';
+    if (!isRotatedOrConsumed) {
+      // Explicitly logged out or administratively revoked session: reject without nuking other devices
+      throw AppError.unauthorized('Session has been revoked');
+    }
+
+    const rotatedAtMs = new Date(
+      existingSession.rotatedAt ?? existingSession.revokedAt ?? 0,
+    ).getTime();
+    if (Date.now() - rotatedAtMs < 10_000) {
+      // Concurrent refresh within 10s grace window: reject without revoking active family
+      throw AppError.unauthorized('Refresh token already rotated');
+    }
+
+    // Reuse of an already rotated token outside grace window: revoke entire family
     if (existingSession.familyId) {
       await sessionsRepo.revokeSessionFamily(existingSession.familyId, 'TOKEN_REUSE_DETECTED');
     }
@@ -333,9 +328,10 @@ export async function forgotPassword({ email }: ForgotPasswordDto): Promise<{ me
 
   if (record) {
     const token = await createPasswordResetToken(record.id);
+    const resetUrl = buildPlatformUrl(`/reset-password?token=${encodeURIComponent(token)}`);
     await emailQueue.add(
       'password-reset',
-      { to: record.email, name: record.firstName, token },
+      { to: record.email, name: record.firstName, token, resetUrl },
       { jobId: `pwd-reset-${record.id}-${Date.now()}` },
     );
   }
@@ -421,9 +417,10 @@ export async function requestEmailVerification(identifier: {
   }
 
   const token = await createEmailVerificationToken(user.id);
+  const verifyUrl = buildPlatformUrl(`/verify-email?token=${encodeURIComponent(token)}`);
   await emailQueue.add(
     'verify-email',
-    { to: user.email, name: user.firstName, token },
+    { to: user.email, name: user.firstName, token, verifyUrl },
     { jobId: `verify-email-${user.id}-${Date.now()}` },
   );
 
@@ -502,7 +499,7 @@ export async function requestMagicLink(email: string): Promise<MagicLinkRequestR
   };
 }
 
-export async function verifyMagicLink(token: string): Promise<AuthResult> {
+export async function verifyMagicLink(token: string): Promise<AuthResult | TwoFactorChallengeData> {
   const { userId } = await verifyAndConsumeMagicLinkToken(token);
   const userRecord = await authRepo.findById(userId);
   if (!userRecord || userRecord.deletedAt) {
@@ -531,6 +528,12 @@ export async function verifyMagicLink(token: string): Promise<AuthResult> {
   }
 
   await cache.del(`${REDIS_PREFIXES.USER_CACHE}${userId}`);
+
+  // Enforce 2FA challenge if enabled on the account (H1)
+  if (userRecord.twoFactorEnabledAt) {
+    return createTwoFactorChallenge(userRecord.id);
+  }
+
   const memberships = await getUserMembershipsWithCanonicalUrls(finalUser.id);
   return { user: finalUser, ...(await issueTokens(finalUser, 'MAGIC_LINK')), memberships };
 }
@@ -556,7 +559,7 @@ async function atomicGetDel(redisClient: any, key: string): Promise<string | nul
 export async function createHandoff(
   userId: string,
   { tenantId, targetHost }: CreateHandoffDto,
-  authMethod = 'SSO',
+  authMethod = 'PASSWORD',
 ): Promise<{ handoffUrl: string; code: string }> {
   const [member, tenant] = await Promise.all([
     tenantsRepo.findTenantMember(tenantId, userId),

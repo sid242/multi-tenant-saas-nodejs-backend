@@ -66,7 +66,6 @@ export async function processEmail(job: Job): Promise<void> {
           to: job?.data?.to,
           subject,
           html,
-          tenantId: job?.data?.tenantId,
           fromName: branding?.companyName,
           replyTo: branding?.supportEmail || undefined,
         });
@@ -77,7 +76,6 @@ export async function processEmail(job: Job): Promise<void> {
           to: job?.data?.to,
           subject,
           html,
-          tenantId: job?.data?.tenantId,
           fromName: branding?.companyName,
           replyTo: branding?.supportEmail || undefined,
         });
@@ -88,7 +86,6 @@ export async function processEmail(job: Job): Promise<void> {
           to: job?.data?.to,
           subject,
           html,
-          tenantId: job?.data?.tenantId,
           fromName: branding?.companyName,
           replyTo: branding?.supportEmail || undefined,
         });
@@ -99,7 +96,6 @@ export async function processEmail(job: Job): Promise<void> {
           to: job?.data?.to,
           subject,
           html,
-          tenantId: job?.data?.tenantId,
           fromName: branding?.companyName,
           replyTo: branding?.supportEmail || undefined,
         });

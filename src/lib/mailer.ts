@@ -1,3 +1,4 @@
+import dns from 'node:dns/promises';
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import nodemailer from 'nodemailer';
 
@@ -77,12 +78,26 @@ export function isPrivateOrReservedHost(host: string): boolean {
 }
 
 /**
+ * Resolves the SMTP hostname via DNS and ensures none of the resolved IPs are private/reserved (anti-SSRF).
+ */
+export async function isPrivateOrReservedHostResolved(host: string): Promise<boolean> {
+  if (isPrivateOrReservedHost(host)) return true;
+  try {
+    const records = await dns.lookup(host.trim(), { all: true });
+    if (records.length === 0) return true;
+    return records.some((r) => isPrivateOrReservedHost(r.address));
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Verifies that the provided SMTP credentials can successfully connect and authenticate.
  */
 export async function verifySmtpConnection(
   options: SmtpConnectionOptions,
 ): Promise<{ success: boolean; message: string }> {
-  if (isPrivateOrReservedHost(options?.host)) {
+  if (await isPrivateOrReservedHostResolved(options?.host)) {
     return {
       success: false,
       message: 'SMTP host cannot be a private, loopback, or metadata address',

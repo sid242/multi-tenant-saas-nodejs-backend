@@ -337,6 +337,17 @@ export async function createMagicLinkToken(
 export async function verifyAndConsumeMagicLinkToken(
   token: string,
 ): Promise<MagicLinkVerificationResult> {
-  const record = await verifyAndConsumeHashedToken(token, 'MAGIC_LINK');
+  const record = await verifyAndConsumeHashedToken(token, 'MAGIC_LINK', {
+    requireUntargeted: true,
+  });
+  return { userId: record.userId, target: record.target };
+}
+
+export async function verifyAndConsumeTargetedInviteToken(
+  token: string,
+): Promise<MagicLinkVerificationResult> {
+  const record = await verifyAndConsumeHashedToken(token, 'MAGIC_LINK', {
+    requireUntargeted: false,
+  });
   return { userId: record.userId, target: record.target };
 }

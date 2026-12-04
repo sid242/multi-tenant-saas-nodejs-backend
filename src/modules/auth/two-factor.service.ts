@@ -14,8 +14,9 @@ import { issueTokens, type AuthTokens } from '@/modules/auth/tokens';
 import { consumeTotpCode } from '@/modules/auth/totp-replay';
 import * as loginEventsRepo from '@/modules/auth/user-login-events.repository';
 import {
+  consumeVerificationTokenById,
   createHashedVerificationToken,
-  verifyAndConsumeHashedToken,
+  incrementVerificationAttempt,
 } from '@/modules/auth/verification.repository';
 import {
   getUserMembershipsWithCanonicalUrls,
@@ -225,8 +226,8 @@ export async function verifyTwoFactorChallenge(
   code: string,
   clientContext?: TwoFactorClientContext,
 ): Promise<{ user: PublicUser; memberships: UserMembershipSummary[] } & AuthTokens> {
-  // Consume the challenge token
-  const record = await verifyAndConsumeHashedToken(challengeToken, 'TWO_FACTOR_CHALLENGE');
+  // Increment attempt count first; consume only once TOTP/recovery code succeeds (B8/H5)
+  const record = await incrementVerificationAttempt(challengeToken, 'TWO_FACTOR_CHALLENGE');
   const userId = record.userId;
 
   const user = await authRepo.findById(userId);
@@ -270,6 +271,7 @@ export async function verifyTwoFactorChallenge(
   const delta = await consumeTotpCode(totp, code, 'user', user.id);
 
   if (delta !== null) {
+    await consumeVerificationTokenById(record.id);
     // Valid TOTP code — issue tokens
     await loginEventsRepo.recordLoginEvent({
       userId: user.id,
@@ -328,6 +330,8 @@ export async function verifyTwoFactorChallenge(
   // Consume the recovery code (remove from array)
   if (!(await authRepo.consumeRecoveryCode(userId, recoveryCodes, matchedIndex)))
     throw AppError.unauthorized('Recovery code was already used or replaced');
+
+  await consumeVerificationTokenById(record.id);
 
   await loginEventsRepo.recordLoginEvent({
     userId: user.id,
@@ -398,33 +402,32 @@ export async function regenerateRecoveryCodes(
     throw AppError.badRequest(AUTH_MESSAGES.TWO_FACTOR_NOT_ENABLED);
   }
 
-  let verified = false;
-
-  // Verify by password if supplied
-  if (verification.password && user.passwordHash) {
+  if (user.passwordHash) {
+    if (!verification.password) {
+      throw AppError.badRequest('Password and authenticator code are required');
+    }
     const passwordValid = await bcrypt.compare(verification.password, user.passwordHash);
-    if (passwordValid) {
-      verified = true;
+    if (!passwordValid) {
+      throw AppError.unauthorized('Invalid password');
     }
   }
 
-  // Verify by TOTP code if supplied and not yet verified
-  if (!verified && verification.code) {
-    const decryptedSecret = decrypt(user.twoFactorSecret);
-    const secret = Secret.fromBase32(decryptedSecret);
-    const totp = new TOTP({
-      issuer: APP_NAME,
-      label: user.email,
-      algorithm: 'SHA1',
-      digits: 6,
-      period: 30,
-      secret,
-    });
-    const delta = await consumeTotpCode(totp, verification.code, 'user', user.id);
-    if (delta !== null) {
-      verified = true;
-    }
+  if (!verification.code) {
+    throw AppError.badRequest('A valid 2FA authenticator code is required');
   }
+
+  const decryptedSecret = decrypt(user.twoFactorSecret);
+  const secret = Secret.fromBase32(decryptedSecret);
+  const totp = new TOTP({
+    issuer: APP_NAME,
+    label: user.email,
+    algorithm: 'SHA1',
+    digits: 6,
+    period: 30,
+    secret,
+  });
+  const delta = await consumeTotpCode(totp, verification.code, 'user', user.id);
+  const verified = delta !== null;
 
   if (!verified) {
     throw AppError.badRequest('Invalid password or verification code.');

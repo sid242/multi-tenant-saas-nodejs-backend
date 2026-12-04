@@ -92,6 +92,7 @@ declare global {
       permissions?: string[];
       authMethod?: string;
       tokenIat?: number;
+      sid?: string;
       actorContext?: import('@/modules/pbac/pbac.types').ActorContext;
       policyScopeRequired?: { resource: string; action: string };
       policyScopeApplied?: boolean;

@@ -25,8 +25,10 @@ function extractClientContext(req: Request): service.ClientContext {
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.register(req.valid?.body, extractClientContext(req));
-  setAuthCookies(res, result);
-  AppResponse.created(result, 'Registered').send(res);
+  if ('accessToken' in result && result.accessToken) {
+    setAuthCookies(res, result as unknown as Parameters<typeof setAuthCookies>[1]);
+  }
+  AppResponse.created(result, 'message' in result ? result.message : 'Registered').send(res);
 });
 
 export const login = asyncHandler(async (req: Request, res: Response) => {
@@ -97,8 +99,8 @@ export const listSessions = asyncHandler(async (req: Request, res: Response) => 
   const activeSessions = await sessionsRepo.findUserActiveSessions(req.user!.id);
   const clientCtx = extractClientContext(req);
 
-  // Format sessions and determine current session
-  const formatted = activeSessions.map((s, idx) => ({
+  // Format sessions and determine current session from JWT sid claim (with IP/UA fallback)
+  const formatted = activeSessions.map((s) => ({
     id: s.id,
     userId: s.userId,
     ipAddress: s.ipAddress,
@@ -109,8 +111,9 @@ export const listSessions = asyncHandler(async (req: Request, res: Response) => 
     deviceType: s.deviceType,
     lastActiveAt: s.lastActiveAt,
     createdAt: s.createdAt,
-    // First session or matching IP/UA is marked as current
-    isCurrent: idx === 0 || (s.ipAddress === clientCtx.ip && s.userAgent === clientCtx.userAgent),
+    isCurrent: req.sid
+      ? s.id === req.sid
+      : s.ipAddress === clientCtx.ip && s.userAgent === clientCtx.userAgent,
   }));
 
   AppResponse.ok(formatted).send(res);
@@ -186,7 +189,11 @@ export const regenerateRecoveryCodes = asyncHandler(async (req: Request, res: Re
 
 export const createHandoff = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user?.id) throw AppError.unauthorized();
-  const result = await service.createHandoff(req.user.id, req.valid!.body);
+  const result = await service.createHandoff(
+    req.user.id,
+    req.valid!.body,
+    req.authMethod ?? 'PASSWORD',
+  );
   AppResponse.ok(result, 'Handoff code created').send(res);
 });
 

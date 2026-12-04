@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import { redis } from '@/config/redis';
@@ -67,8 +67,10 @@ export async function verifyAndConsumeHashedToken(
     | 'PHONE_OTP'
     | 'MAGIC_LINK'
     | 'TWO_FACTOR_CHALLENGE',
+  options?: { requireUntargeted?: boolean },
 ): Promise<VerificationToken> {
   const tokenHash = hashToken(rawToken);
+  const now = new Date();
 
   const [tokenRecord] = await db
     .select()
@@ -78,6 +80,10 @@ export async function verifyAndConsumeHashedToken(
 
   if (!tokenRecord) {
     throw AppError.badRequest('Verification token is invalid or has expired');
+  }
+
+  if (options?.requireUntargeted && tokenRecord.target) {
+    throw AppError.badRequest('Verification token cannot be used for this flow');
   }
 
   if (tokenRecord.usedAt) {
@@ -90,19 +96,26 @@ export async function verifyAndConsumeHashedToken(
     );
   }
 
-  if (tokenRecord.expiresAt < new Date()) {
+  if (tokenRecord.expiresAt < now) {
     throw AppError.badRequest('Verification token has expired');
   }
 
-  // Atomically mark token as used
+  // Atomically mark token as used (prevents parallel replay races)
   const [updated] = await db
     .update(verificationTokens)
-    .set({ usedAt: new Date() })
-    .where(eq(verificationTokens.id, tokenRecord.id))
+    .set({ usedAt: now })
+    .where(
+      and(
+        eq(verificationTokens.id, tokenRecord.id),
+        isNull(verificationTokens.usedAt),
+        lt(verificationTokens.attempts, verificationTokens.maxAttempts),
+        gt(verificationTokens.expiresAt, now),
+      ),
+    )
     .returning();
 
   if (!updated) {
-    throw AppError.internal('Failed to consume verification token');
+    throw AppError.badRequest('Verification token is invalid, expired, or already used');
   }
 
   // Remove from Redis cache
@@ -110,4 +123,50 @@ export async function verifyAndConsumeHashedToken(
   await redis.del(cacheKey);
 
   return updated;
+}
+
+/**
+ * Atomically increments attempt count on a challenge token without consuming it yet.
+ * Rejects once maxAttempts is reached or token is expired/used.
+ */
+export async function incrementVerificationAttempt(
+  rawToken: string,
+  type: 'TWO_FACTOR_CHALLENGE',
+): Promise<VerificationToken> {
+  const tokenHash = hashToken(rawToken);
+  const now = new Date();
+
+  const [updated] = await db
+    .update(verificationTokens)
+    .set({ attempts: sql`${verificationTokens.attempts} + 1` })
+    .where(
+      and(
+        eq(verificationTokens.tokenHash, tokenHash),
+        eq(verificationTokens.type, type),
+        isNull(verificationTokens.usedAt),
+        lt(verificationTokens.attempts, verificationTokens.maxAttempts),
+        gt(verificationTokens.expiresAt, now),
+      ),
+    )
+    .returning();
+
+  if (!updated) {
+    throw AppError.badRequest(
+      'Verification challenge is invalid, expired, or exceeded max attempts',
+    );
+  }
+
+  return updated;
+}
+
+export async function consumeVerificationTokenById(id: string): Promise<void> {
+  const [updated] = await db
+    .update(verificationTokens)
+    .set({ usedAt: new Date() })
+    .where(and(eq(verificationTokens.id, id), isNull(verificationTokens.usedAt)))
+    .returning({ id: verificationTokens.id });
+
+  if (!updated) {
+    throw AppError.badRequest('Verification token has already been used');
+  }
 }

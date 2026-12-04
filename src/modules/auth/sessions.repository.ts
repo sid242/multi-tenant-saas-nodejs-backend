@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, ne } from 'drizzle-orm';
 import jwt from 'jsonwebtoken';
 
 import { db } from '@/config/db';
@@ -96,7 +96,13 @@ export async function findUserActiveSessions(userId: string): Promise<SessionRec
   return db
     .select()
     .from(sessions)
-    .where(and(eq(sessions.userId, userId), eq(sessions.isRevoked, false)))
+    .where(
+      and(
+        eq(sessions.userId, userId),
+        eq(sessions.isRevoked, false),
+        gt(sessions.expiresAt, new Date()),
+      ),
+    )
     .orderBy(desc(sessions.lastActiveAt));
 }
 

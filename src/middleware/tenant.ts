@@ -8,6 +8,7 @@ import { runWithTenantDb, tenantDb } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { hasValidBffSecret } from '@/lib/bff-secret';
 import { cache } from '@/lib/cache';
+import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import { resolveLocale } from '@/lib/i18n';
 import { setRequestLocale } from '@/lib/request-context';
@@ -15,8 +16,49 @@ import { SUPPORT_SCOPE_PRESETS } from '@/middleware/support';
 import * as platformRepo from '@/modules/platform/platform.repository';
 import { resolveUserPermissions, SYSTEM_ROLES } from '@/modules/rbac/rbac.service';
 import { ssoRepo } from '@/modules/sso/sso.repository';
+import * as tenantSettingsRepo from '@/modules/tenants/tenant-settings.repository';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 import * as usersRepo from '@/modules/users/users.repository';
+
+function ipv4ToInt(ip: string): number | null {
+  const parts = ip.split('.');
+  if (parts.length !== 4) return null;
+  let num = 0;
+  for (const part of parts) {
+    const octet = Number(part);
+    if (!Number.isInteger(octet) || octet < 0 || octet > 255) return null;
+    num = (num << 8) | octet;
+  }
+  return num >>> 0;
+}
+
+function isIpAllowedByList(clientIp: string | undefined, allowlist: string[]): boolean {
+  if (!clientIp) return false;
+  const normalizedClient = clientIp.replace(/^::ffff:/, '').trim();
+  for (const rawEntry of allowlist) {
+    const entry = rawEntry.trim();
+    if (!entry) continue;
+    if (entry.includes('/')) {
+      const [network, prefixStr] = entry.split('/');
+      const prefix = Number(prefixStr);
+      const clientInt = ipv4ToInt(normalizedClient);
+      const netInt = network ? ipv4ToInt(network) : null;
+      if (
+        clientInt !== null &&
+        netInt !== null &&
+        Number.isInteger(prefix) &&
+        prefix >= 0 &&
+        prefix <= 32
+      ) {
+        const mask = prefix === 0 ? 0 : (~0 << (32 - prefix)) >>> 0;
+        if ((clientInt & mask) === (netInt & mask)) return true;
+      }
+    } else if (entry === normalizedClient) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function isRlsPilotEnabled(
   tenant?: { databaseMode?: string; metadata?: unknown },
@@ -297,6 +339,65 @@ export async function resolveTenantContext(
       groupIds = resolved.groupIds ?? [];
       groupSlugs = resolved.groupSlugs ?? [];
       effectivePermissions = roles.includes(SYSTEM_ROLES.OWNER) ? ['*'] : resolved.permissions;
+
+      // Enforce workspace security policy (H4)
+      const policy = await tenantSettingsRepo.findSecurityPolicyByTenantId(tenant.id);
+      if (policy) {
+        if (Array.isArray(policy.ipAllowlist) && policy.ipAllowlist.length > 0) {
+          const clientIp = getClientIp(req);
+          if (!isIpAllowedByList(clientIp, policy.ipAllowlist)) {
+            return next(
+              new AppError(
+                403,
+                'Access denied from your IP address by workspace security policy.',
+                'IP_NOT_ALLOWED',
+              ),
+            );
+          }
+        }
+
+        if (Array.isArray(policy.allowedAuthMethods) && policy.allowedAuthMethods.length > 0) {
+          const rawMethod = req.authMethod || req.user?.authMethod || 'PASSWORD';
+          const normalizedMethod = rawMethod === 'MAGIC_LINK' ? 'MAGIC' : rawMethod;
+          if (!policy.allowedAuthMethods.includes(normalizedMethod)) {
+            return next(
+              new AppError(
+                403,
+                'Your sign-in method is not permitted by this workspace security policy.',
+                'AUTH_METHOD_NOT_ALLOWED',
+              ),
+            );
+          }
+        }
+
+        if (policy.sessionMaxHours && req.tokenIat) {
+          const sessionAgeMs = Date.now() - req.tokenIat * 1000;
+          if (sessionAgeMs > policy.sessionMaxHours * 3600 * 1000) {
+            return next(
+              AppError.unauthorized(
+                'Session exceeded workspace maximum lifetime. Please sign in again.',
+              ),
+            );
+          }
+        }
+
+        const needsMfa =
+          policy.requireMfa === 'ALL' ||
+          (policy.requireMfa === 'ADMINS' &&
+            (roles.includes(SYSTEM_ROLES.OWNER) || roles.includes(SYSTEM_ROLES.ADMIN)));
+        if (needsMfa) {
+          const userRecord = await usersRepo.findById(req.user.id);
+          if (!userRecord?.twoFactorEnabledAt) {
+            return next(
+              new AppError(
+                403,
+                'Two-factor authentication is required by this workspace security policy.',
+                'MFA_REQUIRED',
+              ),
+            );
+          }
+        }
+      }
     }
 
     req.tenant = {

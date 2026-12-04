@@ -140,12 +140,29 @@ export const whatsAppWebhookLimiter = make({
   windowMs: 60_000,
 });
 
-// Brute-force & credential-stuffing protection for login/register/refresh using composite IP + Email
+// Brute-force & credential-stuffing protection for credential endpoints using composite IP + Email
 export const authLimiter = make({
   name: 'auth',
   limit: env.AUTH_RATE_LIMIT_MAX,
   windowMs: 15 * 60_000,
   compositeAuth: true,
+  failClosed: true,
+});
+
+// IP-only login limiter to mitigate password spraying across many distinct email addresses
+export const loginIpLimiter = make({
+  name: 'auth-login-ip',
+  limit: Math.max(env.AUTH_RATE_LIMIT_MAX * 5, 50),
+  windowMs: 15 * 60_000,
+  failClosed: true,
+});
+
+// Higher-budget limiter for session lifecycle endpoints (refresh, logout, active sessions)
+export const sessionLimiter = make({
+  name: 'auth-session',
+  limit: 60,
+  windowMs: 15 * 60_000,
+  byUser: true,
   failClosed: true,
 });
 

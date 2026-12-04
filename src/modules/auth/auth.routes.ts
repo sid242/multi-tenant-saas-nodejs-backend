@@ -6,7 +6,13 @@ import { ACCESS_TOKEN_COOKIE, AUTH_HEADERS, PLATFORM_STAFF_TOKEN_COOKIE } from '
 import { AppError } from '@/lib/errors';
 import { optionalAuth, requireAuth } from '@/middleware/auth';
 import { requirePlatformAuth } from '@/middleware/platform';
-import { authLimiter, handoffRedeemLimiter, socketTicketLimiter } from '@/middleware/rate-limit';
+import {
+  authLimiter,
+  handoffRedeemLimiter,
+  loginIpLimiter,
+  sessionLimiter,
+  socketTicketLimiter,
+} from '@/middleware/rate-limit';
 import { blockInSupportSession } from '@/middleware/support';
 import { validate } from '@/middleware/validate';
 import * as controller from '@/modules/auth/auth.controller';
@@ -49,7 +55,6 @@ router.post(
   validate({ body: socketTicketDto }),
   createSocketTicket,
 );
-router.use(authLimiter);
 
 async function requireCallerAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   let token: string | undefined;
@@ -88,24 +93,37 @@ async function requireCallerAuth(req: Request, _res: Response, next: NextFunctio
   return next(AppError.unauthorized('Invalid or expired authentication credentials'));
 }
 
-router.post('/register', validate({ body: registerDto }), controller.register);
-router.post('/login', validate({ body: loginDto }), controller.login);
+router.post('/register', authLimiter, validate({ body: registerDto }), controller.register);
+router.post('/login', loginIpLimiter, authLimiter, validate({ body: loginDto }), controller.login);
 router.post(
   '/magic-link/request',
+  authLimiter,
   validate({ body: requestMagicLinkDto }),
   controller.requestMagicLink,
 );
 router.post(
   '/magic-link/verify',
+  authLimiter,
   validate({ body: verifyMagicLinkDto }),
   controller.verifyMagicLink,
 );
-router.post('/refresh', validate({ body: refreshTokenDto }), controller.refresh);
-router.post('/logout', validate({ body: refreshTokenDto }), controller.logout);
-router.post('/forgot-password', validate({ body: forgotPasswordDto }), controller.forgotPassword);
-router.post('/reset-password', validate({ body: resetPasswordDto }), controller.resetPassword);
+router.post('/refresh', sessionLimiter, validate({ body: refreshTokenDto }), controller.refresh);
+router.post('/logout', sessionLimiter, validate({ body: refreshTokenDto }), controller.logout);
+router.post(
+  '/forgot-password',
+  authLimiter,
+  validate({ body: forgotPasswordDto }),
+  controller.forgotPassword,
+);
+router.post(
+  '/reset-password',
+  authLimiter,
+  validate({ body: resetPasswordDto }),
+  controller.resetPassword,
+);
 router.post(
   '/change-password',
+  sessionLimiter,
   requireAuth,
   blockInSupportSession('Change Password'),
   validate({ body: changePasswordDto }),
@@ -113,23 +131,39 @@ router.post(
 );
 router.post(
   '/verify-email/request',
+  authLimiter,
   optionalAuth,
   validate({ body: requestEmailVerificationDto }),
   controller.requestEmailVerification,
 );
-router.post('/verify-email/confirm', validate({ body: verifyEmailDto }), controller.verifyEmail);
+router.post(
+  '/verify-email/confirm',
+  authLimiter,
+  validate({ body: verifyEmailDto }),
+  controller.verifyEmail,
+);
 
 // --- Active Device Sessions Management ---
-router.get('/sessions', requireAuth, controller.listSessions);
+router.get(
+  '/sessions',
+  sessionLimiter,
+  requireAuth,
+  blockInSupportSession('List Sessions'),
+  controller.listSessions,
+);
 router.post(
   '/sessions/revoke-others',
+  sessionLimiter,
   requireAuth,
+  blockInSupportSession('Revoke Other Sessions'),
   validate({ body: revokeOtherSessionsDto }),
   controller.revokeOtherSessions,
 );
 router.delete(
   '/sessions/:sessionId',
+  sessionLimiter,
   requireAuth,
+  blockInSupportSession('Revoke Session'),
   validate({ params: revokeSessionParamsDto }),
   controller.revokeSession,
 );
@@ -137,12 +171,14 @@ router.delete(
 // --- Two-Factor Authentication ---
 router.post(
   '/2fa/setup',
+  sessionLimiter,
   requireAuth,
   blockInSupportSession('2FA Setup'),
   controller.setupTwoFactor,
 );
 router.post(
   '/2fa/enable',
+  sessionLimiter,
   requireAuth,
   blockInSupportSession('2FA Enable'),
   validate({ body: enableTwoFactorDto }),
@@ -150,6 +186,7 @@ router.post(
 );
 router.post(
   '/2fa/disable',
+  authLimiter,
   requireAuth,
   blockInSupportSession('2FA Disable'),
   validate({ body: disableTwoFactorDto }),
@@ -157,22 +194,26 @@ router.post(
 );
 router.post(
   '/2fa/verify',
+  authLimiter,
   validate({ body: verifyTwoFactorChallengeDto }),
   controller.verifyTwoFactorChallenge,
 );
 router.post(
   '/2fa/recovery-codes/regenerate',
+  authLimiter,
   requireAuth,
   blockInSupportSession('Regenerate 2FA Recovery Codes'),
   validate({ body: regenerateRecoveryCodesDto }),
   controller.regenerateRecoveryCodes,
 );
-router.get('/2fa/status', requireAuth, controller.getTwoFactorStatus);
+router.get('/2fa/status', sessionLimiter, requireAuth, controller.getTwoFactorStatus);
 
 // --- Session Handoff ---
 router.post(
   '/handoff',
+  sessionLimiter,
   requireAuth,
+  blockInSupportSession('Session Handoff'),
   validate({ body: createHandoffDto }),
   controller.createHandoff,
 );

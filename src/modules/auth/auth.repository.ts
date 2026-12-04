@@ -131,15 +131,23 @@ export async function updateLoginSuccess(id: string): Promise<void> {
 
 export async function recordFailedLogin(
   id: string,
-  attempts: number,
-  lockedUntil?: Date | null,
-): Promise<void> {
-  await db
+): Promise<{ failedLoginAttempts: number; lockedUntil: Date | null }> {
+  const [updated] = await db
     .update(users)
     .set({
-      failedLoginAttempts: attempts,
-      lockedUntil: lockedUntil ?? null,
+      failedLoginAttempts: sql`COALESCE(${users.failedLoginAttempts}, 0) + 1`,
       lastSeenAt: new Date(),
     })
-    .where(eq(users.id, id));
+    .where(eq(users.id, id))
+    .returning({ failedLoginAttempts: users.failedLoginAttempts });
+
+  const attempts = updated?.failedLoginAttempts ?? 1;
+  let lockedUntil: Date | null = null;
+  if (attempts >= 5) {
+    const lockMins = 15 * Math.pow(2, Math.min(attempts - 5, 4));
+    lockedUntil = new Date(Date.now() + lockMins * 60 * 1000);
+    await db.update(users).set({ lockedUntil }).where(eq(users.id, id));
+  }
+
+  return { failedLoginAttempts: attempts, lockedUntil };
 }
