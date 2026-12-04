@@ -112,13 +112,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: aws-actions/configure-aws-credentials@e3dd14a369e91ce0b5efd6e0196ac721811e77b6 # v4.0.2
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - id: ecr
-        uses: aws-actions/amazon-ecr-login@062b18b96a7aff07dd23da81bc5e88612d6a5063 # v2.0.1
+        uses: aws-actions/amazon-ecr-login@062b18b96a7aff071d4dc91bc00c4c1a7945b076 # v2.0.1
 
       - name: Build & push image
         id: image
@@ -129,14 +129,14 @@ jobs:
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
       - id: td-api
-        uses: aws-actions/amazon-ecs-render-task-definition@c804dfcac51b702982d6418247674ee572c84268 # v1.2.0
+        uses: aws-actions/amazon-ecs-render-task-definition@4225e0b507142a2e432b018bc3ccb728559b437a # v1.2.0
         with:
           task-definition: deploy/task-def-api.json
           container-name: api
           image: ${{ steps.image.outputs.image }}
 
       - id: td-worker
-        uses: aws-actions/amazon-ecs-render-task-definition@c804dfcac51b702982d6418247674ee572c84268 # v1.2.0
+        uses: aws-actions/amazon-ecs-render-task-definition@4225e0b507142a2e432b018bc3ccb728559b437a # v1.2.0
         with:
           task-definition: deploy/task-def-worker.json
           container-name: worker
@@ -165,14 +165,14 @@ jobs:
           fi
           echo "Migration task succeeded with exit code 0."
 
-      - uses: aws-actions/amazon-ecs-deploy-task-definition@df4a08a49c370d50426fe35c6280771a48075323 # v2.1.2
+      - uses: aws-actions/amazon-ecs-deploy-task-definition@135af6c0ea24f888dcaad892bce3b31cc9e5da64 # v2.1.2
         with:
           task-definition: ${{ steps.td-api.outputs.task-definition }}
           service: ${{ env.API_SERVICE }}
           cluster: ${{ env.ECS_CLUSTER }}
           wait-for-service-stability: true # rolling deploy; ECS rolls back if health checks fail
 
-      - uses: aws-actions/amazon-ecs-deploy-task-definition@df4a08a49c370d50426fe35c6280771a48075323 # v2.1.2
+      - uses: aws-actions/amazon-ecs-deploy-task-definition@135af6c0ea24f888dcaad892bce3b31cc9e5da64 # v2.1.2
         with:
           task-definition: ${{ steps.td-worker.outputs.task-definition }}
           service: ${{ env.WORKER_SERVICE }}
