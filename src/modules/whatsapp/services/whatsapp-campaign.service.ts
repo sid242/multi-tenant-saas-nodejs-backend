@@ -11,6 +11,8 @@ import * as templateRepo from '../repositories/whatsapp-template.repository';
 import { normalizePhoneNumber } from '../utils/phone-number.util';
 
 export interface CreateCampaignDto {
+  departmentId?: string | null;
+  shiftId?: string | null;
   name: string;
   templateId: string;
   phoneNumberId?: string;
@@ -77,6 +79,8 @@ export async function createCampaign(tenantId: string, userId: string, dto: Crea
         status: 'DRAFT',
         totalRecipients: recipients.size,
         createdBy: userId,
+        departmentId: dto.departmentId,
+        shiftId: dto.shiftId,
       });
 
       // 4. Ingest and validate recipients & consent

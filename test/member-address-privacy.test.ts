@@ -12,7 +12,9 @@ import { closeRedisClients } from '@/config/redis';
 import {
   addresses,
   permissions,
+  policies,
   rolePermissions,
+  rolePolicies,
   roles,
   tenantMemberRoles,
   tenantMembers,
@@ -55,6 +57,21 @@ test('member directory access cannot expose private addresses; explicit readers 
     assert.ok(member);
     await db.insert(rolePermissions).values({ roleId: role.id, permissionId: permission.id });
     await db.insert(tenantMemberRoles).values({ tenantId, roleId: role.id, memberId: member.id });
+    if (permissionKey === 'member-addresses:read') {
+      const [policy] = await db
+        .insert(policies)
+        .values({
+          tenantId,
+          name: `Private address ${randomUUID()}`,
+          resource: 'addresses',
+          action: 'read',
+          effect: 'allow',
+          conditions: { attribute: 'resource.memberId', operator: '$eq', value: 'actor.memberId' },
+        })
+        .returning();
+      assert.ok(policy);
+      await db.insert(rolePolicies).values({ tenantId, roleId: role.id, policyId: policy.id });
+    }
     return { member, token: (await issueTokens(user)).accessToken };
   }
   const directory = await actor('members:read');
@@ -62,6 +79,7 @@ test('member directory access cannot expose private addresses; explicit readers 
   await db.insert(addresses).values({
     ownerType: 'MEMBER',
     ownerId: reader.member.id,
+    memberId: reader.member.id,
     tenantId,
     line1: 'Private address',
   });

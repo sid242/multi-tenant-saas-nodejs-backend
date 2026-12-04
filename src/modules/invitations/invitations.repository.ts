@@ -12,6 +12,7 @@ import {
   type TenantInvitation,
   type User,
 } from '@/db/schema';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
 import { attachUsers } from '@/lib/attach-users';
 import { AppError } from '@/lib/errors';
@@ -185,7 +186,15 @@ export async function createInvitation(
   executor: DbExecutor = tenantDb(),
 ): Promise<TenantInvitation> {
   assertTenantScope(data.tenantId);
-  const [record] = await executor.insert(tenantInvitations).values(data).returning();
+  const invitedByMemberId = await resolveActorMemberId(
+    data.tenantId,
+    data.invitedByUserId,
+    executor,
+  );
+  const [record] = await executor
+    .insert(tenantInvitations)
+    .values({ ...data, invitedByMemberId })
+    .returning();
   if (!record) throw new Error('Failed to create invitation record');
   return record;
 }

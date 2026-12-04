@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, ilike, or, sql } from 'drizzle-orm';
 
 import type { DbExecutor } from '@/config/db';
 import {
@@ -15,7 +15,15 @@ import {
   type NewEmailTemplate,
   type NewEmailTemplateVersion,
 } from '@/db/schema/index';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, tenantDb } from '@/db/tenancy/context';
+import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
+import { AppError } from '@/lib/errors';
+import { mergeDefined } from '@/lib/merge-defined';
+import { escapeLike } from '@/lib/utils';
+import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
+
+import { templateActionColumns } from './email-templates.policy';
 
 export interface FindEmailTemplatesOptions {
   page?: number;
@@ -37,6 +45,12 @@ export async function findTemplatesByTenant(
   const offset = (page - 1) * limit;
 
   const conditions = [eq(emailTemplates.tenantId, tenantId)];
+  const scope = await resourcePolicyWhere(
+    tenantId,
+    'email-templates',
+    getTableColumns(emailTemplates),
+  );
+  if (scope) conditions.push(scope);
 
   if (options.category) {
     conditions.push(eq(emailTemplates.category, options.category));
@@ -51,7 +65,7 @@ export async function findTemplatesByTenant(
   }
 
   if (options.search) {
-    const searchPattern = `%${options.search}%`;
+    const searchPattern = `%${escapeLike(options.search)}%`;
     conditions.push(
       or(
         ilike(emailTemplates.name, searchPattern),
@@ -65,7 +79,7 @@ export async function findTemplatesByTenant(
 
   const [templates, countResult] = await Promise.all([
     executor
-      .select()
+      .select({ ...getTableColumns(emailTemplates), ...(await templateActionColumns(tenantId)) })
       .from(emailTemplates)
       .where(whereClause)
       .orderBy(desc(emailTemplates.createdAt))
@@ -88,9 +102,15 @@ export async function findTemplateById(
 ): Promise<EmailTemplate | undefined> {
   assertTenantScope(tenantId);
   const [template] = await executor
-    .select()
+    .select({ ...getTableColumns(emailTemplates), ...(await templateActionColumns(tenantId)) })
     .from(emailTemplates)
-    .where(and(eq(emailTemplates.id, id), eq(emailTemplates.tenantId, tenantId)))
+    .where(
+      and(
+        eq(emailTemplates.id, id),
+        eq(emailTemplates.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'email-templates', getTableColumns(emailTemplates)),
+      ),
+    )
     .limit(1);
   return template;
 }
@@ -110,6 +130,7 @@ export async function findTemplateBySlug(
         eq(emailTemplates.slug, slug),
         eq(emailTemplates.locale, locale),
         eq(emailTemplates.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'email-templates', getTableColumns(emailTemplates)),
       ),
     )
     .limit(1);
@@ -121,7 +142,18 @@ export async function createTemplate(
   executor: DbExecutor = tenantDb(),
 ): Promise<EmailTemplate> {
   assertTenantScope(data.tenantId);
-  const [created] = await executor.insert(emailTemplates).values(data).returning();
+  const createdByMemberId = await resolveActorMemberId(data.tenantId, data.createdById, executor);
+  const defaults = await memberOrgDefaults(data.tenantId, data.createdById ?? undefined, executor);
+  const scope = {
+    departmentId: data.departmentId === undefined ? defaults.departmentId : data.departmentId,
+    shiftId: data.shiftId === undefined ? defaults.shiftId : data.shiftId,
+  };
+  await validateOrgScope(data.tenantId, scope, executor);
+  await enforceProposedResource('email-templates', { ...data, ...scope, createdByMemberId });
+  const [created] = await executor
+    .insert(emailTemplates)
+    .values({ ...data, ...scope, createdByMemberId, updatedByMemberId: createdByMemberId })
+    .returning();
   return created!;
 }
 
@@ -130,12 +162,44 @@ export async function updateTemplate(
   tenantId: string,
   data: Partial<NewEmailTemplate>,
   executor: DbExecutor = tenantDb(),
+  actorUserId?: string,
 ): Promise<EmailTemplate | undefined> {
   assertTenantScope(tenantId);
+  const existing = await findTemplateById(id, tenantId, executor);
+  if (!existing) return undefined;
+  await validateOrgScope(
+    tenantId,
+    { departmentId: data.departmentId, shiftId: data.shiftId },
+    executor,
+  );
+  await enforceProposedResource('email-templates', {
+    ...mergeDefined(existing, data),
+    tenantId,
+    id,
+    createdByMemberId: existing.createdByMemberId,
+  });
+  const updatedByMemberId =
+    actorUserId === undefined
+      ? undefined
+      : await resolveActorMemberId(tenantId, actorUserId, executor);
   const [updated] = await executor
     .update(emailTemplates)
-    .set({ ...data, updatedAt: new Date() })
-    .where(and(eq(emailTemplates.id, id), eq(emailTemplates.tenantId, tenantId)))
+    .set({
+      ...data,
+      id: undefined,
+      tenantId: undefined,
+      createdById: undefined,
+      createdByMemberId: undefined,
+      updatedByMemberId,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(emailTemplates.id, id),
+        eq(emailTemplates.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'email-templates', getTableColumns(emailTemplates)),
+      ),
+    )
     .returning();
   return updated;
 }
@@ -148,7 +212,13 @@ export async function deleteTemplate(
   assertTenantScope(tenantId);
   const result = await executor
     .delete(emailTemplates)
-    .where(and(eq(emailTemplates.id, id), eq(emailTemplates.tenantId, tenantId)))
+    .where(
+      and(
+        eq(emailTemplates.id, id),
+        eq(emailTemplates.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'email-templates', getTableColumns(emailTemplates)),
+      ),
+    )
     .returning({ id: emailTemplates.id });
   return result.length > 0;
 }
@@ -162,7 +232,13 @@ export async function createTemplateVersion(
   executor: DbExecutor = tenantDb(),
 ): Promise<EmailTemplateVersion> {
   assertTenantScope(data.tenantId);
-  const [created] = await executor.insert(emailTemplateVersions).values(data).returning();
+  if (!(await findTemplateById(data.templateId, data.tenantId, executor)))
+    throw AppError.notFound('Email template not found');
+  const createdByMemberId = await resolveActorMemberId(data.tenantId, data.createdById, executor);
+  const [created] = await executor
+    .insert(emailTemplateVersions)
+    .values({ ...data, createdByMemberId })
+    .returning();
   return created!;
 }
 
@@ -173,12 +249,20 @@ export async function findTemplateVersions(
 ): Promise<EmailTemplateVersion[]> {
   assertTenantScope(tenantId);
   return executor
-    .select()
+    .select(getTableColumns(emailTemplateVersions))
     .from(emailTemplateVersions)
+    .innerJoin(
+      emailTemplates,
+      and(
+        eq(emailTemplates.id, emailTemplateVersions.templateId),
+        eq(emailTemplates.tenantId, emailTemplateVersions.tenantId),
+      ),
+    )
     .where(
       and(
         eq(emailTemplateVersions.templateId, templateId),
         eq(emailTemplateVersions.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'email-templates', getTableColumns(emailTemplates)),
       ),
     )
     .orderBy(desc(emailTemplateVersions.version));
@@ -192,13 +276,21 @@ export async function findTemplateVersionByNumber(
 ): Promise<EmailTemplateVersion | undefined> {
   assertTenantScope(tenantId);
   const [version] = await executor
-    .select()
+    .select(getTableColumns(emailTemplateVersions))
     .from(emailTemplateVersions)
+    .innerJoin(
+      emailTemplates,
+      and(
+        eq(emailTemplates.id, emailTemplateVersions.templateId),
+        eq(emailTemplates.tenantId, emailTemplateVersions.tenantId),
+      ),
+    )
     .where(
       and(
         eq(emailTemplateVersions.templateId, templateId),
         eq(emailTemplateVersions.version, versionNumber),
         eq(emailTemplateVersions.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'email-templates', getTableColumns(emailTemplates)),
       ),
     )
     .limit(1);

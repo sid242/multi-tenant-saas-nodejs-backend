@@ -14,6 +14,20 @@ import {
 } from '@/modules/whatsapp/utils/template-variables.util';
 import { verifyMetaSignature } from '@/modules/whatsapp/webhooks/whatsapp-signature.service';
 import { verifySubscription } from '@/modules/whatsapp/webhooks/whatsapp-webhook.service';
+import { whatsAppInvalidation } from '@/modules/whatsapp/whatsapp.events';
+
+test('tenant-wide WhatsApp invalidations exclude source record identifiers and contact data', () => {
+  const source = {
+    tenantId: crypto.randomUUID(),
+    conversationId: crypto.randomUUID(),
+    messageId: crypto.randomUUID(),
+    contact: { name: 'Private contact', phoneNumber: '+15550000001' },
+    body: 'Private message',
+  };
+  const event = whatsAppInvalidation(source);
+  assert.deepEqual(event, { tenantId: source.tenantId, invalidated: true });
+  assert.equal(JSON.stringify(event).includes('Private'), false);
+});
 
 test('WhatsApp Phone Number Normalization', async (t) => {
   await t.test('normalizes international numbers with dashes and spaces', () => {
@@ -240,6 +254,69 @@ test('WhatsApp Onboarding Session & Token Validation (W7)', async (t) => {
         return err instanceof AppError && err.status === 403;
       },
     );
+  });
+
+  await t.test('binds onboarding to the authenticated user and requested account', async () => {
+    const actorSession = await onboardingService.createOnboardingSession(
+      testTenantId,
+      testUserId,
+      'waba_bound',
+    );
+    await assert.rejects(
+      onboardingService.completeOnboarding(testTenantId, 'another_user', {
+        state: actorSession.state,
+        wabaId: 'waba_bound',
+        accessToken: 'synthetic',
+      }),
+      { status: 403 },
+    );
+    const accountSession = await onboardingService.createOnboardingSession(
+      testTenantId,
+      testUserId,
+      'waba_bound',
+    );
+    await assert.rejects(
+      onboardingService.completeOnboarding(testTenantId, testUserId, {
+        state: accountSession.state,
+        wabaId: 'other_waba',
+        accessToken: 'synthetic',
+      }),
+      { status: 403 },
+    );
+  });
+
+  await t.test('consumes an onboarding nonce atomically under concurrent completion', async () => {
+    const session = await onboardingService.createOnboardingSession(testTenantId, testUserId);
+    const original = metaWhatsAppProvider.debugToken.bind(metaWhatsAppProvider);
+    let calls = 0;
+    metaWhatsAppProvider.debugToken = async () => {
+      calls++;
+      return { isValid: false, appId: 'mock_app', scopes: [] };
+    };
+    try {
+      const results = await Promise.allSettled(
+        [1, 2].map(() =>
+          onboardingService.completeOnboarding(testTenantId, testUserId, {
+            state: session.state,
+            wabaId: 'waba_123',
+            accessToken: 'synthetic',
+          }),
+        ),
+      );
+      assert.equal(calls, 1);
+      assert.equal(results.filter((result) => result.status === 'rejected').length, 2);
+      const codes = results.map((result) => {
+        if (result.status !== 'rejected' || !(result.reason instanceof AppError)) return null;
+        const details = result.reason.details;
+        return details && typeof details === 'object' && 'code' in details ? details.code : null;
+      });
+      assert.deepEqual(codes.sort(), [
+        'WHATSAPP_INVALID_ONBOARDING_STATE',
+        'WHATSAPP_INVALID_TOKEN',
+      ]);
+    } finally {
+      metaWhatsAppProvider.debugToken = original;
+    }
   });
 
   await t.test('rejects completeOnboarding when debugToken marks token invalid', async () => {

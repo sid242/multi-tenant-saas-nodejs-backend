@@ -82,6 +82,8 @@ export async function seedDefaultRbac(): Promise<void> {
         'members:read',
         'files:read',
         'files:write',
+        'files:create',
+        'files:update',
         'addresses:read',
         'addresses:write',
         'chat:read',

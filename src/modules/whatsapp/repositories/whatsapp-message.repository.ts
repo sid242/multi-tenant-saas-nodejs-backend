@@ -1,11 +1,24 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 import {
+  whatsAppConversations,
   whatsAppMessages,
   type NewWhatsAppMessageRecord,
   type WhatsAppMessageRecord,
 } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
+import { AppError } from '@/lib/errors';
+import { resourceRequest } from '@/modules/pbac/pbac.resource-scope';
+
+import { conversationPolicyWhere } from './whatsapp-conversation.repository';
+
+/** Orphaned legacy messages cannot inherit a scope; privileged/internal callers can inspect them. */
+export async function messageParentScope(tenantId: string) {
+  const req = resourceRequest();
+  if (!req || req.membership?.roles?.includes('OWNER') || req.isSupportSession) return undefined;
+  const scope = await conversationPolicyWhere(tenantId);
+  return sql`EXISTS (SELECT 1 FROM ${whatsAppConversations} WHERE ${whatsAppConversations.tenantId} = ${whatsAppMessages.tenantId} AND ${whatsAppConversations.id} = ${whatsAppMessages.conversationId} ${scope ? sql`AND ${scope}` : sql``})`;
+}
 
 export interface ListMessagesFilters {
   tenantId: string;
@@ -32,7 +45,7 @@ export async function listMessages(filters: ListMessagesFilters): Promise<WhatsA
   return tenantDb()
     .select()
     .from(whatsAppMessages)
-    .where(and(...conditions))
+    .where(and(...conditions, await messageParentScope(filters.tenantId)))
     .orderBy(desc(whatsAppMessages.createdAt))
     .limit(filters.limit ?? 50)
     .offset(filters.offset ?? 0);
@@ -45,7 +58,13 @@ export async function findMessageById(
   const [message] = await tenantDb()
     .select()
     .from(whatsAppMessages)
-    .where(and(eq(whatsAppMessages.id, id), eq(whatsAppMessages.tenantId, tenantId)))
+    .where(
+      and(
+        eq(whatsAppMessages.id, id),
+        eq(whatsAppMessages.tenantId, tenantId),
+        await messageParentScope(tenantId),
+      ),
+    )
     .limit(1);
   return message;
 }
@@ -61,6 +80,7 @@ export async function findMessageByProviderId(
       and(
         eq(whatsAppMessages.tenantId, tenantId),
         eq(whatsAppMessages.providerMessageId, providerMessageId),
+        await messageParentScope(tenantId),
       ),
     )
     .limit(1);
@@ -78,6 +98,7 @@ export async function findMessageByIdempotencyKey(
       and(
         eq(whatsAppMessages.tenantId, tenantId),
         eq(whatsAppMessages.idempotencyKey, idempotencyKey),
+        await messageParentScope(tenantId),
       ),
     )
     .limit(1);
@@ -87,6 +108,23 @@ export async function findMessageByIdempotencyKey(
 export async function createMessage(
   data: NewWhatsAppMessageRecord,
 ): Promise<WhatsAppMessageRecord> {
+  const req = resourceRequest();
+  if (req && !req.membership?.roles?.includes('OWNER') && !req.isSupportSession) {
+    const [parent] = data.conversationId
+      ? await tenantDb()
+          .select({ id: whatsAppConversations.id })
+          .from(whatsAppConversations)
+          .where(
+            and(
+              eq(whatsAppConversations.tenantId, data.tenantId),
+              eq(whatsAppConversations.id, data.conversationId),
+              await conversationPolicyWhere(data.tenantId),
+            ),
+          )
+          .limit(1)
+      : [];
+    if (!parent) throw AppError.forbidden('Conversation is unavailable for this message');
+  }
   try {
     const [created] = await tenantDb().insert(whatsAppMessages).values(data).returning();
     return created!;
@@ -119,7 +157,13 @@ export async function updateMessageStatus(
       ...patch,
       updatedAt: new Date(),
     })
-    .where(and(eq(whatsAppMessages.id, messageId), eq(whatsAppMessages.tenantId, tenantId)))
+    .where(
+      and(
+        eq(whatsAppMessages.id, messageId),
+        eq(whatsAppMessages.tenantId, tenantId),
+        await messageParentScope(tenantId),
+      ),
+    )
     .returning();
   return updated;
 }

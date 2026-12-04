@@ -1,0 +1,2 @@
+ALTER TABLE "UserGroup" ADD CONSTRAINT "UserGroup_tenantId_createdByMemberId_fk" FOREIGN KEY ("tenantId","createdByMemberId") REFERENCES "public"."TenantMember"("tenantId","id") ON DELETE SET NULL ("createdByMemberId") ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "UserGroup" ADD CONSTRAINT "UserGroup_tenantId_updatedByMemberId_fk" FOREIGN KEY ("tenantId","updatedByMemberId") REFERENCES "public"."TenantMember"("tenantId","id") ON DELETE SET NULL ("updatedByMemberId") ON UPDATE no action;

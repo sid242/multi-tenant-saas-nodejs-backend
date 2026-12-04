@@ -8,6 +8,24 @@ export const filesModuleDefinition: DomainModuleDefinition = {
   sortOrder: 10,
   permissions: [
     {
+      key: 'files:create',
+      name: 'Create Files',
+      action: 'create',
+      description: 'Upload files and create folders',
+    },
+    {
+      key: 'files:update',
+      name: 'Update Files',
+      action: 'update',
+      description: 'Edit, move, restore and scan files',
+    },
+    {
+      key: 'files:share',
+      name: 'Share Files',
+      action: 'share',
+      description: 'Create and revoke public file links',
+    },
+    {
       key: 'files:read',
       name: 'View & Download Files',
       action: 'read',

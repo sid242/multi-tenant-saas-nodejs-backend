@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 
-import { db } from '@/config/db';
+import { db, type DbExecutor } from '@/config/db';
 import {
   appModules,
   billingWebhooks,
@@ -41,6 +41,8 @@ import {
   type SubscriptionEvent,
   type TenantEntitlementOverride,
 } from '@/db/schema';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
+import { resolveActorStaffId } from '@/db/tenancy/actor-staff';
 
 import type {
   ListPaymentsQueryDto,
@@ -404,6 +406,7 @@ export async function setTenantEntitlementOverride(data: {
   reason?: string;
   createdBy?: string;
 }): Promise<TenantEntitlementOverride> {
+  const createdByStaffId = await resolveActorStaffId(data.createdBy, db);
   const [existing] = await db
     .select()
     .from(tenantEntitlementOverrides)
@@ -423,6 +426,7 @@ export async function setTenantEntitlementOverride(data: {
         expiresAt: data.expiresAt,
         reason: data.reason,
         createdBy: data.createdBy ?? 'system',
+        createdByStaffId,
         updatedAt: new Date(),
       })
       .where(eq(tenantEntitlementOverrides.id, existing.id))
@@ -439,6 +443,7 @@ export async function setTenantEntitlementOverride(data: {
       expiresAt: data.expiresAt,
       reason: data.reason,
       createdBy: data.createdBy ?? 'system',
+      createdByStaffId,
     })
     .returning();
   return created!;
@@ -1171,9 +1176,13 @@ export async function listPaymentsForPlatform(
 // 8. Refunds Repository Operations
 // ==========================================
 
-export async function createRefund(data: NewRefund, tx?: any): Promise<Refund> {
+export async function createRefund(data: NewRefund, tx?: DbExecutor): Promise<Refund> {
   const client = tx ?? db;
-  const [record] = await client.insert(refunds).values(data).returning();
+  const requestedByStaffId = await resolveActorStaffId(data.requestedBy, client);
+  const [record] = await client
+    .insert(refunds)
+    .values({ ...data, requestedByStaffId })
+    .returning();
   if (!record) throw new Error('Failed to create refund record');
   return record;
 }
@@ -1235,8 +1244,21 @@ export async function updateRefund(
 
 export async function createSubscriptionChange(
   data: NewSubscriptionChange,
+  actor?: { type: 'USER' | 'STAFF'; id: string },
 ): Promise<SubscriptionChange> {
-  const [record] = await db.insert(subscriptionChanges).values(data).returning();
+  const requestedByMemberId =
+    actor?.type === 'USER' ? await resolveActorMemberId(data.tenantId, actor.id, db) : null;
+  const requestedByStaffId =
+    actor?.type === 'STAFF' ? await resolveActorStaffId(actor.id, db) : null;
+  const [record] = await db
+    .insert(subscriptionChanges)
+    .values({
+      ...data,
+      requestedBy: actor?.id ?? data.requestedBy,
+      requestedByMemberId,
+      requestedByStaffId,
+    })
+    .returning();
   if (!record) throw new Error('Failed to create subscription change record');
   return record;
 }

@@ -1,0 +1,13 @@
+
+CREATE UNIQUE INDEX "Subscription_tenantId_id_unique" ON "Subscription" USING btree ("tenantId","id");--> statement-breakpoint
+CREATE UNIQUE INDEX "FileFolder_tenantId_id_unique" ON "FileFolder" USING btree ("tenantId","id");--> statement-breakpoint
+CREATE UNIQUE INDEX "File_tenantId_id_unique" ON "File" USING btree ("tenantId","id");--> statement-breakpointALTER TABLE "SubscriptionEvent" ADD CONSTRAINT "SubscriptionEvent_tenantId_Tenant_id_fk" FOREIGN KEY ("tenantId") REFERENCES "public"."Tenant"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "SubscriptionEvent" ADD CONSTRAINT "SubscriptionEvent_fromPlanId_Plan_id_fk" FOREIGN KEY ("fromPlanId") REFERENCES "public"."Plan"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "SubscriptionEvent" ADD CONSTRAINT "SubscriptionEvent_toPlanId_Plan_id_fk" FOREIGN KEY ("toPlanId") REFERENCES "public"."Plan"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "SubscriptionEvent" ADD CONSTRAINT "SubscriptionEvent_tenant_subscription_fk" FOREIGN KEY ("tenantId","subscriptionId") REFERENCES "public"."Subscription"("tenantId","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_scheduledPlanId_Plan_id_fk" FOREIGN KEY ("scheduledPlanId") REFERENCES "public"."Plan"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "FileFolder" ADD CONSTRAINT "FileFolder_tenant_parent_fk" FOREIGN KEY ("tenantId","parentId") REFERENCES "public"."FileFolder"("tenantId","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "FileShare" ADD CONSTRAINT "FileShare_tenant_file_fk" FOREIGN KEY ("tenantId","fileId") REFERENCES "public"."File"("tenantId","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "FileVersion" ADD CONSTRAINT "FileVersion_tenant_file_fk" FOREIGN KEY ("tenantId","fileId") REFERENCES "public"."File"("tenantId","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "File" ADD CONSTRAINT "File_tenant_folder_fk" FOREIGN KEY ("tenantId","folderId") REFERENCES "public"."FileFolder"("tenantId","id") ON DELETE SET NULL ("folderId") ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "File" ADD CONSTRAINT "File_tenant_deletedByMember_fk" FOREIGN KEY ("tenantId","deletedByMemberId") REFERENCES "public"."TenantMember"("tenantId","id") ON DELETE SET NULL ("deletedByMemberId") ON UPDATE no action;

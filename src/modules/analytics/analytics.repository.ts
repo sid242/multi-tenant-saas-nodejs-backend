@@ -1,4 +1,15 @@
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+} from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import * as schema from '@/db/schema';
@@ -15,7 +26,17 @@ import {
   usageEvents,
   users,
 } from '@/db/schema';
-import { tenantDb } from '@/db/tenancy/context';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
+import { assertTenantScope, tenantDb } from '@/db/tenancy/context';
+import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
+import { filePolicyWhere } from '@/modules/files/files.policy';
+import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
+
+import {
+  reportActionColumns,
+  reportAuthorizationVersion,
+  reportDownloadColumns,
+} from './reports.policy';
 
 // -----------------------------------------------------------------------------
 // Usage Metering
@@ -32,6 +53,7 @@ export async function insertUsageEvent(data: {
   resourceId?: string | null;
   idempotencyKey?: string | null;
 }) {
+  await enforceProposedResource('usage', { ...data, unit: data.unit ?? 'count' });
   const [created] = await tenantDb()
     .insert(usageEvents)
     .values({
@@ -94,7 +116,9 @@ export async function getDailyUsageRollup(
   return tenantDb()
     .select()
     .from(usageDaily)
-    .where(and(...conditions))
+    .where(
+      and(...conditions, await resourcePolicyWhere(tenantId, 'usage', getTableColumns(usageDaily))),
+    )
     .orderBy(desc(usageDaily.date));
 }
 
@@ -113,11 +137,14 @@ export async function insertActivityFeedItem(data: {
   summary: string;
   metadata?: Record<string, any>;
 }) {
+  const scope = await memberOrgDefaults(data.tenantId, data.actorId ?? undefined, tenantDb());
   const [item] = await tenantDb()
     .insert(activityFeed)
     .values({
       tenantId: data.tenantId,
       actorId: data.actorId ?? null,
+      actorMemberId: await resolveActorMemberId(data.tenantId, data.actorId, tenantDb()),
+      ...scope,
       actorName: data.actorName ?? null,
       actorAvatarUrl: data.actorAvatarUrl ?? null,
       verb: data.verb,
@@ -149,7 +176,12 @@ export async function getActivityFeed(
   return tenantDb()
     .select()
     .from(activityFeed)
-    .where(and(...conditions))
+    .where(
+      and(
+        ...conditions,
+        await resourcePolicyWhere(tenantId, 'activity', getTableColumns(activityFeed)),
+      ),
+    )
     .orderBy(desc(activityFeed.createdAt))
     .limit(limit);
 }
@@ -162,14 +194,26 @@ export async function createReportDefinition(data: {
   tenantId: string;
   name: string;
   type: string;
-  filters?: Record<string, any>;
+  filters?: Record<string, unknown>;
   columns?: string[];
   format?: 'CSV' | 'JSON';
   schedule?: string | null;
   recipients?: string[];
   createdBy?: string | null;
+  departmentId?: string | null;
+  shiftId?: string | null;
 }) {
-  const [definition] = await tenantDb()
+  assertTenantScope(data.tenantId);
+  const executor = tenantDb();
+  const createdByMemberId = await resolveActorMemberId(data.tenantId, data.createdBy, executor);
+  const defaults = await memberOrgDefaults(data.tenantId, data.createdBy ?? undefined, executor);
+  const scope = {
+    departmentId: data.departmentId === undefined ? defaults.departmentId : data.departmentId,
+    shiftId: data.shiftId === undefined ? defaults.shiftId : data.shiftId,
+  };
+  await validateOrgScope(data.tenantId, scope, executor);
+  await enforceProposedResource('reports', { ...data, ...scope, createdByMemberId });
+  const [definition] = await executor
     .insert(reportDefinitions)
     .values({
       tenantId: data.tenantId,
@@ -181,6 +225,8 @@ export async function createReportDefinition(data: {
       schedule: data.schedule ?? null,
       recipients: data.recipients ?? [],
       createdBy: data.createdBy ?? null,
+      createdByMemberId,
+      ...scope,
     })
     .returning();
 
@@ -189,9 +235,14 @@ export async function createReportDefinition(data: {
 
 export async function listReportDefinitions(tenantId: string) {
   return tenantDb()
-    .select()
+    .select({ ...getTableColumns(reportDefinitions), ...(await reportActionColumns(tenantId)) })
     .from(reportDefinitions)
-    .where(eq(reportDefinitions.tenantId, tenantId))
+    .where(
+      and(
+        eq(reportDefinitions.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'reports', getTableColumns(reportDefinitions)),
+      ),
+    )
     .orderBy(desc(reportDefinitions.createdAt));
 }
 
@@ -199,7 +250,13 @@ export async function getReportDefinitionById(id: string, tenantId: string) {
   const [def] = await tenantDb()
     .select()
     .from(reportDefinitions)
-    .where(and(eq(reportDefinitions.id, id), eq(reportDefinitions.tenantId, tenantId)))
+    .where(
+      and(
+        eq(reportDefinitions.id, id),
+        eq(reportDefinitions.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'reports', getTableColumns(reportDefinitions)),
+      ),
+    )
     .limit(1);
 
   return def ?? null;
@@ -209,13 +266,23 @@ export async function createReportRun(data: {
   tenantId: string;
   definitionId: string;
   status?: string;
+  requestedByUserId?: string;
 }) {
+  const requestedByMemberId = await resolveActorMemberId(
+    data.tenantId,
+    data.requestedByUserId,
+    tenantDb(),
+  );
   const [run] = await tenantDb()
     .insert(reportRuns)
     .values({
       tenantId: data.tenantId,
       definitionId: data.definitionId,
       status: data.status ?? 'PENDING',
+      requestedByMemberId,
+      authorizationVersion: data.requestedByUserId
+        ? await reportAuthorizationVersion(data.tenantId)
+        : null,
       startedAt: new Date(),
     })
     .returning();
@@ -240,13 +307,55 @@ export async function updateReportRun(
 export async function listReportRuns(tenantId: string, definitionId?: string) {
   const conditions = [eq(reportRuns.tenantId, tenantId)];
   if (definitionId) conditions.push(eq(reportRuns.definitionId, definitionId));
+  const publicColumns = {
+    id: reportRuns.id,
+    tenantId: reportRuns.tenantId,
+    definitionId: reportRuns.definitionId,
+    requestedByMemberId: reportRuns.requestedByMemberId,
+    status: reportRuns.status,
+    rowCount: reportRuns.rowCount,
+    fileSizeBytes: reportRuns.fileSizeBytes,
+    startedAt: reportRuns.startedAt,
+    finishedAt: reportRuns.finishedAt,
+    error: reportRuns.error,
+    createdAt: reportRuns.createdAt,
+  };
 
   return tenantDb()
-    .select()
+    .select({ ...publicColumns, ...(await reportDownloadColumns(tenantId)) })
     .from(reportRuns)
-    .where(and(...conditions))
+    .innerJoin(
+      reportDefinitions,
+      and(
+        eq(reportDefinitions.id, reportRuns.definitionId),
+        eq(reportDefinitions.tenantId, reportRuns.tenantId),
+      ),
+    )
+    .where(
+      and(
+        ...conditions,
+        await resourcePolicyWhere(tenantId, 'reports', getTableColumns(reportDefinitions)),
+      ),
+    )
     .orderBy(desc(reportRuns.createdAt))
     .limit(50);
+}
+
+export async function listReportFileRows(tenantId: string) {
+  return tenantDb()
+    .select({
+      id: files.id,
+      filename: files.filename,
+      contentType: files.contentType,
+      size: files.size,
+      status: files.status,
+      createdAt: files.createdAt,
+    })
+    .from(files)
+    .where(
+      and(eq(files.tenantId, tenantId), isNull(files.deletedAt), await filePolicyWhere(tenantId)),
+    )
+    .limit(1000);
 }
 
 // -----------------------------------------------------------------------------
@@ -344,13 +453,19 @@ export async function getRoleDistribution(tenantId: string) {
 }
 
 export async function getStorageStats(tenantId: string) {
+  const conditions = and(
+    eq(files.tenantId, tenantId),
+    eq(files.status, 'UPLOADED'),
+    isNull(files.deletedAt),
+    await filePolicyWhere(tenantId),
+  );
   const [res] = await tenantDb()
     .select({
       totalBytes: sql<number>`coalesce(sum(${files.size}), 0)::bigint`,
       fileCount: sql<number>`count(*)::int`,
     })
     .from(files)
-    .where(and(eq(files.tenantId, tenantId), eq(files.status, 'UPLOADED')));
+    .where(conditions);
 
   // Top mime types
   const types = await tenantDb()
@@ -360,7 +475,7 @@ export async function getStorageStats(tenantId: string) {
       bytes: sql<number>`coalesce(sum(${files.size}), 0)::bigint`,
     })
     .from(files)
-    .where(and(eq(files.tenantId, tenantId), eq(files.status, 'UPLOADED')))
+    .where(conditions)
     .groupBy(files.contentType)
     .orderBy(desc(sql`count(*)`))
     .limit(5);

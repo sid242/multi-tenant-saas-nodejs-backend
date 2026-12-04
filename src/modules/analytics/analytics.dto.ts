@@ -19,9 +19,9 @@ export const recordUsageEventDto = z.object({
 export type RecordUsageEventDto = z.infer<typeof recordUsageEventDto>;
 
 export const listUsageQueryDto = z.object({
-  from: z.string().optional(),
-  to: z.string().optional(),
-  meter: z.string().optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  meter: z.string().max(100).optional(),
 });
 
 export type ListUsageQueryDto = z.infer<typeof listUsageQueryDto>;
@@ -34,13 +34,15 @@ export type AnalyticsOverviewQueryDto = z.infer<typeof analyticsOverviewQueryDto
 
 export const listActivityQueryDto = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
-  cursor: z.string().optional(),
+  cursor: z.iso.datetime({ offset: true }).optional(),
   entityType: z.enum(['MEMBER', 'ROLE', 'FILE', 'WORKSPACE', 'BILLING', 'SECURITY']).optional(),
 });
 
 export type ListActivityQueryDto = z.infer<typeof listActivityQueryDto>;
 
 export const createReportDefinitionDto = z.object({
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
   name: z.string().min(1, 'Report name is required').max(100),
   type: z.enum(['MEMBERS', 'AUDIT', 'USAGE', 'FILES', 'BILLING', 'SECURITY']),
   filters: z.record(z.string(), z.any()).optional().default({}),
@@ -51,6 +53,7 @@ export const createReportDefinitionDto = z.object({
 });
 
 export type CreateReportDefinitionDto = z.infer<typeof createReportDefinitionDto>;
+export const reportIdParamDto = z.object({ id: z.string().uuid() });
 
 export const listReportsQueryDto = z.object({
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),

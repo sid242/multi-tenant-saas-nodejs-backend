@@ -1,11 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { roles } from '../access/rbac';
 import { invitationStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { platformStaff } from '../platform/platform-staff';
+import { tenantMembers } from './tenant-members';
 import { tenants } from './tenants';
 
 // scope: tenant
@@ -20,6 +21,7 @@ export const tenantInvitations = pgTable(
     roleId: uuid('roleId')
       .notNull()
       .references(() => roles.id, { onDelete: 'restrict' }),
+    invitedByMemberId: uuid('invitedByMemberId'),
     invitedByUserId: uuid('invitedByUserId').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -47,6 +49,12 @@ export const tenantInvitations = pgTable(
     createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
+    index('TenantInvitation_tenant_actor_idx').on(table.tenantId, table.invitedByMemberId),
+    foreignKey({
+      name: 'TenantInvitation_tenant_actor_fk',
+      columns: [table.tenantId, table.invitedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
     uniqueIndex('TenantInvitation_tenantId_email_pending_unique')
       .on(table.tenantId, sql`lower(${table.email})`)
       .where(sql`${table.status} = 'PENDING'`),

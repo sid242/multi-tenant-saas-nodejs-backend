@@ -1,6 +1,7 @@
 import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
+import { platformStaff } from '../platform/platform-staff';
 import { tenants } from '../tenancy/tenants';
 import { plans } from './plans';
 
@@ -63,6 +64,9 @@ export const tenantEntitlementOverrides = pgTable(
     expiresAt: ts('expiresAt'),
     reason: text('reason'),
     createdBy: text('createdBy').notNull().default('system'),
+    createdByStaffId: uuid('createdByStaffId').references(() => platformStaff.id, {
+      onDelete: 'set null',
+    }),
     createdAt: ts('createdAt').notNull().defaultNow(),
     updatedAt: ts('updatedAt')
       .notNull()

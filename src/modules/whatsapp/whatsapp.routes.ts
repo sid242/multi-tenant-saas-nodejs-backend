@@ -2,8 +2,12 @@ import { Router } from 'express';
 
 import { requireAuth } from '@/middleware/auth';
 import { requirePermission } from '@/middleware/rbac';
-import { resolveTenantContext } from '@/middleware/tenant';
+import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
+import {
+  requirePolicyReadContext,
+  requireResourcePolicy,
+} from '@/modules/pbac/pbac.resource-scope';
 
 import * as accountController from './controllers/whatsapp-account.controller';
 import * as campaignController from './controllers/whatsapp-campaign.controller';
@@ -18,47 +22,82 @@ import {
   conversationAssignmentSchema,
   conversationReplySchema,
   createCampaignSchema,
+  createContactSchema,
   createTemplateSchema,
+  listContactsSchema,
+  listConversationsSchema,
+  listMessagesSchema,
+  listTemplatesSchema,
+  onboardingSessionSchema,
   scheduleCampaignSchema,
   sendMediaMessageSchema,
   sendTemplateMessageSchema,
   sendTextMessageSchema,
   updatePhoneNumberSchema,
   updateTemplateSchema,
+  whatsAppAccountIdParamsSchema,
+  whatsAppIdParamsSchema,
+  whatsAppPaginationSchema,
 } from './validators/whatsapp.dto';
 import { WHATSAPP_PERMISSIONS } from './whatsapp.permissions';
+import {
+  checkWhatsAppOnboardingScope,
+  requireWhatsAppAccountManage,
+  requireWhatsAppAccountRead,
+  requireWhatsAppAccountTarget,
+  requireWhatsAppCampaignPolicy,
+  requireWhatsAppContactPolicy,
+  requireWhatsAppConversationPolicy,
+  requireWhatsAppOnboarding,
+  requireWhatsAppOutboundPolicy,
+  requireWhatsAppPhoneTarget,
+  requireWhatsAppTemplatePolicy,
+} from './whatsapp.policy';
 
 const router = Router();
 
 // Apply Authentication and Tenant Resolution
 router.use(requireAuth);
-router.use(resolveTenantContext);
+router.use(requireTenant);
+router.use(requirePolicyReadContext);
+router.use('/templates', requireWhatsAppTemplatePolicy);
+router.use('/campaigns', requireWhatsAppCampaignPolicy);
+router.use('/conversations', requireWhatsAppConversationPolicy);
+router.use('/contacts', requireWhatsAppContactPolicy);
 
 // --- Accounts & Onboarding ---
 router.get(
   '/accounts',
   requirePermission(WHATSAPP_PERMISSIONS.ACCOUNT_READ),
+  requireWhatsAppAccountRead,
   accountController.getAccount,
 );
 router.post(
   '/onboarding/session',
   requirePermission(WHATSAPP_PERMISSIONS.ACCOUNT_MANAGE),
+  validate({ body: onboardingSessionSchema }),
+  requireWhatsAppOnboarding,
   accountController.createOnboardingSession,
 );
 router.post(
   '/onboarding/complete',
   requirePermission(WHATSAPP_PERMISSIONS.ACCOUNT_MANAGE),
   validate({ body: completeOnboardingSchema }),
+  requireWhatsAppOnboarding,
+  checkWhatsAppOnboardingScope,
   accountController.completeOnboarding,
 );
 router.delete(
   '/accounts/:accountId',
   requirePermission(WHATSAPP_PERMISSIONS.ACCOUNT_MANAGE),
+  validate({ params: whatsAppAccountIdParamsSchema }),
+  requireWhatsAppAccountTarget,
   accountController.disconnectAccount,
 );
 router.post(
   '/accounts/refresh',
   requirePermission(WHATSAPP_PERMISSIONS.ACCOUNT_MANAGE),
+  requireWhatsAppAccountManage,
   accountController.refreshAccount,
 );
 
@@ -66,12 +105,15 @@ router.post(
 router.get(
   '/phone-numbers',
   requirePermission(WHATSAPP_PERMISSIONS.PHONE_NUMBER_READ),
+  requireWhatsAppAccountRead,
   accountController.listPhoneNumbers,
 );
 router.patch(
   '/phone-numbers/:id',
   requirePermission(WHATSAPP_PERMISSIONS.PHONE_NUMBER_MANAGE),
   validate({ body: updatePhoneNumberSchema }),
+  validate({ params: whatsAppIdParamsSchema }),
+  requireWhatsAppPhoneTarget,
   accountController.updatePhoneNumber,
 );
 
@@ -79,6 +121,7 @@ router.patch(
 router.get(
   '/templates',
   requirePermission(WHATSAPP_PERMISSIONS.TEMPLATE_READ),
+  validate({ query: listTemplatesSchema }),
   templateController.listTemplates,
 );
 router.post(
@@ -118,29 +161,38 @@ router.delete(
 router.post(
   '/messages/template',
   requirePermission(WHATSAPP_PERMISSIONS.MESSAGE_SEND),
+  requirePermission(WHATSAPP_PERMISSIONS.CONTACT_READ),
   validate({ body: sendTemplateMessageSchema }),
+  requirePermission(WHATSAPP_PERMISSIONS.TEMPLATE_READ),
+  requireWhatsAppOutboundPolicy,
   messageController.sendTemplateMessage,
 );
 router.post(
   '/messages/text',
   requirePermission(WHATSAPP_PERMISSIONS.MESSAGE_SEND),
+  requirePermission(WHATSAPP_PERMISSIONS.CONTACT_READ),
   validate({ body: sendTextMessageSchema }),
+  requireWhatsAppOutboundPolicy,
   messageController.sendTextMessage,
 );
 router.post(
   '/messages/media',
   requirePermission(WHATSAPP_PERMISSIONS.MESSAGE_SEND),
+  requirePermission(WHATSAPP_PERMISSIONS.CONTACT_READ),
   validate({ body: sendMediaMessageSchema }),
+  requireWhatsAppOutboundPolicy,
   messageController.sendMediaMessage,
 );
 router.get(
   '/messages',
   requirePermission(WHATSAPP_PERMISSIONS.MESSAGE_READ),
+  validate({ query: listMessagesSchema }),
   messageController.listMessages,
 );
 router.get(
   '/messages/:id',
   requirePermission(WHATSAPP_PERMISSIONS.MESSAGE_READ),
+  validate({ params: whatsAppIdParamsSchema }),
   messageController.getMessage,
 );
 
@@ -148,21 +200,25 @@ router.get(
 router.get(
   '/contacts',
   requirePermission(WHATSAPP_PERMISSIONS.CONTACT_READ),
+  validate({ query: listContactsSchema }),
   contactController.listContacts,
 );
 router.post(
   '/contacts',
   requirePermission(WHATSAPP_PERMISSIONS.CONTACT_MANAGE),
+  validate({ body: createContactSchema }),
   contactController.createContact,
 );
 router.get(
   '/contacts/:id',
   requirePermission(WHATSAPP_PERMISSIONS.CONTACT_READ),
+  validate({ params: whatsAppIdParamsSchema }),
   contactController.getContact,
 );
 router.patch(
   '/contacts/:id/consent',
   requirePermission(WHATSAPP_PERMISSIONS.CONTACT_MANAGE),
+  validate({ params: whatsAppIdParamsSchema }),
   validate({ body: contactConsentSchema }),
   contactController.updateConsent,
 );
@@ -171,16 +227,19 @@ router.patch(
 router.get(
   '/conversations',
   requirePermission(WHATSAPP_PERMISSIONS.CONVERSATION_READ),
+  validate({ query: listConversationsSchema }),
   convController.listConversations,
 );
 router.get(
   '/conversations/:id/messages',
   requirePermission(WHATSAPP_PERMISSIONS.CONVERSATION_READ),
+  validate({ query: whatsAppPaginationSchema }),
   convController.getConversationMessages,
 );
 router.post(
   '/conversations/:id/reply',
   requirePermission(WHATSAPP_PERMISSIONS.CONVERSATION_REPLY),
+  requirePermission(WHATSAPP_PERMISSIONS.CONTACT_READ),
   validate({ body: conversationReplySchema }),
   convController.replyToConversation,
 );
@@ -200,6 +259,8 @@ router.get(
 router.post(
   '/campaigns',
   requirePermission(WHATSAPP_PERMISSIONS.CAMPAIGN_WRITE),
+  requirePermission(WHATSAPP_PERMISSIONS.CONTACT_READ),
+  requirePermission(WHATSAPP_PERMISSIONS.TEMPLATE_READ),
   validate({ body: createCampaignSchema }),
   campaignController.createCampaign,
 );
@@ -224,11 +285,14 @@ router.post(
 router.get(
   '/usage/summary',
   requirePermission(WHATSAPP_PERMISSIONS.USAGE_READ),
+  requireResourcePolicy({ resource: 'whatsapp-usage', action: 'read' }),
   usageController.getUsageSummary,
 );
 router.get(
   '/usage/messages',
   requirePermission(WHATSAPP_PERMISSIONS.USAGE_READ),
+  validate({ query: whatsAppPaginationSchema }),
+  requireResourcePolicy({ resource: 'whatsapp-usage', action: 'read' }),
   usageController.listUsageMessages,
 );
 

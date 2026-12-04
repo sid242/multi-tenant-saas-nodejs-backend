@@ -3,6 +3,7 @@ import { foreignKey, index, jsonb, pgTable, text, uniqueIndex, uuid } from 'driz
 import { ts } from '../_columns';
 import { whatsAppTemplateCategoryEnum, whatsAppTemplateStatusEnum } from '../enums';
 import { users } from '../identity/users';
+import { departments, shifts } from '../org/structures';
 import { tenantMembers, tenants } from '../tenancy/index';
 import { whatsAppBusinessAccounts } from './accounts';
 
@@ -34,10 +35,30 @@ export const whatsAppTemplates = pgTable(
     updatedBy: uuid('updatedBy').references(() => users.id, { onDelete: 'set null' }),
     createdByMemberId: uuid('createdByMemberId'),
     updatedByMemberId: uuid('updatedByMemberId'),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
     createdAt: ts('createdAt').notNull().defaultNow(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex('WhatsAppTemplate_tenant_id_unique').on(table.tenantId, table.id),
+    foreignKey({
+      name: 'WhatsAppTemplate_tenant_account_fk',
+      columns: [table.tenantId, table.businessAccountId],
+      foreignColumns: [whatsAppBusinessAccounts.tenantId, whatsAppBusinessAccounts.id],
+    }).onDelete('cascade'),
+    index('WhatsAppTemplate_tenant_department_idx').on(table.tenantId, table.departmentId),
+    index('WhatsAppTemplate_tenant_shift_idx').on(table.tenantId, table.shiftId),
+    foreignKey({
+      name: 'WhatsAppTemplate_tenant_department_fk',
+      columns: [table.tenantId, table.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'WhatsAppTemplate_tenant_shift_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
     uniqueIndex('WhatsAppTemplate_tenant_waba_name_lang_idx').on(
       table.tenantId,
       table.businessAccountId,

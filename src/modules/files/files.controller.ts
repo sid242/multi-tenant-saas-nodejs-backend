@@ -1,12 +1,17 @@
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 
 import { env } from '@/config/env';
-import { createRedis } from '@/config/redis';
+import { cacheRedis, createRedis } from '@/config/redis';
 import { asyncHandler } from '@/lib/async-handler';
+import { authorizationCacheKey } from '@/lib/authorization-cache';
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
 import * as service from '@/modules/files/files.service';
 import { findTenantById, findTenantMember } from '@/modules/tenants/tenants.repository';
+
+import { bindFilePolicy, filePolicyWhere } from './files.policy';
+import * as fileRepo from './files.repository';
 
 export const listFiles = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.listFiles(req.user!.id, req.tenant?.id, req.valid?.query);
@@ -160,7 +165,7 @@ export const getStorageStats = asyncHandler(async (req: Request, res: Response) 
 // Realtime SSE
 // ---------------------------------------------------------------------------
 
-export const streamEvents = (req: Request, res: Response): void => {
+export const streamEvents = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user?.id;
   const tenantId = req.tenant?.id;
   if (!userId || !tenantId) {
@@ -174,6 +179,9 @@ export const streamEvents = (req: Request, res: Response): void => {
     return;
   }
 
+  await filePolicyWhere(tenantId);
+  const authorizationVersion = await authorizationCacheKey(tenantId, 'file-stream');
+  const actorVersion = await cacheRedis.get(`pbac:actor_ver:${tenantId}`);
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache, no-transform',
@@ -187,21 +195,34 @@ export const streamEvents = (req: Request, res: Response): void => {
 
   void subClient.subscribe(channel).catch(() => res.end());
 
-  subClient.on('message', (chan, msg) => {
-    if (chan === channel) {
-      try {
-        const parsed = JSON.parse(msg);
-        if (parsed?.event === 'workspace:revoked') {
-          res.end();
-          return;
-        }
-        res.write(
-          `event: ${parsed?.event ?? 'message'}\ndata: ${JSON.stringify(parsed?.payload ?? {})}\n\n`,
-        );
-      } catch {
-        res.write(`data: ${msg}\n\n`);
-      }
+  const eventSchema = z.discriminatedUnion('event', [
+    z.object({ event: z.literal('workspace:revoked'), payload: z.unknown().optional() }),
+    z.object({
+      event: z.literal('file:processed'),
+      payload: z.object({
+        fileId: z.string().uuid(),
+        scanStatus: z.enum(['PENDING', 'CLEAN', 'INFECTED', 'SKIPPED', 'FAILED']),
+      }),
+    }),
+  ]);
+  const forward = bindFilePolicy(async (msg: string) => {
+    if (res.writableEnded) return;
+    const parsed = eventSchema.safeParse(JSON.parse(msg));
+    if (!parsed.success) return;
+    if (
+      parsed.data.event === 'workspace:revoked' ||
+      authorizationVersion !== (await authorizationCacheKey(tenantId, 'file-stream')) ||
+      actorVersion !== (await cacheRedis.get(`pbac:actor_ver:${tenantId}`))
+    ) {
+      res.end();
+      return;
     }
+    if (parsed.data.event !== 'file:processed' || !parsed.data.payload) return;
+    if (!(await fileRepo.findById(parsed.data.payload.fileId, tenantId))) return;
+    res.write(`event: file:processed\ndata: ${JSON.stringify(parsed.data.payload)}\n\n`);
+  });
+  subClient.on('message', (chan, msg) => {
+    if (chan === channel) void forward(msg).catch(() => res.end());
   });
 
   const keepAliveInterval = setInterval(() => {
@@ -226,4 +247,4 @@ export const streamEvents = (req: Request, res: Response): void => {
     clearInterval(keepAliveInterval);
     subClient.disconnect();
   });
-};
+});

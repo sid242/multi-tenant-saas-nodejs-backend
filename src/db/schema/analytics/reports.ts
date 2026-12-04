@@ -2,6 +2,7 @@ import { foreignKey, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-
 
 import { ts } from '../_columns';
 import { users } from '../identity/users';
+import { departments, shifts } from '../org/structures';
 import { tenantMembers, tenants } from '../tenancy/index';
 
 // scope: tenant
@@ -21,6 +22,8 @@ export const reportDefinitions = pgTable(
     recipients: jsonb('recipients').$type<string[]>().default([]),
     createdBy: uuid('createdBy').references(() => users.id, { onDelete: 'set null' }),
     createdByMemberId: uuid('createdByMemberId'),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
     createdAt: ts('createdAt').notNull().defaultNow(),
     updatedAt: ts('updatedAt')
       .notNull()
@@ -28,6 +31,18 @@ export const reportDefinitions = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    index('ReportDefinition_tenant_department_idx').on(table.tenantId, table.departmentId),
+    index('ReportDefinition_tenant_shift_idx').on(table.tenantId, table.shiftId),
+    foreignKey({
+      name: 'ReportDefinition_tenant_department_fk',
+      columns: [table.tenantId, table.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'ReportDefinition_tenant_shift_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
     index('ReportDefinition_tenantId_idx').on(table.tenantId),
     index('ReportDefinition_type_idx').on(table.type),
     foreignKey({
@@ -52,6 +67,8 @@ export const reportRuns = pgTable(
     definitionId: uuid('definitionId')
       .notNull()
       .references(() => reportDefinitions.id, { onDelete: 'cascade' }),
+    requestedByMemberId: uuid('requestedByMemberId'),
+    authorizationVersion: text('authorizationVersion'),
     status: text('status').notNull().default('PENDING'), // 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED'
     fileKey: text('fileKey'),
     downloadUrl: text('downloadUrl'),
@@ -64,6 +81,12 @@ export const reportRuns = pgTable(
   },
   (table) => [
     index('ReportRun_tenantId_idx').on(table.tenantId),
+    index('ReportRun_tenant_requester_idx').on(table.tenantId, table.requestedByMemberId),
+    foreignKey({
+      name: 'ReportRun_tenant_requester_fk',
+      columns: [table.tenantId, table.requestedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
     index('ReportRun_definitionId_idx').on(table.definitionId),
     index('ReportRun_status_idx').on(table.status),
     index('ReportRun_createdAt_idx').on(table.createdAt),

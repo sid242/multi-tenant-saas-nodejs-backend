@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import {
@@ -50,6 +50,21 @@ export const whatsAppMessages = pgTable(
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: 'WhatsAppMessage_tenant_conversation_fk',
+      columns: [table.tenantId, table.conversationId],
+      foreignColumns: [whatsAppConversations.tenantId, whatsAppConversations.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'WhatsAppMessage_tenant_contact_fk',
+      columns: [table.tenantId, table.contactId],
+      foreignColumns: [whatsAppContacts.tenantId, whatsAppContacts.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'WhatsAppMessage_tenant_template_fk',
+      columns: [table.tenantId, table.templateId],
+      foreignColumns: [whatsAppTemplates.tenantId, whatsAppTemplates.id],
+    }).onDelete('set null'),
     uniqueIndex('WhatsAppMessage_tenant_idempotency_idx')
       .on(table.tenantId, table.idempotencyKey)
       .where(sql`"idempotencyKey" IS NOT NULL`),

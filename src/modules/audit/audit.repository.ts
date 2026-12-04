@@ -13,6 +13,7 @@ import {
   type NewAuditLog,
   type TenantAuditPolicy,
 } from '@/db/schema/index';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
 import { AppError } from '@/lib/errors';
 import { putObject } from '@/lib/s3';
@@ -304,6 +305,7 @@ export async function upsertTenantAuditPolicy(
   executor?: DbExecutor,
 ): Promise<TenantAuditPolicy> {
   const exec = resolveAuditExecutor(tenantId, executor);
+  const updatedByMemberId = await resolveActorMemberId(tenantId, data.updatedBy, exec);
   const [record] = await exec
     .insert(tenantAuditPolicies)
     .values({
@@ -312,6 +314,7 @@ export async function upsertTenantAuditPolicy(
       exportAllowed: data?.exportAllowed ?? true,
       complianceFramework: data?.complianceFramework ?? 'SOC2',
       updatedBy: data?.updatedBy ?? null,
+      updatedByMemberId,
     })
     .onConflictDoUpdate({
       target: [tenantAuditPolicies.tenantId],
@@ -321,7 +324,7 @@ export async function upsertTenantAuditPolicy(
         ...(data.complianceFramework !== undefined && {
           complianceFramework: data.complianceFramework,
         }),
-        ...(data.updatedBy !== undefined && { updatedBy: data.updatedBy }),
+        ...(data.updatedBy !== undefined && { updatedBy: data.updatedBy, updatedByMemberId }),
         updatedAt: new Date(),
       },
     })

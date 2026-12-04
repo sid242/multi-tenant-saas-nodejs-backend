@@ -10,6 +10,15 @@ export const leadStatusSchema = z.enum([
 ]);
 
 export const createLeadDto = z.object({
+  departmentScopeId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
+  stateGeoId: z.number().int().positive().nullable().optional(),
+  districtGeoId: z.number().int().positive().nullable().optional(),
+  localityGeoId: z.number().int().positive().nullable().optional(),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
   name: z.string().min(1).max(100),
   email: z.string().email(),
   phone: z.string().max(30).optional(),
@@ -26,6 +35,16 @@ export const createLeadDto = z.object({
 export type CreateLeadDto = z.infer<typeof createLeadDto>;
 
 export const updateLeadDto = z.object({
+  departmentScopeId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
+  stateGeoId: z.number().int().positive().nullable().optional(),
+  districtGeoId: z.number().int().positive().nullable().optional(),
+  localityGeoId: z.number().int().positive().nullable().optional(),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
+  expectedVersion: z.number().int().positive().optional(),
   name: z.string().min(1).max(100).optional(),
   email: z.string().email().optional(),
   phone: z.string().max(30).optional(),
@@ -48,11 +67,16 @@ export const leadIdParamDto = z.object({
 export type LeadIdParamDto = z.infer<typeof leadIdParamDto>;
 
 export const listLeadsQueryDto = z.object({
+  departmentScopeId: z.string().uuid().optional(),
+  shiftId: z.string().uuid().optional(),
+  stateGeoId: z.coerce.number().int().positive().optional(),
+  districtGeoId: z.coerce.number().int().positive().optional(),
+  localityGeoId: z.coerce.number().int().positive().optional(),
   status: leadStatusSchema.optional(),
   departmentId: z.string().optional(),
   regionId: z.string().optional(),
   assignedMemberId: z.string().uuid().optional(),
-  search: z.string().optional(),
+  search: z.string().max(100).optional(),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
 });

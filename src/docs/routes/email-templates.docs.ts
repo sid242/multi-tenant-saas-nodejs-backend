@@ -18,6 +18,13 @@ export function registerEmailTemplatesDocs(registry: OpenAPIRegistry): void {
     z.object({
       id: z.string().uuid(),
       tenantId: z.string().uuid(),
+      createdByMemberId: z.string().uuid().nullable(),
+      updatedByMemberId: z.string().uuid().nullable(),
+      departmentId: z.string().uuid().nullable(),
+      shiftId: z.string().uuid().nullable(),
+      canUpdate: z.boolean().optional(),
+      canDelete: z.boolean().optional(),
+      canSend: z.boolean().optional(),
       name: z.string(),
       slug: z.string(),
       locale: z.string(),

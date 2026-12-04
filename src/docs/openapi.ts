@@ -2,6 +2,7 @@ import { OpenApiGeneratorV3 } from '@asteasolutions/zod-to-openapi';
 
 import { bearerAuth, ErrorEnvelope, registry, SuccessEnvelope } from '@/docs/helpers';
 import { registerAddressesDocs } from '@/docs/routes/addresses.docs';
+import { registerAnalyticsDocs } from '@/docs/routes/analytics.docs';
 import { registerAuthDocs } from '@/docs/routes/auth.docs';
 import { registerChatDocs } from '@/docs/routes/chat.docs';
 import { registerEmailTemplatesDocs } from '@/docs/routes/email-templates.docs';
@@ -10,6 +11,7 @@ import { registerFoundationSecurityDocs } from '@/docs/routes/foundation-securit
 import { registerGeoDocs } from '@/docs/routes/geo.docs';
 import { registerGroupsDocs } from '@/docs/routes/groups.docs';
 import { registerHealthDocs } from '@/docs/routes/health.docs';
+import { registerLeadsDocs } from '@/docs/routes/leads.docs';
 import { registerNotificationsDocs } from '@/docs/routes/notifications.docs';
 import { registerPlatformAuthDocs } from '@/docs/routes/platform-auth.docs';
 import { registerPublicApiDocs } from '@/docs/routes/public-api.docs';
@@ -18,6 +20,7 @@ import { registerSearchDocs } from '@/docs/routes/search.docs';
 import { registerSsoDocs } from '@/docs/routes/sso.docs';
 import { registerTenantsDocs } from '@/docs/routes/tenants.docs';
 import { registerUsersDocs } from '@/docs/routes/users.docs';
+import { registerWhatsAppDocs } from '@/docs/routes/whatsapp.docs';
 
 // ---------------------------------------------------------------------------
 // Register Domain Documentation Modules
@@ -29,9 +32,12 @@ registerFilesDocs(registry);
 registerEmailTemplatesDocs(registry);
 registerTenantsDocs(registry);
 registerGroupsDocs(registry);
+registerLeadsDocs(registry);
 registerRbacDocs(registry);
 registerGeoDocs(registry);
 registerAddressesDocs(registry);
+registerAnalyticsDocs(registry);
+registerWhatsAppDocs(registry);
 registerNotificationsDocs(registry);
 registerSearchDocs(registry);
 registerChatDocs(registry);

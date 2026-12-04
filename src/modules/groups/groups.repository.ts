@@ -1,4 +1,17 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 import type { DbExecutor } from '@/config/db';
 import {
@@ -25,8 +38,37 @@ import {
   type UserGroup,
   type UserGroupMember,
 } from '@/db/schema';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
+import { resolveActorStaffId } from '@/db/tenancy/actor-staff';
 import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
 import { attachUsers } from '@/lib/attach-users';
+import { mergeDefined } from '@/lib/merge-defined';
+import {
+  enforceProposedResource,
+  resourceActionFlag,
+  resourcePolicyWhere,
+} from '@/modules/pbac/pbac.resource-scope';
+
+async function groupActionColumns(tenantId?: string) {
+  const columns = getTableColumns(userGroups);
+  return {
+    canAssignPolicies: tenantId
+      ? sql<boolean>`(${await resourceActionFlag(tenantId, 'groups', 'update', columns, 'groups:assign-roles')} OR ${await resourceActionFlag(tenantId, 'groups', 'update', columns, 'roles:update')})`
+      : sql<boolean>`false`,
+    canManageMembers: tenantId
+      ? await resourceActionFlag(tenantId, 'groups', 'update', columns, 'groups:manage-members')
+      : sql<boolean>`false`,
+    canAssignRoles: tenantId
+      ? await resourceActionFlag(tenantId, 'groups', 'update', columns, 'groups:assign-roles')
+      : sql<boolean>`false`,
+    canUpdate: tenantId
+      ? await resourceActionFlag(tenantId, 'groups', 'update', columns, 'groups:update')
+      : sql<boolean>`false`,
+    canDelete: tenantId
+      ? await resourceActionFlag(tenantId, 'groups', 'delete', columns, 'groups:delete')
+      : sql<boolean>`false`,
+  };
+}
 
 function resolveGroupExecutor(
   scope?: 'PLATFORM' | 'TENANT',
@@ -59,7 +101,17 @@ export interface GroupWithMemberCount extends UserGroup {
 
 export async function createGroup(data: NewUserGroup, executor?: DbExecutor): Promise<UserGroup> {
   const exec = resolveGroupExecutor(data.scope, data.tenantId ?? undefined, executor);
-  const [record] = await exec.insert(userGroups).values(data).returning();
+  const tenantId = data.scope === 'PLATFORM' ? null : data.tenantId;
+  const createdByMemberId = await resolveActorMemberId(tenantId, data.createdBy, exec);
+  const updatedByMemberId = await resolveActorMemberId(tenantId, data.updatedBy, exec);
+  const createdByStaffId = tenantId ? null : await resolveActorStaffId(data.createdBy, exec);
+  const updatedByStaffId = tenantId ? null : await resolveActorStaffId(data.updatedBy, exec);
+  if (tenantId)
+    await enforceProposedResource('groups', { ...data, createdByMemberId, updatedByMemberId });
+  const [record] = await exec
+    .insert(userGroups)
+    .values({ ...data, createdByMemberId, updatedByMemberId, createdByStaffId, updatedByStaffId })
+    .returning();
   return record!;
 }
 
@@ -75,12 +127,15 @@ export async function findGroupById(
   if (scope === 'TENANT') {
     if (!tenantId) return null;
     conditions.push(eq(userGroups.tenantId, tenantId));
+    conditions.push(
+      (await resourcePolicyWhere(tenantId, 'groups', getTableColumns(userGroups))) ?? sql`true`,
+    );
   } else {
     conditions.push(isNull(userGroups.tenantId));
   }
 
   const [record] = await exec
-    .select()
+    .select({ ...getTableColumns(userGroups), ...(await groupActionColumns(tenantId)) })
     .from(userGroups)
     .where(and(...conditions))
     .limit(1);
@@ -140,6 +195,9 @@ export async function listGroups(
       return { items: [], total: 0, page, limit };
     }
     conditions.push(eq(userGroups.tenantId, tenantId));
+    conditions.push(
+      (await resourcePolicyWhere(tenantId, 'groups', getTableColumns(userGroups))) ?? sql`true`,
+    );
   } else {
     conditions.push(isNull(userGroups.tenantId));
   }
@@ -208,10 +266,15 @@ export async function listGroups(
       updatedBy: userGroups.updatedBy,
       createdByMemberId: userGroups.createdByMemberId,
       updatedByMemberId: userGroups.updatedByMemberId,
+      createdByStaffId: userGroups.createdByStaffId,
+      updatedByStaffId: userGroups.updatedByStaffId,
+      departmentId: userGroups.departmentId,
+      shiftId: userGroups.shiftId,
       archivedAt: userGroups.archivedAt,
       createdAt: userGroups.createdAt,
       updatedAt: userGroups.updatedAt,
       memberCount: memberCountSubquery,
+      ...(await groupActionColumns(tenantId)),
     })
     .from(userGroups)
     .where(whereClause)
@@ -235,6 +298,19 @@ export async function updateGroup(
   executor?: DbExecutor,
 ): Promise<UserGroup | null> {
   const exec = resolveGroupExecutor(scope, tenantId, executor);
+  if (scope === 'TENANT' && tenantId) {
+    const existing = await findGroupById(id, scope, tenantId, exec);
+    if (!existing) return null;
+    await enforceProposedResource('groups', {
+      ...mergeDefined(existing, data),
+      createdBy: existing.createdBy,
+      createdByMemberId: existing.createdByMemberId,
+    });
+  }
+  const updatedByMemberId =
+    data.updatedBy === undefined
+      ? undefined
+      : await resolveActorMemberId(scope === 'TENANT' ? tenantId : null, data.updatedBy, exec);
   const conditions = [eq(userGroups.id, id), eq(userGroups.scope, scope)];
 
   if (scope === 'TENANT') {
@@ -248,6 +324,16 @@ export async function updateGroup(
     .update(userGroups)
     .set({
       ...data,
+      createdBy: undefined,
+      createdByMemberId: undefined,
+      createdByStaffId: undefined,
+      updatedByStaffId:
+        data.updatedBy === undefined
+          ? undefined
+          : scope === 'PLATFORM'
+            ? await resolveActorStaffId(data.updatedBy, exec)
+            : null,
+      updatedByMemberId,
       updatedAt: new Date(),
     })
     .where(and(...conditions))
@@ -295,7 +381,14 @@ export async function addGroupMembers(
     members[0]?.tenantId ?? undefined,
     executor,
   );
-  return exec.insert(userGroupMembers).values(members).returning();
+  const attributed = await Promise.all(
+    members.map(async (member) => ({
+      ...member,
+      addedByMemberId: await resolveActorMemberId(member.tenantId, member.addedBy, exec),
+      addedByStaffId: member.tenantId ? null : await resolveActorStaffId(member.addedBy, exec),
+    })),
+  );
+  return exec.insert(userGroupMembers).values(attributed).returning();
 }
 
 export async function removeGroupMember(

@@ -15,6 +15,7 @@ import {
   memberAddressParamDto,
   memberIdParamDto,
 } from './addresses.dto';
+import { requireAddressPolicy } from './addresses.policy';
 
 const router = Router();
 
@@ -53,6 +54,8 @@ router.post(
 );
 
 // --- 2. TENANT OWNER (/addresses/workspace) ---
+router.use('/workspace', resolveTenantContext, requireAddressPolicy('TENANT'));
+router.use('/members', resolveTenantContext, requireAddressPolicy('MEMBER'));
 router.get(
   '/workspace',
   resolveTenantContext,

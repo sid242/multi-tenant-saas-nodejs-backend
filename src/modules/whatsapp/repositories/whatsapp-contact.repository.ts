@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, ilike, sql } from 'drizzle-orm';
 
 import {
   whatsAppContactConsents,
@@ -9,17 +9,57 @@ import {
   type WhatsAppContactConsentRecord,
   type WhatsAppContactRecord,
 } from '@/db/schema';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { tenantDb } from '@/db/tenancy/context';
+import { AppError } from '@/lib/errors';
+import { escapeLike } from '@/lib/utils';
+import {
+  enforceRelatedResourceAction,
+  resourceActionFlag,
+  resourcePolicyWhere,
+  resourceRequest,
+} from '@/modules/pbac/pbac.resource-scope';
+
+import { WHATSAPP_PERMISSIONS as P } from '../whatsapp.permissions';
+import { whatsAppOrgScope } from '../whatsapp.policy';
+
+export async function contactReadScope(tenantId: string) {
+  const req = resourceRequest();
+  if (req && !req.permissions?.includes('*') && !req.permissions?.includes(P.CONTACT_READ))
+    return sql`false`;
+  return resourcePolicyWhere(
+    tenantId,
+    'whatsapp-contacts',
+    getTableColumns(whatsAppContacts),
+    'read',
+  );
+}
+
+async function contactActions(tenantId: string) {
+  return {
+    canManageConsent: await resourceActionFlag(
+      tenantId,
+      'whatsapp-contacts',
+      'update-consent',
+      getTableColumns(whatsAppContacts),
+      P.CONTACT_MANAGE,
+    ),
+  };
+}
 
 export async function findContactByPhoneNumber(
   tenantId: string,
   phoneNumber: string,
 ): Promise<WhatsAppContactRecord | undefined> {
   const [contact] = await tenantDb()
-    .select()
+    .select({ ...getTableColumns(whatsAppContacts), ...(await contactActions(tenantId)) })
     .from(whatsAppContacts)
     .where(
-      and(eq(whatsAppContacts.tenantId, tenantId), eq(whatsAppContacts.phoneNumber, phoneNumber)),
+      and(
+        eq(whatsAppContacts.tenantId, tenantId),
+        eq(whatsAppContacts.phoneNumber, phoneNumber),
+        await contactReadScope(tenantId),
+      ),
     )
     .limit(1);
   return contact;
@@ -30,17 +70,34 @@ export async function findContactById(
   id: string,
 ): Promise<WhatsAppContactRecord | undefined> {
   const [contact] = await tenantDb()
-    .select()
+    .select({ ...getTableColumns(whatsAppContacts), ...(await contactActions(tenantId)) })
     .from(whatsAppContacts)
-    .where(and(eq(whatsAppContacts.id, id), eq(whatsAppContacts.tenantId, tenantId)))
+    .where(
+      and(
+        eq(whatsAppContacts.id, id),
+        eq(whatsAppContacts.tenantId, tenantId),
+        await contactReadScope(tenantId),
+      ),
+    )
     .limit(1);
   return contact;
 }
 
 export async function createContact(
   data: NewWhatsAppContactRecord,
+  actorUserId?: string,
 ): Promise<WhatsAppContactRecord> {
-  const [created] = await tenantDb().insert(whatsAppContacts).values(data).returning();
+  const actor = resourceRequest()?.user?.id ?? actorUserId;
+  const createdByMemberId = await resolveActorMemberId(data.tenantId, actor, tenantDb());
+  const scope = await whatsAppOrgScope(data.tenantId, actor, data);
+  const values = { ...data, ...scope, createdByMemberId };
+  await enforceRelatedResourceAction('whatsapp-contacts', 'create', P.CONTACT_MANAGE, values);
+  const [created] = await tenantDb()
+    .insert(whatsAppContacts)
+    .values(values)
+    .onConflictDoNothing({ target: [whatsAppContacts.tenantId, whatsAppContacts.phoneNumber] })
+    .returning();
+  if (!created) throw AppError.conflict('Contact could not be created');
   return created!;
 }
 
@@ -50,13 +107,13 @@ export async function listContacts(
   limit = 50,
   offset = 0,
 ): Promise<WhatsAppContactRecord[]> {
-  const conditions = [eq(whatsAppContacts.tenantId, tenantId)];
+  const conditions = [eq(whatsAppContacts.tenantId, tenantId), await contactReadScope(tenantId)];
   if (search) {
-    conditions.push(ilike(whatsAppContacts.displayName, `%${search}%`));
+    conditions.push(ilike(whatsAppContacts.displayName, `%${escapeLike(search)}%`));
   }
 
   return tenantDb()
-    .select()
+    .select({ ...getTableColumns(whatsAppContacts), ...(await contactActions(tenantId)) })
     .from(whatsAppContacts)
     .where(and(...conditions))
     .orderBy(desc(whatsAppContacts.createdAt))
@@ -69,6 +126,9 @@ export async function findConsent(
   contactId: string,
   purpose: WhatsAppConsentPurpose,
 ): Promise<WhatsAppContactConsentRecord | undefined> {
+  // A hidden opt-out must never be interpreted as missing consent by a sender.
+  if (resourceRequest() && !(await findContactById(tenantId, contactId)))
+    throw AppError.forbidden('Contact is unavailable');
   const [consent] = await tenantDb()
     .select()
     .from(whatsAppContactConsents)
@@ -86,28 +146,50 @@ export async function findConsent(
 export async function upsertConsent(
   data: NewWhatsAppContactConsentRecord,
 ): Promise<WhatsAppContactConsentRecord> {
-  const existing = await findConsent(
-    data.tenantId,
-    data.contactId,
-    data.purpose as WhatsAppConsentPurpose,
+  const [parent] = await tenantDb()
+    .select()
+    .from(whatsAppContacts)
+    .where(
+      and(eq(whatsAppContacts.tenantId, data.tenantId), eq(whatsAppContacts.id, data.contactId)),
+    )
+    .limit(1);
+  if (!parent) throw AppError.notFound('Contact not found');
+  await enforceRelatedResourceAction(
+    'whatsapp-contacts',
+    'update-consent',
+    P.CONTACT_MANAGE,
+    parent,
   );
-  if (existing) {
-    const [updated] = await tenantDb()
-      .update(whatsAppContactConsents)
-      .set({
+  const actor = await resolveActorMemberId(data.tenantId, resourceRequest()?.user?.id, tenantDb());
+  const now = new Date();
+  const revokedAt = data.status === 'OPTED_OUT' ? now : null;
+  const [record] = await tenantDb()
+    .insert(whatsAppContactConsents)
+    .values({
+      ...data,
+      createdByMemberId: actor,
+      updatedByMemberId: actor,
+      revokedAt,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [
+        whatsAppContactConsents.tenantId,
+        whatsAppContactConsents.contactId,
+        whatsAppContactConsents.purpose,
+      ],
+      set: {
         status: data.status,
-        consentSource: data.consentSource ?? existing.consentSource,
-        evidenceReference: data.evidenceReference ?? existing.evidenceReference,
-        revokedAt: data.status === 'OPTED_OUT' ? new Date() : null,
-        consentedAt: data.status === 'OPTED_IN' ? new Date() : existing.consentedAt,
-      })
-      .where(eq(whatsAppContactConsents.id, existing.id))
-      .returning();
-    return updated!;
-  }
-
-  const [created] = await tenantDb().insert(whatsAppContactConsents).values(data).returning();
-  return created!;
+        consentSource: data.consentSource,
+        evidenceReference: data.evidenceReference,
+        revokedAt,
+        consentedAt: data.status === 'OPTED_IN' ? now : sql`${whatsAppContactConsents.consentedAt}`,
+        updatedByMemberId: actor,
+        updatedAt: now,
+      },
+    })
+    .returning();
+  return record!;
 }
 
 export async function optOutContact(

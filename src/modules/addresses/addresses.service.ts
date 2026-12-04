@@ -1,6 +1,7 @@
 import type { DbExecutor } from '@/config/db';
 import { GEO_LEVEL } from '@/db/geo';
 import { type Address, type NewAddress } from '@/db/schema/index';
+import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { withTenantTransaction, withUserTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
@@ -204,10 +205,14 @@ export async function createAddress(
   };
 
   const created = await executeWithScope(scope, async (tx) => {
+    const org = scope.tenantId
+      ? await memberOrgDefaults(scope.tenantId, userId, tx)
+      : { departmentId: null, shiftId: null };
+    if (scope.tenantId) await validateOrgScope(scope.tenantId, org, tx);
     if (newAddressData.isDefault) {
       await addressRepo.clearDefaultForOwnerAndType(scope, newAddressData.type ?? 'OTHER', tx);
     }
-    return addressRepo.createAddress(newAddressData, tx);
+    return addressRepo.createAddress({ ...newAddressData, ...org }, tx, userId);
   });
 
   await logSecurityEvent({
@@ -267,7 +272,7 @@ export async function updateAddress(
     if (patch.isDefault) {
       await addressRepo.clearDefaultForOwnerAndType(scope, targetType, tx);
     }
-    return addressRepo.updateAddress(id, scope, updateData, tx);
+    return addressRepo.updateAddress(id, scope, updateData, tx, userId);
   });
 
   if (!updated) {
@@ -298,7 +303,7 @@ export async function setDefaultAddress(
 
   const updated = await executeWithScope(scope, async (tx) => {
     await addressRepo.clearDefaultForOwnerAndType(scope, existing.type, tx);
-    return addressRepo.updateAddress(id, scope, { isDefault: true }, tx);
+    return addressRepo.updateAddress(id, scope, { isDefault: true }, tx, userId);
   });
 
   if (!updated) {

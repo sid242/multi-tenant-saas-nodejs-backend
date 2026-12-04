@@ -16,6 +16,7 @@ import {
   type EmailTemplateVersion,
 } from '@/db/schema/index';
 import { primaryDbHandle, tenantDb } from '@/db/tenancy/context';
+import { withTenantTransaction } from '@/db/tenancy/rls';
 import { incrementFixedWindow } from '@/lib/cache';
 import { safeEqual } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
@@ -256,6 +257,8 @@ export async function createTemplate(
     isSystemOverride: data.isSystemOverride ?? false,
     currentVersion: 1,
     createdById: userId,
+    departmentId: data.departmentId,
+    shiftId: data.shiftId,
   });
 }
 
@@ -265,45 +268,56 @@ export async function updateTemplate(
   userId: string,
   data: UpdateEmailTemplateDto,
 ): Promise<EmailTemplate> {
-  const existing = await getTemplate(id, tenantId);
+  return withTenantTransaction(tenantId, async () => {
+    const existing = await getTemplate(id, tenantId);
 
-  const html = data.htmlContent ? sanitizeHtmlContent(data.htmlContent) : existing.htmlContent;
-  const subject = data.subject ?? existing.subject;
-  const slug = data.slug ?? existing.slug;
+    const html = data.htmlContent ? sanitizeHtmlContent(data.htmlContent) : existing.htmlContent;
+    const subject = data.subject ?? existing.subject;
+    const slug = data.slug ?? existing.slug;
 
-  if (existing.isSystemOverride || data.isSystemOverride || SYSTEM_TEMPLATE_REQUIRED_VARS[slug]) {
-    validateSystemTemplateVariables(slug, html, subject);
-  }
+    if (existing.isSystemOverride || data.isSystemOverride || SYSTEM_TEMPLATE_REQUIRED_VARS[slug]) {
+      validateSystemTemplateVariables(slug, html, subject);
+    }
 
-  // Create version snapshot before updating
-  await repo.createTemplateVersion({
-    tenantId,
-    templateId: existing.id,
-    version: existing.currentVersion,
-    subject: existing.subject,
-    htmlContent: existing.htmlContent,
-    designJson: existing.designJson,
-    variables: existing.variables,
-    createdById: userId,
+    // Create version snapshot before updating
+    await repo.createTemplateVersion({
+      tenantId,
+      templateId: existing.id,
+      version: existing.currentVersion,
+      subject: existing.subject,
+      htmlContent: existing.htmlContent,
+      designJson: existing.designJson,
+      variables: existing.variables,
+      createdById: userId,
+    });
+
+    const nextVersion = existing.currentVersion + 1;
+    const detectedVariables = Array.from(
+      new Set([
+        ...extractVariables(html, subject),
+        ...(data.variables || existing.variables || []),
+      ]),
+    );
+
+    const updated = await repo.updateTemplate(
+      id,
+      tenantId,
+      {
+        ...data,
+        htmlContent: html,
+        variables: detectedVariables,
+        currentVersion: nextVersion,
+        lastPublishedAt: data.status === 'PUBLISHED' ? new Date() : existing.lastPublishedAt,
+      },
+      undefined,
+      userId,
+    );
+
+    if (!updated) {
+      throw AppError.notFound('Email template not found');
+    }
+    return updated;
   });
-
-  const nextVersion = existing.currentVersion + 1;
-  const detectedVariables = Array.from(
-    new Set([...extractVariables(html, subject), ...(data.variables || existing.variables || [])]),
-  );
-
-  const updated = await repo.updateTemplate(id, tenantId, {
-    ...data,
-    htmlContent: html,
-    variables: detectedVariables,
-    currentVersion: nextVersion,
-    lastPublishedAt: data.status === 'PUBLISHED' ? new Date() : existing.lastPublishedAt,
-  });
-
-  if (!updated) {
-    throw AppError.notFound('Email template not found');
-  }
-  return updated;
 }
 
 export async function deleteTemplate(id: string, tenantId: string): Promise<{ success: boolean }> {
@@ -337,39 +351,51 @@ export async function rollbackTemplateVersion(
   tenantId: string,
   userId: string,
 ): Promise<EmailTemplate> {
-  const current = await getTemplate(templateId, tenantId);
-  const targetVersion = await repo.findTemplateVersionByNumber(templateId, versionNumber, tenantId);
+  return withTenantTransaction(tenantId, async () => {
+    const current = await getTemplate(templateId, tenantId);
+    const targetVersion = await repo.findTemplateVersionByNumber(
+      templateId,
+      versionNumber,
+      tenantId,
+    );
 
-  if (!targetVersion) {
-    throw AppError.notFound(`Version ${versionNumber} not found for this template`);
-  }
+    if (!targetVersion) {
+      throw AppError.notFound(`Version ${versionNumber} not found for this template`);
+    }
 
-  // Snapshot current state
-  await repo.createTemplateVersion({
-    tenantId,
-    templateId: current.id,
-    version: current.currentVersion,
-    subject: current.subject,
-    htmlContent: current.htmlContent,
-    designJson: current.designJson,
-    variables: current.variables,
-    createdById: userId,
+    // Snapshot current state
+    await repo.createTemplateVersion({
+      tenantId,
+      templateId: current.id,
+      version: current.currentVersion,
+      subject: current.subject,
+      htmlContent: current.htmlContent,
+      designJson: current.designJson,
+      variables: current.variables,
+      createdById: userId,
+    });
+
+    const nextVersion = current.currentVersion + 1;
+
+    const restored = await repo.updateTemplate(
+      templateId,
+      tenantId,
+      {
+        subject: targetVersion.subject,
+        htmlContent: targetVersion.htmlContent,
+        designJson: targetVersion.designJson,
+        variables: targetVersion.variables,
+        currentVersion: nextVersion,
+      },
+      undefined,
+      userId,
+    );
+
+    if (!restored) {
+      throw AppError.notFound('Failed to restore email template version');
+    }
+    return restored;
   });
-
-  const nextVersion = current.currentVersion + 1;
-
-  const restored = await repo.updateTemplate(templateId, tenantId, {
-    subject: targetVersion.subject,
-    htmlContent: targetVersion.htmlContent,
-    designJson: targetVersion.designJson,
-    variables: targetVersion.variables,
-    currentVersion: nextVersion,
-  });
-
-  if (!restored) {
-    throw AppError.notFound('Failed to restore email template version');
-  }
-  return restored;
 }
 
 export const rollbackVersion = rollbackTemplateVersion;

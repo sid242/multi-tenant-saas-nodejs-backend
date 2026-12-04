@@ -9,6 +9,9 @@ import type {
   FileShareRecord,
   FileVersionRecord,
 } from '@/db/schema/index';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
+import { tenantDb } from '@/db/tenancy/context';
+import { validateOrgScope } from '@/db/tenancy/org-scope';
 import { withPlatformTransaction, withTenantTransaction } from '@/db/tenancy/rls';
 import { incrementFixedWindow } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
@@ -27,6 +30,8 @@ import {
 } from '@/modules/files/files.dto';
 import * as fileRepo from '@/modules/files/files.repository';
 import { fileQueue } from '@/queues/index';
+
+import { enforceProposedFile, resolveFileOrgScope } from './files.policy';
 
 export { ALLOWED_TYPES };
 
@@ -113,7 +118,16 @@ export async function requestUpload(
     }
   }
 
+  const scope = await resolveFileOrgScope(tenantId, userId, dto, dto.folderId);
+  await validateOrgScope(tenantId, scope, tenantDb());
+  await enforceProposedFile({
+    tenantId,
+    ownerMemberId: await resolveActorMemberId(tenantId, userId, tenantDb()),
+    folderId: dto.folderId,
+    ...scope,
+  });
   const file = await fileRepo.createFile({
+    ...scope,
     id: fileId,
     key,
     filename: dto.filename,
@@ -146,7 +160,7 @@ async function enqueueFileScan(file: FileRecord): Promise<void> {
 }
 
 function requireAvailableFile(file: FileRecord): void {
-  if (file.isDeleted || file.status !== 'UPLOADED') throw AppError.notFound('File is unavailable');
+  if (file.deletedAt || file.status !== 'UPLOADED') throw AppError.notFound('File is unavailable');
   if (file.scanStatus === 'INFECTED') throw AppError.forbidden('File has been quarantined');
   if (file.scanStatus !== 'CLEAN') {
     throw new AppError(
@@ -259,7 +273,9 @@ export async function updateFile(
   tenantId: string | undefined,
   dto: UpdateFileDto,
 ): Promise<FileRecord> {
-  await getOwned(userId, id, tenantId);
+  const existing = await getOwned(userId, id, tenantId);
+  if (tenantId) await validateOrgScope(tenantId, dto, tenantDb());
+  await enforceProposedFile({ ...existing, ...dto });
   if (dto.folderId) {
     const folder = await fileRepo.findFolderById(dto.folderId, tenantId!);
     if (!folder) throw AppError.badRequest('Target folder does not exist');
@@ -278,7 +294,7 @@ export async function deleteFile(
 ): Promise<void> {
   const file = await getOwned(userId, id, tenantId, true);
 
-  if (!permanent && !file.isDeleted) {
+  if (!permanent && !file.deletedAt) {
     await fileRepo.softDeleteFile(id, tenantId ?? file.tenantId);
     return;
   }
@@ -301,7 +317,7 @@ export async function restoreFile(
   tenantId: string,
 ): Promise<FileRecord> {
   const file = await getOwned(userId, id, tenantId, true);
-  if (!file.isDeleted) {
+  if (!file.deletedAt) {
     return file;
   }
   const restored = await fileRepo.restoreFile(id, tenantId);
@@ -322,7 +338,15 @@ export async function createFolder(
     const parent = await fileRepo.findFolderById(dto.parentId, tenantId);
     if (!parent) throw AppError.badRequest('Parent folder not found');
   }
+  const scope = await resolveFileOrgScope(tenantId, userId, dto, dto.parentId);
+  await validateOrgScope(tenantId, scope, tenantDb());
+  await enforceProposedFile({
+    tenantId,
+    createdByMemberId: await resolveActorMemberId(tenantId, userId, tenantDb()),
+    ...scope,
+  });
   return fileRepo.createFolder({
+    ...scope,
     name: dto.name.trim(),
     parentId: dto.parentId ?? null,
     color: dto.color ?? null,
@@ -349,6 +373,9 @@ export async function updateFolder(
   id: string,
   dto: UpdateFolderDto,
 ): Promise<FileFolderRecord> {
+  const existing = await getFolder(tenantId, id);
+  await validateOrgScope(tenantId, dto, tenantDb());
+  await enforceProposedFile({ ...existing, ...dto });
   if (dto.parentId !== undefined && dto.parentId !== null) {
     if (dto.parentId === id) throw AppError.badRequest('Folder cannot be parent of itself');
     const parent = await fileRepo.findFolderById(dto.parentId, tenantId);
@@ -371,6 +398,8 @@ export async function updateFolder(
 export async function deleteFolder(tenantId: string, id: string): Promise<void> {
   const folder = await fileRepo.findFolderById(id, tenantId);
   if (!folder) throw AppError.notFound('Folder not found');
+  if (await fileRepo.folderHasChildren(tenantId, id))
+    throw AppError.conflict('Move folder contents before deleting this folder');
   await fileRepo.deleteFolder(id, tenantId);
 }
 
