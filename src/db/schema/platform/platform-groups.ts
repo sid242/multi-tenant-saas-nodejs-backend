@@ -14,6 +14,10 @@ export const platformUserGroups = pgTable(
     description: text('description'),
     isActive: boolean('isActive').notNull().default(true),
     createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [uniqueIndex('PlatformUserGroup_key_idx').on(table.key)],
 );
@@ -32,6 +36,7 @@ export const platformUserGroupMembers = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.groupId, table.staffId] }),
+    index('PlatformUserGroupMember_groupId_idx').on(table.groupId),
     index('PlatformUserGroupMember_staffId_idx').on(table.staffId),
   ],
 );
@@ -50,6 +55,7 @@ export const platformUserGroupRoles = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.groupId, table.roleId] }),
+    index('PlatformUserGroupRole_groupId_idx').on(table.groupId),
     index('PlatformUserGroupRole_roleId_idx').on(table.roleId),
   ],
 );

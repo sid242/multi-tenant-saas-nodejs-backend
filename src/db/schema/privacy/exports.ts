@@ -22,6 +22,10 @@ export const dataExportRequests = pgTable(
     errorMessage: text('errorMessage'),
     expiresAt: ts('expiresAt'),
     createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
     completedAt: ts('completedAt'),
   },
   (table) => [

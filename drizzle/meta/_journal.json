@@ -736,6 +736,13 @@
       "when": 1796355818768,
       "tag": "0104_whatsapp_contact_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796360131751,
+      "tag": "0105_wave2_j5_j9_j4_foundations",
+      "breakpoints": true
     }
   ]
 }

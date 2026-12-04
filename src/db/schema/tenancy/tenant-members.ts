@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   foreignKey,
   index,
   integer,
@@ -112,6 +114,10 @@ export const tenantMembers = pgTable(
       columns: [table.tenantId, table.reassignedToMemberId],
       foreignColumns: [table.tenantId, table.id],
     }).onDelete('set null'),
+    check(
+      'TenantMember_employmentType_check',
+      sql`${table.employmentType} IS NULL OR ${table.employmentType} IN ('FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'INTERN')`,
+    ),
   ],
 );
 

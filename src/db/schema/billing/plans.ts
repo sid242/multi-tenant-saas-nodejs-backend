@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -62,6 +64,10 @@ export const plans = pgTable(
     uniqueIndex('Plan_key_unique').on(table.key),
     index('Plan_isActive_idx').on(table.isActive),
     index('Plan_sortOrder_idx').on(table.sortOrder),
+    check(
+      'Plan_billingInterval_check',
+      sql`${table.billingInterval} IN ('MONTHLY', 'ANNUAL', 'YEARLY', 'LIFETIME')`,
+    ),
   ],
 );
 

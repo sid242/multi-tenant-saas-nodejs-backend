@@ -1,4 +1,5 @@
-import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
@@ -37,6 +38,14 @@ export const tenantDbOperations = pgTable(
     index('TenantDbOperation_kind_idx').on(table.kind),
     index('TenantDbOperation_status_idx').on(table.status),
     index('TenantDbOperation_createdAt_idx').on(table.createdAt),
+    check(
+      'TenantDbOperation_kind_check',
+      sql`${table.kind} IN ('PROVISION', 'MIGRATE_SCHEMA', 'SWITCH_TO_DEDICATED', 'ROLLBACK_TO_SHARED', 'BACKUP', 'RESTORE', 'VERIFY', 'HEALTH_CHECK')`,
+    ),
+    check(
+      'TenantDbOperation_status_check',
+      sql`${table.status} IN ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED')`,
+    ),
   ],
 );
 

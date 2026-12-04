@@ -3,10 +3,12 @@ import {
   asc,
   desc,
   eq,
+  gt,
   ilike,
   inArray,
   isNotNull,
   isNull,
+  lte,
   notInArray,
   or,
   sql,
@@ -365,10 +367,23 @@ export async function setRolePermissions(roleId: string, permissionIds: string[]
   });
 }
 
+export function activeMemberRoleGrantsCondition() {
+  const now = sql`now()`;
+  return and(
+    or(isNull(tenantMemberRoles.validFrom), lte(tenantMemberRoles.validFrom, now)),
+    or(isNull(tenantMemberRoles.validTo), gt(tenantMemberRoles.validTo, now)),
+  );
+}
+
 export async function assignRoleToMember(
   memberId: string,
   roleId: string,
   tenantId?: string,
+  options?: {
+    validFrom?: Date | null;
+    validTo?: Date | null;
+    grantedByMemberId?: string | null;
+  },
 ): Promise<void> {
   let resolvedTenantId = tenantId;
   const target = tenantDb();
@@ -382,10 +397,27 @@ export async function assignRoleToMember(
   }
   if (!resolvedTenantId) throw new Error('Member must belong to a tenant before assigning a role');
   assertTenantScope(resolvedTenantId);
+  const validFrom = options?.validFrom ?? null;
+  const validTo = options?.validTo ?? null;
+  const grantedByMemberId = options?.grantedByMemberId ?? null;
   await target
     .insert(tenantMemberRoles)
-    .values({ memberId, roleId, tenantId: resolvedTenantId })
-    .onConflictDoNothing();
+    .values({
+      memberId,
+      roleId,
+      tenantId: resolvedTenantId,
+      validFrom,
+      validTo,
+      grantedByMemberId,
+    })
+    .onConflictDoUpdate({
+      target: [tenantMemberRoles.memberId, tenantMemberRoles.roleId],
+      set: {
+        validFrom,
+        validTo,
+        grantedByMemberId,
+      },
+    });
 }
 
 export async function removeRoleFromMember(
@@ -423,7 +455,13 @@ export async function getMemberRoles(memberId: string): Promise<RoleRecord[]> {
     })
     .from(tenantMemberRoles)
     .innerJoin(roles, eq(tenantMemberRoles.roleId, roles.id))
-    .where(and(eq(tenantMemberRoles.memberId, memberId), eq(roles.isActive, true)));
+    .where(
+      and(
+        eq(tenantMemberRoles.memberId, memberId),
+        eq(roles.isActive, true),
+        activeMemberRoleGrantsCondition(),
+      ),
+    );
 }
 
 /**
@@ -642,6 +680,7 @@ export async function countTenantOwners(tenantId: string): Promise<number> {
         eq(roles.isSystem, true),
         eq(roles.scope, 'TENANT'),
         isNull(roles.tenantId),
+        activeMemberRoleGrantsCondition(),
       ),
     );
   return result?.count ?? 0;

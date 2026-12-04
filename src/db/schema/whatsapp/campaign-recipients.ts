@@ -41,6 +41,7 @@ export const whatsAppCampaignRecipients = pgTable(
     index('WhatsAppCampaignRecipient_campaign_status_idx').on(table.campaignId, table.status),
     index('WhatsAppCampaignRecipient_tenantId_idx').on(table.tenantId),
     index('WhatsAppCampaignRecipient_contactId_idx').on(table.contactId),
+    index('WhatsAppCampaignRecipient_messageId_idx').on(table.messageId),
   ],
 );
 

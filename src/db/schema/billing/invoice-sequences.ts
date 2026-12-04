@@ -8,6 +8,7 @@ export const invoiceSequences = pgTable(
   {
     year: integer('year').notNull(),
     nextSeq: integer('nextSeq').notNull().default(1),
+    createdAt: ts('createdAt').notNull().defaultNow(),
     updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()

@@ -14,6 +14,7 @@ export const tenantSlugHistory = pgTable(
     oldSlug: text('oldSlug').notNull(),
     changedAt: ts('changedAt').notNull().defaultNow(),
     expiresAt: ts('expiresAt').notNull(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('TenantSlugHistory_oldSlug_idx').on(table.oldSlug),

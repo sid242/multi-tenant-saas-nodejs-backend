@@ -1,4 +1,5 @@
-import { foreignKey, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, foreignKey, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { users } from '../identity/users';
@@ -78,6 +79,10 @@ export const reportRuns = pgTable(
     finishedAt: ts('finishedAt'),
     error: text('error'),
     createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     index('ReportRun_tenantId_idx').on(table.tenantId),
@@ -90,6 +95,10 @@ export const reportRuns = pgTable(
     index('ReportRun_definitionId_idx').on(table.definitionId),
     index('ReportRun_status_idx').on(table.status),
     index('ReportRun_createdAt_idx').on(table.createdAt),
+    check(
+      'ReportRun_status_check',
+      sql`${table.status} IN ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED')`,
+    ),
   ],
 );
 

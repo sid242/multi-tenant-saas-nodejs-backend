@@ -75,7 +75,7 @@ before(async () => {
         userId: user.id,
         status: 'ACTIVE',
         phone: 'private-phone',
-        employmentType: 'private-contract',
+        employmentType: 'CONTRACTOR',
       },
       { tenantId: b.id, userId: user.id, status: 'ACTIVE' },
     ])
@@ -112,7 +112,7 @@ test('authenticated public directory is scoped, commits before returning and omi
     [memberA],
   );
   assert.equal(JSON.stringify(body).includes('private-phone'), false);
-  assert.equal(JSON.stringify(body).includes('private-contract'), false);
+  assert.equal(JSON.stringify(body).includes('CONTRACTOR'), false);
   assert.equal(currentTenantCtx(), undefined);
   // Even an accidentally unfiltered query is constrained by PostgreSQL RLS.
   const visible = await withPublicApiTenant(tenantA, async (tx) =>

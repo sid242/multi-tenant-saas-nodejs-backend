@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   foreignKey,
   index,
   integer,
@@ -63,6 +64,14 @@ export const subscriptions = pgTable(
     index('Subscription_tenantId_idx').on(table.tenantId),
     index('Subscription_planId_idx').on(table.planId),
     index('Subscription_status_idx').on(table.status),
+    check(
+      'Subscription_billingInterval_check',
+      sql`${table.billingInterval} IN ('MONTHLY', 'ANNUAL', 'YEARLY', 'LIFETIME')`,
+    ),
+    check(
+      'Subscription_provider_check',
+      sql`${table.provider} IN ('razorpay', 'stripe', 'manual')`,
+    ),
   ],
 );
 

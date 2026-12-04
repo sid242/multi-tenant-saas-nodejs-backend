@@ -110,7 +110,7 @@ export async function updateUserStatus(
   // If account is suspended or deactivated, immediately terminate active refresh sessions
   const revocationPromise =
     status === 'SUSPENDED' || status === 'DEACTIVATED'
-      ? revokeAllUserTokens(targetUserId)
+      ? revokeAllUserTokens(targetUserId, `ACCOUNT_${status}`)
       : Promise.resolve();
 
   await Promise.all([
@@ -232,7 +232,7 @@ export async function confirmEmailChange(userId: string, token: string) {
     .where(eq(users.id, userId));
 
   // Revoke all other active sessions for security after sensitive email change
-  await revokeAllUserTokens(userId);
+  await revokeAllUserTokens(userId, 'EMAIL_CHANGED');
   await Promise.all([cache.del(`user:${userId}`), cache.delByPrefix('users:list:')]);
 
   const updatedUser = await userRepo.findById(userId);

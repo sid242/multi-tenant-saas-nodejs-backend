@@ -89,6 +89,7 @@ export const tenantScimTokens = pgTable(
   },
   (table) => [
     index('tenant_scim_tokens_tenant_actor_idx').on(table.tenantId, table.createdByMemberId),
+    index('tenant_scim_tokens_tenant_status_idx').on(table.tenantId, table.status),
     foreignKey({
       name: 'tenant_scim_tokens_tenant_actor_fk',
       columns: [table.tenantId, table.createdByMemberId],

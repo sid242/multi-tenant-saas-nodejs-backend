@@ -1,4 +1,14 @@
-import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
@@ -47,6 +57,11 @@ export const payments = pgTable(
     index('Payment_status_idx').on(table.status),
     uniqueIndex('Payment_providerPaymentId_unique').on(table.providerPaymentId),
     index('Payment_createdAt_idx').on(table.createdAt),
+    check('Payment_provider_check', sql`${table.provider} IN ('razorpay', 'stripe', 'manual')`),
+    check(
+      'Payment_status_check',
+      sql`${table.status} IN ('CREATED', 'PENDING', 'AUTHORIZED', 'CAPTURED', 'PAID', 'FAILED', 'REFUNDED', 'PARTIALLY_REFUNDED')`,
+    ),
   ],
 );
 

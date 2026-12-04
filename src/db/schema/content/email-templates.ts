@@ -172,6 +172,10 @@ export const emailMessages = pgTable(
     relatedEntityType: text('relatedEntityType'),
     relatedEntityId: text('relatedEntityId'),
     createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     index('EmailMessage_tenantId_status_createdAt_idx').on(
@@ -181,6 +185,7 @@ export const emailMessages = pgTable(
     ),
     index('EmailMessage_tenantId_to_idx').on(table.tenantId, table.to),
     index('EmailMessage_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),
+    index('EmailMessage_templateId_idx').on(table.templateId),
   ],
 );
 

@@ -1,4 +1,14 @@
-import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
@@ -67,8 +77,13 @@ export const invoices = pgTable(
     index('Invoice_year_seq_idx').on(table.invoiceYear, table.invoiceSeq),
     index('Invoice_tenantId_idx').on(table.tenantId),
     index('Invoice_subscriptionId_idx').on(table.subscriptionId),
+    index('Invoice_planId_idx').on(table.planId),
     index('Invoice_status_idx').on(table.status),
     index('Invoice_createdAt_idx').on(table.createdAt),
+    check(
+      'Invoice_status_check',
+      sql`${table.status} IN ('DRAFT', 'OPEN', 'PAID', 'VOID', 'UNCOLLECTABLE')`,
+    ),
   ],
 );
 

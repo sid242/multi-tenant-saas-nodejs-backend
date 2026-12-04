@@ -494,10 +494,25 @@ export async function updateMemberRole(
   operatorUserId: string,
   memberId: string,
   newRoleName: string,
-): Promise<{ message: string; role: string }> {
+  options?: { validFrom?: string | null; validTo?: string | null },
+): Promise<{
+  message: string;
+  role: string;
+  validFrom: Date | null;
+  validTo: Date | null;
+}> {
   const member = await tenantsRepo.findTenantMemberById(memberId);
   if (!member || member.tenantId !== tenantId) {
     throw AppError.notFound('Member not found in this tenant');
+  }
+
+  const validFromDate = options?.validFrom ? new Date(options.validFrom) : null;
+  const validToDate = options?.validTo ? new Date(options.validTo) : null;
+  if (validToDate && validToDate.getTime() <= Date.now()) {
+    throw AppError.badRequest('Role expiration (validTo) must be in the future');
+  }
+  if (validFromDate && validToDate && validToDate.getTime() <= validFromDate.getTime()) {
+    throw AppError.badRequest('Role expiration (validTo) must be after validFrom');
   }
 
   const existingRoles = await rbacRepo.getMemberRoles(member.id);
@@ -534,7 +549,11 @@ export async function updateMemberRole(
   for (const r of existingRoles) {
     await rbacRepo.removeRoleFromMember(member.id, r.id, tenantId);
   }
-  await rbacRepo.assignRoleToMember(member.id, matchedRole.id);
+  await rbacRepo.assignRoleToMember(member.id, matchedRole.id, tenantId, {
+    validFrom: validFromDate,
+    validTo: validToDate,
+    grantedByMemberId: operatorMember?.id ?? null,
+  });
   await rbacService.invalidateRbacCache(tenantId, member.userId);
 
   disconnectWorkspaceMember(tenantId, member.userId);
@@ -550,10 +569,18 @@ export async function updateMemberRole(
     metadata: {
       previousRoles: existingRoles.map((r) => r.name),
       newRole: matchedRole.name,
+      validFrom: validFromDate?.toISOString() ?? null,
+      validTo: validToDate?.toISOString() ?? null,
+      grantedByMemberId: operatorMember?.id ?? null,
     },
   });
 
-  return { message: 'Member role updated successfully', role: matchedRole.name };
+  return {
+    message: 'Member role updated successfully',
+    role: matchedRole.name,
+    validFrom: validFromDate,
+    validTo: validToDate,
+  };
 }
 
 export async function updateTenantMemberStatus(

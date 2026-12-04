@@ -38,6 +38,10 @@ export const platformPermissions = pgTable(
     resource: text('resource').notNull(), // e.g. platform_staff, tenants, billing, platform_audit
     action: text('action').notNull(), // e.g. read, create, update, disable, suspend, manage
     createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     uniqueIndex('PlatformPermission_key_idx').on(table.key),

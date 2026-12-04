@@ -149,11 +149,21 @@ export const conversationReplySchema = z.object({
   text: z.string().min(1).max(4096),
 });
 
-export const conversationAssignmentSchema = z.object({
-  staffId: z.string().uuid().nullable(),
-  departmentId: z.string().uuid().nullable().optional(),
-  shiftId: z.string().uuid().nullable().optional(),
-});
+export const conversationAssignmentSchema = z
+  .object({
+    assignedMemberId: z.string().uuid().nullable().optional(),
+    memberId: z.string().uuid().nullable().optional(),
+    staffId: z.string().uuid().nullable().optional(),
+    departmentId: z.string().uuid().nullable().optional(),
+    shiftId: z.string().uuid().nullable().optional(),
+  })
+  .refine(
+    (data) =>
+      data.assignedMemberId !== undefined ||
+      data.memberId !== undefined ||
+      data.staffId !== undefined,
+    { message: 'Provide assignedMemberId, memberId, or staffId' },
+  );
 
 export const contactConsentSchema = z.object({
   purpose: z.enum(['AUTHENTICATION', 'TRANSACTIONAL', 'MARKETING']),

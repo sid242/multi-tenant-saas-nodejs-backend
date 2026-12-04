@@ -76,6 +76,24 @@ export async function findActiveAssignee(tenantId: string, userId: string): Prom
   return member?.id ?? null;
 }
 
+export async function findActiveAssigneeByMemberId(
+  tenantId: string,
+  memberId: string,
+): Promise<{ memberId: string; userId: string } | null> {
+  const [member] = await tenantDb()
+    .select({ memberId: tenantMembers.id, userId: tenantMembers.userId })
+    .from(tenantMembers)
+    .where(
+      and(
+        eq(tenantMembers.tenantId, tenantId),
+        eq(tenantMembers.id, memberId),
+        eq(tenantMembers.status, 'ACTIVE'),
+      ),
+    )
+    .limit(1);
+  return member ?? null;
+}
+
 export async function findConversationByContactAndPhone(
   tenantId: string,
   phoneNumberId: string,
@@ -157,14 +175,17 @@ export async function updateConversation(
   tenantId: string,
   id: string,
   patch: Partial<NewWhatsAppConversationRecord>,
+  options?: { trustedAssignedMemberId?: string | null },
 ): Promise<WhatsAppConversationRecord | undefined> {
   const executor = tenantDb();
   const existing = await findConversationById(tenantId, id);
   if (!existing) return undefined;
   const assignedMemberId =
-    patch.assignedStaffId === undefined
-      ? undefined
-      : await resolveActorMemberId(tenantId, patch.assignedStaffId, executor);
+    options?.trustedAssignedMemberId !== undefined
+      ? options.trustedAssignedMemberId
+      : patch.assignedStaffId === undefined
+        ? undefined
+        : await resolveActorMemberId(tenantId, patch.assignedStaffId, executor);
   const proposed = {
     ...mergeDefined(existing, patch),
     assignedMemberId: assignedMemberId === undefined ? existing.assignedMemberId : assignedMemberId,

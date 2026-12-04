@@ -77,22 +77,53 @@ export async function assignConversation(
   tenantId: string,
   userId: string,
   conversationId: string,
-  staffId: string | null,
-  scope: { departmentId?: string | null; shiftId?: string | null } = {},
+  staffId: string | null | undefined,
+  scope: {
+    assignedMemberId?: string | null;
+    memberId?: string | null;
+    departmentId?: string | null;
+    shiftId?: string | null;
+  } = {},
 ) {
   const conv = await convRepo.findConversationById(tenantId, conversationId);
   if (!conv) {
     throw AppError.notFound('Conversation not found');
   }
 
-  if (staffId && !(await convRepo.findActiveAssignee(tenantId, staffId))) {
-    throw AppError.badRequest('Invalid assigned member');
+  const requestedMemberId =
+    scope.assignedMemberId !== undefined ? scope.assignedMemberId : scope.memberId;
+
+  let resolvedStaffId: string | null = null;
+  let resolvedMemberId: string | null = null;
+
+  if (requestedMemberId !== undefined) {
+    if (requestedMemberId) {
+      const activeMember = await convRepo.findActiveAssigneeByMemberId(tenantId, requestedMemberId);
+      if (!activeMember) {
+        throw AppError.badRequest('Invalid assigned member');
+      }
+      resolvedMemberId = activeMember.memberId;
+      resolvedStaffId = activeMember.userId;
+    }
+  } else if (staffId) {
+    const memberId = await convRepo.findActiveAssignee(tenantId, staffId);
+    if (!memberId) {
+      throw AppError.badRequest('Invalid assigned member');
+    }
+    resolvedMemberId = memberId;
+    resolvedStaffId = staffId;
   }
-  const updated = await convRepo.updateConversation(tenantId, conversationId, {
-    assignedStaffId: staffId,
-    departmentId: scope.departmentId,
-    shiftId: scope.shiftId,
-  });
+
+  const updated = await convRepo.updateConversation(
+    tenantId,
+    conversationId,
+    {
+      assignedStaffId: resolvedStaffId,
+      departmentId: scope.departmentId,
+      shiftId: scope.shiftId,
+    },
+    { trustedAssignedMemberId: resolvedMemberId },
+  );
 
   await logSecurityEvent({
     tenantId,
@@ -100,7 +131,7 @@ export async function assignConversation(
     action: 'whatsapp:conversation:assigned',
     entityType: 'whatsapp_conversation',
     entityId: conversationId,
-    metadata: { assignedStaffId: staffId },
+    metadata: { assignedMemberId: resolvedMemberId, assignedStaffId: resolvedStaffId },
   });
 
   return updated;

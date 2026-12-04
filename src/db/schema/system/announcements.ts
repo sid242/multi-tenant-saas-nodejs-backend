@@ -54,6 +54,7 @@ export const announcementDismissals = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     dismissedAt: ts('dismissedAt').notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('AnnouncementDismissal_announcement_user_idx').on(

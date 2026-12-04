@@ -40,6 +40,10 @@ export const platformSupportSessions = pgTable(
     }),
     endOutcome: text('endOutcome'),
     createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     index('PlatformSupportSession_staffId_status_idx').on(table.staffId, table.status),

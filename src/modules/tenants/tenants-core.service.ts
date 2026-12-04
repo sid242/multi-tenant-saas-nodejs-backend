@@ -3,6 +3,9 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/config/db';
 import { env } from '@/config/env';
 import { tenantSsoConfigs, type PublicTenant, type Tenant } from '@/db/schema/index';
+import { currentTenantCtx } from '@/db/tenancy/context';
+import { withTenantTransaction } from '@/db/tenancy/rls';
+import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import * as auditRepo from '@/modules/audit/audit.repository';
@@ -10,6 +13,7 @@ import { logSecurityEvent } from '@/modules/audit/audit.service';
 import * as billingService from '@/modules/billing/billing.service';
 
 import { tenantBrandingRepo } from './tenant-branding.repository';
+import * as tenantSettingsRepo from './tenant-settings.repository';
 import { buildPlatformUrl, buildTenantUrl, getEffectiveUrlMode } from './tenant-url.service';
 import { isReservedSlug, type CreateTenantDto, type UpdateTenantDto } from './tenants.dto';
 import { tenantsRepo } from './tenants.repository';
@@ -88,6 +92,20 @@ export async function getTenantDetails(tenantId: string): Promise<PublicTenant> 
   const tenant = await tenantsRepo.findTenantById(tenantId);
   if (!tenant || tenant.deletedAt) throw AppError.notFound('Tenant not found');
 
+  const ctx = currentTenantCtx();
+  const settings =
+    ctx?.tenantId === tenantId
+      ? await tenantSettingsRepo.findSettingsByTenantId(tenantId)
+      : await withTenantTransaction(
+          tenantId,
+          () => tenantSettingsRepo.findSettingsByTenantId(tenantId),
+          await getTenantDb({
+            id: tenant.id,
+            databaseMode: tenant.databaseMode,
+            databaseKey: tenant.databaseKey,
+          }),
+        ).catch(() => undefined);
+
   return {
     id: tenant.id,
     name: tenant.name,
@@ -95,6 +113,12 @@ export async function getTenantDetails(tenantId: string): Promise<PublicTenant> 
     status: tenant.status,
     plan: tenant.plan,
     allowSupportAccess: tenant.allowSupportAccess,
+    legalName: settings?.legalName ?? tenant.legalName,
+    country: settings?.country ?? tenant.country,
+    timezone: settings?.timezone ?? tenant.timezone,
+    locale: settings?.locale ?? tenant.locale,
+    currency: settings?.currency ?? tenant.currency,
+    supportEmail: settings?.supportEmail ?? tenant.supportEmail,
     createdAt: tenant.createdAt,
   };
 }

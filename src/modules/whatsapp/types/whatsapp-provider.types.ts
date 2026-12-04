@@ -145,4 +145,5 @@ export interface TokenDebugResult {
   appId: string;
   isValid: boolean;
   scopes: string[];
+  expiresAt?: Date | null;
 }

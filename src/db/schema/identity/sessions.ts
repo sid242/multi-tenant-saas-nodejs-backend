@@ -26,6 +26,8 @@ export const sessions = pgTable(
     ipAddress: text('ipAddress'),
     deviceType: text('deviceType'),
     isRevoked: boolean('isRevoked').notNull().default(false),
+    revokedAt: ts('revokedAt'),
+    revokedReason: text('revokedReason'),
     lastActiveAt: ts('lastActiveAt').notNull().defaultNow(),
     expiresAt: ts('expiresAt').notNull(),
     createdAt: ts('createdAt').notNull().defaultNow(),

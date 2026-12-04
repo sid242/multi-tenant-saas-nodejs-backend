@@ -1,4 +1,14 @@
-import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { platformStaff } from '../platform/platform-staff';
@@ -45,6 +55,11 @@ export const refunds = pgTable(
     index('Refund_paymentId_idx').on(table.paymentId),
     index('Refund_status_idx').on(table.status),
     index('Refund_createdAt_idx').on(table.createdAt),
+    check('Refund_provider_check', sql`${table.provider} IN ('razorpay', 'stripe', 'manual')`),
+    check(
+      'Refund_status_check',
+      sql`${table.status} IN ('INITIATED', 'PROCESSING', 'PROCESSED', 'FAILED')`,
+    ),
   ],
 );
 

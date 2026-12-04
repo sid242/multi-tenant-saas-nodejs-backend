@@ -1,4 +1,5 @@
-import { foreignKey, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, foreignKey, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { platformStaff } from '../platform/platform-staff';
@@ -51,6 +52,10 @@ export const subscriptionChanges = pgTable(
     index('SubscriptionChange_subscriptionId_idx').on(table.subscriptionId),
     index('SubscriptionChange_status_idx').on(table.status),
     index('SubscriptionChange_createdAt_idx').on(table.createdAt),
+    check(
+      'SubscriptionChange_status_check',
+      sql`${table.status} IN ('PENDING', 'COMPLETED', 'FAILED', 'CANCELLED')`,
+    ),
   ],
 );
 

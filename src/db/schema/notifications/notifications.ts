@@ -57,6 +57,7 @@ export const notifications = pgTable(
       table.createdAt,
     ),
     index('Notification_recipient_created_idx').on(table.recipientUserId, table.createdAt),
+    index('Notification_recipientMemberId_idx').on(table.recipientMemberId),
     index('Notification_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),
     uniqueIndex('Notification_recipient_dedupe_idx')
       .on(table.recipientUserId, table.dedupeKey)
@@ -94,6 +95,7 @@ export const notificationPreferences = pgTable(
       table.category,
     ),
     index('NotificationPref_userId_idx').on(table.userId),
+    index('NotificationPref_tenantId_userId_idx').on(table.tenantId, table.userId),
   ],
 );
 

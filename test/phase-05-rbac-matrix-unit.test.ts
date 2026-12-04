@@ -160,6 +160,7 @@ describe('Phase 05: Roles & Permissions (RBAC Matrix) Unit Tests', () => {
             isSystem: true,
             isAssignable: true,
             createdAt: new Date(),
+            updatedAt: new Date(),
           },
           {
             id: 'perm-platform-1',
@@ -176,6 +177,7 @@ describe('Phase 05: Roles & Permissions (RBAC Matrix) Unit Tests', () => {
             isSystem: true,
             isAssignable: true,
             createdAt: new Date(),
+            updatedAt: new Date(),
           },
         ];
 
@@ -398,6 +400,7 @@ describe('Phase 05: Roles & Permissions (RBAC Matrix) Unit Tests', () => {
             isSystem: true,
             isAssignable: true,
             createdAt: new Date(),
+            updatedAt: new Date(),
           },
           {
             id: 'p2',
@@ -414,6 +417,7 @@ describe('Phase 05: Roles & Permissions (RBAC Matrix) Unit Tests', () => {
             isSystem: true,
             isAssignable: true,
             createdAt: new Date(),
+            updatedAt: new Date(),
           },
         ];
 
@@ -472,6 +476,7 @@ describe('Phase 05: Roles & Permissions (RBAC Matrix) Unit Tests', () => {
             isSystem: true,
             isAssignable: true,
             createdAt: new Date(),
+            updatedAt: new Date(),
           },
           {
             id: 'p2',
@@ -488,6 +493,7 @@ describe('Phase 05: Roles & Permissions (RBAC Matrix) Unit Tests', () => {
             isSystem: true,
             isAssignable: true,
             createdAt: new Date(),
+            updatedAt: new Date(),
           },
         ];
 

@@ -12,7 +12,7 @@ import { ActorContext, type CompiledScope } from '@/modules/pbac/pbac.types';
 
 import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadCreateResource, normalizeLeadResource } from './leads.policy';
-import { leadsRepo } from './leads.repository';
+import { leadsRepo, type LeadWithValueMinor } from './leads.repository';
 
 export class LeadsService {
   async listLeads(
@@ -25,7 +25,7 @@ export class LeadsService {
     supportSessionScope?: string,
     targetDb?: Database,
     appliedScope?: CompiledScope,
-  ): Promise<{ items: Lead[]; total: number; page: number; limit: number }> {
+  ): Promise<{ items: LeadWithValueMinor[]; total: number; page: number; limit: number }> {
     let pbacScopeClause = undefined;
 
     // Apply fine-grained PBAC scope compilation for non-owner actors
@@ -76,7 +76,11 @@ export class LeadsService {
     return leadsRepo.listLeads(tenantId, filters, pbacScopeClause, targetDb);
   }
 
-  async getLeadById(tenantId: string, leadId: string, targetDb?: Database): Promise<Lead> {
+  async getLeadById(
+    tenantId: string,
+    leadId: string,
+    targetDb?: Database,
+  ): Promise<LeadWithValueMinor> {
     const lead = await leadsRepo.findLeadById(tenantId, leadId, targetDb);
     if (!lead) {
       throw AppError.notFound('Lead not found');
@@ -89,7 +93,7 @@ export class LeadsService {
     data: CreateLeadDto,
     userId?: string,
     targetDb?: Database,
-  ): Promise<Lead> {
+  ): Promise<LeadWithValueMinor> {
     if (
       data.assignedMemberId &&
       !(await leadsRepo.isActiveMember(tenantId, data.assignedMemberId, targetDb))
@@ -116,7 +120,7 @@ export class LeadsService {
     roleIds?: string[],
     isOwnerOrSupport: boolean = false,
     targetDb?: Database,
-  ): Promise<Lead> {
+  ): Promise<LeadWithValueMinor> {
     const hasRolesOrGroups = Boolean(
       (roleIds && roleIds.length > 0) ||
       (actorContext?.groupIds && actorContext.groupIds.length > 0),

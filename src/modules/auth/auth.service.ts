@@ -277,9 +277,9 @@ export async function refresh(
   if (existingSession && (existingSession.isRevoked || existingSession.rotatedAt)) {
     // Reuse of an already rotated or revoked session detected! Revoke entire family
     if (existingSession.familyId) {
-      await sessionsRepo.revokeSessionFamily(existingSession.familyId);
+      await sessionsRepo.revokeSessionFamily(existingSession.familyId, 'TOKEN_REUSE_DETECTED');
     }
-    await revokeAllUserTokens(existingSession.userId);
+    await revokeAllUserTokens(existingSession.userId, 'TOKEN_REUSE_DETECTED');
     throw AppError.unauthorized('Refresh token reuse detected. All sessions have been revoked.');
   }
 
@@ -359,7 +359,7 @@ export async function resetPassword({
   if (!user) throw AppError.notFound('User not found');
 
   await Promise.all([
-    revokeAllUserTokens(userId),
+    revokeAllUserTokens(userId, 'PASSWORD_RESET'),
     cache.del(`${REDIS_PREFIXES.USER_CACHE}${userId}`),
   ]);
 
