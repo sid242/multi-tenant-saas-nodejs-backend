@@ -5,8 +5,45 @@ import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
 
 import * as messageRepo from '../repositories/whatsapp-message.repository';
+import * as attachmentService from '../services/whatsapp-attachment.service';
 import * as messageService from '../services/whatsapp-message.service';
-import { listMessagesSchema } from '../validators/whatsapp.dto';
+import {
+  downloadWhatsAppAttachmentQuerySchema,
+  listMessagesSchema,
+  presignWhatsAppAttachmentSchema,
+  whatsAppAttachmentParamsSchema,
+  whatsAppIdParamsSchema,
+} from '../validators/whatsapp.dto';
+
+export const presignAttachment = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant!.id;
+  const userId = req.user!.id;
+  const body = presignWhatsAppAttachmentSchema.parse(req.valid?.body ?? req.body);
+  const result = await attachmentService.presignAttachmentUpload(tenantId, userId, body);
+  AppResponse.created(result, 'WhatsApp attachment upload URL generated').send(res);
+});
+
+export const listMessageAttachments = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant!.id;
+  const { id } = whatsAppIdParamsSchema.parse(req.valid?.params ?? req.params);
+  const attachments = await attachmentService.listMessageAttachments(tenantId, id);
+  AppResponse.ok(attachments, 'Message attachments fetched successfully').send(res);
+});
+
+export const downloadMessageAttachment = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant!.id;
+  const { id, attachmentId } = whatsAppAttachmentParamsSchema.parse(
+    req.valid?.params ?? req.params,
+  );
+  const query = downloadWhatsAppAttachmentQuerySchema.parse(req.valid?.query ?? req.query);
+  const result = await attachmentService.getAttachmentDownloadUrl(
+    tenantId,
+    id,
+    attachmentId,
+    query,
+  );
+  AppResponse.ok(result, 'Attachment download URL generated').send(res);
+});
 
 export const sendTemplateMessage = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;

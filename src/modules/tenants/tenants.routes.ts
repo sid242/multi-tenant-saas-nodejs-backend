@@ -25,8 +25,27 @@ import * as privacyDto from '@/modules/privacy/privacy.dto';
 import { tenantScimManagementRouter, tenantSsoRouter } from '@/modules/sso/sso.routes';
 import { tenantSupportRouter } from '@/modules/support/support.routes';
 
+import {
+  requireMemberBulkCreate,
+  requireMemberCreate,
+  requireMemberDelete,
+  requireMemberExport,
+  requireMemberGet,
+  requireMemberImportJobRead,
+  requireMemberRead,
+  requireMemberUpdate,
+} from './members.policy';
 import * as controller from './tenants.controller';
 import * as dto from './tenants.dto';
+import {
+  requireTenantAuditLogList,
+  requireTenantBillingRead,
+  requireTenantClose,
+  requireTenantExport,
+  requireTenantRead,
+  requireTenantSupportAccessRead,
+  requireTenantUpdate,
+} from './tenants.policy';
 
 const router: Router = Router();
 
@@ -90,6 +109,7 @@ router.get(
   requireSupportOrUser,
   requireTenant,
   requirePermission('audit:read'),
+  requireTenantSupportAccessRead,
   controller.getSupportAccess,
 );
 
@@ -102,6 +122,7 @@ router.get(
   requireSupportOrUser,
   requireTenant,
   requirePermission('billing:read'),
+  requireTenantBillingRead,
   billingController.getTenantBillingOverview,
 );
 
@@ -110,6 +131,7 @@ router.post(
   requireSupportOrUser,
   requireTenant,
   requirePermission('billing:read'),
+  requireTenantBillingRead,
   validate({ body: billingDto.subscriptionChangeRequestDto }),
   billingController.requestSubscriptionChange,
 );
@@ -132,6 +154,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('tenants:read'),
+  requireTenantRead,
   controller.getTenant,
 );
 
@@ -140,6 +163,7 @@ router.patch(
   requireAuth,
   requireTenant,
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.updateTenantDto }),
   controller.updateTenant,
 );
@@ -149,6 +173,7 @@ router.patch(
   requireAuth,
   requireTenant,
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.changeSlugDto }),
   controller.changeTenantSlug,
 );
@@ -158,6 +183,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('members:read'),
+  requireMemberRead,
   validate({ query: dto.listMembersQueryDto }),
   controller.listMembers,
 );
@@ -167,25 +193,9 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('members:read'),
+  requireMemberExport,
   validate({ query: dto.exportMembersQueryDto }),
   controller.exportMembers,
-);
-
-router.get(
-  '/:tenantId/members/:memberId',
-  requireAuth,
-  requireTenant,
-  requirePermission('members:read'),
-  controller.getMember,
-);
-
-router.post(
-  '/:tenantId/members',
-  requireAuth,
-  requireTenant,
-  requirePermission('members:invite'),
-  validate({ body: dto.addMemberDto }),
-  controller.addMember,
 );
 
 router.get(
@@ -193,61 +203,9 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('members:read'),
+  requireMemberRead,
   validate({ query: dto.checkMemberEmailQueryDto }),
   controller.checkMemberEmailAvailability,
-);
-
-router.patch(
-  '/:tenantId/members/:memberId',
-  requireAuth,
-  requireTenant,
-  requirePermission('members:update'),
-  validate({ body: dto.updateMemberDto }),
-  controller.updateMember,
-);
-
-router.delete(
-  '/:tenantId/members/:memberId',
-  requireAuth,
-  requireTenant,
-  requirePermission('members:delete'),
-  controller.removeMember,
-);
-
-router.post(
-  '/:tenantId/members/:memberId/offboard',
-  requireAuth,
-  requireTenant,
-  requirePermission('members:delete'),
-  validate({ body: dto.offboardMemberDto }),
-  controller.offboardMember,
-);
-
-router.patch(
-  '/:tenantId/members/:memberId/role',
-  requireAuth,
-  requireTenant,
-  requirePermission('roles:assign'),
-  validate({ body: dto.updateMemberRoleDto }),
-  controller.updateMemberRole,
-);
-
-router.patch(
-  '/:tenantId/members/:memberId/status',
-  requireAuth,
-  requireTenant,
-  requirePermission('members:update'),
-  validate({ body: dto.updateMemberStatusDto }),
-  controller.updateMemberStatus,
-);
-
-router.post(
-  '/:tenantId/members/bulk',
-  requireAuth,
-  requireTenant,
-  requirePermission('members:invite'),
-  validate({ body: dto.bulkInviteMembersDto }),
-  controller.bulkInviteMembers,
 );
 
 router.get(
@@ -255,7 +213,18 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('members:read'),
+  requireMemberRead,
   controller.getTenantOrgChart,
+);
+
+router.post(
+  '/:tenantId/members/bulk',
+  requireAuth,
+  requireTenant,
+  requirePermission('members:invite'),
+  requireMemberBulkCreate,
+  validate({ body: dto.bulkInviteMembersDto }),
+  controller.bulkInviteMembers,
 );
 
 router.post(
@@ -263,6 +232,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('members:invite'),
+  requireMemberBulkCreate,
   validate({ body: dto.validateMemberImportDto }),
   controller.validateMemberImport,
 );
@@ -273,6 +243,7 @@ router.post(
   requireTenant,
   tenantLimiter,
   requirePermission('members:invite'),
+  requireMemberBulkCreate,
   validate({ body: dto.executeMemberImportDto }),
   controller.queueMemberImport,
 );
@@ -283,6 +254,7 @@ router.get(
   requireTenant,
   tenantLimiter,
   requirePermission('members:invite'),
+  requireMemberImportJobRead,
   validate({ params: dto.memberImportJobParamsDto }),
   controller.getMemberImportJob,
 );
@@ -292,8 +264,77 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('members:invite'),
+  requireMemberBulkCreate,
   validate({ body: dto.executeMemberImportDto }),
   controller.executeMemberImport,
+);
+
+router.get(
+  '/:tenantId/members/:memberId',
+  requireAuth,
+  requireTenant,
+  requirePermission('members:read'),
+  requireMemberGet,
+  controller.getMember,
+);
+
+router.post(
+  '/:tenantId/members',
+  requireAuth,
+  requireTenant,
+  requirePermission('members:invite'),
+  validate({ body: dto.addMemberDto }),
+  requireMemberCreate,
+  controller.addMember,
+);
+
+router.patch(
+  '/:tenantId/members/:memberId',
+  requireAuth,
+  requireTenant,
+  requirePermission('members:update'),
+  requireMemberUpdate,
+  validate({ body: dto.updateMemberDto }),
+  controller.updateMember,
+);
+
+router.delete(
+  '/:tenantId/members/:memberId',
+  requireAuth,
+  requireTenant,
+  requirePermission('members:delete'),
+  requireMemberDelete,
+  controller.removeMember,
+);
+
+router.post(
+  '/:tenantId/members/:memberId/offboard',
+  requireAuth,
+  requireTenant,
+  requirePermission('members:delete'),
+  requireMemberDelete,
+  validate({ body: dto.offboardMemberDto }),
+  controller.offboardMember,
+);
+
+router.patch(
+  '/:tenantId/members/:memberId/role',
+  requireAuth,
+  requireTenant,
+  requirePermission('roles:assign'),
+  requireMemberUpdate,
+  validate({ body: dto.updateMemberRoleDto }),
+  controller.updateMemberRole,
+);
+
+router.patch(
+  '/:tenantId/members/:memberId/status',
+  requireAuth,
+  requireTenant,
+  requirePermission('members:update'),
+  requireMemberUpdate,
+  validate({ body: dto.updateMemberStatusDto }),
+  controller.updateMemberStatus,
 );
 
 router.post(
@@ -302,6 +343,7 @@ router.post(
   requireTenant,
   blockInSupportSession('Ownership transfer'),
   requirePermission('roles:assign'),
+  requireMemberUpdate,
   validate({ body: dto.transferOwnershipDto }),
   controller.transferOwnership,
 );
@@ -311,6 +353,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('audit:read'),
+  requireTenantAuditLogList,
   controller.getTenantAuditTrail,
 );
 
@@ -319,6 +362,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('audit:read'),
+  requireTenantAuditLogList,
   validate({ body: dto.searchAuditLogsDto }),
   controller.searchTenantAuditTrail,
 );
@@ -335,6 +379,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('tenants:read'),
+  requireTenantRead,
   controller.getTenantEmailConfig,
 );
 
@@ -344,6 +389,7 @@ router.put(
   requireTenant,
   blockInSupportSession('SMTP configuration'),
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.upsertTenantEmailConfigDto }),
   controller.upsertTenantEmailConfig,
 );
@@ -354,6 +400,7 @@ router.post(
   requireTenant,
   blockInSupportSession('SMTP configuration test'),
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.testTenantEmailConfigDto }),
   controller.testTenantEmailConfig,
 );
@@ -364,6 +411,7 @@ router.delete(
   requireTenant,
   blockInSupportSession('SMTP configuration'),
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   controller.deleteTenantEmailConfig,
 );
 
@@ -373,6 +421,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('tenants:read'),
+  requireTenantRead,
   controller.getTenantSettings,
 );
 
@@ -382,6 +431,7 @@ router.put(
   requireTenant,
   blockInSupportSession('workspace settings'),
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.updateTenantSettingsDto }),
   controller.updateTenantSettings,
 );
@@ -392,6 +442,7 @@ router.patch(
   requireTenant,
   blockInSupportSession('workspace settings'),
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.updateTenantSettingsDto }),
   controller.updateTenantSettings,
 );
@@ -402,6 +453,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('tenants:read'),
+  requireTenantRead,
   controller.getTenantSecurityPolicy,
 );
 
@@ -411,6 +463,7 @@ router.put(
   requireTenant,
   blockInSupportSession('security policies'),
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.updateTenantSecurityPolicyDto }),
   controller.updateTenantSecurityPolicy,
 );
@@ -421,6 +474,7 @@ router.patch(
   requireTenant,
   blockInSupportSession('security policies'),
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.updateTenantSecurityPolicyDto }),
   controller.updateTenantSecurityPolicy,
 );
@@ -431,6 +485,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('tenants:read'),
+  requireTenantRead,
   controller.getTenantBranding,
 );
 
@@ -439,6 +494,7 @@ router.put(
   requireAuth,
   requireTenant,
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.updateTenantBrandingDto }),
   controller.updateTenantBranding,
 );
@@ -448,6 +504,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.requestBrandingUploadUrlDto }),
   controller.requestBrandingUploadUrl,
 );
@@ -457,6 +514,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.verifyCustomDomainDto }),
   controller.verifyCustomDomain,
 );
@@ -467,6 +525,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('tenants:read'),
+  requireTenantRead,
   controller.getTenantUrlSettings,
 );
 
@@ -475,6 +534,7 @@ router.put(
   requireAuth,
   requireTenant,
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   validate({ body: dto.updateTenantUrlSettingsDto }),
   controller.updateTenantUrlSettings,
 );
@@ -484,6 +544,7 @@ router.delete(
   requireAuth,
   requireTenant,
   requirePermission('tenants:update'),
+  requireTenantUpdate,
   controller.deleteTenantCustomDomain,
 );
 
@@ -501,6 +562,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('tenants:export'),
+  requireTenantExport,
   privacyController.requestTenantDataExport,
 );
 router.get(
@@ -508,6 +570,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('tenants:read'),
+  requireTenantRead,
   privacyController.listTenantDataExports,
 );
 router.post(
@@ -515,6 +578,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('tenants:close'),
+  requireTenantClose,
   validate({ body: privacyDto.requestTenantClosureDto }),
   privacyController.requestTenantClosure,
 );
@@ -523,6 +587,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('tenants:close'),
+  requireTenantClose,
   privacyController.cancelTenantClosure,
 );
 router.get(
@@ -530,6 +595,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('tenants:read'),
+  requireTenantRead,
   privacyController.getTenantClosureStatus,
 );
 

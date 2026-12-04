@@ -50,6 +50,7 @@ export const whatsAppMessages = pgTable(
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex('WhatsAppMessage_tenant_id_unique').on(table.tenantId, table.id),
     foreignKey({
       name: 'WhatsAppMessage_tenant_conversation_fk',
       columns: [table.tenantId, table.conversationId],

@@ -9,6 +9,7 @@ import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 
 import { createChatController } from './chat.controller';
 import * as dto from './chat.dto';
+import { requireTenantChatPolicy } from './chat.policy';
 import type { ChatScope } from './chat.types';
 
 interface ScopeGuards {
@@ -166,10 +167,14 @@ function buildChatRouter(
   return router;
 }
 
-export const tenantChatRouter: Router = buildChatRouter('tenant', [requireAuth, requireTenant], {
-  read: requirePermission('chat:read'),
-  write: requirePermission('chat:write'),
-});
+export const tenantChatRouter: Router = buildChatRouter(
+  'tenant',
+  [requireAuth, requireTenant, requireTenantChatPolicy],
+  {
+    read: requirePermission('chat:read'),
+    write: requirePermission('chat:write'),
+  },
+);
 
 export const platformChatRouter: Router = buildChatRouter('platform', [requirePlatformAuth], {
   read: requirePlatformPermission(PLATFORM_PERMISSIONS.CHAT_READ),

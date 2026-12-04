@@ -148,6 +148,8 @@ export const createSuppressionDto = z.object({
   email: z.string().trim().email('Valid email address required'),
   reason: z.enum(emailSuppressionReasons).default('MANUAL'),
   details: z.string().trim().max(500).optional(),
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
 });
 
 export type CreateSuppressionDto = z.infer<typeof createSuppressionDto>;

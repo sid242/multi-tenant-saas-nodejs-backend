@@ -346,6 +346,8 @@ export async function createChannel(
       description: input.description ?? null,
       topic: input.topic ?? null,
       directKey: null,
+      departmentId: input.departmentId,
+      shiftId: input.shiftId,
     },
     members,
   );
@@ -414,6 +416,8 @@ export async function updateChannel(
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.description !== undefined ? { description: input.description } : {}),
     ...(input.topic !== undefined ? { topic: input.topic } : {}),
+    ...(input.departmentId !== undefined ? { departmentId: input.departmentId } : {}),
+    ...(input.shiftId !== undefined ? { shiftId: input.shiftId } : {}),
     ...(input.isArchived !== undefined
       ? { isArchived: input.isArchived, archivedAt: input.isArchived ? new Date() : null }
       : {}),

@@ -468,6 +468,9 @@ export async function testSendTemplate(
     tenantId,
     templateId: template.id,
     templateSlug: template.slug,
+    createdByMemberId: template.createdByMemberId,
+    departmentId: template.departmentId,
+    shiftId: template.shiftId,
     fromName: template.senderName ?? undefined,
     fromEmail: template.fromEmail ?? undefined,
     replyTo: template.replyTo ?? undefined,
@@ -535,13 +538,20 @@ export async function listSuppressions(
 export async function createSuppression(
   tenantId: string,
   data: CreateSuppressionDto,
+  actorUserId?: string,
 ): Promise<EmailSuppression> {
-  return repo.createSuppression({
-    tenantId,
-    email: data.email,
-    reason: data.reason,
-    details: data.details,
-  });
+  return repo.createSuppression(
+    {
+      tenantId,
+      email: data.email,
+      reason: data.reason,
+      details: data.details,
+      departmentId: data.departmentId,
+      shiftId: data.shiftId,
+    },
+    undefined,
+    actorUserId,
+  );
 }
 
 export async function deleteSuppression(

@@ -15,6 +15,13 @@ import {
   createTicketDto,
   updateTicketDto,
 } from './support.dto';
+import {
+  requireSupportTicketCreate,
+  requireSupportTicketGet,
+  requireSupportTicketRead,
+  requireSupportTicketReply,
+  requireSupportTicketUpdate,
+} from './support.policy';
 
 // ─── Tenant Support Router ───────────────────────────────────────────────────
 
@@ -25,6 +32,7 @@ tenantSupportRouter.use(requireAuth, requireTenant);
 tenantSupportRouter.get(
   '/tickets',
   requirePermission(ONBOARDING_PERMISSIONS.SUPPORT_READ),
+  requireSupportTicketRead,
   supportController.listTickets,
 );
 
@@ -32,12 +40,14 @@ tenantSupportRouter.post(
   '/tickets',
   requirePermission(ONBOARDING_PERMISSIONS.SUPPORT_CREATE),
   validate({ body: createTicketDto }),
+  requireSupportTicketCreate,
   supportController.createTicket,
 );
 
 tenantSupportRouter.get(
   '/tickets/:ticketId',
   requirePermission(ONBOARDING_PERMISSIONS.SUPPORT_READ),
+  requireSupportTicketGet,
   supportController.getTicket,
 );
 
@@ -45,6 +55,7 @@ tenantSupportRouter.post(
   '/tickets/:ticketId/messages',
   requirePermission(ONBOARDING_PERMISSIONS.SUPPORT_REPLY),
   validate({ body: addTicketMessageDto }),
+  requireSupportTicketReply,
   supportController.addMessage,
 );
 
@@ -52,6 +63,7 @@ tenantSupportRouter.patch(
   '/tickets/:ticketId',
   requirePermission(ONBOARDING_PERMISSIONS.SUPPORT_CREATE),
   validate({ body: updateTicketDto }),
+  requireSupportTicketUpdate,
   supportController.updateTicket,
 );
 

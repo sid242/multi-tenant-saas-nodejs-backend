@@ -6,8 +6,43 @@ import {
   whatsAppTemplateStatusEnum,
 } from '@/db/schema/enums';
 
+export const WHATSAPP_ALLOWED_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'video/mp4',
+  'video/3gpp',
+  'audio/aac',
+  'audio/mp4',
+  'audio/mpeg',
+  'audio/amr',
+  'audio/ogg',
+  'application/pdf',
+  'text/plain',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const;
+
+export const WHATSAPP_SAFE_INLINE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+export const WHATSAPP_MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
 export const whatsAppIdParamsSchema = z.object({ id: z.string().uuid() });
+export const whatsAppAttachmentParamsSchema = z.object({
+  id: z.string().uuid(),
+  attachmentId: z.string().uuid(),
+});
 export const whatsAppAccountIdParamsSchema = z.object({ accountId: z.string().uuid() });
+export const presignWhatsAppAttachmentSchema = z.object({
+  conversationId: z.string().uuid().optional(),
+  to: z.string().trim().min(7).max(30).optional(),
+  filename: z.string().trim().min(1).max(255),
+  mimeType: z.enum(WHATSAPP_ALLOWED_MIME_TYPES),
+  sizeBytes: z.number().int().min(1).max(WHATSAPP_MAX_ATTACHMENT_BYTES),
+});
+export const downloadWhatsAppAttachmentQuerySchema = z.object({
+  disposition: z.enum(['inline', 'attachment']).default('attachment'),
+});
 export const whatsAppPaginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(1000).default(50),
   offset: z.coerce.number().int().min(0).default(0),
@@ -121,12 +156,17 @@ export const sendMediaMessageSchema = z.object({
   phoneNumberId: z.string().optional(),
   to: z.string().min(7, 'Recipient phone number is required'),
   type: z.enum(['image', 'document', 'video', 'audio']),
-  media: z.object({
-    id: z.string().optional(),
-    link: z.string().url().optional(),
-    caption: z.string().optional(),
-    filename: z.string().optional(),
-  }),
+  media: z
+    .object({
+      id: z.string().optional(),
+      link: z.string().url().optional(),
+      attachmentKey: z.string().min(1).max(512).optional(),
+      caption: z.string().optional(),
+      filename: z.string().optional(),
+    })
+    .refine((m) => Boolean(m.id || m.link || m.attachmentKey), {
+      message: 'Provide media id, link, or attachmentKey',
+    }),
   idempotencyKey: z.string().optional(),
 });
 

@@ -9,6 +9,12 @@ import { validate } from '@/middleware/validate';
 
 import * as controller from './invitations.controller';
 import * as dto from './invitations.dto';
+import {
+  requireInvitationCreate,
+  requireInvitationRead,
+  requireInvitationResend,
+  requireInvitationRevoke,
+} from './invitations.policy';
 
 const router: Router = Router({ mergeParams: true });
 
@@ -40,6 +46,7 @@ router.post(
   blockInSupportSession('Member invitation'),
   requirePermission('members:invite'),
   validate({ body: dto.createInvitationDto }),
+  requireInvitationCreate,
   controller.createInvitation,
 );
 
@@ -48,6 +55,7 @@ router.get(
   requireAuth,
   requireTenant,
   requirePermission('members:read'),
+  requireInvitationRead,
   controller.listInvitations,
 );
 
@@ -56,6 +64,7 @@ router.delete(
   requireAuth,
   requireTenant,
   requirePermission('members:invite'),
+  requireInvitationRevoke,
   controller.revokeInvitation,
 );
 
@@ -64,6 +73,7 @@ router.post(
   requireAuth,
   requireTenant,
   requirePermission('members:invite'),
+  requireInvitationResend,
   controller.resendInvitation,
 );
 

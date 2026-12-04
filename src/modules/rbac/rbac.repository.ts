@@ -3,6 +3,7 @@ import {
   asc,
   desc,
   eq,
+  getTableColumns,
   gt,
   ilike,
   inArray,
@@ -39,6 +40,7 @@ import {
   primaryDbHandle,
   tenantDb,
 } from '@/db/tenancy/context';
+import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import type { DomainModuleDefinition } from './modules.types';
 import { canonicalTenantRoleKey } from './role-keys';
@@ -531,7 +533,9 @@ export async function listRolesWithFilters(
 
   // Tenant scoping: for tenant callers, include their tenant's roles and global system roles
   if (tenantId) {
+    const policyWhere = await resourcePolicyWhere(tenantId, 'roles', getTableColumns(roles));
     conditions.push(or(eq(roles.tenantId, tenantId), isNull(roles.tenantId)));
+    if (policyWhere) conditions.push(policyWhere);
   } else {
     // Platform / global callers
     if (filters?.scope === 'TENANT') {

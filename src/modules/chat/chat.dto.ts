@@ -65,6 +65,8 @@ export const createChannelDto = z.object({
   description: z.string().trim().max(1000).optional().nullable(),
   topic: z.string().trim().max(255).optional().nullable(),
   memberIds: z.array(z.string().uuid()).max(100).optional().default([]),
+  departmentId: z.string().uuid().nullable().optional(),
+  shiftId: z.string().uuid().nullable().optional(),
 });
 
 export const createDirectChannelDto = z.object({
@@ -77,6 +79,8 @@ export const updateChannelDto = z
     description: z.string().trim().max(1000).optional().nullable(),
     topic: z.string().trim().max(255).optional().nullable(),
     isArchived: z.boolean().optional(),
+    departmentId: z.string().uuid().nullable().optional(),
+    shiftId: z.string().uuid().nullable().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided for update',

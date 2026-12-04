@@ -24,11 +24,13 @@ import {
   createCampaignSchema,
   createContactSchema,
   createTemplateSchema,
+  downloadWhatsAppAttachmentQuerySchema,
   listContactsSchema,
   listConversationsSchema,
   listMessagesSchema,
   listTemplatesSchema,
   onboardingSessionSchema,
+  presignWhatsAppAttachmentSchema,
   scheduleCampaignSchema,
   sendMediaMessageSchema,
   sendTemplateMessageSchema,
@@ -36,6 +38,7 @@ import {
   updatePhoneNumberSchema,
   updateTemplateSchema,
   whatsAppAccountIdParamsSchema,
+  whatsAppAttachmentParamsSchema,
   whatsAppIdParamsSchema,
   whatsAppPaginationSchema,
 } from './validators/whatsapp.dto';
@@ -45,6 +48,7 @@ import {
   requireWhatsAppAccountManage,
   requireWhatsAppAccountRead,
   requireWhatsAppAccountTarget,
+  requireWhatsAppAttachmentPresignPolicy,
   requireWhatsAppCampaignPolicy,
   requireWhatsAppContactPolicy,
   requireWhatsAppConversationPolicy,
@@ -159,6 +163,14 @@ router.delete(
 
 // --- Outbound Messages ---
 router.post(
+  '/messages/attachments/presign',
+  requirePermission(WHATSAPP_PERMISSIONS.MESSAGE_SEND),
+  requirePermission(WHATSAPP_PERMISSIONS.CONTACT_READ),
+  validate({ body: presignWhatsAppAttachmentSchema }),
+  requireWhatsAppAttachmentPresignPolicy,
+  messageController.presignAttachment,
+);
+router.post(
   '/messages/template',
   requirePermission(WHATSAPP_PERMISSIONS.MESSAGE_SEND),
   requirePermission(WHATSAPP_PERMISSIONS.CONTACT_READ),
@@ -194,6 +206,21 @@ router.get(
   requirePermission(WHATSAPP_PERMISSIONS.MESSAGE_READ),
   validate({ params: whatsAppIdParamsSchema }),
   messageController.getMessage,
+);
+router.get(
+  '/messages/:id/attachments',
+  requirePermission(WHATSAPP_PERMISSIONS.MESSAGE_READ),
+  validate({ params: whatsAppIdParamsSchema }),
+  messageController.listMessageAttachments,
+);
+router.get(
+  '/messages/:id/attachments/:attachmentId/download',
+  requirePermission(WHATSAPP_PERMISSIONS.MESSAGE_READ),
+  validate({
+    params: whatsAppAttachmentParamsSchema,
+    query: downloadWhatsAppAttachmentQuerySchema,
+  }),
+  messageController.downloadMessageAttachment,
 );
 
 // --- Contacts & Consent ---

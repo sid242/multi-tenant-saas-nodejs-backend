@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
 
 import { departments, memberDataScopes, shifts, tenantGeoAccess, tenantMembers } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
+import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import { bumpTenantActorContextVersion } from './hierarchy.service';
 import type {
@@ -23,10 +24,11 @@ function isUniqueViolation(err: unknown): boolean {
 }
 
 export async function listDepartments(tenantId: string) {
+  const policyWhere = await resourcePolicyWhere(tenantId, 'org', getTableColumns(departments));
   return tenantDb()
     .select()
     .from(departments)
-    .where(and(eq(departments.tenantId, tenantId), isNull(departments.deletedAt)))
+    .where(and(eq(departments.tenantId, tenantId), isNull(departments.deletedAt), policyWhere))
     .orderBy(asc(departments.name));
 }
 
@@ -189,10 +191,11 @@ export async function deleteDepartment(tenantId: string, departmentId: string) {
 }
 
 export async function listShifts(tenantId: string) {
+  const policyWhere = await resourcePolicyWhere(tenantId, 'org', getTableColumns(shifts));
   return tenantDb()
     .select()
     .from(shifts)
-    .where(eq(shifts.tenantId, tenantId))
+    .where(and(eq(shifts.tenantId, tenantId), policyWhere))
     .orderBy(asc(shifts.name));
 }
 

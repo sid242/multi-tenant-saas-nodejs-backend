@@ -23,7 +23,7 @@ import { mergeDefined } from '@/lib/merge-defined';
 import { escapeLike } from '@/lib/utils';
 import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
-import { templateActionColumns } from './email-templates.policy';
+import { suppressionActionColumns, templateActionColumns } from './email-templates.policy';
 
 export interface FindEmailTemplatesOptions {
   page?: number;
@@ -345,6 +345,29 @@ export async function updateEmailMessageStatus(
   return updated;
 }
 
+async function emailDeliveryScopeConditions(tenantId: string) {
+  const conditions = [];
+  const logScope = await resourcePolicyWhere(
+    tenantId,
+    'email-delivery-logs',
+    getTableColumns(emailMessages),
+  );
+  if (logScope) conditions.push(logScope);
+
+  const templateScope = await resourcePolicyWhere(
+    tenantId,
+    'email-templates',
+    getTableColumns(emailTemplates),
+    'read',
+  );
+  if (templateScope) {
+    conditions.push(
+      sql`(${emailMessages.templateId} IS NULL OR EXISTS (SELECT 1 FROM ${emailTemplates} WHERE ${emailTemplates.tenantId} = ${emailMessages.tenantId} AND ${emailTemplates.id} = ${emailMessages.templateId} AND ${templateScope}))`,
+    );
+  }
+  return conditions;
+}
+
 export async function findEmailMessagesByTenant(
   tenantId: string,
   options: FindEmailMessagesOptions = {},
@@ -355,10 +378,13 @@ export async function findEmailMessagesByTenant(
   const limit = options.limit ?? 20;
   const offset = (page - 1) * limit;
 
-  const conditions = [eq(emailMessages.tenantId, tenantId)];
+  const conditions = [
+    eq(emailMessages.tenantId, tenantId),
+    ...(await emailDeliveryScopeConditions(tenantId)),
+  ];
 
   if (options.status) {
-    conditions.push(eq(emailMessages.status, options.status as any));
+    conditions.push(eq(emailMessages.status, options.status as EmailMessage['status']));
   }
 
   if (options.to) {
@@ -366,7 +392,7 @@ export async function findEmailMessagesByTenant(
   }
 
   if (options.search) {
-    const searchPattern = `%${options.search}%`;
+    const searchPattern = `%${escapeLike(options.search)}%`;
     conditions.push(
       or(
         ilike(emailMessages.to, searchPattern),
@@ -405,7 +431,13 @@ export async function findEmailMessageById(
   const [message] = await executor
     .select()
     .from(emailMessages)
-    .where(and(eq(emailMessages.id, id), eq(emailMessages.tenantId, tenantId)))
+    .where(
+      and(
+        eq(emailMessages.id, id),
+        eq(emailMessages.tenantId, tenantId),
+        ...(await emailDeliveryScopeConditions(tenantId)),
+      ),
+    )
     .limit(1);
   return message;
 }
@@ -449,19 +481,74 @@ export async function isEmailSuppressed(
   return !!record;
 }
 
+export async function findSuppressionById(
+  id: string,
+  tenantId: string,
+  executor: DbExecutor = tenantDb(),
+): Promise<EmailSuppression | undefined> {
+  assertTenantScope(tenantId);
+  const [suppression] = await executor
+    .select({
+      ...getTableColumns(emailSuppressions),
+      ...(await suppressionActionColumns(tenantId)),
+    })
+    .from(emailSuppressions)
+    .where(
+      and(
+        eq(emailSuppressions.id, id),
+        eq(emailSuppressions.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'email-suppressions',
+          getTableColumns(emailSuppressions),
+        ),
+      ),
+    )
+    .limit(1);
+  return suppression;
+}
+
 export async function createSuppression(
   data: NewEmailSuppression,
   executor: DbExecutor = tenantDb(),
+  actorUserId?: string,
 ): Promise<EmailSuppression> {
   assertTenantScope(data.tenantId);
+  const resolvedActorMemberId = actorUserId
+    ? await resolveActorMemberId(data.tenantId, actorUserId, executor)
+    : (data.createdByMemberId ?? null);
+  const defaults = actorUserId
+    ? await memberOrgDefaults(data.tenantId, actorUserId, executor)
+    : { departmentId: null, shiftId: null };
+  const scope = {
+    departmentId: data.departmentId === undefined ? defaults.departmentId : data.departmentId,
+    shiftId: data.shiftId === undefined ? defaults.shiftId : data.shiftId,
+  };
+  await validateOrgScope(data.tenantId, scope, executor);
+  await enforceProposedResource('email-suppressions', {
+    ...data,
+    ...scope,
+    createdByMemberId: resolvedActorMemberId,
+  });
+
   const [created] = await executor
     .insert(emailSuppressions)
-    .values({ ...data, email: data.email.toLowerCase().trim() })
+    .values({
+      ...data,
+      ...scope,
+      email: data.email.toLowerCase().trim(),
+      createdByMemberId: resolvedActorMemberId,
+      updatedByMemberId: resolvedActorMemberId,
+    })
     .onConflictDoUpdate({
       target: [emailSuppressions.tenantId, emailSuppressions.email],
       set: {
         reason: data.reason,
         details: data.details,
+        ...(resolvedActorMemberId !== undefined
+          ? { updatedByMemberId: resolvedActorMemberId }
+          : {}),
+        updatedAt: new Date(),
       },
     })
     .returning();
@@ -476,7 +563,17 @@ export async function deleteSuppression(
   assertTenantScope(tenantId);
   const result = await executor
     .delete(emailSuppressions)
-    .where(and(eq(emailSuppressions.id, id), eq(emailSuppressions.tenantId, tenantId)))
+    .where(
+      and(
+        eq(emailSuppressions.id, id),
+        eq(emailSuppressions.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'email-suppressions',
+          getTableColumns(emailSuppressions),
+        ),
+      ),
+    )
     .returning({ id: emailSuppressions.id });
   return result.length > 0;
 }
@@ -510,20 +607,29 @@ export async function findSuppressionsByTenant(
   const offset = (page - 1) * limit;
 
   const conditions = [eq(emailSuppressions.tenantId, tenantId)];
+  const scope = await resourcePolicyWhere(
+    tenantId,
+    'email-suppressions',
+    getTableColumns(emailSuppressions),
+  );
+  if (scope) conditions.push(scope);
 
   if (options.reason) {
     conditions.push(eq(emailSuppressions.reason, options.reason));
   }
 
   if (options.search) {
-    conditions.push(ilike(emailSuppressions.email, `%${options.search}%`));
+    conditions.push(ilike(emailSuppressions.email, `%${escapeLike(options.search)}%`));
   }
 
   const whereClause = and(...conditions);
 
   const [suppressions, countResult] = await Promise.all([
     executor
-      .select()
+      .select({
+        ...getTableColumns(emailSuppressions),
+        ...(await suppressionActionColumns(tenantId)),
+      })
       .from(emailSuppressions)
       .where(whereClause)
       .orderBy(desc(emailSuppressions.createdAt))

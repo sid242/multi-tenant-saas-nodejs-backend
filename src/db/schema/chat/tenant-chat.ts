@@ -14,6 +14,8 @@ import {
 
 import { createdAt, ts, updatedAt } from '../_columns';
 import { chatChannelTypeEnum, chatMessageTypeEnum, chatParticipantRoleEnum } from '../enums';
+import { departments, shifts } from '../org/structures';
+import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
 
 /**
@@ -37,6 +39,9 @@ export const chatChannels = pgTable(
     topic: varchar('topic', { length: 255 }),
     directKey: varchar('directKey', { length: 100 }),
     createdByUserId: uuid('createdByUserId').notNull(),
+    createdByMemberId: uuid('createdByMemberId'),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
     isArchived: boolean('isArchived').notNull().default(false),
     archivedAt: ts('archivedAt'),
     lastMessageAt: ts('lastMessageAt'),
@@ -47,6 +52,24 @@ export const chatChannels = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    foreignKey({
+      name: 'ChatChannel_tenant_creator_fk',
+      columns: [t.tenantId, t.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'ChatChannel_tenant_department_fk',
+      columns: [t.tenantId, t.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'ChatChannel_tenant_shift_fk',
+      columns: [t.tenantId, t.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
+    index('ChatChannel_tenant_creator_idx').on(t.tenantId, t.createdByMemberId),
+    index('ChatChannel_tenant_department_idx').on(t.tenantId, t.departmentId),
+    index('ChatChannel_tenant_shift_idx').on(t.tenantId, t.shiftId),
     uniqueIndex('ChatChannel_tenant_id_id_uq').on(t.tenantId, t.id),
     uniqueIndex('ChatChannel_tenant_direct_key_uq')
       .on(t.tenantId, t.directKey)

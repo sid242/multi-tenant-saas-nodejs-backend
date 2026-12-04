@@ -1,6 +1,7 @@
-import { index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
+import { departments, shifts } from '../org/structures';
 import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
 
@@ -19,6 +20,8 @@ export const apiKeys = pgTable(
     createdByMemberId: uuid('createdByMemberId').references(() => tenantMembers.id, {
       onDelete: 'set null',
     }),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
     lastUsedAt: ts('lastUsedAt'),
     lastUsedIp: text('lastUsedIp'),
     expiresAt: ts('expiresAt'),
@@ -32,6 +35,24 @@ export const apiKeys = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    foreignKey({
+      name: 'ApiKey_tenant_creator_fk',
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'ApiKey_tenant_department_fk',
+      columns: [table.tenantId, table.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'ApiKey_tenant_shift_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
+    index('ApiKey_tenant_creator_idx').on(table.tenantId, table.createdByMemberId),
+    index('ApiKey_tenant_department_idx').on(table.tenantId, table.departmentId),
+    index('ApiKey_tenant_shift_idx').on(table.tenantId, table.shiftId),
     uniqueIndex('ApiKey_keyHash_unique').on(table.keyHash),
     index('ApiKey_tenant_prefix_idx').on(table.tenantId, table.prefix),
     index('ApiKey_tenant_revoked_idx').on(table.tenantId, table.revokedAt),

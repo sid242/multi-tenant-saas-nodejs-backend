@@ -4,9 +4,11 @@ import type {
   WhatsAppMessageType,
 } from '@/db/schema';
 import { AppError } from '@/lib/errors';
+import { createDownloadUrl } from '@/lib/s3';
 
 import { metaWhatsAppProvider } from '../providers/meta-cloud-api.provider';
 import * as accountRepo from '../repositories/whatsapp-account.repository';
+import * as attachmentRepo from '../repositories/whatsapp-attachment.repository';
 import * as contactRepo from '../repositories/whatsapp-contact.repository';
 import * as convRepo from '../repositories/whatsapp-conversation.repository';
 import * as messageRepo from '../repositories/whatsapp-message.repository';
@@ -19,6 +21,7 @@ import type {
 import { getCountryFromPhoneNumber, normalizePhoneNumber } from '../utils/phone-number.util';
 import { calculateEstimatedCost } from '../utils/rate-card.util';
 import { validateTemplateParameters } from '../utils/template-variables.util';
+import * as attachmentService from './whatsapp-attachment.service';
 import { getDecryptedAccountToken } from './whatsapp-onboarding.service';
 
 export interface SendTemplateMessageDto {
@@ -47,6 +50,7 @@ export interface SendMediaMessageDto {
   media: {
     id?: string;
     link?: string;
+    attachmentKey?: string;
     caption?: string;
     filename?: string;
   };
@@ -529,6 +533,15 @@ export async function sendMediaMessage(tenantId: string, userId: string, dto: Se
     );
   }
 
+  const presignedGrant = dto.media.attachmentKey
+    ? await attachmentService.consumePresignedAttachment(
+        tenantId,
+        userId,
+        dto.media.attachmentKey,
+        conversation?.id,
+      )
+    : null;
+
   const messageRecord = await messageRepo.createMessage({
     tenantId,
     phoneNumberId: phone.phoneNumberId,
@@ -542,6 +555,30 @@ export async function sendMediaMessage(tenantId: string, userId: string, dto: Se
     internalStatus: 'QUEUED',
   });
 
+  if (presignedGrant && dto.media.attachmentKey) {
+    await attachmentRepo.createAttachment({
+      tenantId,
+      messageId: messageRecord.id,
+      storageKey: dto.media.attachmentKey,
+      providerMediaId: dto.media.id ?? null,
+      mimeType: presignedGrant.mimeType,
+      filename: dto.media.filename || presignedGrant.filename,
+      sizeBytes: presignedGrant.sizeBytes,
+    });
+  }
+
+  const providerMedia =
+    presignedGrant && dto.media.attachmentKey && !dto.media.link && !dto.media.id
+      ? {
+          ...dto.media,
+          link: await createDownloadUrl(dto.media.attachmentKey, 300, {
+            filename: dto.media.filename || presignedGrant.filename,
+            contentType: presignedGrant.mimeType,
+            disposition: 'attachment',
+          }),
+        }
+      : dto.media;
+
   const { accessToken } = await getDecryptedAccountToken(
     tenantId,
     undefined,
@@ -553,7 +590,7 @@ export async function sendMediaMessage(tenantId: string, userId: string, dto: Se
       accessToken,
       to: recipientPhone,
       type: dto.type,
-      media: dto.media,
+      media: providerMedia,
     });
 
     const updated = await messageRepo.updateMessageStatus(tenantId, messageRecord.id, {

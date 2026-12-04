@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -13,7 +14,9 @@ import {
 
 import { ts } from '../_columns';
 import { users } from '../identity/users';
+import { departments, shifts } from '../org/structures';
 import { platformStaff } from '../platform/platform-staff';
+import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
 
 // -----------------------------------------------------------------------------
@@ -28,6 +31,7 @@ export const onboardingProgress = pgTable(
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
     userId: uuid('userId').references(() => users.id, { onDelete: 'set null' }),
+    updatedByMemberId: uuid('updatedByMemberId'),
     stepKey: text('stepKey').notNull(),
     status: text('status').notNull().default('PENDING'), // 'PENDING' | 'COMPLETED' | 'SKIPPED'
     completedAt: ts('completedAt'),
@@ -36,6 +40,12 @@ export const onboardingProgress = pgTable(
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: 'OnboardingProgress_tenant_updater_fk',
+      columns: [table.tenantId, table.updatedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+    index('OnboardingProgress_tenant_updater_idx').on(table.tenantId, table.updatedByMemberId),
     uniqueIndex('OnboardingProgress_tenantId_stepKey_key').on(table.tenantId, table.stepKey),
     index('OnboardingProgress_tenantId_status_idx').on(table.tenantId, table.status),
     index('OnboardingProgress_userId_idx').on(table.userId),
@@ -60,6 +70,10 @@ export const supportTickets = pgTable(
     userId: uuid('userId')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    createdByMemberId: uuid('createdByMemberId'),
+    updatedByMemberId: uuid('updatedByMemberId'),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
     ticketRef: text('ticketRef').notNull(),
     subject: text('subject').notNull(),
     description: text('description').notNull(),
@@ -75,6 +89,30 @@ export const supportTickets = pgTable(
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex('SupportTicket_tenant_id_unique').on(table.tenantId, table.id),
+    foreignKey({
+      name: 'SupportTicket_tenant_creator_fk',
+      columns: [table.tenantId, table.createdByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'SupportTicket_tenant_updater_fk',
+      columns: [table.tenantId, table.updatedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'SupportTicket_tenant_department_fk',
+      columns: [table.tenantId, table.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'SupportTicket_tenant_shift_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
+    index('SupportTicket_tenant_creator_idx').on(table.tenantId, table.createdByMemberId),
+    index('SupportTicket_tenant_department_idx').on(table.tenantId, table.departmentId),
+    index('SupportTicket_tenant_shift_idx').on(table.tenantId, table.shiftId),
     uniqueIndex('SupportTicket_ticketRef_key').on(table.ticketRef),
     index('SupportTicket_tenantId_status_idx').on(table.tenantId, table.status),
     index('SupportTicket_userId_idx').on(table.userId),
@@ -109,6 +147,11 @@ export const supportTicketMessages = pgTable(
     createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: 'SupportTicketMessage_tenant_ticket_fk',
+      columns: [table.tenantId, table.ticketId],
+      foreignColumns: [supportTickets.tenantId, supportTickets.id],
+    }).onDelete('cascade'),
     index('SupportTicketMessage_ticketId_createdAt_idx').on(table.ticketId, table.createdAt),
     index('SupportTicketMessage_tenantId_idx').on(table.tenantId),
   ],

@@ -18,6 +18,9 @@ export interface SendEmailOptions {
   tenantId?: string;
   templateId?: string;
   templateSlug?: string;
+  createdByMemberId?: string | null;
+  departmentId?: string | null;
+  shiftId?: string | null;
   fromName?: string;
   fromEmail?: string;
   replyTo?: string;
@@ -134,6 +137,9 @@ export async function sendEmail({
   tenantId,
   templateId,
   templateSlug,
+  createdByMemberId,
+  departmentId,
+  shiftId,
   fromName,
   fromEmail,
   replyTo,
@@ -232,6 +238,9 @@ export async function sendEmail({
             tenantId,
             templateId: templateId ?? null,
             templateSlug: templateSlug ?? null,
+            createdByMemberId: createdByMemberId ?? null,
+            departmentId: departmentId ?? null,
+            shiftId: shiftId ?? null,
             to: normalizedTo,
             subject,
             status: 'SENT',
@@ -296,6 +305,9 @@ export async function sendEmail({
             tenantId,
             templateId: templateId ?? null,
             templateSlug: templateSlug ?? null,
+            createdByMemberId: createdByMemberId ?? null,
+            departmentId: departmentId ?? null,
+            shiftId: shiftId ?? null,
             to: normalizedTo,
             subject,
             status: 'SENT',
@@ -316,6 +328,9 @@ export async function sendEmail({
             tenantId,
             templateId: templateId ?? null,
             templateSlug: templateSlug ?? null,
+            createdByMemberId: createdByMemberId ?? null,
+            departmentId: departmentId ?? null,
+            shiftId: shiftId ?? null,
             to: normalizedTo,
             subject,
             status: 'FAILED',
@@ -354,6 +369,9 @@ export async function sendEmail({
           tenantId,
           templateId: templateId ?? null,
           templateSlug: templateSlug ?? null,
+          createdByMemberId: createdByMemberId ?? null,
+          departmentId: departmentId ?? null,
+          shiftId: shiftId ?? null,
           to: normalizedTo,
           subject,
           status: 'SENT',
@@ -374,6 +392,9 @@ export async function sendEmail({
           tenantId,
           templateId: templateId ?? null,
           templateSlug: templateSlug ?? null,
+          createdByMemberId: createdByMemberId ?? null,
+          departmentId: departmentId ?? null,
+          shiftId: shiftId ?? null,
           to: normalizedTo,
           subject,
           status: 'FAILED',
@@ -399,6 +420,9 @@ export async function sendEmail({
       tenantId,
       templateId: templateId ?? null,
       templateSlug: templateSlug ?? null,
+      createdByMemberId: createdByMemberId ?? null,
+      departmentId: departmentId ?? null,
+      shiftId: shiftId ?? null,
       to: normalizedTo,
       subject,
       status: 'SENT',

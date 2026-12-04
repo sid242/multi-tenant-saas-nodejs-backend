@@ -1,13 +1,24 @@
-import { and, count, eq, gt } from 'drizzle-orm';
+import { and, count, eq, getTableColumns } from 'drizzle-orm';
 
 import * as schema from '@/db/schema';
+import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { tenantDb } from '@/db/tenancy/context';
+import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 export async function getStoredProgress(tenantId: string) {
   return tenantDb()
     .select()
     .from(schema.onboardingProgress)
-    .where(eq(schema.onboardingProgress.tenantId, tenantId));
+    .where(
+      and(
+        eq(schema.onboardingProgress.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'onboarding',
+          getTableColumns(schema.onboardingProgress),
+        ),
+      ),
+    );
 }
 
 export async function upsertStepProgress(
@@ -17,7 +28,16 @@ export async function upsertStepProgress(
   data?: Record<string, unknown>,
   userId?: string,
 ) {
-  const [row] = await tenantDb()
+  const exec = tenantDb();
+  const updatedByMemberId = userId ? await resolveActorMemberId(tenantId, userId, exec) : null;
+  await enforceProposedResource('onboarding', {
+    tenantId,
+    stepKey,
+    status,
+    updatedByMemberId,
+  });
+
+  const [row] = await exec
     .insert(schema.onboardingProgress)
     .values({
       tenantId,
@@ -26,6 +46,7 @@ export async function upsertStepProgress(
       completedAt: status === 'COMPLETED' ? new Date() : null,
       data: data ?? {},
       userId: userId ?? null,
+      updatedByMemberId,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
@@ -35,6 +56,7 @@ export async function upsertStepProgress(
         completedAt: status === 'COMPLETED' ? new Date() : null,
         data: data ?? {},
         userId: userId ?? null,
+        updatedByMemberId,
         updatedAt: new Date(),
       },
     })

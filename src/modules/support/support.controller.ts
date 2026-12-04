@@ -59,11 +59,11 @@ export const addMessage = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const updateTicket = asyncHandler(async (req: Request, res: Response) => {
-  const tenantId = String(req.params.tenantId);
+  const tenantId = req.tenant?.id ?? String(req.params.tenantId);
   const ticketId = String(req.params.ticketId);
   const body = req.body as UpdateTicketDto;
 
-  const updated = await supportService.updateTicket(tenantId, ticketId, body);
+  const updated = await supportService.updateTicket(tenantId, ticketId, body, req.user?.id);
   res.json(AppResponse.ok(updated, 'Ticket updated'));
 });
 

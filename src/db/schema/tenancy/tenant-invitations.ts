@@ -5,6 +5,7 @@ import { ts } from '../_columns';
 import { roles } from '../access/rbac';
 import { invitationStatusEnum } from '../enums';
 import { users } from '../identity/users';
+import { departments, shifts } from '../org/structures';
 import { platformStaff } from '../platform/platform-staff';
 import { tenantMembers } from './tenant-members';
 import { tenants } from './tenants';
@@ -28,6 +29,8 @@ export const tenantInvitations = pgTable(
     invitedByStaffId: uuid('invitedByStaffId').references(() => platformStaff.id, {
       onDelete: 'set null',
     }),
+    departmentId: uuid('departmentId'),
+    shiftId: uuid('shiftId'),
     tokenHash: text('tokenHash').notNull().unique(),
     status: invitationStatusEnum('status').notNull().default('PENDING'),
 
@@ -54,11 +57,23 @@ export const tenantInvitations = pgTable(
   },
   (table) => [
     index('TenantInvitation_tenant_actor_idx').on(table.tenantId, table.invitedByMemberId),
+    index('TenantInvitation_tenant_department_idx').on(table.tenantId, table.departmentId),
+    index('TenantInvitation_tenant_shift_idx').on(table.tenantId, table.shiftId),
     foreignKey({
       name: 'TenantInvitation_tenant_actor_fk',
       columns: [table.tenantId, table.invitedByMemberId],
       foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
     }).onDelete('set null'),
+    foreignKey({
+      name: 'TenantInvitation_tenant_department_fk',
+      columns: [table.tenantId, table.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'TenantInvitation_tenant_shift_fk',
+      columns: [table.tenantId, table.shiftId],
+      foreignColumns: [shifts.tenantId, shifts.id],
+    }).onDelete('restrict'),
     uniqueIndex('TenantInvitation_tenantId_email_pending_unique')
       .on(table.tenantId, sql`lower(${table.email})`)
       .where(sql`${table.status} = 'PENDING'`),

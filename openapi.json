@@ -1108,6 +1108,21 @@
             "type": "string",
             "nullable": true
           },
+          "createdByMemberId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "departmentId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "shiftId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
           "to": {
             "type": "string"
           },
@@ -1154,6 +1169,24 @@
           "tenantId": {
             "type": "string",
             "format": "uuid"
+          },
+          "createdByMemberId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "departmentId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "shiftId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "canDelete": {
+            "type": "boolean"
           },
           "email": {
             "type": "string"
@@ -1312,6 +1345,16 @@
           "department": {
             "type": "string",
             "maxLength": 100
+          },
+          "primaryDepartmentId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "shiftId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
           },
           "groupIds": {
             "type": "array",
@@ -3719,6 +3762,16 @@
             },
             "maxItems": 100,
             "default": []
+          },
+          "departmentId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "shiftId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
           }
         },
         "required": ["name"]
@@ -3753,6 +3806,16 @@
           },
           "isArchived": {
             "type": "boolean"
+          },
+          "departmentId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "shiftId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
           }
         }
       },
@@ -8065,6 +8128,16 @@
                   "details": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "departmentId": {
+                    "type": "string",
+                    "nullable": true,
+                    "format": "uuid"
+                  },
+                  "shiftId": {
+                    "type": "string",
+                    "nullable": true,
+                    "format": "uuid"
                   }
                 },
                 "required": ["email"]
@@ -18820,6 +18893,348 @@
             },
             "required": true,
             "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or policy denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/whatsapp/messages/attachments/presign": {
+      "post": {
+        "tags": ["WhatsApp"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Conversation PBAC scopes inbox and message history, including standalone message endpoints. Reply and assign are separate actions; assignment rechecks proposed assignee and organization tags. Direct outbound sends evaluate reply policy before mutations or provider access. Unknown historical/orphan message scope is hidden from unprivileged readers. Tenant socket rooms carry only tenantId/invalidated notifications; clients refetch through scoped HTTP.",
+        "summary": "Generate presigned S3 upload parameters for a WhatsApp message attachment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "conversationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 7,
+                    "maxLength": 30
+                  },
+                  "filename": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp",
+                      "video/mp4",
+                      "video/3gpp",
+                      "audio/aac",
+                      "audio/mp4",
+                      "audio/mpeg",
+                      "audio/amr",
+                      "audio/ogg",
+                      "application/pdf",
+                      "text/plain",
+                      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    ]
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 26214400
+                  }
+                },
+                "required": ["filename", "mimeType", "sizeBytes"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or policy denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/whatsapp/messages/{id}/attachments": {
+      "get": {
+        "tags": ["WhatsApp"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Conversation PBAC scopes inbox and message history, including standalone message endpoints. Reply and assign are separate actions; assignment rechecks proposed assignee and organization tags. Direct outbound sends evaluate reply policy before mutations or provider access. Unknown historical/orphan message scope is hidden from unprivileged readers. Tenant socket rooms carry only tenantId/invalidated notifications; clients refetch through scoped HTTP.",
+        "summary": "List attachments on a policy-visible WhatsApp message",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or policy denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/whatsapp/messages/{id}/attachments/{attachmentId}/download": {
+      "get": {
+        "tags": ["WhatsApp"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Conversation PBAC scopes inbox and message history, including standalone message endpoints. Reply and assign are separate actions; assignment rechecks proposed assignee and organization tags. Direct outbound sends evaluate reply policy before mutations or provider access. Unknown historical/orphan message scope is hidden from unprivileged readers. Tenant socket rooms carry only tenantId/invalidated notifications; clients refetch through scoped HTTP.",
+        "summary": "Generate presigned download URL for a WhatsApp message attachment",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "attachmentId",
             "in": "path"
           }
         ],

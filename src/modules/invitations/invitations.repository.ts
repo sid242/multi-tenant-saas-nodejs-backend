@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 
 import type { DbExecutor } from '@/config/db';
 import {
@@ -14,14 +14,20 @@ import {
 } from '@/db/schema';
 import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
+import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { attachUsers } from '@/lib/attach-users';
 import { AppError } from '@/lib/errors';
+import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
+
+import { invitationActionColumns } from './invitations.policy';
 
 export interface InvitationWithDetails extends TenantInvitation {
   roleName?: string;
   tenantName?: string;
   tenantSlug?: string;
   invitedByName?: string | null;
+  canRevoke?: boolean;
+  canResend?: boolean;
 }
 
 export async function findInvitationByTokenHash(
@@ -99,10 +105,17 @@ export async function findInvitationById(
   executor: DbExecutor = tenantDb(),
 ): Promise<InvitationWithDetails | null> {
   assertTenantScope(tenantId);
+  const columns = getTableColumns(tenantInvitations);
+  const policyWhere = await resourcePolicyWhere(tenantId, 'invitations', columns);
+  const actionFlags = await invitationActionColumns(tenantId);
   const [invitation] = await executor
-    .select()
+    .select({
+      ...columns,
+      canRevoke: actionFlags.canRevoke,
+      canResend: actionFlags.canResend,
+    })
     .from(tenantInvitations)
-    .where(and(eq(tenantInvitations.tenantId, tenantId), eq(tenantInvitations.id, id)))
+    .where(and(eq(tenantInvitations.tenantId, tenantId), eq(tenantInvitations.id, id), policyWhere))
     .limit(1);
 
   if (!invitation) return null;
@@ -146,10 +159,17 @@ export async function listInvitations(
   executor: DbExecutor = tenantDb(),
 ): Promise<InvitationWithDetails[]> {
   assertTenantScope(tenantId);
+  const columns = getTableColumns(tenantInvitations);
+  const policyWhere = await resourcePolicyWhere(tenantId, 'invitations', columns);
+  const actionFlags = await invitationActionColumns(tenantId);
   const items = await executor
-    .select()
+    .select({
+      ...columns,
+      canRevoke: actionFlags.canRevoke,
+      canResend: actionFlags.canResend,
+    })
     .from(tenantInvitations)
-    .where(eq(tenantInvitations.tenantId, tenantId))
+    .where(and(eq(tenantInvitations.tenantId, tenantId), policyWhere))
     .orderBy(desc(tenantInvitations.createdAt));
 
   if (!items || items.length === 0) return [];
@@ -191,9 +211,24 @@ export async function createInvitation(
     data.invitedByUserId,
     executor,
   );
+  const defaults = await memberOrgDefaults(
+    data.tenantId,
+    data.invitedByUserId ?? undefined,
+    executor,
+  );
+  const scope = {
+    departmentId: data.departmentId === undefined ? defaults.departmentId : data.departmentId,
+    shiftId: data.shiftId === undefined ? defaults.shiftId : data.shiftId,
+  };
+  await validateOrgScope(data.tenantId, scope, executor);
+  await enforceProposedResource('invitations', {
+    ...data,
+    ...scope,
+    invitedByMemberId,
+  });
   const [record] = await executor
     .insert(tenantInvitations)
-    .values({ ...data, invitedByMemberId })
+    .values({ ...data, ...scope, invitedByMemberId })
     .returning();
   if (!record) throw new Error('Failed to create invitation record');
   return record;
@@ -278,6 +313,8 @@ export async function executeAcceptanceTransaction(
       phone?: string | null;
       jobTitle?: string | null;
       department?: string | null;
+      primaryDepartmentId?: string | null;
+      shiftId?: string | null;
     };
   },
   executor: DbExecutor = tenantDb(),
@@ -328,6 +365,10 @@ export async function executeAcceptanceTransaction(
           ...(data.memberMetadata?.department
             ? { department: data.memberMetadata.department }
             : {}),
+          ...(data.memberMetadata?.primaryDepartmentId
+            ? { primaryDepartmentId: data.memberMetadata.primaryDepartmentId }
+            : {}),
+          ...(data.memberMetadata?.shiftId ? { shiftId: data.memberMetadata.shiftId } : {}),
         })
         .where(
           and(eq(tenantMembers.tenantId, data.tenantId), eq(tenantMembers.id, existingMember.id)),
@@ -344,6 +385,8 @@ export async function executeAcceptanceTransaction(
           phone: data.memberMetadata?.phone ?? null,
           jobTitle: data.memberMetadata?.jobTitle ?? null,
           department: data.memberMetadata?.department ?? null,
+          primaryDepartmentId: data.memberMetadata?.primaryDepartmentId ?? null,
+          shiftId: data.memberMetadata?.shiftId ?? null,
         })
         .returning();
       memberId = newMember!.id;
