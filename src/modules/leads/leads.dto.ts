@@ -25,6 +25,7 @@ export const createLeadDto = z.object({
   company: z.string().max(100).optional(),
   status: leadStatusSchema.default('new'),
   value: z.coerce.number().int().min(0).default(0),
+  valueMinor: z.coerce.number().int().min(0).optional(),
   departmentId: z.string().max(50).optional(),
   regionId: z.string().max(50).optional(),
   assignedMemberId: z.string().uuid().optional(),
@@ -34,29 +35,37 @@ export const createLeadDto = z.object({
 
 export type CreateLeadDto = z.infer<typeof createLeadDto>;
 
-export const updateLeadDto = z.object({
-  departmentScopeId: z.string().uuid().nullable().optional(),
-  shiftId: z.string().uuid().nullable().optional(),
-  stateGeoId: z.number().int().positive().nullable().optional(),
-  districtGeoId: z.number().int().positive().nullable().optional(),
-  localityGeoId: z.number().int().positive().nullable().optional(),
-  currency: z
-    .string()
-    .regex(/^[A-Z]{3}$/)
-    .optional(),
-  expectedVersion: z.number().int().positive().optional(),
-  name: z.string().min(1).max(100).optional(),
-  email: z.string().email().optional(),
-  phone: z.string().max(30).optional(),
-  company: z.string().max(100).optional(),
-  status: leadStatusSchema.optional(),
-  value: z.coerce.number().int().min(0).optional(),
-  departmentId: z.string().max(50).optional(),
-  regionId: z.string().max(50).optional(),
-  assignedMemberId: z.string().uuid().nullable().optional(),
-  isConfidential: z.boolean().optional(),
-  notes: z.string().max(2000).optional(),
-});
+export const updateLeadDto = z
+  .object({
+    departmentScopeId: z.string().uuid().nullable().optional(),
+    shiftId: z.string().uuid().nullable().optional(),
+    stateGeoId: z.number().int().positive().nullable().optional(),
+    districtGeoId: z.number().int().positive().nullable().optional(),
+    localityGeoId: z.number().int().positive().nullable().optional(),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+    expectedVersion: z.number().int().positive().optional(),
+    name: z.string().min(1).max(100).optional(),
+    email: z.string().email().optional(),
+    phone: z.string().max(30).optional(),
+    company: z.string().max(100).optional(),
+    status: leadStatusSchema.optional(),
+    value: z.coerce.number().int().min(0).optional(),
+    valueMinor: z.coerce.number().int().min(0).optional(),
+    departmentId: z.string().max(50).optional(),
+    regionId: z.string().max(50).optional(),
+    assignedMemberId: z.string().uuid().nullable().optional(),
+    isConfidential: z.boolean().optional(),
+    notes: z.string().max(2000).optional(),
+  })
+  .transform((data) => {
+    const resolvedValue = data.valueMinor ?? data.value;
+    return resolvedValue !== undefined
+      ? { ...data, value: resolvedValue, valueMinor: resolvedValue }
+      : data;
+  });
 
 export type UpdateLeadDto = z.infer<typeof updateLeadDto>;
 

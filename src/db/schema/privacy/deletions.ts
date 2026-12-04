@@ -21,6 +21,11 @@ export const accountDeletionRequests = pgTable(
     requestedAt: ts('requestedAt').notNull().defaultNow(),
     completedAt: ts('completedAt'),
     canceledAt: ts('canceledAt'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     index('AccountDeletionRequest_userId_idx').on(table.userId),
@@ -44,6 +49,7 @@ export const tenantTombstones = pgTable(
     closedAt: ts('closedAt').notNull().defaultNow(),
     purgedAt: ts('purgedAt'),
     closedByUserId: uuid('closedByUserId'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('TenantTombstone_slug_idx').on(table.slug),
@@ -73,6 +79,7 @@ export const tenantLegalHolds = pgTable(
       onDelete: 'set null',
     }),
     releaseReason: text('releaseReason'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('TenantLegalHold_tenantId_idx').on(table.tenantId),

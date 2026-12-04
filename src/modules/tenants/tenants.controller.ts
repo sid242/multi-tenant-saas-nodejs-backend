@@ -201,6 +201,10 @@ export const updateMemberRole = asyncHandler(async (req: Request, res: Response)
     req.user!.id,
     memberId,
     req.valid!.body.role,
+    {
+      validFrom: req.valid!.body.validFrom,
+      validTo: req.valid!.body.validTo,
+    },
   );
   AppResponse.ok(result).send(res);
 });

@@ -1,4 +1,5 @@
-import { index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { supportSessionModeEnum, supportSessionScopeEnum } from '../enums';
@@ -39,5 +40,6 @@ export const supportAccessApprovals = pgTable(
       table.requestedByStaffId,
       table.createdAt,
     ),
+    check('SupportAccessApproval_kind_check', sql`${table.kind} IN ('STAFF', 'TENANT_CONSENT')`),
   ],
 );

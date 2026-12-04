@@ -1,4 +1,5 @@
-import { index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { tenantMembers } from '../tenancy/tenant-members';
@@ -29,6 +30,10 @@ export const webhookEndpoints = pgTable(
   (table) => [
     index('WebhookEndpoint_tenant_status_idx').on(table.tenantId, table.status),
     index('WebhookEndpoint_tenant_created_idx').on(table.tenantId, table.createdAt),
+    check(
+      'WebhookEndpoint_status_check',
+      sql`${table.status} IN ('ACTIVE', 'DISABLED', 'FAILING')`,
+    ),
   ],
 );
 
@@ -65,6 +70,7 @@ export const webhookDeliveries = pgTable(
     index('WebhookDelivery_endpoint_created_idx').on(table.endpointId, table.createdAt),
     index('WebhookDelivery_tenant_status_idx').on(table.tenantId, table.status),
     index('WebhookDelivery_tenant_event_idx').on(table.tenantId, table.eventId),
+    check('WebhookDelivery_status_check', sql`${table.status} IN ('PENDING', 'SUCCESS', 'FAILED')`),
   ],
 );
 

@@ -100,23 +100,34 @@ export async function findUserActiveSessions(userId: string): Promise<SessionRec
     .orderBy(desc(sessions.lastActiveAt));
 }
 
-export async function revokeSessionById(sessionId: string, userId: string): Promise<boolean> {
+export async function revokeSessionById(
+  sessionId: string,
+  userId: string,
+  reason = 'USER_REVOKED',
+): Promise<boolean> {
   const [updated] = await db
     .update(sessions)
-    .set({ isRevoked: true })
+    .set({ isRevoked: true, revokedAt: new Date(), revokedReason: reason })
     .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)))
     .returning();
 
   return !!updated;
 }
 
-export async function revokeSessionFamily(familyId: string): Promise<void> {
-  await db.update(sessions).set({ isRevoked: true }).where(eq(sessions.familyId, familyId));
+export async function revokeSessionFamily(
+  familyId: string,
+  reason = 'TOKEN_REUSE_DETECTED',
+): Promise<void> {
+  await db
+    .update(sessions)
+    .set({ isRevoked: true, revokedAt: new Date(), revokedReason: reason })
+    .where(eq(sessions.familyId, familyId));
 }
 
 export async function revokeOtherUserSessions(
   userId: string,
   keepSessionId?: string,
+  reason = 'REVOKED_OTHER_SESSIONS',
 ): Promise<number> {
   const condition = keepSessionId
     ? and(
@@ -126,24 +137,37 @@ export async function revokeOtherUserSessions(
       )
     : and(eq(sessions.userId, userId), eq(sessions.isRevoked, false));
 
-  const updated = await db.update(sessions).set({ isRevoked: true }).where(condition).returning();
+  const updated = await db
+    .update(sessions)
+    .set({ isRevoked: true, revokedAt: new Date(), revokedReason: reason })
+    .where(condition)
+    .returning();
 
   return updated.length;
 }
 
-export async function revokeAllUserSessions(userId: string): Promise<void> {
-  await db.update(sessions).set({ isRevoked: true }).where(eq(sessions.userId, userId));
+export async function revokeAllUserSessions(
+  userId: string,
+  reason = 'ALL_SESSIONS_REVOKED',
+): Promise<void> {
+  await db
+    .update(sessions)
+    .set({ isRevoked: true, revokedAt: new Date(), revokedReason: reason })
+    .where(eq(sessions.userId, userId));
 }
 
 export async function markSessionRotated(
   sessionId: string,
   replacedBySessionId: string,
 ): Promise<void> {
+  const now = new Date();
   await db
     .update(sessions)
     .set({
       isRevoked: true,
-      rotatedAt: new Date(),
+      revokedAt: now,
+      revokedReason: 'TOKEN_ROTATED',
+      rotatedAt: now,
       replacedBy: replacedBySessionId,
       replacedBySessionId,
     })

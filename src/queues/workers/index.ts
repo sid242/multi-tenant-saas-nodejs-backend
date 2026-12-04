@@ -179,4 +179,10 @@ export async function registerSchedulers(): Promise<void> {
     { pattern: '0 1 * * *' }, // daily at 01:00 UTC
     { name: 'aggregate-platform-metrics' },
   );
+
+  await maintenanceQueue.upsertJobScheduler(
+    'check-whatsapp-token-expiry-daily',
+    { pattern: '0 6 * * *' }, // daily at 06:00 UTC
+    { name: 'check-whatsapp-token-expiry' },
+  );
 }

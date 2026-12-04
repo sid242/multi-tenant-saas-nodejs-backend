@@ -246,5 +246,26 @@ export async function processMaintenance(job: Job): Promise<{ removed: number; f
     return { removed: count, failed: 0 };
   }
 
+  if (job.name === 'check-whatsapp-token-expiry') {
+    const { checkAndFlagExpiringWhatsAppTokens } =
+      await import('@/modules/whatsapp/services/whatsapp-account.service');
+    const allTenants = await db
+      .select({ id: schema.tenants.id })
+      .from(schema.tenants)
+      .where(eq(schema.tenants.status, 'ACTIVE'));
+    let restricted = 0;
+    let failed = 0;
+    for (const t of allTenants) {
+      try {
+        const res = await checkAndFlagExpiringWhatsAppTokens(t.id);
+        restricted += res.restricted;
+      } catch (err) {
+        failed++;
+        logger.error({ err, tenantId: t.id }, 'WhatsApp token expiry check failed for tenant');
+      }
+    }
+    return { removed: restricted, failed };
+  }
+
   throw new Error(`Unknown maintenance job: ${job.name}`);
 }

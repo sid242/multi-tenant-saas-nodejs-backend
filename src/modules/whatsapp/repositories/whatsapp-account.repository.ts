@@ -189,6 +189,7 @@ export async function disconnectAccount(
     .set({
       connectionStatus: 'DISCONNECTED',
       encryptedAccessToken: '',
+      tokenExpiresAt: null,
       disconnectedAt: new Date(),
       updatedAt: new Date(),
     })

@@ -4,6 +4,8 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/config/db';
 import { logger } from '@/config/logger';
 import { appModules, tenantBrandings, tenantModules } from '@/db/schema';
+import { withTenantTransaction } from '@/db/tenancy/rls';
+import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import { passwordHasher as bcrypt } from '@/lib/password-hasher';
@@ -15,6 +17,7 @@ import * as billingService from '@/modules/billing/billing.service';
 import { rbacRepo } from '@/modules/rbac/rbac.repository';
 import * as rbacService from '@/modules/rbac/rbac.service';
 import { canonicalTenantRoleKey } from '@/modules/rbac/role-keys';
+import * as tenantSettingsRepo from '@/modules/tenants/tenant-settings.repository';
 import { buildTenantUrl } from '@/modules/tenants/tenant-url.service';
 import { tenantsRepo } from '@/modules/tenants/tenants.repository';
 import { emailQueue } from '@/queues/index';
@@ -35,6 +38,31 @@ export async function listTenants(filters: ListPlatformTenantsQueryDto) {
 export async function getTenantById(id: string) {
   const tenant = await platformRepo.findTenantDetailById(id);
   if (!tenant) throw AppError.notFound('Tenant organization not found');
+
+  if (tenant.databaseMode === 'dedicated') {
+    const dedicatedSettings = await withTenantTransaction(
+      id,
+      () => tenantSettingsRepo.findSettingsByTenantId(id),
+      await getTenantDb({
+        id,
+        databaseMode: tenant.databaseMode,
+        databaseKey: tenant.databaseKey,
+      }),
+    ).catch(() => undefined);
+
+    if (dedicatedSettings) {
+      return {
+        ...tenant,
+        legalName: dedicatedSettings.legalName ?? tenant.legalName,
+        country: dedicatedSettings.country ?? tenant.country,
+        timezone: dedicatedSettings.timezone ?? tenant.timezone,
+        locale: dedicatedSettings.locale ?? tenant.locale,
+        currency: dedicatedSettings.currency ?? tenant.currency,
+        supportEmail: dedicatedSettings.supportEmail ?? tenant.supportEmail,
+      };
+    }
+  }
+
   return tenant;
 }
 
@@ -135,8 +163,26 @@ export async function provisionTenant(
     }
   }
 
-  // 2. Progress to SEEDS step
+  // 2. Progress to SEEDS step and provision canonical TenantSetting
   await tenantsRepo.updateTenant(tenant.id, { provisioningStep: 'SEEDS' });
+
+  await withTenantTransaction(
+    tenant.id,
+    () =>
+      tenantSettingsRepo.upsertSettings(tenant.id, {
+        timezone: data.timezone ?? 'UTC',
+        locale: data.locale ?? 'en-US',
+        currency: data.currency ?? 'USD',
+        country: data.country?.trim() || 'US',
+        legalName: data.legalName?.trim() ?? null,
+        supportEmail: data.supportEmail?.trim() ?? null,
+      }),
+    await getTenantDb({
+      id: tenant.id,
+      databaseMode: isDedicated ? 'dedicated' : 'shared',
+      databaseKey,
+    }),
+  );
 
   // Resolve or provision owner user account
   const normalizedEmail = data.ownerEmail.toLowerCase().trim();
@@ -543,6 +589,33 @@ export async function updateTenant(
   });
 
   if (!updated) throw AppError.notFound('Failed to update tenant');
+
+  // Dual-write canonical business settings to TenantSetting
+  const settingsSync: Record<string, unknown> = {};
+  if (data?.timezone !== undefined) settingsSync.timezone = data.timezone;
+  if (data?.locale !== undefined) settingsSync.locale = data.locale;
+  if (data?.currency !== undefined) settingsSync.currency = data.currency;
+  if (data?.country !== undefined && data.country.trim())
+    settingsSync.country = data.country.trim();
+  if (data?.legalName !== undefined) settingsSync.legalName = data.legalName?.trim() ?? null;
+  if (data?.supportEmail !== undefined)
+    settingsSync.supportEmail = data.supportEmail?.trim() ?? null;
+
+  if (Object.keys(settingsSync).length > 0) {
+    await withTenantTransaction(
+      id,
+      () => tenantSettingsRepo.upsertSettings(id, settingsSync),
+      await getTenantDb({
+        id,
+        databaseMode: existing.databaseMode,
+        databaseKey: existing.databaseKey,
+      }),
+    ).catch((err) => {
+      logger.warn({ err, tenantId: id }, 'Failed to sync TenantSetting during platform update');
+    });
+  }
+
+  await cache.del(`tenant:ctx:${id.toLowerCase()}`, `tenant:ctx:${existing.slug.toLowerCase()}`);
 
   await platformRepo.logPlatformAction({
     actorStaffId,

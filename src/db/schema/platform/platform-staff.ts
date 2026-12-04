@@ -1,5 +1,5 @@
 import { isNotNull } from 'drizzle-orm';
-import { index, json, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { platformStaffStatusEnum } from '../enums';
@@ -34,7 +34,7 @@ export const platformStaff = pgTable(
     // Two-Factor Authentication
     twoFactorSecret: text('twoFactorSecret'), // AES-256-GCM encrypted TOTP secret
     twoFactorEnabledAt: ts('twoFactorEnabledAt'),
-    twoFactorRecoveryCodes: json('twoFactorRecoveryCodes').$type<string[]>(), // bcrypt-hashed recovery codes
+    twoFactorRecoveryCodes: jsonb('twoFactorRecoveryCodes').$type<string[]>(), // bcrypt-hashed recovery codes
 
     lastLoginAt: ts('lastLoginAt'),
     createdAt: ts('createdAt').notNull().defaultNow(),

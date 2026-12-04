@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -36,6 +38,11 @@ export const onboardingProgress = pgTable(
   (table) => [
     uniqueIndex('OnboardingProgress_tenantId_stepKey_key').on(table.tenantId, table.stepKey),
     index('OnboardingProgress_tenantId_status_idx').on(table.tenantId, table.status),
+    index('OnboardingProgress_userId_idx').on(table.userId),
+    check(
+      'OnboardingProgress_status_check',
+      sql`${table.status} IN ('PENDING', 'COMPLETED', 'SKIPPED')`,
+    ),
   ],
 );
 
@@ -72,6 +79,10 @@ export const supportTickets = pgTable(
     index('SupportTicket_tenantId_status_idx').on(table.tenantId, table.status),
     index('SupportTicket_userId_idx').on(table.userId),
     index('SupportTicket_assigneeStaffId_idx').on(table.assigneeStaffId),
+    check(
+      'SupportTicket_status_check',
+      sql`${table.status} IN ('OPEN', 'PENDING', 'RESOLVED', 'CLOSED')`,
+    ),
   ],
 );
 
@@ -121,6 +132,7 @@ export const feedbackItems = pgTable(
   },
   (table) => [
     index('FeedbackItem_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),
+    index('FeedbackItem_userId_idx').on(table.userId),
     index('FeedbackItem_rating_idx').on(table.rating),
   ],
 );

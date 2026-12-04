@@ -69,6 +69,7 @@ export const whatsAppMessages = pgTable(
       .on(table.tenantId, table.idempotencyKey)
       .where(sql`"idempotencyKey" IS NOT NULL`),
     index('WhatsAppMessage_providerMessageId_idx').on(table.providerMessageId),
+    index('WhatsAppMessage_templateId_idx').on(table.templateId),
     index('WhatsAppMessage_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),
     index('WhatsAppMessage_tenant_contact_created_idx').on(
       table.tenantId,

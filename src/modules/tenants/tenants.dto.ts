@@ -151,9 +151,30 @@ export const offboardMemberDto = z.object({
 });
 export type OffboardMemberDto = z.infer<typeof offboardMemberDto>;
 
-export const updateMemberRoleDto = z.object({
-  role: z.string().trim().min(2).max(50),
-});
+export const updateMemberRoleDto = z
+  .object({
+    role: z.string().trim().min(2).max(50),
+    validFrom: z.string().datetime().nullable().optional(),
+    validTo: z.string().datetime().nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    const fromDate = data?.validFrom ? new Date(data.validFrom) : null;
+    const toDate = data?.validTo ? new Date(data.validTo) : null;
+    if (toDate && toDate.getTime() <= Date.now()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['validTo'],
+        message: 'Role expiration (validTo) must be in the future',
+      });
+    }
+    if (fromDate && toDate && toDate.getTime() <= fromDate.getTime()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['validTo'],
+        message: 'Role expiration (validTo) must be after validFrom',
+      });
+    }
+  });
 
 export type UpdateMemberRoleDto = z.infer<typeof updateMemberRoleDto>;
 

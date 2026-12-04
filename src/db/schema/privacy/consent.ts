@@ -19,9 +19,11 @@ export const consentRecords = pgTable(
     ip: text('ip'),
     userAgent: text('userAgent'),
     acceptedAt: ts('acceptedAt').notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     index('ConsentRecord_userId_idx').on(table.userId),
+    index('ConsentRecord_tenantId_userId_idx').on(table.tenantId, table.userId),
     index('ConsentRecord_type_idx').on(table.type),
     index('ConsentRecord_user_type_ver_idx').on(table.userId, table.type, table.version),
   ],

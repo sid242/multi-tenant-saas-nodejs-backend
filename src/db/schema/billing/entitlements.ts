@@ -1,4 +1,14 @@
-import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
 import { platformStaff } from '../platform/platform-staff';
@@ -90,6 +100,7 @@ export const tenantUsageRecords = pgTable(
     entitlementKey: text('entitlementKey').notNull(),
     currentUsage: integer('currentUsage').notNull().default(0),
     lastRecordedAt: ts('lastRecordedAt').notNull().defaultNow(),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('TenantUsageRecord_tenant_key_unique').on(table.tenantId, table.entitlementKey),
@@ -110,10 +121,22 @@ export const billingWebhooks = pgTable(
     processedAt: ts('processedAt').notNull().defaultNow(),
     errorMessage: text('errorMessage'),
     createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     uniqueIndex('BillingWebhook_provider_event_unique').on(table.provider, table.eventId),
     index('BillingWebhook_status_idx').on(table.status),
+    check(
+      'BillingWebhook_provider_check',
+      sql`${table.provider} IN ('razorpay', 'stripe', 'manual')`,
+    ),
+    check(
+      'BillingWebhook_status_check',
+      sql`${table.status} IN ('RECEIVED', 'PENDING', 'PROCESSING', 'PROCESSED', 'FAILED', 'IGNORED')`,
+    ),
   ],
 );
 

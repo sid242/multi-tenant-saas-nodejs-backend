@@ -39,6 +39,8 @@ async function resolveActorMemberId(
   return member?.id;
 }
 
+export type LeadWithValueMinor = Lead & { valueMinor: number };
+
 export class LeadsRepository {
   async isActiveMember(
     tenantId: string,
@@ -63,9 +65,13 @@ export class LeadsRepository {
     tenantId: string,
     leadId: string,
     targetDb: Database = tenantDb(),
-  ): Promise<Lead | null> {
+  ): Promise<LeadWithValueMinor | null> {
     const [record] = await targetDb
-      .select({ ...getTableColumns(leads), ...(await leadActionColumns(tenantId)) })
+      .select({
+        ...getTableColumns(leads),
+        valueMinor: leads.value,
+        ...(await leadActionColumns(tenantId)),
+      })
       .from(leads)
       .where(and(eq(leads.id, leadId), eq(leads.tenantId, tenantId)))
       .limit(1);
@@ -78,7 +84,7 @@ export class LeadsRepository {
     filters: ListLeadsQueryDto,
     pbacScopeClause?: SQL,
     targetDb: Database = tenantDb(),
-  ): Promise<{ items: Lead[]; total: number; page: number; limit: number }> {
+  ): Promise<{ items: LeadWithValueMinor[]; total: number; page: number; limit: number }> {
     const conditions: SQL[] = [eq(leads.tenantId, tenantId)];
     if (filters.departmentScopeId)
       conditions.push(eq(leads.departmentScopeId, filters.departmentScopeId));
@@ -124,7 +130,11 @@ export class LeadsRepository {
     const total = countResult?.count ?? 0;
 
     const items = await targetDb
-      .select({ ...getTableColumns(leads), ...(await leadActionColumns(tenantId)) })
+      .select({
+        ...getTableColumns(leads),
+        valueMinor: leads.value,
+        ...(await leadActionColumns(tenantId)),
+      })
       .from(leads)
       .where(whereClause)
       .orderBy(desc(leads.createdAt))
@@ -144,9 +154,10 @@ export class LeadsRepository {
     data: CreateLeadDto,
     createdByUserId?: string,
     targetDb: Database = tenantDb(),
-  ): Promise<Lead> {
+  ): Promise<LeadWithValueMinor> {
     const resource = await leadCreateResource(tenantId, data, createdByUserId, targetDb);
     const createdByMemberId = resource.createdByMemberId;
+    const resolvedValue = data.valueMinor ?? data.value ?? 0;
     const [created] = await targetDb
       .insert(leads)
       .values({
@@ -156,7 +167,7 @@ export class LeadsRepository {
         phone: data.phone,
         company: data.company,
         status: data.status,
-        value: data.value,
+        value: resolvedValue,
         departmentId: data.departmentId,
         regionId: data.regionId,
         departmentScopeId: resource.departmentScopeId,
@@ -179,7 +190,7 @@ export class LeadsRepository {
       throw new Error('Failed to create lead');
     }
 
-    return created;
+    return { ...created, valueMinor: created.value };
   }
 
   async updateLead(
@@ -188,7 +199,7 @@ export class LeadsRepository {
     data: UpdateLeadDto,
     updatedByUserId?: string,
     targetDb: Database = tenantDb(),
-  ): Promise<Lead | null> {
+  ): Promise<LeadWithValueMinor | null> {
     const updatedByMemberId = await resolveActorMemberId(tenantId, updatedByUserId, targetDb);
     const updateValues: Record<string, unknown> = {
       version: sql`coalesce(${leads.version}, 1) + 1`,
@@ -202,7 +213,8 @@ export class LeadsRepository {
     if (data.phone !== undefined) updateValues.phone = data.phone;
     if (data.company !== undefined) updateValues.company = data.company;
     if (data.status !== undefined) updateValues.status = data.status;
-    if (data.value !== undefined) updateValues.value = data.value;
+    const resolvedValue = data.valueMinor ?? data.value;
+    if (resolvedValue !== undefined) updateValues.value = resolvedValue;
     if (data.departmentId !== undefined) updateValues.departmentId = data.departmentId;
     if (data.regionId !== undefined) updateValues.regionId = data.regionId;
     if (data.departmentScopeId !== undefined)
@@ -228,7 +240,7 @@ export class LeadsRepository {
       )
       .returning();
 
-    return updated ?? null;
+    return updated ? { ...updated, valueMinor: updated.value } : null;
   }
 
   async deleteLead(

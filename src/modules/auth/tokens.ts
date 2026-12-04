@@ -168,7 +168,7 @@ export async function consumeRefreshTokenDetails(
   await assertAccessTokenActive(payload);
   const [consumed] = await db
     .update(sessions)
-    .set({ isRevoked: true })
+    .set({ isRevoked: true, revokedAt: new Date(), revokedReason: 'TOKEN_CONSUMED' })
     .where(
       and(
         eq(sessions.refreshTokenHash, hashToken(token)),
@@ -186,7 +186,7 @@ export async function consumeRefreshTokenDetails(
   };
 }
 
-export async function revokeRefreshToken(token: string): Promise<void> {
+export async function revokeRefreshToken(token: string, reason = 'USER_LOGOUT'): Promise<void> {
   let payload: JwtPayload;
   try {
     payload = jwt.verify(token, env.JWT_REFRESH_SECRET, {
@@ -198,21 +198,27 @@ export async function revokeRefreshToken(token: string): Promise<void> {
   if (payload.sub && payload.jti)
     await db
       .update(sessions)
-      .set({ isRevoked: true })
+      .set({ isRevoked: true, revokedAt: new Date(), revokedReason: reason })
       .where(
         and(eq(sessions.userId, payload.sub), eq(sessions.refreshTokenHash, hashToken(token))),
       );
 }
 
 /** Revoke all active refresh tokens for a user (e.g. on password reset). */
-export async function revokeAllUserTokens(userId: string): Promise<void> {
+export async function revokeAllUserTokens(
+  userId: string,
+  reason = 'ALL_TOKENS_REVOKED',
+): Promise<void> {
   // Durable version is authoritative for both access and refresh tokens. No keyspace scan.
   await db.transaction(async (tx) => {
     await tx
       .update(users)
       .set({ tokenVersion: sql`COALESCE(${users.tokenVersion}, 0) + 1` })
       .where(eq(users.id, userId));
-    await tx.update(sessions).set({ isRevoked: true }).where(eq(sessions.userId, userId));
+    await tx
+      .update(sessions)
+      .set({ isRevoked: true, revokedAt: new Date(), revokedReason: reason })
+      .where(eq(sessions.userId, userId));
   });
 }
 

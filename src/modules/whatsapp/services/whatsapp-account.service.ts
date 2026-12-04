@@ -1,9 +1,16 @@
+import { and, eq, isNotNull } from 'drizzle-orm';
+
+import { logger } from '@/config/logger';
+import { whatsAppBusinessAccounts } from '@/db/schema';
+import { withTenantTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 
 import { metaWhatsAppProvider } from '../providers/meta-cloud-api.provider';
 import * as accountRepo from '../repositories/whatsapp-account.repository';
 import { getDecryptedAccountToken } from './whatsapp-onboarding.service';
+
+export const WHATSAPP_TOKEN_EXPIRY_WARNING_MS = 7 * 24 * 3600 * 1000;
 
 export interface WhatsAppAccountResponse {
   createdByMemberId?: string | null;
@@ -17,6 +24,8 @@ export interface WhatsAppAccountResponse {
   businessId?: string | null;
   displayName: string;
   connectionStatus: string;
+  tokenExpiresAt?: Date | null;
+  tokenExpiringSoon?: boolean;
   connectedAt?: Date | null;
   disconnectedAt?: Date | null;
   createdAt: Date;
@@ -26,6 +35,11 @@ export async function getAccount(tenantId: string): Promise<WhatsAppAccountRespo
   const account = await accountRepo.findAccountByTenantId(tenantId);
   if (!account) return null;
 
+  const tokenExpiresAt = account.tokenExpiresAt ?? null;
+  const tokenExpiringSoon = Boolean(
+    tokenExpiresAt && tokenExpiresAt.getTime() <= Date.now() + WHATSAPP_TOKEN_EXPIRY_WARNING_MS,
+  );
+
   return {
     id: account.id,
     tenantId: account.tenantId,
@@ -33,6 +47,8 @@ export async function getAccount(tenantId: string): Promise<WhatsAppAccountRespo
     businessId: account.businessId,
     displayName: account.displayName,
     connectionStatus: account.connectionStatus,
+    tokenExpiresAt,
+    tokenExpiringSoon,
     connectedAt: account.connectedAt,
     disconnectedAt: account.disconnectedAt,
     createdAt: account.createdAt,
@@ -42,6 +58,66 @@ export async function getAccount(tenantId: string): Promise<WhatsAppAccountRespo
     shiftId: account.shiftId,
     canManage: account.canManage === true,
   };
+}
+
+export async function checkAndFlagExpiringWhatsAppTokens(
+  tenantId: string,
+): Promise<{ expiringSoon: number; restricted: number }> {
+  const now = new Date();
+  const warningCutoff = new Date(now.getTime() + WHATSAPP_TOKEN_EXPIRY_WARNING_MS);
+
+  return withTenantTransaction(tenantId, async (tx) => {
+    const accounts = await tx
+      .select({
+        id: whatsAppBusinessAccounts.id,
+        wabaId: whatsAppBusinessAccounts.wabaId,
+        tokenExpiresAt: whatsAppBusinessAccounts.tokenExpiresAt,
+      })
+      .from(whatsAppBusinessAccounts)
+      .where(
+        and(
+          eq(whatsAppBusinessAccounts.tenantId, tenantId),
+          eq(whatsAppBusinessAccounts.connectionStatus, 'CONNECTED'),
+          isNotNull(whatsAppBusinessAccounts.tokenExpiresAt),
+        ),
+      );
+
+    let expiringSoon = 0;
+    let restricted = 0;
+
+    for (const account of accounts) {
+      if (!account.tokenExpiresAt) continue;
+      if (account.tokenExpiresAt.getTime() <= now.getTime()) {
+        await tx
+          .update(whatsAppBusinessAccounts)
+          .set({ connectionStatus: 'RESTRICTED', updatedAt: now })
+          .where(
+            and(
+              eq(whatsAppBusinessAccounts.tenantId, tenantId),
+              eq(whatsAppBusinessAccounts.id, account.id),
+            ),
+          );
+        restricted++;
+        logger.warn(
+          { tenantId, accountId: account.id, wabaId: account.wabaId },
+          '[ALERT] WhatsApp Business access token has expired; account marked RESTRICTED',
+        );
+      } else if (account.tokenExpiresAt.getTime() <= warningCutoff.getTime()) {
+        expiringSoon++;
+        logger.warn(
+          {
+            tenantId,
+            accountId: account.id,
+            wabaId: account.wabaId,
+            tokenExpiresAt: account.tokenExpiresAt.toISOString(),
+          },
+          '[WARN] WhatsApp Business access token expires within 7 days',
+        );
+      }
+    }
+
+    return { expiringSoon, restricted };
+  });
 }
 
 export async function getPhoneNumbers(tenantId: string, readOnly = false) {

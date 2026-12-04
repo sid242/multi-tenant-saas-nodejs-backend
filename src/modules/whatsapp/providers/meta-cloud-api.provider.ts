@@ -435,7 +435,7 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
     const appSecret = env.META_APP_SECRET;
 
     if (!appId || !appSecret) {
-      return { appId: 'mock_app', isValid: true, scopes: [] };
+      return { appId: 'mock_app', isValid: true, scopes: [], expiresAt: null };
     }
 
     const res = await this.request<{
@@ -443,16 +443,26 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
         app_id: string;
         is_valid: boolean;
         scopes?: string[];
+        expires_at?: number;
+        data_access_expires_at?: number;
       };
     }>(`/debug_token?input_token=${encodeURIComponent(inputToken)}`, {
       method: 'GET',
       accessToken: `${appId}|${appSecret}`,
     });
 
+    const expiryUnix =
+      typeof res.data.expires_at === 'number' && res.data.expires_at > 0
+        ? res.data.expires_at
+        : typeof res.data.data_access_expires_at === 'number' && res.data.data_access_expires_at > 0
+          ? res.data.data_access_expires_at
+          : null;
+
     return {
       appId: res.data.app_id,
       isValid: res.data.is_valid,
       scopes: res.data.scopes || [],
+      expiresAt: expiryUnix ? new Date(expiryUnix * 1000) : null,
     };
   }
 

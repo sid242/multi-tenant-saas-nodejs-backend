@@ -3,7 +3,7 @@ import {
   boolean,
   index,
   integer,
-  json,
+  jsonb,
   pgTable,
   text,
   uniqueIndex,
@@ -42,7 +42,7 @@ export const users = pgTable(
     // Two-Factor Authentication
     twoFactorSecret: text('twoFactorSecret'), // AES-256-GCM encrypted TOTP secret (null = 2FA disabled)
     twoFactorEnabledAt: ts('twoFactorEnabledAt'),
-    twoFactorRecoveryCodes: json('twoFactorRecoveryCodes').$type<string[]>(), // bcrypt-hashed single-use recovery codes
+    twoFactorRecoveryCodes: jsonb('twoFactorRecoveryCodes').$type<string[]>(), // bcrypt-hashed single-use recovery codes
 
     // Profile & Preferences
     locale: text('locale').default('en'),

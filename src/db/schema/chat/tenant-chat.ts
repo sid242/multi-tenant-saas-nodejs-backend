@@ -85,6 +85,7 @@ export const chatChannelMembers = pgTable(
     unreadCount: integer('unreadCount').notNull().default(0),
     joinedAt: ts('joinedAt').notNull().defaultNow(),
     leftAt: ts('leftAt'),
+    createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [

@@ -131,6 +131,7 @@ export async function completeOnboarding(
     displayName: input.displayName || 'WhatsApp Business',
     encryptedAccessToken,
     tokenKeyVersion: 'default',
+    tokenExpiresAt: tokenInfo.expiresAt ?? null,
     connectionStatus: 'CONNECTED',
     connectedBy: userId,
     connectedAt: new Date(),

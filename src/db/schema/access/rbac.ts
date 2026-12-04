@@ -1,6 +1,8 @@
-import { isNotNull, isNull } from 'drizzle-orm';
+import { isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -57,11 +59,20 @@ export const permissions = pgTable(
     isSystem: boolean('isSystem').notNull().default(true),
     isAssignable: boolean('isAssignable').notNull().default(true),
     createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     index('Permission_moduleId_idx').on(table.moduleId),
     index('Permission_scope_idx').on(table.scope),
     index('Permission_resource_idx').on(table.resource),
+    check('Permission_scope_check', sql`${table.scope} IN ('TENANT', 'PLATFORM')`),
+    check(
+      'Permission_riskLevel_check',
+      sql`${table.riskLevel} IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')`,
+    ),
   ],
 );
 
@@ -84,6 +95,7 @@ export const tenantModules = pgTable(
   (table) => [
     primaryKey({ columns: [table.tenantId, table.moduleId] }),
     index('TenantModule_tenantId_idx').on(table.tenantId),
+    index('TenantModule_moduleId_idx').on(table.moduleId),
   ],
 );
 
@@ -121,6 +133,7 @@ export const roles = pgTable(
       .on(table.tenantId, table.code)
       .where(isNotNull(table.tenantId)),
     uniqueIndex('AppRole_system_code_unique').on(table.code).where(isNull(table.tenantId)),
+    check('AppRole_scope_check', sql`${table.scope} IN ('TENANT', 'PLATFORM')`),
   ],
 );
 
@@ -137,6 +150,7 @@ export const rolePermissions = pgTable(
     permissionId: uuid('permissionId')
       .notNull()
       .references(() => permissions.id, { onDelete: 'cascade' }),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.roleId, table.permissionId] }),
@@ -161,12 +175,22 @@ export const tenantMemberRoles = pgTable(
     tenantId: uuid('tenantId')
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
+    validFrom: ts('validFrom'),
+    validTo: ts('validTo'),
+    grantedByMemberId: uuid('grantedByMemberId'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.memberId, table.roleId] }),
     index('TenantMemberRole_memberId_idx').on(table.memberId),
     index('TenantMemberRole_roleId_idx').on(table.roleId),
     index('TenantMemberRole_tenantId_idx').on(table.tenantId),
+    index('TenantMemberRole_tenant_validTo_idx').on(table.tenantId, table.validTo),
+    foreignKey({
+      name: 'TenantMemberRole_tenant_grantor_fk',
+      columns: [table.tenantId, table.grantedByMemberId],
+      foreignColumns: [tenantMembers.tenantId, tenantMembers.id],
+    }).onDelete('set null'),
   ],
 );
 

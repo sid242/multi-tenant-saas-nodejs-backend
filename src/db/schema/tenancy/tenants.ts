@@ -8,6 +8,7 @@ import {
   text,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 import { ts } from '../_columns';
@@ -50,7 +51,9 @@ export const tenants = pgTable(
     // Growth, Referral & Attribution
     signupSource: text('signupSource'),
     referralCode: text('referralCode'),
-    referredByTenantId: uuid('referredByTenantId'),
+    referredByTenantId: uuid('referredByTenantId').references((): AnyPgColumn => tenants.id, {
+      onDelete: 'set null',
+    }),
     utm: jsonb('utm'),
 
     // Hybrid Shared / Dedicated Database Routing
@@ -79,6 +82,10 @@ export const tenants = pgTable(
     index('Tenant_deletedAt_idx').on(table.deletedAt),
     check('Tenant_databaseMode_check', sql`${table.databaseMode} IN ('shared', 'dedicated')`),
     check('Tenant_urlStyle_check', sql`${table.urlStyle} IN ('path', 'subdomain', 'customDomain')`),
+    check(
+      'Tenant_provisioningStatus_check',
+      sql`${table.provisioningStatus} IN ('PENDING', 'PROVISIONING', 'ACTIVE', 'FAILED', 'SUSPENDED', 'DEACTIVATED')`,
+    ),
   ],
 );
 
@@ -123,7 +130,9 @@ export type PublicTenant = {
   country?: string | null;
   region?: string | null;
   timezone?: string;
+  locale?: string;
   currency?: string;
+  supportEmail?: string | null;
   provisioningStatus?: string;
   createdAt: Date;
 };

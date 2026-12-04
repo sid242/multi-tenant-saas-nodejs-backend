@@ -47,6 +47,10 @@ export const tenantInvitations = pgTable(
     }),
     revokedAt: ts('revokedAt'),
     createdAt: ts('createdAt').notNull().defaultNow(),
+    updatedAt: ts('updatedAt')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     index('TenantInvitation_tenant_actor_idx').on(table.tenantId, table.invitedByMemberId),

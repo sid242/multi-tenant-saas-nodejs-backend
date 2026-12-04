@@ -1790,6 +1790,11 @@
             "minimum": 0,
             "default": 0
           },
+          "valueMinor": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0
+          },
           "departmentId": {
             "type": "string",
             "nullable": true
@@ -11099,6 +11104,11 @@
                     "minimum": 0,
                     "default": 0
                   },
+                  "valueMinor": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0
+                  },
                   "departmentId": {
                     "type": "string",
                     "maxLength": 50
@@ -11382,6 +11392,11 @@
                     "enum": ["new", "contacted", "qualified", "proposal", "won", "lost"]
                   },
                   "value": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0
+                  },
+                  "valueMinor": {
                     "type": "integer",
                     "nullable": true,
                     "minimum": 0
@@ -17407,6 +17422,16 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "assignedMemberId": {
+                    "type": "string",
+                    "nullable": true,
+                    "format": "uuid"
+                  },
+                  "memberId": {
+                    "type": "string",
+                    "nullable": true,
+                    "format": "uuid"
+                  },
                   "staffId": {
                     "type": "string",
                     "nullable": true,
@@ -17422,8 +17447,7 @@
                     "nullable": true,
                     "format": "uuid"
                   }
-                },
-                "required": ["staffId"]
+                }
               }
             }
           }

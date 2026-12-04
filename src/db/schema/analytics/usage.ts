@@ -22,6 +22,7 @@ export const usageEvents = pgTable(
     resourceType: text('resourceType'),
     resourceId: text('resourceId'),
     idempotencyKey: text('idempotencyKey'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('UsageEvent_idempotency_idx').on(table.idempotencyKey),
@@ -45,6 +46,7 @@ export const usageDaily = pgTable(
     date: text('date').notNull(), // 'YYYY-MM-DD'
     quantity: bigint('quantity', { mode: 'number' }).notNull().default(0),
     unit: text('unit').notNull().default('count'),
+    createdAt: ts('createdAt').notNull().defaultNow(),
     updatedAt: ts('updatedAt')
       .notNull()
       .defaultNow()

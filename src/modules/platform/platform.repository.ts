@@ -15,6 +15,7 @@ import {
   tenantDbOperations,
   tenantMembers,
   tenants,
+  tenantSettings,
   userGroupMembers,
   userGroupPlatformRoles,
   userGroups,
@@ -767,13 +768,13 @@ export async function findTenantsPaginated(filters: ListPlatformTenantsQueryDto)
         id: tenants.id,
         name: tenants.name,
         slug: tenants.slug,
-        legalName: tenants.legalName,
+        legalName: sql<string | null>`COALESCE(${tenantSettings.legalName}, ${tenants.legalName})`,
         tenantCode: tenants.tenantCode,
-        country: tenants.country,
+        country: sql<string | null>`COALESCE(${tenantSettings.country}, ${tenants.country})`,
         region: tenants.region,
-        timezone: tenants.timezone,
-        locale: tenants.locale,
-        currency: tenants.currency,
+        timezone: sql<string>`COALESCE(${tenantSettings.timezone}, ${tenants.timezone})`,
+        locale: sql<string>`COALESCE(${tenantSettings.locale}, ${tenants.locale})`,
+        currency: sql<string>`COALESCE(${tenantSettings.currency}, ${tenants.currency})`,
         status: tenants.status,
         provisioningStatus: tenants.provisioningStatus,
         provisioningStep: tenants.provisioningStep,
@@ -800,6 +801,7 @@ export async function findTenantsPaginated(filters: ListPlatformTenantsQueryDto)
         subscriptionStatus: subscriptions.status,
       })
       .from(tenants)
+      .leftJoin(tenantSettings, eq(tenants.id, tenantSettings.tenantId))
       .leftJoin(subscriptions, eq(tenants.id, subscriptions.tenantId))
       .where(whereClause)
       .orderBy(orderColumn)
@@ -825,14 +827,16 @@ export async function findTenantDetailById(id: string) {
       id: tenants.id,
       name: tenants.name,
       slug: tenants.slug,
-      legalName: tenants.legalName,
+      legalName: sql<string | null>`COALESCE(${tenantSettings.legalName}, ${tenants.legalName})`,
       tenantCode: tenants.tenantCode,
-      country: tenants.country,
+      country: sql<string | null>`COALESCE(${tenantSettings.country}, ${tenants.country})`,
       region: tenants.region,
-      timezone: tenants.timezone,
-      locale: tenants.locale,
-      currency: tenants.currency,
-      supportEmail: tenants.supportEmail,
+      timezone: sql<string>`COALESCE(${tenantSettings.timezone}, ${tenants.timezone})`,
+      locale: sql<string>`COALESCE(${tenantSettings.locale}, ${tenants.locale})`,
+      currency: sql<string>`COALESCE(${tenantSettings.currency}, ${tenants.currency})`,
+      supportEmail: sql<
+        string | null
+      >`COALESCE(${tenantSettings.supportEmail}, ${tenants.supportEmail})`,
       supportPhone: tenants.supportPhone,
       billingEmail: tenants.billingEmail,
       internalNote: tenants.internalNote,
@@ -865,6 +869,7 @@ export async function findTenantDetailById(id: string) {
       ),
     })
     .from(tenants)
+    .leftJoin(tenantSettings, eq(tenants.id, tenantSettings.tenantId))
     .where(and(eq(tenants.id, id), isNull(tenants.deletedAt)))
     .limit(1);
 

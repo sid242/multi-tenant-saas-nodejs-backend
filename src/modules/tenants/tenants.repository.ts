@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 import type { DbExecutor } from '@/config/db';
 import {
@@ -11,6 +24,7 @@ import {
   tenantMembers,
   tenantModules,
   tenants,
+  tenantSettings,
   tenantSlugHistory,
   userGroupMembers,
   userGroups,
@@ -259,6 +273,8 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
           FROM "TenantMemberRole" tmr
           JOIN "AppRole" r ON tmr."roleId" = r."id"
           WHERE tmr."memberId" = ${tenantMembers.id}
+            AND (tmr."validFrom" IS NULL OR tmr."validFrom" <= NOW())
+            AND (tmr."validTo" IS NULL OR tmr."validTo" > NOW())
           ORDER BY CASE UPPER(r."name")
             WHEN 'OWNER' THEN 1
             WHEN 'ADMIN' THEN 2
@@ -272,6 +288,8 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
           FROM "TenantMemberRole" tmr
           JOIN "AppRole" r ON tmr."roleId" = r."id"
           WHERE tmr."memberId" = ${tenantMembers.id}
+            AND (tmr."validFrom" IS NULL OR tmr."validFrom" <= NOW())
+            AND (tmr."validTo" IS NULL OR tmr."validTo" > NOW())
           ORDER BY CASE UPPER(r."name")
             WHEN 'OWNER' THEN 1
             WHEN 'ADMIN' THEN 2
@@ -384,16 +402,27 @@ export async function findTenantMemberDetail(tenantId: string, memberId: string)
     .where(eq(users.id, member.userId))
     .limit(1);
 
-  // Direct roles
+  // Direct roles (active temporal grants only)
+  const now = sql`now()`;
   const assignedRoles = await exec
     .select({
       id: roles.id,
       name: roles.name,
       description: roles.description,
+      validFrom: tenantMemberRoles.validFrom,
+      validTo: tenantMemberRoles.validTo,
+      grantedByMemberId: tenantMemberRoles.grantedByMemberId,
+      createdAt: tenantMemberRoles.createdAt,
     })
     .from(tenantMemberRoles)
     .innerJoin(roles, eq(tenantMemberRoles.roleId, roles.id))
-    .where(eq(tenantMemberRoles.memberId, member.id));
+    .where(
+      and(
+        eq(tenantMemberRoles.memberId, member.id),
+        or(isNull(tenantMemberRoles.validFrom), lte(tenantMemberRoles.validFrom, now)),
+        or(isNull(tenantMemberRoles.validTo), gt(tenantMemberRoles.validTo, now)),
+      ),
+    );
 
   // Tenant user groups
   const groups = await exec
@@ -512,6 +541,8 @@ export async function findTenantMembers(tenantId: string): Promise<
         FROM "TenantMemberRole" tmr
         JOIN "AppRole" r ON tmr."roleId" = r."id"
         WHERE tmr."memberId" = ${tenantMembers.id}
+          AND (tmr."validFrom" IS NULL OR tmr."validFrom" <= NOW())
+          AND (tmr."validTo" IS NULL OR tmr."validTo" > NOW())
         ORDER BY CASE UPPER(r."name")
           WHEN 'OWNER' THEN 1
           WHEN 'ADMIN' THEN 2
@@ -632,6 +663,21 @@ export async function provisionTenantTransaction(data: {
       .returning();
 
     if (!tenant) throw new Error('Failed to create tenant organization');
+
+    // Provision canonical TenantSetting alongside Tenant for rolling compatibility
+    await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenant.id}, true)`);
+    await tx
+      .insert(tenantSettings)
+      .values({
+        tenantId: tenant.id,
+        timezone: tenant.timezone,
+        locale: tenant.locale,
+        currency: tenant.currency,
+        country: tenant.country ?? 'US',
+        legalName: tenant.legalName ?? null,
+        supportEmail: tenant.supportEmail ?? null,
+      })
+      .onConflictDoNothing();
 
     // 2. Add creator as initial active member
     const [member] = await tx

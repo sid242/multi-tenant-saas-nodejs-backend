@@ -59,6 +59,7 @@ export const whatsAppCampaigns = pgTable(
       table.createdAt,
     ),
     index('WhatsAppCampaign_tenantId_idx').on(table.tenantId),
+    index('WhatsAppCampaign_templateId_idx').on(table.templateId),
     foreignKey({
       columns: [table.tenantId, table.createdByMemberId],
       foreignColumns: [tenantMembers.tenantId, tenantMembers.id],

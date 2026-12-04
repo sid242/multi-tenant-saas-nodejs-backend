@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 
 import { type PublicTenantEmailConfig } from '@/db/schema/index';
+import { cache } from '@/lib/cache';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
 import {
@@ -297,6 +298,22 @@ export async function updateTenantSettings(
   actorUserId: string,
 ) {
   const updated = await tenantSettingsRepo.upsertSettings(tenantId, data);
+
+  // Dual-write canonical business settings back to Tenant for legacy replica compatibility
+  const tenantSync: Record<string, unknown> = {};
+  if (data.timezone !== undefined) tenantSync.timezone = data.timezone;
+  if (data.locale !== undefined) tenantSync.locale = data.locale;
+  if (data.currency !== undefined) tenantSync.currency = data.currency;
+  if (data.country !== undefined) tenantSync.country = data.country;
+  if (data.legalName !== undefined) tenantSync.legalName = data.legalName;
+  if (data.supportEmail !== undefined) tenantSync.supportEmail = data.supportEmail || null;
+
+  if (Object.keys(tenantSync).length > 0) {
+    const syncedTenant = await tenantsRepo.updateTenant(tenantId, tenantSync);
+    if (syncedTenant?.slug && data.supportEmail !== undefined) {
+      await cache.del(`branding:resolve:slug:${syncedTenant.slug.toLowerCase()}`);
+    }
+  }
 
   await auditRepo.createAuditLog({
     tenantId,
