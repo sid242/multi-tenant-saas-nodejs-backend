@@ -1,0 +1,189 @@
+%% LEGEND
+%% "NEW" = column/table added by the improvement plan
+%% "RENAMED from X" = naming convention fix (see DB_ERD_GUIDE.md section 2)
+%% "type was X" = type change. All timestamps are timestamptz (Task J1).
+%% Lines are drawn only for FKs whose parent table is in the same diagram. FK flag is kept for the rest.
+%% Org structure, hierarchy, data scope, assignments (the new core)
+%% EntityAssignment.entityId and Lead geo columns are soft refs (no FK) by design.
+erDiagram
+    AppRole ||--o{ RolePolicy : "roleId"
+    AppRole ||--o{ TenantMemberRole : "roleId"
+    Department |o--o{ Department : "parentId"
+    Department |o--o{ Lead : "departmentId"
+    Department |o--o{ MemberDataScope : "departmentId"
+    Department |o--o{ TenantMember : "primaryDepartmentId"
+    Policy ||--o{ RolePolicy : "policyId"
+    Shift |o--o{ Lead : "shiftId"
+    Shift |o--o{ MemberDataScope : "shiftId"
+    Shift |o--o{ TenantMember : "shiftId"
+    Tenant ||--o{ Department : "tenantId"
+    Tenant ||--o{ Lead : "tenantId"
+    Tenant ||--o{ Shift : "tenantId"
+    Tenant ||--o{ TenantGeoAccess : "tenantId"
+    Tenant ||--o{ TenantMember : "tenantId"
+    TenantMember |o--o{ Lead : "assignedMemberId"
+    TenantMember |o--o{ TenantMember : "managerMemberId"
+    TenantMember ||--o{ EntityAssignment : "assigneeMemberId"
+    TenantMember ||--o{ Lead : "createdByMemberId"
+    TenantMember ||--o{ MemberDataScope : "memberId"
+    TenantMember ||--o{ MemberHierarchy : "ancestorId"
+    TenantMember ||--o{ MemberHierarchy : "descendantId"
+    TenantMember ||--o{ TenantMemberRole : "tenantMemberId"
+
+    TenantMember {
+        string STATUS "EXISTING (subset of columns shown)"
+        uuid id PK
+        uuid tenantId FK
+        uuid userId FK
+        enum status
+        text memberCode
+        text jobTitle
+        uuid managerMemberId FK "NEW FK was soft"
+        text employmentType
+        timestamptz offboardedAt
+        timestamptz joinedAt
+        timestamptz deletedAt
+        uuid primaryDepartmentId FK "NEW optional, org placement only"
+        uuid shiftId FK "NEW optional"
+    }
+
+    Lead {
+        string STATUS "EXISTING (improved: reference business table)"
+        uuid id PK
+        uuid tenantId FK
+        text name
+        text email
+        text phone
+        text company
+        enum status
+        int valueMinor "RENAMED from value"
+        uuid assignedMemberId FK
+        bool isConfidential
+        text notes
+        uuid createdByMemberId FK "RENAMED from createdBy"
+        uuid updatedByMemberId FK "RENAMED from updatedBy"
+        timestamptz createdAt
+        timestamptz updatedAt
+        uuid departmentId FK "NEW real FK, was text"
+        uuid shiftId FK "NEW"
+        bigint stateGeoId "NEW soft ref geo"
+        bigint districtGeoId "NEW soft ref geo"
+        bigint localityGeoId "NEW soft ref geo"
+        text currency "NEW"
+        timestamptz deletedAt "NEW"
+        int version "NEW optimistic lock"
+    }
+
+    TenantMemberRole {
+        uuid memberId FK
+        uuid roleId FK
+        uuid tenantId FK
+        timestamptz createdAt "NEW"
+        timestamptz validFrom "NEW"
+        timestamptz validTo "NEW time bound role"
+        uuid grantedByMemberId FK "NEW"
+    }
+
+    AppRole {
+        uuid id PK
+        uuid tenantId FK "null = system role"
+        text code
+        text name
+        enum scope "TENANT or PLATFORM"
+    }
+
+    Policy {
+        uuid id PK
+        uuid tenantId FK
+        text resource "leads files orders"
+        text action "create read update delete approve export"
+        enum effect "allow or deny"
+        int priority
+        jsonb conditions "condition tree, see PBAC"
+        bool enforced "NEW"
+        text templateKey "NEW OWN ASSIGNED TEAM DEPARTMENT SHIFT GEO"
+        uuid createdByMemberId FK "RENAMED from createdBy"
+    }
+
+    RolePolicy {
+        uuid roleId PK, FK
+        uuid policyId PK, FK
+    }
+
+    geo_entities {
+        string STATUS "EXISTING geo schema, primary DB only"
+        bigint id PK
+        smallint levelId "1 to 7"
+        bigint parentId
+    }
+
+    Department {
+        string STATUS "NEW TABLE"
+        uuid id PK
+        uuid tenantId FK
+        uuid parentId FK "self tree"
+        text name
+        text code
+        timestamptz createdAt
+        timestamptz updatedAt
+        timestamptz deletedAt
+    }
+
+    EntityAssignment {
+        string STATUS "NEW TABLE"
+        uuid id PK
+        uuid tenantId FK
+        text entityType "lead order ticket"
+        uuid entityId "polymorphic"
+        uuid assigneeMemberId FK
+        uuid assignedByMemberId FK
+        timestamptz assignedAt
+        timestamptz unassignedAt
+    }
+
+    MemberDataScope {
+        string STATUS "NEW TABLE"
+        uuid id PK
+        uuid tenantId FK
+        uuid memberId FK
+        text dimension "DEPARTMENT or SHIFT or GEO"
+        uuid departmentId FK "when DEPARTMENT"
+        uuid shiftId FK "when SHIFT"
+        smallint geoLevel "when GEO 2 state 3 district 5 city"
+        bigint geoEntityId "when GEO soft ref to geo.geo_entities"
+        bool includeChildren
+        uuid grantedByMemberId FK
+        timestamptz createdAt
+    }
+
+    MemberHierarchy {
+        string STATUS "NEW TABLE"
+        uuid tenantId FK
+        uuid ancestorId PK, FK
+        uuid descendantId PK, FK
+        int depth "0 self 1 direct report"
+    }
+
+    Shift {
+        string STATUS "NEW TABLE"
+        uuid id PK
+        uuid tenantId FK
+        text name
+        time startTime
+        time endTime
+        text timezone
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    TenantGeoAccess {
+        string STATUS "NEW TABLE"
+        uuid tenantId PK, FK
+        smallint geoLevel PK
+        bigint geoEntityId PK "soft ref"
+        bool includeChildren
+    }
+
+    Tenant {
+        uuid id PK
+    }

@@ -1,58 +1,63 @@
-# Authorization contracts
+# Authorization Architecture
 
-Tenant membership, RBAC, PBAC and platform staff authorization are separate checks.
-The backend enforces them; browser permission hints never grant API access.
+## 1. Enforcement Layers
 
-## Conditions and query scopes
+Every tenant-scoped request passes through four sequential layers:
 
-- Conditions identify registered resource attributes and registered operators.
-  Resource/action changes are validated with the final saved condition tree,
-  including partial updates. Prototype-related path segments are rejected.
-- An unresolved `actor.*` or `env.*` reference matches nothing, including with
-  `$ne` and `$nin`. Missing departments therefore cannot grant access to
-  unassigned records. Use `$isNull` or `$isNotNull` with `value: null` for deliberate
-  null checks. A legacy empty allow object grants no access; `{ "always": true }`
-  is the explicit unconditional form.
-- Tenant policies evaluate by descending priority. Deny wins within a tier.
-  A matching platform-scoped deny is enforced regardless of tenant priority.
-  This rule applies to both record evaluation and SQL query filters.
-- Invalid stored deny policies block access rather than disappearing from query
-  filters. Invalid allows never widen access. SQL predicates coalesce unknown
-  null comparisons to false so negation has the same meaning as record evaluation.
-- Role and direct group policies both contribute coarse UI capabilities. Actual
-  operations still evaluate the complete policy set and the target record.
+1. **Tenant Resolution (`requireTenant`)**: Resolves the active workspace (`x-tenant-id` header or slug), verifies active membership (`TenantMember.status === 'ACTIVE'`), and attaches `req.tenant` and `req.membership`.
+2. **Kernel Row-Level Security (`withTenantTransaction`)**: Executes Drizzle queries inside a transaction with `SET LOCAL ROLE tenant_app_role` and `set_config('app.tenant_id', tenantId, true)`. All `TENANT_TABLES` enforce strict `tenant_isolation_policy` (`FORCE ROW SECURITY`).
+3. **Role-Based Access Control (`requirePermission` / `requireAnyPermission`)**: Checks effective RBAC permission keys resolved from `TenantMemberRole` (respecting `validFrom`/`validTo` temporal windows) and `UserGroupRole`.
+4. **Policy-Based Access Control (`requirePolicy` + `applyPolicyScope`)**:
+   - **List queries**: `requirePolicy` populates `req.actorContext` (`buildActorContext`) and marks `requireAppliedPolicyScope`. The repository compiles active `allow`/`deny` policies into a Drizzle SQL `WHERE` clause (`pbacService.compileQueryScope`). Empty or unmapped clauses fail closed (`1 = 0`).
+   - **Single-record operations**: `requirePolicy` evaluates the policy tree in memory (`evaluatePolicies`) against the target record (and on updates, against the proposed merged record).
 
-The real PostgreSQL parity suite is `test/pbac-parity.test.ts`. It covers null and
-missing values, nested rules, literal wildcard characters, malformed denies,
-priority tiers and enforced platform denies.
+## 2. Bypass & Precedence Rules
 
-## Cache generations
+- **`OWNER` role**: Canonical system `OWNER` bypasses fine-grained PBAC policy scoping inside its own tenant, while still respecting RLS and tenant isolation.
+- **Platform Support Sessions**: Verified via `SupportAccessApproval` and `PlatformSupportSession`. Confidential records (`isConfidential === true`) require `FULL_ADMIN` support scope. Every access is written to `PlatformAuditLog`.
+- **Deny Precedence**: Matching `deny` policies always override `allow` policies. Missing/unresolved `actor.*` or `resource.*` values fail closed (`false`).
 
-RBAC permission, tenant-module and PBAC policy keys include both a global and a
-tenant generation from Redis. Invalidation replaces a generation with a random
-nonce in constant time; it never scans the keyspace. Independent Redis commands
-work across cluster hash slots. Old cached data expires normally.
+## 3. `ActorContext` & Caching
 
-Generation reads and writes fail closed if Redis is unavailable. A missing
-generation receives a new nonce, preventing eviction from resurrecting a previous
-cached grant. Tenant mutations invalidate their tenant; global catalogue and
-platform-policy changes invalidate the global generation.
+`buildActorContext(req)` (cached in Redis for 5 minutes under `pbac:actor_ctx:<tenantId>:<ver>:<memberId>`) provides:
 
-## Platform grantability
+- `userId`, `tenantId`, `memberId`, `roleKeys`, `groupIds`, `groupSlugs`
+- `primaryDepartmentId`, `departmentIds` (primary + `MemberDataScope(DEPARTMENT)`)
+- `shiftId`, `shiftIds` (primary + `MemberDataScope(SHIFT)`)
+- `geoIds` (`MemberDataScope(GEO)` expanded via `geo.geo_entities` and intersected with `TenantGeoAccess`)
+- `teamMemberIds` (`MemberHierarchy` subtree capped at `5,000`; `null` triggers the `$inTeamOf` SQL subquery)
 
-Staff creation, invitations, role reassignment, role permission changes, and
-platform group role/policy attachment must not grant permissions the actor does
-not hold. Group membership edits and removal of group restrictions receive the
-same checks. Only a super administrator can assign a super-administrator role.
-The existing mutation audit trail remains mandatory.
+Cache version `pbac:actor_ver:<tenantId>` is bumped on role, policy, group, hierarchy (`setManager`, `rebuildTenantHierarchy`, offboarding), and scope mutations.
 
-## Remaining foundation work
+## 4. Operator Reference
 
-Tenant owner identity comes from the global system role code and scope, never an
-editable role display name. Custom roles using a reserved code receive a distinct
-custom identity when authorizing; they cannot satisfy owner checks or owner counts.
+| Operator                     | Semantics                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| `$eq`, `$ne`                 | Equality / inequality                                                       |
+| `$in`, `$nin`                | Membership / exclusion against array                                        |
+| `$gt`, `$gte`, `$lt`, `$lte` | Ordered comparisons (numbers, ISO dates, strings)                           |
+| `$contains`, `$startsWith`   | Substring / prefix match (`ESCAPE`d `LIKE`/`ILIKE`)                         |
+| `$isNull`, `$isNotNull`      | Explicit null checks (`null` never matches `=`)                             |
+| `$assignedTo`                | Active `EntityAssignment` row (`unassignedAt IS NULL`) for `actor.memberId` |
+| `$inTeamOf`                  | Equals `actor.memberId` or any descendant in `MemberHierarchy`              |
 
-The organisation actor sets, hierarchy/assignment operators, wider module PBAC
-rollout, permission-verb migration and universal record-level UI capabilities are
-separate work in the implementation plan. These contracts do not claim those
-modules or the wider strict-RLS rollout are complete.
+## 5. Policy Templates (`POST /policies/from-template`)
+
+Templates expand into standard `Policy` rows so evaluation remains single-path:
+
+- `OWN`: `resource.createdByMemberId $eq actor.memberId`
+- `ASSIGNED`: `resource.assignedMemberId $eq actor.memberId` OR `resource.id $assignedTo <entityType>`
+- `OWN_OR_ASSIGNED`: `OWN` OR `ASSIGNED`
+- `TEAM`: `resource.assignedMemberId $inTeamOf actor.memberId`
+- `DEPARTMENT`: `resource.departmentId $in actor.departmentIds`
+- `SHIFT`: `resource.shiftId $in actor.shiftIds`
+- `GEO`: `resource.regionId $in actor.geoIds`
+- `DEPARTMENT_AND_SHIFT`: `DEPARTMENT` AND `SHIFT`
+- `ALL`: `resource.tenantId $eq actor.tenantId`
+
+## 6. Adding a Protected Resource
+
+1. Define the table following the New Tenant Table Checklist (`AGENTS.md`), including `createdByMemberId`, `updatedByMemberId`, and optional org/geo columns (`departmentId`, `shiftId`, `stateGeoId`, `districtGeoId`).
+2. Register the resource, actions, and attributes in `src/modules/pbac/pbac.registry.ts`.
+3. Add `requirePolicy({ resource, action })` on list routes and `requirePolicy({ resource, action, getTargetResource })` on single-record routes.
+4. Apply `pbacService.compileQueryScope` + `applyPolicyScope` to list queries and add parity tests in `test/`.

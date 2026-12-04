@@ -1,0 +1,85 @@
+%% LEGEND
+%% "NEW" = column/table added by the improvement plan
+%% "RENAMED from X" = naming convention fix (see DB_ERD_GUIDE.md section 2)
+%% "type was X" = type change. All timestamps are timestamptz (Task J1).
+%% Lines are drawn only for FKs whose parent table is in the same diagram. FK flag is kept for the rest.
+%% Geo and addresses
+erDiagram
+
+
+    TenantAddress {
+        string STATUS "NEW TABLE split from Address (ownerType TENANT, MEMBER)"
+        uuid id PK
+        uuid tenantId
+        enum type
+        text label
+        bool isDefault
+        text recipientName
+        text phone
+        text line1
+        text line2
+        text landmark
+        text postalCode
+        text countryCode
+        bigint stateGeoId "soft ref geo"
+        bigint districtGeoId "soft ref geo"
+        bigint subdistrictGeoId "soft ref geo"
+        bigint localityGeoId "soft ref geo"
+        text localityKind
+        bigint areaGeoId "soft ref geo"
+        text stateName
+        text districtName
+        text subdistrictName
+        text localityName
+        text areaName
+        numeric latitude
+        numeric longitude
+        timestamptz createdAt
+        timestamptz updatedAt
+        timestamptz deletedAt
+        text ownerKind "TENANT or MEMBER"
+        uuid memberId FK "NEW nullable FK ON DELETE CASCADE"
+    }
+
+    UserAddress {
+        string STATUS "NEW TABLE split from Address (ownerType USER)"
+        uuid id PK
+        enum type
+        text label
+        bool isDefault
+        text recipientName
+        text phone
+        text line1
+        text line2
+        text landmark
+        text postalCode
+        text countryCode
+        bigint stateGeoId "soft ref geo"
+        bigint districtGeoId "soft ref geo"
+        bigint subdistrictGeoId "soft ref geo"
+        bigint localityGeoId "soft ref geo"
+        text localityKind
+        bigint areaGeoId "soft ref geo"
+        text stateName
+        text districtName
+        text subdistrictName
+        text localityName
+        text areaName
+        numeric latitude
+        numeric longitude
+        timestamptz createdAt
+        timestamptz updatedAt
+        timestamptz deletedAt
+        uuid userId FK "NEW personal, primary DB, RLS by userId"
+    }
+
+    geo_entities {
+        bigint id PK
+        smallint levelId "1 country 2 state 3 district 4 subdistrict 5 city 6 village 7 area"
+        bigint parentId "self"
+        text name
+        text localName
+        text source
+        text sourceCode
+        bool isActive
+    }

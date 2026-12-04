@@ -1,0 +1,241 @@
+%% LEGEND
+%% "NEW" = column/table added by the improvement plan
+%% "RENAMED from X" = naming convention fix (see DB_ERD_GUIDE.md section 2)
+%% "type was X" = type change. All timestamps are timestamptz (Task J1).
+%% Lines are drawn only for FKs whose parent table is in the same diagram. FK flag is kept for the rest.
+%% Billing
+erDiagram
+    Payment ||--o{ Refund : "paymentId"
+    Plan |o--o{ Invoice : "planId"
+    Plan |o--o{ Subscription : "scheduledPlanId"
+    Plan |o--o{ SubscriptionChange : "fromPlanId"
+    Plan |o--o{ SubscriptionChange : "toPlanId"
+    Plan ||--o{ PlanEntitlement : "planId"
+    Plan ||--o{ PlanModule : "planId"
+    Plan ||--o{ Subscription : "planId"
+    Subscription |o--o{ Invoice : "subscriptionId"
+    Subscription |o--o{ Payment : "subscriptionId"
+    Subscription ||--o{ SubscriptionChange : "subscriptionId"
+
+    BillingWebhook {
+        uuid id PK
+        text provider
+        text eventId
+        text eventType
+        jsonb payload
+        text status
+        timestamptz processedAt
+        text errorMessage
+        timestamptz createdAt
+        timestamptz updatedAt "NEW"
+    }
+
+    EntitlementDefinition {
+        uuid id PK
+        text key
+        text label
+        text description
+        text type
+        text unit
+        jsonb validation
+        jsonb defaultValue
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    Invoice {
+        uuid id PK
+        uuid tenantId FK
+        uuid subscriptionId FK
+        uuid planId FK
+        text invoiceNumber
+        text status
+        int amountCents
+        int taxCents
+        int totalCents
+        int subtotalMinor
+        int discountMinor
+        jsonb taxBreakdown
+        jsonb customerSnapshot
+        int creditedMinor
+        int attemptCount
+        timestamptz nextAttemptAt
+        int invoiceYear
+        int invoiceSeq
+        text currency
+        jsonb lineItems
+        timestamptz billingPeriodStart
+        timestamptz billingPeriodEnd
+        timestamptz dueDate
+        timestamptz paidAt
+        text pdfUrl
+        text providerInvoiceId
+        jsonb metadata
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    InvoiceSequence {
+        int year
+        int nextSeq
+        timestamptz updatedAt
+    }
+
+    Payment {
+        uuid id PK
+        uuid tenantId FK
+        uuid subscriptionId FK
+        text provider
+        text providerOrderId
+        text providerPaymentId
+        text providerInvoiceId
+        text providerSignature
+        int amountMinor
+        text currency
+        text status
+        text paymentMethod
+        text failureCode
+        text failureDescription
+        timestamptz paidAt
+        jsonb metadata
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    Plan {
+        uuid id PK
+        text key
+        text name
+        text description
+        int priceMonthlyMinor
+        int priceYearlyMinor
+        text currency
+        int trialDays
+        text billingInterval
+        jsonb limits
+        bool isPublic
+        bool isActive
+        bool isFeatured
+        text badge
+        jsonb features
+        int pricePerSeatMinor
+        int includedSeats
+        int version
+        text ctaLabel
+        int sortOrder
+        text razorpayPlanIdMonthly
+        text razorpayPlanIdYearly
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    PlanEntitlement {
+        uuid id PK
+        uuid planId FK
+        text entitlementKey
+        jsonb value
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    PlanModule {
+        uuid planId FK
+        uuid moduleId FK
+        timestamptz createdAt
+    }
+
+    Refund {
+        uuid id PK
+        uuid tenantId FK
+        uuid paymentId FK
+        text provider
+        text providerRefundId
+        int amountMinor
+        text currency
+        text status
+        text reason
+        text requestedByMemberId FK "RENAMED from requestedBy"
+        timestamptz processedAt
+        jsonb metadata
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    Subscription {
+        uuid id PK
+        uuid tenantId FK
+        uuid planId FK
+        enum status
+        timestamptz trialEndsAt
+        timestamptz currentPeriodStart
+        timestamptz currentPeriodEnd
+        bool cancelAtPeriodEnd
+        text billingEmail
+        text billingInterval
+        int seatCount
+        int priceSnapshotMinor
+        text currency
+        timestamptz pausedAt
+        timestamptz canceledAt
+        text cancelReason
+        text defaultPaymentMethodId
+        text couponId
+        uuid scheduledPlanId FK "NEW FK was soft"
+        text taxIdSnapshot
+        text internalNotes
+        text provider
+        text providerCustomerId
+        text providerSubscriptionId
+        jsonb metadata
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    SubscriptionChange {
+        uuid id PK
+        uuid tenantId FK
+        uuid subscriptionId FK
+        uuid fromPlanId FK
+        uuid toPlanId FK
+        text changeType
+        timestamptz effectiveAt
+        int prorationAmountMinor
+        text status
+        text requestedByMemberId FK "RENAMED from requestedBy"
+        jsonb metadata
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    SubscriptionEvent {
+        uuid id PK
+        uuid subscriptionId
+        uuid tenantId
+        text type
+        uuid fromPlanId
+        uuid toPlanId
+        enum actorType
+        text actorId
+        jsonb metadata
+        timestamptz createdAt
+    }
+
+    TenantEntitlementOverride {
+        uuid id PK
+        uuid tenantId FK
+        text entitlementKey
+        jsonb value
+        timestamptz expiresAt
+        text reason
+        text createdByStaffId FK "RENAMED from createdBy"
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    TenantUsageRecord {
+        uuid id PK
+        uuid tenantId FK
+        text entitlementKey
+        int currentUsage
+        timestamptz lastRecordedAt
+    }

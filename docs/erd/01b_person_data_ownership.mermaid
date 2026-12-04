@@ -1,0 +1,109 @@
+%% LEGEND
+%% "NEW" = column/table added by the improvement plan
+%% "RENAMED from X" = naming convention fix (see DB_ERD_GUIDE.md section 2)
+%% "type was X" = type change. All timestamps are timestamptz (Task J1).
+%% Lines are drawn only for FKs whose parent table is in the same diagram. FK flag is kept for the rest.
+%% WHO OWNS WHICH PERSON DATA. Rule: a fact about a person lives in exactly one place; other tables either hold tenant-specific facts, temporary hints, other people (CRM), or an immutable snapshot.
+erDiagram
+    User ||--o{ TenantMember : "userId"
+    Tenant ||--o{ TenantMember : "tenantId"
+    Tenant ||--o{ TenantInvitation : "tenantId"
+    User |o--o| PlatformStaff : "userId optional"
+    User ||--o{ UserAddress : "userId"
+    TenantMember |o--o{ TenantAddress : "memberId"
+    User ||--o{ AuditLog : "actorUserId"
+    TenantInvitation |o--o| TenantMember : "accept creates"
+
+    User {
+        string STATUS "PEOPLE who use tenant apps: single source of truth"
+        uuid id PK
+        citext email UK "OWNER: login e-mail"
+        text firstName "OWNER of name"
+        text lastName "OWNER of name"
+        text phoneNumber UK "OWNER: personal and login phone, E.164"
+        timestamptz phoneVerifiedAt
+        text avatarUrl "OWNER of avatar"
+        text pendingEmail "e-mail change in progress"
+        text locale
+        text timezone
+    }
+
+    PlatformStaff {
+        string STATUS "INTERNAL STAFF: separate identity and auth domain"
+        uuid id PK
+        uuid userId FK "optional link to User, verify use or drop"
+        text email UK "own identity and credentials"
+        text firstName "NEW replaces displayName"
+        text lastName "NEW"
+        text phoneNumber "NEW optional E.164"
+        text avatarUrl
+        text passwordHash "separate auth stack by design"
+        timestamptz twoFactorEnabledAt "mandatory, Task E2"
+    }
+
+    TenantMember {
+        string STATUS "TENANT PROFILE: only tenant specific facts, never name or avatar"
+        uuid id PK
+        uuid tenantId FK
+        uuid userId FK
+        text workEmail "tenant specific"
+        text workPhone "RENAMED from phone, tenant specific"
+        text jobTitle
+        text memberCode
+        text employmentType
+    }
+
+    TenantInvitation {
+        string STATUS "PRE-USER HINTS: temporary data"
+        uuid id PK
+        uuid tenantId FK
+        citext email "delivery address"
+        text inviteeFirstName "RENAMED hint, redact after accept"
+        text inviteeLastName "RENAMED hint, redact after accept"
+        text inviteeWorkPhone "RENAMED, redact after accept"
+        uuid primaryDepartmentId FK "NEW replaces department text"
+    }
+
+    UserAddress {
+        string STATUS "WHERE the person lives: never used for access"
+        uuid id PK
+        uuid userId FK
+        text phone "contact phone for this address only"
+    }
+
+    TenantAddress {
+        string STATUS "COMPANY and MEMBER addresses"
+        uuid id PK
+        uuid tenantId FK
+        uuid memberId FK "nullable"
+        text phone "contact phone for this address only"
+    }
+
+    Lead {
+        string STATUS "CUSTOMER DATA: other people, not users"
+        uuid id PK
+        text name "CRM contact, not a user"
+        text email
+        text phone
+    }
+
+    WhatsAppContact {
+        string STATUS "CUSTOMER DATA: other people, not users"
+        uuid id PK
+        text phoneNumber "external contact, E.164"
+        text displayName "from WhatsApp profile"
+    }
+
+    AuditLog {
+        string STATUS "SNAPSHOT of who acted"
+        uuid id PK
+        uuid actorUserId FK
+        text actorEmail "SNAPSHOT by design, immutable"
+    }
+
+    Tenant {
+        string STATUS "COMPANY contacts"
+        uuid id PK
+        text billingEmail "company contact, not a person"
+        text supportPhone "company contact"
+    }

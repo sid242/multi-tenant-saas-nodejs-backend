@@ -1,0 +1,215 @@
+%% LEGEND
+%% "NEW" = column/table added by the improvement plan
+%% "RENAMED from X" = naming convention fix (see DB_ERD_GUIDE.md section 2)
+%% "type was X" = type change. All timestamps are timestamptz (Task J1).
+%% Lines are drawn only for FKs whose parent table is in the same diagram. FK flag is kept for the rest.
+%% WhatsApp
+erDiagram
+    WhatsAppBusinessAccount ||--o{ WhatsAppPhoneNumber : "businessAccountId"
+    WhatsAppBusinessAccount ||--o{ WhatsAppTemplate : "businessAccountId"
+    WhatsAppCampaign ||--o{ WhatsAppCampaignRecipient : "campaignId"
+    WhatsAppContact ||--o{ WhatsAppCampaignRecipient : "contactId"
+    WhatsAppContact ||--o{ WhatsAppContactConsent : "contactId"
+    WhatsAppContact ||--o{ WhatsAppConversation : "contactId"
+    WhatsAppContact ||--o{ WhatsAppMessage : "contactId"
+    WhatsAppConversation |o--o{ WhatsAppMessage : "conversationId"
+    WhatsAppMessage |o--o{ WhatsAppCampaignRecipient : "messageId"
+    WhatsAppMessage ||--o{ WhatsAppMessageAttachment : "messageId"
+    WhatsAppMessage ||--o{ WhatsAppScheduledMessage : "messageId"
+    WhatsAppTemplate |o--o{ WhatsAppMessage : "templateId"
+    WhatsAppTemplate ||--o{ WhatsAppCampaign : "templateId"
+
+    WhatsAppBusinessAccount {
+        uuid id PK
+        uuid tenantId FK
+        text wabaId
+        text businessId
+        text displayName
+        text encryptedAccessToken
+        text tokenKeyVersion
+        timestamptz tokenExpiresAt
+        enum connectionStatus
+        uuid connectedByMemberId FK "RENAMED from connectedBy"
+        timestamptz connectedAt
+        timestamptz disconnectedAt
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    WhatsAppCampaign {
+        uuid id PK
+        uuid tenantId FK
+        text name
+        uuid templateId FK
+        text phoneNumberId
+        enum status
+        timestamptz scheduledAt
+        int totalRecipients
+        int acceptedCount
+        int deliveredCount
+        int readCount
+        int failedCount
+        uuid createdByMemberId FK "RENAMED from createdBy"
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    WhatsAppCampaignRecipient {
+        uuid id PK
+        uuid tenantId FK
+        uuid campaignId FK
+        uuid contactId FK
+        uuid messageId FK
+        enum status
+        text errorCode
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    WhatsAppContact {
+        uuid id PK
+        uuid tenantId FK
+        text phoneNumber
+        text waId
+        text displayName
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    WhatsAppContactConsent {
+        uuid id PK
+        uuid tenantId FK
+        uuid contactId FK
+        enum purpose
+        enum status
+        text consentSource
+        text policyVersion
+        timestamptz consentedAt
+        timestamptz revokedAt
+        text evidenceReference
+        timestamptz createdAt
+        timestamptz updatedAt "NEW"
+    }
+
+    WhatsAppConversation {
+        uuid id PK
+        uuid tenantId FK
+        text phoneNumberId
+        uuid contactId FK
+        uuid assignedMemberId FK "RENAMED from assignedStaffId"
+        enum status
+        timestamptz lastInboundMessageAt
+        timestamptz customerServiceWindowExpiresAt
+        timestamptz lastMessageAt
+        int unreadCount
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    WhatsAppMessage {
+        uuid id PK
+        uuid tenantId FK
+        text phoneNumberId
+        uuid contactId FK
+        uuid conversationId FK
+        enum direction
+        enum messageType
+        uuid templateId FK
+        text providerMessageId
+        text idempotencyKey
+        text body
+        jsonb payload
+        text providerStatus
+        enum internalStatus
+        text errorCode
+        text errorMessage
+        timestamptz scheduledAt
+        timestamptz acceptedAt
+        timestamptz sentAt
+        timestamptz deliveredAt
+        timestamptz readAt
+        timestamptz failedAt
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    WhatsAppMessageAttachment {
+        uuid id PK
+        uuid tenantId FK
+        uuid messageId FK
+        text storageKey
+        text providerMediaId
+        text mimeType
+        text filename
+        bigint sizeBytes
+        timestamptz createdAt
+    }
+
+    WhatsAppPhoneNumber {
+        uuid id PK
+        uuid tenantId FK
+        uuid businessAccountId FK
+        text phoneNumberId
+        text displayPhoneNumber
+        text verifiedName
+        text qualityRating
+        text messagingLimit
+        bool isDefault
+        bool isEnabled
+        text registrationStatus
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    WhatsAppScheduledMessage {
+        uuid id PK
+        uuid tenantId FK
+        uuid messageId FK
+        timestamptz scheduledAt
+        text timezone
+        enum status
+        text queueJobId
+        timestamptz cancelledAt
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    WhatsAppTemplate {
+        uuid id PK
+        uuid tenantId FK
+        uuid businessAccountId FK
+        text metaTemplateId
+        text name
+        enum category
+        text language
+        jsonb components
+        text requestedCategory
+        text approvedCategory
+        enum status
+        text rejectionReason
+        text qualityRating
+        timestamptz submittedAt
+        timestamptz approvedAt
+        timestamptz lastSyncedAt
+        uuid createdByMemberId FK "RENAMED from createdBy"
+        uuid updatedByMemberId FK "RENAMED from updatedBy"
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    WhatsAppUsageRecord {
+        uuid id PK
+        uuid tenantId FK
+        text wabaId
+        text phoneNumberId
+        text recipientCountry
+        text templateCategory
+        text providerMessageId
+        text deliveryStatus
+        timestamptz messageTimestamp
+        text pricingRateCardVersion
+        numeric estimatedCost
+        numeric actualCost
+        text currency
+        timestamptz createdAt
+    }

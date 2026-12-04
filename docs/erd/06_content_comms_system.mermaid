@@ -1,0 +1,464 @@
+%% LEGEND
+%% "NEW" = column/table added by the improvement plan
+%% "RENAMED from X" = naming convention fix (see DB_ERD_GUIDE.md section 2)
+%% "type was X" = type change. All timestamps are timestamptz (Task J1).
+%% Lines are drawn only for FKs whose parent table is in the same diagram. FK flag is kept for the rest.
+%% Files, developers, notifications, system, analytics
+erDiagram
+    Announcement ||--o{ AnnouncementDismissal : "announcementId"
+    EmailTemplate |o--o{ EmailMessage : "templateId"
+    EmailTemplate ||--o{ EmailTemplateVersion : "templateId"
+    FeatureFlag ||--o{ FeatureFlagRule : "flagId"
+    File ||--o{ FileShare : "fileId"
+    File ||--o{ FileVersion : "fileId"
+    FileFolder |o--o{ File : "folderId"
+    FileFolder |o--o{ FileFolder : "parentId"
+    ReportDefinition ||--o{ ReportRun : "definitionId"
+    SupportTicket ||--o{ SupportTicketMessage : "ticketId"
+    WebhookEndpoint ||--o{ WebhookDelivery : "endpointId"
+
+    ActivityFeed {
+        uuid id PK
+        uuid tenantId FK
+        uuid actorMemberId FK "RENAMED from actorId"
+        text actorName
+        text actorAvatarUrl
+        text verb
+        text entityType
+        text entityId
+        text summary
+        jsonb metadata
+        timestamptz createdAt
+    }
+
+    Announcement {
+        uuid id PK
+        text title
+        text body
+        enum severity
+        enum audience
+        jsonb audienceFilter
+        timestamptz startsAt
+        timestamptz endsAt
+        bool dismissible
+        text link
+        enum status
+        uuid createdByStaffId FK
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    AnnouncementDismissal {
+        uuid id PK
+        uuid announcementId FK
+        uuid userId FK
+        timestamptz dismissedAt
+    }
+
+    ApiKey {
+        uuid id PK
+        uuid tenantId FK
+        text name
+        text prefix
+        text keyHash
+        text scopes
+        uuid createdByMemberId FK
+        timestamptz lastUsedAt
+        text lastUsedIp
+        timestamptz expiresAt
+        timestamptz revokedAt
+        int rateLimitPerMin
+        text allowedIps
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    ChangelogEntry {
+        uuid id PK
+        text version
+        text title
+        text body
+        text_array tags "type was text"
+        timestamptz publishedAt
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    EmailMessage {
+        uuid id PK
+        uuid tenantId FK
+        uuid templateId FK
+        text templateSlug
+        text to
+        text subject
+        enum status
+        text provider
+        text providerMessageId
+        int attempts
+        text lastError
+        timestamptz sentAt
+        timestamptz deliveredAt
+        timestamptz openedAt
+        text relatedEntityType
+        text relatedEntityId
+        timestamptz createdAt
+        timestamptz updatedAt "NEW"
+    }
+
+    EmailSuppression {
+        uuid id PK
+        uuid tenantId FK
+        text email
+        enum reason
+        text details
+        timestamptz createdAt
+    }
+
+    EmailTemplate {
+        uuid id PK
+        uuid tenantId FK
+        text name
+        text slug
+        text subject
+        enum category
+        enum status
+        text locale
+        int currentVersion
+        bool isSystemOverride
+        timestamptz lastPublishedAt
+        text description
+        text senderName
+        text fromEmail
+        text replyTo
+        text htmlContent
+        jsonb designJson
+        jsonb variables
+        uuid createdByMemberId FK "RENAMED from createdById"
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    EmailTemplateVersion {
+        uuid id PK
+        uuid tenantId FK
+        uuid templateId FK
+        int version
+        text subject
+        text htmlContent
+        jsonb designJson
+        jsonb variables
+        uuid createdByMemberId FK "RENAMED from createdById"
+        timestamptz createdAt
+    }
+
+    FeatureFlag {
+        uuid id PK
+        text key
+        text name
+        text description
+        enum type
+        jsonb defaultValue
+        uuid ownerStaffId FK
+        bool killSwitch
+        text_array tags "type was text"
+        timestamptz lastEvaluatedAt
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    FeatureFlagRule {
+        uuid id PK
+        uuid flagId FK
+        text flagKey
+        int priority
+        enum target
+        jsonb matchCriteria
+        jsonb value
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    FeedbackItem {
+        uuid id PK
+        uuid tenantId FK
+        uuid userId FK
+        int rating
+        text category
+        text comment
+        jsonb metadata
+        timestamptz createdAt
+    }
+
+    File {
+        uuid id PK
+        text key
+        text filename
+        text contentType
+        bigint size
+        enum status
+        uuid ownerMemberId FK "RENAMED from ownerId"
+        uuid tenantId FK
+        uuid folderId FK
+        text checksumSha256
+        text etag
+        int width
+        int height
+        int durationMs
+        enum scanStatus
+        timestamptz scannedAt
+        enum visibility
+        text description
+        text_array tags "type was text"
+        timestamptz deletedAt
+        uuid deletedByMemberId FK "NEW FK was soft"
+        int version
+        timestamptz updatedAt
+        text sourceModule
+        timestamptz lastAccessedAt
+        int downloadCount
+        timestamptz createdAt
+    }
+
+    FileFolder {
+        uuid id PK
+        uuid tenantId FK
+        uuid parentId FK "NEW FK was soft"
+        text name
+        text color
+        uuid createdByMemberId FK "RENAMED from createdBy"
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    FileShare {
+        uuid id PK
+        uuid fileId FK
+        uuid tenantId FK
+        text tokenHash
+        text passwordHash
+        int maxDownloads
+        int downloadCount
+        timestamptz expiresAt
+        uuid createdByMemberId FK "RENAMED from createdBy"
+        timestamptz createdAt
+    }
+
+    FileVersion {
+        uuid id PK
+        uuid fileId FK
+        uuid tenantId FK
+        int versionNumber
+        text key
+        bigint size
+        text checksumSha256
+        uuid createdByMemberId FK "RENAMED from createdBy"
+        timestamptz createdAt
+    }
+
+    MaintenanceConfig {
+        uuid id PK
+        text scope
+        uuid tenantId FK
+        bool enabled
+        bool readOnly
+        text message
+        timestamptz startsAt
+        timestamptz endsAt
+        bool allowStaff
+        uuid updatedByStaffId FK
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    Notification {
+        uuid id PK
+        uuid tenantId FK
+        uuid recipientUserId FK
+        uuid recipientMemberId FK
+        text type
+        enum category
+        enum severity
+        text title
+        text body
+        text link
+        jsonb data
+        uuid actorUserId FK
+        text dedupeKey
+        timestamptz readAt
+        timestamptz archivedAt
+        timestamptz expiresAt
+        timestamptz createdAt
+    }
+
+    NotificationPreference {
+        uuid id PK
+        uuid userId FK
+        uuid tenantId FK
+        enum category
+        bool channelInApp
+        bool channelEmail
+        bool channelPush
+        enum digest
+        text quietHoursStart
+        text quietHoursEnd
+        text timezone
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    OnboardingProgress {
+        uuid id PK
+        uuid tenantId FK
+        uuid userId FK
+        text stepKey
+        text status
+        timestamptz completedAt
+        jsonb data
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    PlatformMetricsDaily {
+        uuid id PK
+        text date
+        int mrrCents
+        int arrCents
+        int activeTenants
+        int newTenants
+        int churnedTenants
+        bigint totalStorageBytes
+        int apiRequestsCount
+        timestamptz createdAt
+    }
+
+    PushSubscription {
+        uuid id PK
+        uuid userId FK
+        uuid staffId FK
+        enum channel
+        text token
+        text endpoint
+        text p256dh
+        text auth
+        text platform
+        text appVersion
+        text userAgent
+        int failureCount
+        timestamptz disabledAt
+        timestamptz createdAt
+        timestamptz lastUsedAt
+    }
+
+    ReportDefinition {
+        uuid id PK
+        uuid tenantId FK
+        text name
+        text type
+        jsonb filters
+        jsonb columns
+        text format
+        text schedule
+        jsonb recipients
+        uuid createdByMemberId FK "RENAMED from createdBy"
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    ReportRun {
+        uuid id PK
+        uuid tenantId FK
+        uuid definitionId FK
+        text status
+        text fileKey
+        text downloadUrl
+        int rowCount
+        int fileSizeBytes
+        timestamptz startedAt
+        timestamptz finishedAt
+        text error
+        timestamptz createdAt
+        timestamptz updatedAt "NEW"
+    }
+
+    SupportTicket {
+        uuid id PK
+        uuid tenantId FK
+        uuid userId FK
+        text ticketRef
+        text subject
+        text description
+        text priority
+        text status
+        text category
+        uuid assigneeStaffId FK
+        jsonb metadata
+        timestamptz resolvedAt
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    SupportTicketMessage {
+        uuid id PK
+        uuid ticketId FK
+        uuid tenantId FK
+        text senderType
+        uuid senderId
+        text senderName
+        text message
+        jsonb attachments
+        bool isInternal
+        timestamptz createdAt
+    }
+
+    UsageDaily {
+        uuid id PK
+        uuid tenantId FK
+        text meter
+        text date
+        bigint quantity
+        text unit
+        timestamptz updatedAt
+    }
+
+    UsageEvent {
+        uuid id PK
+        uuid tenantId FK
+        text meter
+        bigint quantity
+        text unit
+        timestamptz occurredAt
+        uuid actorMemberId FK
+        text resourceType
+        text resourceId
+        text idempotencyKey
+    }
+
+    WebhookDelivery {
+        uuid id PK
+        uuid endpointId FK
+        uuid tenantId FK
+        text eventId
+        text eventType
+        jsonb payload
+        text status
+        int attempt
+        int responseStatus
+        text responseBodySnippet
+        int durationMs
+        timestamptz nextAttemptAt
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    WebhookEndpoint {
+        uuid id PK
+        uuid tenantId FK
+        text url
+        text description
+        text secretEncrypted
+        text events
+        text status
+        uuid createdByMemberId FK
+        timestamptz createdAt
+        timestamptz updatedAt
+    }

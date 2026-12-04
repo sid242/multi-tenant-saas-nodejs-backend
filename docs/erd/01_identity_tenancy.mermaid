@@ -1,0 +1,384 @@
+%% LEGEND
+%% "NEW" = column/table added by the improvement plan
+%% "RENAMED from X" = naming convention fix (see DB_ERD_GUIDE.md section 2)
+%% "type was X" = type change. All timestamps are timestamptz (Task J1).
+%% Lines are drawn only for FKs whose parent table is in the same diagram. FK flag is kept for the rest.
+%% Identity and tenancy
+erDiagram
+    Tenant |o--o{ UserLoginEvent : "tenantId"
+    Tenant ||--o{ TenantBranding : "tenantId"
+    Tenant ||--o{ TenantEmailConfig : "tenantId"
+    Tenant ||--o{ TenantInvitation : "tenantId"
+    Tenant ||--o{ TenantMember : "tenantId"
+    Tenant ||--o{ TenantSecurityPolicy : "tenantId"
+    Tenant ||--o{ TenantSetting : "tenantId"
+    Tenant ||--o{ TenantSlugHistory : "tenantId"
+    Tenant ||--o{ TenantSsoDomain : "tenantId"
+    Tenant ||--o{ UserSsoIdentity : "tenantId"
+    Tenant ||--o{ tenant_scim_tokens : "tenantId"
+    Tenant ||--o{ tenant_secrets : "tenantId"
+    Tenant ||--o{ tenant_sso_configs : "tenantId"
+    TenantMember |o--o{ TenantInvitation : "invitedByMemberId"
+    TenantMember |o--o{ TenantMember : "managerMemberId"
+    TenantMember |o--o{ TenantMember : "offboardedByMemberId"
+    TenantMember |o--o{ TenantMember : "reassignedToMemberId"
+    TenantMember |o--o{ tenant_scim_tokens : "createdByMemberId"
+    User |o--o{ TenantInvitation : "acceptedByUserId"
+    User |o--o{ UserLoginEvent : "userId"
+    User ||--o{ Session : "userId"
+    User ||--o{ TenantMember : "userId"
+    User ||--o{ UserSsoIdentity : "userId"
+    User ||--o{ VerificationToken : "userId"
+
+    Session {
+        uuid id PK
+        uuid userId FK
+        text refreshTokenHash
+        uuid familyId
+        timestamptz rotatedAt
+        uuid replacedBySessionId "RENAMED from replacedBy"
+        text deviceName
+        text country
+        text city
+        text userAgent
+        inet ipAddress "type was text"
+        text deviceType
+        bool isRevoked
+        timestamptz lastActiveAt
+        timestamptz expiresAt
+        timestamptz createdAt
+        timestamptz revokedAt "NEW"
+        text revokedReason "NEW"
+    }
+
+    Tenant {
+        uuid id PK
+        text name
+        text slug
+        enum status
+        text plan
+        text urlStyle
+        bool allowSupportAccess
+        text tenantCode
+        text region
+        text supportPhone
+        text billingEmail
+        text internalNote
+        text provisioningStatus
+        text provisioningStep
+        text provisioningError
+        timestamptz trialEndsAt
+        timestamptz closedAt
+        timestamptz purgeScheduledAt
+        text dataRegion
+        text signupSource
+        text referralCode
+        uuid referredByTenantId
+        jsonb utm
+        text databaseMode
+        text databaseKey
+        text databaseSecretRef
+        text schemaVersion
+        jsonb metadata
+        timestamptz createdAt
+        timestamptz updatedAt
+        timestamptz deletedAt
+    }
+
+    TenantBranding {
+        uuid id PK
+        uuid tenantId FK
+        text companyName
+        text logoUrl
+        text logoDarkUrl
+        text faviconUrl
+        text primaryColor
+        text accentColor
+        text secondaryColor
+        text primaryDarkColor
+        text accentDarkColor
+        text secondaryDarkColor
+        text fontFamily
+        text sidebarTheme
+        text borderRadius
+        text authHeadline
+        text authSubtitle
+        text authCoverUrl
+        text authLayout
+        bool hideWatermark
+        text customDomain
+        enum customDomainStatus
+        timestamptz customDomainVerifiedAt
+        text customDomainTlsStatus
+        text supportEmail
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    TenantEmailConfig {
+        uuid id PK
+        uuid tenantId FK
+        text host
+        int port
+        bool secure
+        text user
+        text passwordEncrypted
+        text fromEmail
+        text fromName
+        text replyTo
+        bool isEnabled
+        timestamptz lastTestedAt
+        text lastTestStatus
+        bool dkimVerified
+        bool spfVerified
+        int dailyLimit
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    TenantInvitation {
+        uuid id PK
+        uuid tenantId FK
+        text email
+        uuid roleId FK
+        uuid invitedByMemberId FK "RENAMED from invitedByUserId"
+        uuid invitedByStaffId FK
+        text tokenHash
+        enum status
+        text inviteeFirstName "RENAMED from firstName; hint to create the User, redact after accept"
+        text inviteeLastName "RENAMED from lastName; redact after accept"
+        text inviteeWorkPhone "RENAMED from phone; copied to TenantMember.workPhone, redact after accept"
+        text memberCode
+        text jobTitle
+        text message
+        timestamptz expiresAt
+        timestamptz acceptedAt
+        uuid acceptedByUserId FK
+        timestamptz revokedAt
+        timestamptz createdAt
+        uuid primaryDepartmentId FK "NEW replaces department text"
+        timestamptz updatedAt "NEW"
+    }
+
+    TenantMember {
+        uuid id PK
+        uuid tenantId FK
+        uuid userId FK
+        enum status
+        text externalId
+        int tokenVersion
+        timestamptz statusChangedAt
+        bool ssoBypass
+        text memberCode
+        text workPhone "RENAMED from phone; tenant specific business phone"
+        text jobTitle
+        uuid managerMemberId FK "NEW FK was soft"
+        text employmentType
+        timestamptz startDate
+        timestamptz endDate
+        text workEmail "tenant specific business email"
+        timestamptz offboardedAt
+        uuid offboardedByMemberId FK "NEW FK was soft"
+        uuid reassignedToMemberId FK "NEW FK was soft"
+        timestamptz invitedAt
+        timestamptz joinedAt
+        timestamptz lastLoginAt
+        timestamptz deletedAt
+        timestamptz createdAt
+        timestamptz updatedAt
+        uuid primaryDepartmentId FK "NEW optional, org placement only"
+        uuid shiftId FK "NEW optional"
+    }
+
+    TenantSecurityPolicy {
+        uuid id PK
+        uuid tenantId FK
+        text requireMfa
+        int passwordMinLength
+        int passwordMaxAgeDays
+        int sessionIdleMinutes
+        int sessionMaxHours
+        text ipAllowlist
+        text allowedAuthMethods
+        bool enforceSso
+        bool allowSupportAccess
+        int inviteExpiryDays
+        bool allowPersonalEmails
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    TenantSetting {
+        uuid id PK
+        uuid tenantId FK
+        text timezone
+        text locale
+        text currency
+        text dateFormat
+        text timeFormat
+        text weekStartsOn
+        int fiscalYearStartMonth
+        text country
+        text industry
+        text companySize
+        text legalName
+        text taxId
+        uuid billingAddressId FK
+        text supportEmail
+        text websiteUrl
+        text termsUrl
+        text privacyUrl
+        uuid defaultMemberRoleId FK
+        text allowedEmailDomains
+        bool autoJoinDomains
+        bool memberLimitNotified
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    TenantSlugHistory {
+        uuid id PK
+        uuid tenantId FK
+        text oldSlug
+        timestamptz changedAt
+        timestamptz expiresAt
+    }
+
+    User {
+        uuid id PK
+        text email "unique among active users"
+        text passwordHash
+        text firstName "OWNER of person name"
+        text lastName
+        text avatarUrl "OWNER of avatar"
+        enum status
+        text authMethod
+        timestamptz emailVerifiedAt
+        text pendingEmail
+        text phoneNumber "E.164 only, unique when set, personal and login phone"
+        timestamptz phoneVerifiedAt "set after OTP verification"
+        timestamptz passwordChangedAt
+        int failedLoginAttempts
+        timestamptz lockedUntil
+        timestamptz lastLoginAt
+        text twoFactorSecret
+        timestamptz twoFactorEnabledAt
+        jsonb twoFactorRecoveryCodes
+        text locale
+        text timezone
+        text dateFormat
+        timestamptz termsAcceptedAt
+        text termsVersion
+        bool marketingOptIn
+        timestamptz lastSeenAt
+        timestamptz deletedAt
+        timestamptz createdAt
+        timestamptz updatedAt
+        timestamptz tokensValidAfter "NEW revoke access tokens"
+    }
+
+    UserLoginEvent {
+        uuid id PK
+        uuid userId FK
+        uuid tenantId FK
+        text result
+        text method
+        text ip
+        text userAgent
+        text country
+        text city
+        timestamptz createdAt
+    }
+
+    VerificationToken {
+        uuid id PK
+        uuid userId FK
+        text tokenHash
+        enum type
+        text target
+        int attempts
+        int maxAttempts
+        timestamptz expiresAt
+        timestamptz usedAt
+        timestamptz createdAt
+    }
+
+    WhatsAppOtpChallenge {
+        uuid id PK
+        text phoneNumber
+        enum purpose
+        text codeHash
+        timestamptz expiresAt
+        int attemptCount
+        int maxAttempts
+        timestamptz consumedAt
+        timestamptz createdAt
+    }
+
+    tenant_scim_tokens {
+        uuid id PK
+        uuid tenantId FK
+        text name
+        text tokenHash
+        text tokenPrefix
+        enum status
+        text allowedIps
+        timestamptz lastUsedAt
+        text lastUsedIp
+        timestamptz expiresAt
+        uuid createdByMemberId FK "RENAMED from createdByUserId"
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    tenant_secrets {
+        uuid id PK
+        uuid tenantId FK
+        text name
+        text ciphertext
+        text keyId
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    tenant_sso_configs {
+        uuid id PK
+        uuid tenantId FK
+        enum providerType
+        enum status
+        text idpEntityId
+        text idpSsoUrl
+        text idpCertificate
+        text oidcClientId
+        text oidcClientSecret
+        text oidcDiscoveryUrl
+        bool enforceSso
+        text allowedDomains
+        uuid defaultRoleId FK
+        bool jitProvisioning
+        timestamptz lastConnectionTestAt
+        bool lastConnectionTestSucceeded
+        timestamptz createdAt
+        timestamptz updatedAt
+        timestamptz enforcedAt "NEW fixes grace period bug"
+    }
+
+    TenantSsoDomain {
+        string STATUS "NEW TABLE"
+        uuid id PK
+        uuid tenantId FK
+        text domain "unique when verified"
+        text verificationToken "DNS TXT"
+        timestamptz verifiedAt
+        timestamptz createdAt
+    }
+
+    UserSsoIdentity {
+        string STATUS "NEW TABLE"
+        uuid id PK
+        uuid userId FK
+        uuid tenantId FK
+        text issuer
+        text subject "unique tenantId+issuer+subject"
+        timestamptz createdAt
+    }

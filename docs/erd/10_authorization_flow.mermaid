@@ -1,0 +1,34 @@
+%% How one API request is authorized: tenant -> RLS -> RBAC -> PBAC -> scoped SQL
+flowchart TD
+    A["Request with token and tenant"] --> B["Resolve tenant and check membership ACTIVE"]
+    B -->|"not a member or suspended"| X1["403 deny"]
+    B --> C["Open RLS tenant context: app.tenant_id"]
+    C --> D{"Module enabled for plan and tenant?"}
+    D -->|"no"| X2["403 module disabled"]
+    D --> E{"Support session or tenant OWNER?"}
+    E -->|"owner or support"| F["Bypass PBAC but write audit entry, fail closed if audit fails"]
+    E -->|"normal member"| G["Build actor context cached 5 min"]
+
+    subgraph CTX["Actor context from DB, never from user address"]
+        G1["memberId and tenantId"]
+        G2["teamMemberIds from MemberHierarchy"]
+        G3["departmentIds: primaryDepartmentId plus MemberDataScope DEPARTMENT, children expanded"]
+        G4["shiftIds from MemberDataScope SHIFT"]
+        G5["geoStateIds geoDistrictIds geoLocalityIds from MemberDataScope GEO, expanded from geo schema"]
+    end
+    G --> G1 --> G2 --> G3 --> G4 --> G5 --> H
+
+    H["Load policies: RolePolicy, GroupPolicy, enforced platform policies"] --> I{"Enforced deny matches?"}
+    I -->|"yes"| X3["403 enforced deny"]
+    I -->|"no"| J["Evaluate priority tiers high to low, deny beats allow inside a tier"]
+    J --> K{"Any allow matched?"}
+    K -->|"no match"| X4["403 default deny"]
+    K -->|"yes"| L{"Single record or list?"}
+    L -->|"single record"| M["Evaluate policy on stored record, for update also on proposed record"]
+    L -->|"list, count, export"| N["Compile policy to SQL WHERE with tenantId, unresolved actor values match nothing"]
+    M -->|"false"| X5["403"]
+    M -->|"true"| O["Run query"]
+    N --> O
+    F --> O
+    O --> P["PostgreSQL RLS strict policy filters tenantId again"]
+    P --> Q["Rows returned, audit logged for writes"]

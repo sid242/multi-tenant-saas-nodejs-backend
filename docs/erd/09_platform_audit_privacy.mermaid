@@ -1,0 +1,338 @@
+%% LEGEND
+%% "NEW" = column/table added by the improvement plan
+%% "RENAMED from X" = naming convention fix (see DB_ERD_GUIDE.md section 2)
+%% "type was X" = type change. All timestamps are timestamptz (Task J1).
+%% Lines are drawn only for FKs whose parent table is in the same diagram. FK flag is kept for the rest.
+%% Platform, audit and privacy
+erDiagram
+    PlatformPermission ||--o{ PlatformRolePermission : "permissionId"
+    PlatformRole ||--o{ PlatformRolePermission : "roleId"
+    PlatformRole ||--o{ PlatformStaff : "roleId"
+    PlatformRole ||--o{ PlatformUserGroupRole : "roleId"
+    PlatformStaff |o--o{ PlatformAuditLog : "actorStaffId"
+    PlatformStaff |o--o{ PlatformSupportSession : "endedByStaffId"
+    PlatformStaff |o--o{ TenantDbOperation : "approvedByStaffId"
+    PlatformStaff |o--o{ TenantDbOperation : "requestedByStaffId"
+    PlatformStaff |o--o{ TenantLegalHold : "releasedByStaffId"
+    PlatformStaff ||--o{ PlatformSupportSession : "staffId"
+    PlatformStaff ||--o{ PlatformUserGroupMember : "staffId"
+    PlatformStaff ||--o{ StaffSession : "staffId"
+    PlatformStaff ||--o{ SupportAccessApproval : "requestedByStaffId"
+    PlatformStaff ||--o{ TenantLegalHold : "placedByStaffId"
+    PlatformUserGroup ||--o{ PlatformUserGroupMember : "groupId"
+    PlatformUserGroup ||--o{ PlatformUserGroupRole : "groupId"
+
+    AccountDeletionRequest {
+        uuid id PK
+        uuid userId FK
+        enum status
+        text reason
+        text cancellationSecretHash
+        timestamptz graceEndsAt
+        timestamptz requestedAt
+        timestamptz completedAt
+        timestamptz canceledAt
+        timestamptz updatedAt "NEW"
+    }
+
+    AuditLog {
+        uuid id PK
+        uuid tenantId FK
+        uuid userId FK
+        enum actorType
+        uuid actorUserId FK
+        uuid effectiveUserId FK
+        text actorEmail
+        text actorName
+        uuid actorStaffId
+        uuid supportSessionId
+        text action
+        text source
+        text result
+        text entityType
+        text entityId
+        text resourceType
+        text resourceId
+        text requestId
+        text correlationId
+        text reason
+        inet ipAddress "type was text"
+        text userAgent
+        jsonb metadata
+        jsonb metadataBefore
+        jsonb metadataAfter
+        text prevHash
+        text rowHash
+        timestamptz createdAt
+    }
+
+    AuditRetentionRun {
+        uuid id PK
+        uuid tenantId FK
+        timestamptz cutoffDate
+        int rowsArchived
+        int rowsPurged
+        text archiveS3Key
+        text archiveSha256
+        text status
+        text error
+        timestamptz startedAt
+        timestamptz completedAt
+        timestamptz updatedAt "NEW"
+    }
+
+    ConsentRecord {
+        uuid id PK
+        uuid userId FK
+        uuid tenantId FK
+        enum type
+        text version
+        text ip
+        text userAgent
+        timestamptz acceptedAt
+    }
+
+    DataExportRequest {
+        uuid id PK
+        uuid userId FK
+        uuid tenantId FK
+        enum scope
+        enum status
+        text fileKey
+        text downloadUrl
+        int fileSizeBytes
+        text errorMessage
+        timestamptz expiresAt
+        timestamptz createdAt
+        timestamptz completedAt
+        timestamptz updatedAt "NEW"
+    }
+
+    LegalDocument {
+        uuid id PK
+        enum type
+        text version
+        text title
+        text url
+        text contentSummary
+        bool isActive
+        timestamptz effectiveAt
+        timestamptz createdAt
+    }
+
+    OutboxEvent {
+        uuid id PK
+        uuid tenantId FK
+        text eventType
+        jsonb payload
+        enum status
+        int retryCount
+        int maxRetries
+        text lastError
+        timestamptz processedAt
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    PlatformAuditLog {
+        uuid id PK
+        uuid actorStaffId FK
+        text actorEmail
+        text actorName
+        text action
+        text targetType
+        text targetId
+        uuid tenantId FK
+        uuid supportSessionId
+        jsonb metadata
+        text requestId
+        inet ipAddress "type was text"
+        text userAgent
+        text prevHash
+        text rowHash
+        timestamptz createdAt
+    }
+
+    PlatformPermission {
+        uuid id PK
+        text key
+        text name
+        text description
+        text resource
+        text action
+        timestamptz createdAt
+        timestamptz updatedAt "NEW"
+    }
+
+    PlatformRole {
+        uuid id PK
+        text key
+        text name
+        text description
+        bool isSystem
+        bool isActive
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    PlatformRolePermission {
+        uuid roleId FK
+        uuid permissionId FK
+        timestamptz createdAt
+    }
+
+    PlatformStaff {
+        uuid id PK
+        uuid userId FK "optional link, verify use or drop"
+        text email
+        text passwordHash
+        text avatarUrl
+        text employeeCode
+        text department
+        text jobTitle
+        enum status
+        uuid roleId FK
+        timestamptz invitedAt
+        text inviteTokenHash
+        timestamptz inviteExpiresAt
+        text invitationMessage
+        text twoFactorSecret
+        timestamptz twoFactorEnabledAt
+        jsonb twoFactorRecoveryCodes
+        timestamptz lastLoginAt
+        timestamptz createdAt
+        timestamptz updatedAt
+        text firstName "NEW replaces displayName"
+        text lastName "NEW"
+    }
+
+    PlatformSupportSession {
+        uuid id PK
+        uuid staffId FK
+        uuid tenantId FK
+        enum mode
+        enum scope
+        uuid targetUserId FK
+        uuid targetMemberId FK
+        text ticketRef
+        text reason
+        enum status
+        timestamptz expiresAt
+        timestamptz startedAt
+        timestamptz endedAt
+        uuid endedByStaffId FK
+        text endOutcome
+        timestamptz createdAt
+        timestamptz updatedAt "NEW"
+    }
+
+    PlatformUserGroup {
+        uuid id PK
+        text key
+        text name
+        text description
+        bool isActive
+        timestamptz createdAt
+        timestamptz updatedAt "NEW"
+    }
+
+    PlatformUserGroupMember {
+        uuid groupId FK
+        uuid staffId FK
+        timestamptz createdAt
+    }
+
+    PlatformUserGroupRole {
+        uuid groupId FK
+        uuid roleId FK
+        timestamptz createdAt
+    }
+
+    PlatformWhatsAppAccountRegistry {
+        uuid id PK
+        uuid tenantId FK
+        text wabaId
+        text phoneNumberId
+        text databaseRoutingKey
+        enum connectionStatus
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    TenantAuditPolicy {
+        uuid id PK
+        uuid tenantId FK
+        int retentionDays
+        bool exportAllowed
+        text complianceFramework
+        timestamptz lastArchivedAt
+        uuid updatedByMemberId FK "RENAMED from updatedBy"
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    TenantDbOperation {
+        uuid id PK
+        uuid tenantId FK
+        text kind
+        text status
+        uuid requestedByStaffId FK
+        uuid approvedByStaffId FK
+        text reason
+        jsonb params
+        jsonb progress
+        text error
+        timestamptz startedAt
+        timestamptz finishedAt
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    TenantLegalHold {
+        uuid id PK
+        uuid tenantId FK
+        text reason
+        uuid placedByStaffId FK
+        timestamptz placedAt
+        timestamptz releasedAt
+        uuid releasedByStaffId FK
+        text releaseReason
+    }
+
+    TenantTombstone {
+        uuid id PK
+        uuid tenantId
+        text slug
+        text name
+        text reason
+        timestamptz closedAt
+        timestamptz purgedAt
+        uuid closedByUserId
+        timestamptz updatedAt "NEW"
+    }
+
+    StaffSession {
+        string STATUS "NEW TABLE"
+        uuid id PK
+        uuid staffId FK
+        text ipAddress "inet"
+        text userAgent
+        timestamptz expiresAt
+        timestamptz revokedAt
+        timestamptz createdAt
+    }
+
+    SupportAccessApproval {
+        string STATUS "NEW TABLE"
+        uuid id PK
+        uuid tenantId FK
+        uuid requestedByStaffId FK
+        text kind "TENANT_CONSENT or STAFF"
+        text scope
+        text mode
+        uuid approvedByMemberId FK "tenant owner"
+        uuid approvedByStaffId FK "must differ from requester"
+        timestamptz approvedAt
+        timestamptz expiresAt
+        timestamptz consumedAt "single use"
+    }

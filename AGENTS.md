@@ -281,3 +281,15 @@ Key rules:
 - **No silent error swallowing**: No empty catch blocks.
 - **Control flow clarity**: Use guard clauses, typed lookup maps (`Record`), and exhaustive `switch` over nested conditionals.
 - **Defensive null handling**: Use `??` to preserve legitimate `0` and empty strings.
+
+## New Tenant Table Checklist
+
+Every new tenant-scoped table MUST satisfy:
+
+1. `tenantId: uuid('tenantId').notNull().references(() => tenants.id, { onDelete: 'cascade' })`.
+2. Composite `(tenantId, id)` unique index when referenced by child tables, and composite `(tenantId, <fk>)` foreign keys with column-targeted `ON DELETE SET NULL ("<col>")` for nullable tenant FKs.
+3. Registered in topological order in `src/db/tenancy/tenant-tables.ts` (`TENANT_TABLES`).
+4. Strict RLS enabled in its SQL migration (`ENABLE ROW LEVEL SECURITY`, `FORCE ROW LEVEL SECURITY`, `tenant_isolation_policy`, `platform_bypass_policy`, and `GRANT SELECT, INSERT, UPDATE, DELETE TO tenant_app_role, app_runtime, app_platform_role`).
+5. Leading-`tenantId` composite indexes aligned to list queries (e.g. `(tenantId, status, createdAt)`).
+6. Canonical actor columns (`createdByMemberId`, `updatedByMemberId` referencing `TenantMember(tenantId, id)`) and `timestamptz(3)` via `src/db/schema/_columns.ts`.
+7. Audit logging for security/lifecycle mutations and tenant-isolation regression coverage in `test/`.

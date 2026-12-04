@@ -1,0 +1,193 @@
+%% LEGEND
+%% "NEW" = column/table added by the improvement plan
+%% "RENAMED from X" = naming convention fix (see DB_ERD_GUIDE.md section 2)
+%% "type was X" = type change. All timestamps are timestamptz (Task J1).
+%% Lines are drawn only for FKs whose parent table is in the same diagram. FK flag is kept for the rest.
+%% Chat
+erDiagram
+    ChatChannel ||--o{ ChatChannelMember : "channelId"
+    ChatChannel ||--o{ ChatMessage : "channelId"
+    ChatChannel ||--o{ ChatMessageAttachment : "channelId"
+    ChatChannel ||--o{ ChatMessageMention : "channelId"
+    ChatChannel ||--o{ ChatMessageReaction : "channelId"
+    ChatMessage |o--o{ ChatMessage : "parentMessageId"
+    ChatMessage ||--o{ ChatMessageAttachment : "messageId"
+    ChatMessage ||--o{ ChatMessageMention : "messageId"
+    ChatMessage ||--o{ ChatMessageReaction : "messageId"
+    PlatformChatChannel ||--o{ PlatformChatChannelMember : "channelId"
+    PlatformChatChannel ||--o{ PlatformChatMessage : "channelId"
+    PlatformChatChannel ||--o{ PlatformChatMessageAttachment : "channelId"
+    PlatformChatChannel ||--o{ PlatformChatMessageMention : "channelId"
+    PlatformChatChannel ||--o{ PlatformChatMessageReaction : "channelId"
+    PlatformChatMessage |o--o{ PlatformChatMessage : "parentMessageId"
+    PlatformChatMessage ||--o{ PlatformChatMessageAttachment : "messageId"
+    PlatformChatMessage ||--o{ PlatformChatMessageMention : "messageId"
+    PlatformChatMessage ||--o{ PlatformChatMessageReaction : "messageId"
+
+    ChatChannel {
+        uuid id PK
+        uuid tenantId FK
+        enum type
+        varchar name
+        varchar slug
+        text description
+        varchar topic
+        varchar directKey
+        uuid createdByUserId
+        bool isArchived
+        timestamptz archivedAt
+        timestamptz lastMessageAt
+        varchar lastMessagePreview
+        uuid lastMessageSenderId
+        int messageCount
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    ChatChannelMember {
+        uuid id PK
+        uuid tenantId FK
+        uuid channelId FK "FK declared in schema"
+        uuid userId
+        enum role
+        bool isMuted
+        bool isPinned
+        timestamptz lastReadAt
+        uuid lastReadMessageId
+        int unreadCount
+        timestamptz joinedAt
+        timestamptz leftAt
+        timestamptz updatedAt
+    }
+
+    ChatMessage {
+        uuid id PK
+        uuid tenantId
+        uuid channelId FK "FK declared in schema"
+        uuid senderId
+        enum type
+        text body
+        uuid parentMessageId FK "FK declared in schema"
+        int replyCount
+        bool isPinned
+        uuid pinnedByUserId
+        timestamptz pinnedAt
+        timestamptz editedAt
+        timestamptz deletedAt
+        uuid deletedByUserId
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    ChatMessageAttachment {
+        uuid id PK
+        uuid tenantId
+        uuid channelId FK "FK declared in schema"
+        uuid messageId FK "FK declared in schema"
+        varchar storageKey
+        varchar filename
+        varchar mimeType
+        int sizeBytes
+        int position
+        timestamptz createdAt
+    }
+
+    ChatMessageMention {
+        uuid id PK
+        uuid tenantId
+        uuid channelId FK "FK declared in schema"
+        uuid messageId FK "FK declared in schema"
+        uuid mentionedUserId
+        timestamptz createdAt
+    }
+
+    ChatMessageReaction {
+        uuid id PK
+        uuid tenantId
+        uuid channelId FK "FK declared in schema"
+        uuid messageId FK "FK declared in schema"
+        uuid userId
+        varchar emoji
+        timestamptz createdAt
+    }
+
+    PlatformChatChannel {
+        uuid id PK
+        enum type
+        varchar name
+        varchar slug
+        text description
+        varchar topic
+        varchar directKey
+        uuid createdByStaffId FK
+        bool isArchived
+        timestamptz archivedAt
+        timestamptz lastMessageAt
+        varchar lastMessagePreview
+        uuid lastMessageSenderId
+        int messageCount
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    PlatformChatChannelMember {
+        uuid id PK
+        uuid channelId FK "FK declared in schema"
+        uuid staffId FK
+        enum role
+        bool isMuted
+        bool isPinned
+        timestamptz lastReadAt
+        uuid lastReadMessageId
+        int unreadCount
+        timestamptz joinedAt
+        timestamptz leftAt
+        timestamptz updatedAt
+    }
+
+    PlatformChatMessage {
+        uuid id PK
+        uuid channelId FK "FK declared in schema"
+        uuid senderId
+        enum type
+        text body
+        uuid parentMessageId FK "FK declared in schema"
+        int replyCount
+        bool isPinned
+        uuid pinnedByStaffId
+        timestamptz pinnedAt
+        timestamptz editedAt
+        timestamptz deletedAt
+        uuid deletedByStaffId
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    PlatformChatMessageAttachment {
+        uuid id PK
+        uuid channelId FK "FK declared in schema"
+        uuid messageId FK "FK declared in schema"
+        varchar storageKey
+        varchar filename
+        varchar mimeType
+        int sizeBytes
+        int position
+        timestamptz createdAt
+    }
+
+    PlatformChatMessageMention {
+        uuid id PK
+        uuid channelId FK "FK declared in schema"
+        uuid messageId FK "FK declared in schema"
+        uuid mentionedStaffId
+        timestamptz createdAt
+    }
+
+    PlatformChatMessageReaction {
+        uuid id PK
+        uuid channelId FK "FK declared in schema"
+        uuid messageId FK "FK declared in schema"
+        uuid staffId
+        varchar emoji
+        timestamptz createdAt
+    }

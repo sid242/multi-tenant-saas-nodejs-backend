@@ -1,0 +1,162 @@
+%% LEGEND
+%% "NEW" = column/table added by the improvement plan
+%% "RENAMED from X" = naming convention fix (see DB_ERD_GUIDE.md section 2)
+%% "type was X" = type change. All timestamps are timestamptz (Task J1).
+%% Lines are drawn only for FKs whose parent table is in the same diagram. FK flag is kept for the rest.
+%% RBAC, PBAC policies and groups
+erDiagram
+    AppModule ||--o{ Permission : "moduleId"
+    AppModule ||--o{ TenantModule : "moduleId"
+    AppRole ||--o{ RolePermission : "roleId"
+    AppRole ||--o{ RolePolicy : "roleId"
+    AppRole ||--o{ TenantMemberRole : "roleId"
+    AppRole ||--o{ UserGroupRole : "roleId"
+    Permission ||--o{ RolePermission : "permissionId"
+    Policy ||--o{ GroupPolicy : "policyId"
+    Policy ||--o{ PlatformRolePolicy : "policyId"
+    Policy ||--o{ RolePolicy : "policyId"
+    UserGroup ||--o{ GroupPolicy : "groupId"
+    UserGroup ||--o{ UserGroupMember : "groupId"
+    UserGroup ||--o{ UserGroupPlatformRole : "groupId"
+    UserGroup ||--o{ UserGroupRole : "groupId"
+
+    AppModule {
+        uuid id PK
+        text key
+        text name
+        text description
+        text icon
+        int sortOrder
+        bool isSystem
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    AppRole {
+        uuid id PK
+        uuid tenantId FK
+        text code
+        text name
+        text description
+        text scope
+        bool isActive
+        bool isSystem
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    GroupPolicy {
+        uuid groupId FK
+        uuid policyId FK
+        uuid tenantId FK
+        timestamptz createdAt
+    }
+
+    Permission {
+        uuid id PK
+        uuid moduleId FK
+        text key
+        text code
+        text name
+        text description
+        text scope
+        text resource
+        text action
+        text category
+        text riskLevel
+        bool isSystem
+        bool isAssignable
+        timestamptz createdAt
+        timestamptz updatedAt "NEW"
+    }
+
+    PlatformRolePolicy {
+        uuid roleId FK
+        uuid policyId FK
+        timestamptz createdAt
+    }
+
+    Policy {
+        uuid id PK
+        uuid tenantId FK
+        text name
+        text description
+        text resource
+        text action
+        enum effect
+        jsonb conditions
+        bool isActive
+        int priority
+        uuid createdByMemberId FK "RENAMED from createdBy"
+        uuid updatedByMemberId FK "RENAMED from updatedBy"
+        timestamptz createdAt
+        timestamptz updatedAt
+        bool enforced "NEW enforced deny always wins"
+        text templateKey "NEW policy template"
+    }
+
+    RolePermission {
+        uuid roleId FK
+        uuid permissionId FK
+    }
+
+    RolePolicy {
+        uuid roleId FK
+        uuid policyId FK
+        uuid tenantId FK
+        timestamptz createdAt
+    }
+
+    TenantMemberRole {
+        uuid memberId FK
+        uuid roleId FK
+        uuid tenantId FK
+        timestamptz createdAt "NEW"
+        timestamptz validFrom "NEW"
+        timestamptz validTo "NEW time bound role"
+        uuid grantedByMemberId FK "NEW"
+    }
+
+    TenantModule {
+        uuid tenantId FK
+        uuid moduleId FK
+        bool isEnabled
+        timestamptz createdAt
+    }
+
+    UserGroup {
+        uuid id PK
+        text name
+        text slug
+        text description
+        enum scope
+        uuid tenantId FK
+        enum status
+        uuid createdByMemberId FK "RENAMED from createdBy"
+        uuid updatedByMemberId FK "RENAMED from updatedBy"
+        timestamptz archivedAt
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    UserGroupMember {
+        uuid id PK
+        uuid groupId FK
+        uuid userId FK
+        uuid staffId FK
+        uuid tenantId FK
+        uuid addedByMemberId FK "RENAMED from addedBy"
+        timestamptz createdAt
+    }
+
+    UserGroupPlatformRole {
+        uuid groupId FK
+        uuid roleId FK
+        timestamptz createdAt
+    }
+
+    UserGroupRole {
+        uuid groupId FK
+        uuid roleId FK
+        timestamptz createdAt
+    }
