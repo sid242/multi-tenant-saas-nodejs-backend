@@ -26,7 +26,6 @@ export interface RazorpayRefundResult {
 
 /**
  * Creates razorpay refund.
- * @param params - Input parameter.
  */
 export async function createRazorpayRefund(
   params: CreateRefundParams,
@@ -62,8 +61,6 @@ export async function createRazorpayRefund(
 
 /**
  * Fetches razorpay refund.
- * @param paymentId - Input parameter.
- * @param refundId - Input parameter.
  */
 export async function fetchRazorpayRefund(
   paymentId: string,

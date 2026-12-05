@@ -10,7 +10,6 @@ import {
 
 /**
  * Registers foundation security docs.
- * @param registry - Input parameter.
  */
 export function registerFoundationSecurityDocs(registry: OpenAPIRegistry) {
   const approval = z.object({

@@ -14,7 +14,6 @@ import type { UpdateTenantSecurityPolicyDto, UpdateTenantSettingsDto } from './t
 
 /**
  * Finds settings by tenant id.
- * @param tenantId - Input parameter.
  */
 export async function findSettingsByTenantId(
   tenantId: string,
@@ -28,8 +27,6 @@ export async function findSettingsByTenantId(
 
 /**
  * Upserts settings.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
  */
 export async function upsertSettings(
   tenantId: string,
@@ -58,7 +55,6 @@ export async function upsertSettings(
 
 /**
  * Finds security policy by tenant id.
- * @param tenantId - Input parameter.
  */
 export async function findSecurityPolicyByTenantId(
   tenantId: string,
@@ -72,8 +68,6 @@ export async function findSecurityPolicyByTenantId(
 
 /**
  * Upserts security policy.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
  */
 export async function upsertSecurityPolicy(
   tenantId: string,

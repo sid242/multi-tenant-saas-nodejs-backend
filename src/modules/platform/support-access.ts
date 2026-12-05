@@ -5,7 +5,6 @@ import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
 /**
  * Handles load active support access.
- * @param claims - Input parameter.
  */
 export async function loadActiveSupportAccess(claims: SupportTokenPayload) {
   const session = await platformRepo.findSupportSessionById(claims.sess);

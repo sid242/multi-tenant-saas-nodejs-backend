@@ -55,7 +55,6 @@ export async function getGlobalMaintenance(): Promise<MaintenanceState> {
 
 /**
  * Retrieves tenant maintenance.
- * @param tenantId - Input parameter.
  */
 export async function getTenantMaintenance(tenantId: string): Promise<MaintenanceState | null> {
   const redisKey = `${REDIS_TENANT_PREFIX}${tenantId}`;
@@ -99,8 +98,6 @@ export async function getTenantMaintenance(tenantId: string): Promise<Maintenanc
 
 /**
  * Sets global maintenance.
- * @param dto - Input parameter.
- * @param staffId - Input parameter.
  */
 export async function setGlobalMaintenance(
   dto: {
@@ -176,9 +173,6 @@ export async function setGlobalMaintenance(
 
 /**
  * Sets tenant maintenance.
- * @param tenantId - Input parameter.
- * @param dto - Input parameter.
- * @param staffId - Input parameter.
  */
 export async function setTenantMaintenance(
   tenantId: string,

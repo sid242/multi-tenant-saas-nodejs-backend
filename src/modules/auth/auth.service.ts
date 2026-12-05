@@ -115,7 +115,6 @@ export async function register(
 
 /**
  * Handles login.
- * @param clientContext - Input parameter.
  */
 export async function login(
   { email, password }: LoginDto,
@@ -253,8 +252,6 @@ export async function login(
 
 /**
  * Handles refresh.
- * @param refreshToken - Input parameter.
- * @param clientContext - Input parameter.
  */
 export async function refresh(
   refreshToken: string,
@@ -321,8 +318,6 @@ export async function refresh(
 
 /**
  * Revokes other sessions.
- * @param userId - Input parameter.
- * @param currentSessionId - Input parameter.
  */
 export async function revokeOtherSessions(
   userId: string,
@@ -381,7 +376,6 @@ export async function resetPassword({
 
 /**
  * Handles change password.
- * @param userId - Input parameter.
  */
 export async function changePassword(
   userId: string,
@@ -416,7 +410,6 @@ export async function changePassword(
 
 /**
  * Requests email verification.
- * @param identifier - Input parameter.
  */
 export async function requestEmailVerification(identifier: {
   userId?: string;
@@ -475,7 +468,6 @@ export interface MagicLinkRequestResult {
 
 /**
  * Requests magic link.
- * @param email - Input parameter.
  */
 export async function requestMagicLink(email: string): Promise<MagicLinkRequestResult> {
   const normalizedEmail = email.toLowerCase().trim();
@@ -531,7 +523,6 @@ export async function requestMagicLink(email: string): Promise<MagicLinkRequestR
 
 /**
  * Verifies magic link.
- * @param token - Input parameter.
  */
 export async function verifyMagicLink(token: string): Promise<AuthResult | TwoFactorChallengeData> {
   const { userId } = await verifyAndConsumeMagicLinkToken(token);
@@ -597,8 +588,6 @@ async function atomicGetDel(redisClient: AtomicGetDelClient, key: string): Promi
 
 /**
  * Creates handoff.
- * @param userId - Input parameter.
- * @param authMethod - Input parameter.
  */
 export async function createHandoff(
   userId: string,

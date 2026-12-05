@@ -61,9 +61,9 @@ export interface ImpersonatorContext {
 }
 
 export interface ValidatedRequestData {
-  body?: any;
-  query?: any;
-  params?: any;
+  body?: unknown;
+  query?: unknown;
+  params?: unknown;
 }
 
 export interface AuthenticatedApiKey {

@@ -67,7 +67,6 @@ function getJwksResolver(url: string) {
 
 /**
  * Retrieves sp entity id.
- * @param tenantId - Input parameter.
  */
 export function getSpEntityId(tenantId: string): string {
   const base = env.SSO_SP_ENTITY_ID_BASE || `${env.APP_PROTOCOL}://${env.PLATFORM_HOST}`;
@@ -76,8 +75,6 @@ export function getSpEntityId(tenantId: string): string {
 
 /**
  * Retrieves acs url.
- * @param tenantId - Input parameter.
- * @param host - Input parameter.
  */
 export function getAcsUrl(tenantId: string, host?: string): string {
   const protocol = host?.includes('localhost') ? 'http' : env.APP_PROTOCOL;
@@ -87,8 +84,6 @@ export function getAcsUrl(tenantId: string, host?: string): string {
 
 /**
  * Retrieves oidc callback url.
- * @param tenantId - Input parameter.
- * @param host - Input parameter.
  */
 export function getOidcCallbackUrl(tenantId: string, host?: string): string {
   const protocol = host?.includes('localhost') ? 'http' : env.APP_PROTOCOL;
@@ -102,7 +97,6 @@ export function getOidcCallbackUrl(tenantId: string, host?: string): string {
 export class SsoService {
   /**
    * Retrieves tenant sso config.
-   * @param tenantId - Input parameter.
    */
   async getTenantSsoConfig(tenantId: string) {
     const config = await ssoRepo.findConfigByTenantId(tenantId);
@@ -145,9 +139,6 @@ export class SsoService {
 
   /**
    * Updates tenant sso config.
-   * @param tenantId - Input parameter.
-   * @param input - Input parameter.
-   * @param actorId - Input parameter.
    */
   async updateTenantSsoConfig(tenantId: string, input: UpdateTenantSsoConfigDto, actorId?: string) {
     // Assert entitlement for SSO
@@ -254,8 +245,6 @@ export class SsoService {
 
   /**
    * Handles test sso connection.
-   * @param input - Input parameter.
-   * @param tenantId - Input parameter.
    */
   async testSsoConnection(input: TestSsoConnectionDto, tenantId?: string) {
     const saved = tenantId ? await ssoRepo.findConfigByTenantId(tenantId) : null;
@@ -352,8 +341,6 @@ export class SsoService {
 
   /**
    * Retrieves sp metadata.
-   * @param tenantId - Input parameter.
-   * @param host - Input parameter.
    */
   async getSpMetadata(tenantId: string, host?: string): Promise<string> {
     const spEntityId = getSpEntityId(tenantId);
@@ -371,9 +358,6 @@ export class SsoService {
 
   /**
    * Creates scim token.
-   * @param tenantId - Input parameter.
-   * @param userId - Input parameter.
-   * @param input - Input parameter.
    */
   async createScimToken(tenantId: string, userId: string, input: CreateScimTokenDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
@@ -415,7 +399,6 @@ export class SsoService {
 
   /**
    * Lists scim tokens.
-   * @param tenantId - Input parameter.
    */
   async listScimTokens(tenantId: string) {
     const tokens = await ssoRepo.listScimTokens(tenantId);
@@ -434,9 +417,6 @@ export class SsoService {
 
   /**
    * Rotates scim token.
-   * @param tenantId - Input parameter.
-   * @param tokenId - Input parameter.
-   * @param input - Input parameter.
    */
   async rotateScimToken(tenantId: string, tokenId: string, input: RotateScimTokenDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
@@ -484,8 +464,6 @@ export class SsoService {
 
   /**
    * Revokes scim token.
-   * @param tenantId - Input parameter.
-   * @param tokenId - Input parameter.
    */
   async revokeScimToken(tenantId: string, tokenId: string) {
     const revoked = await ssoRepo.revokeScimToken(tenantId, tokenId);
@@ -497,7 +475,6 @@ export class SsoService {
 
   /**
    * Handles lookup sso.
-   * @param email - Input parameter.
    */
   async lookupSso(email: string) {
     const domain = email?.split('@')?.[1]?.trim()?.toLowerCase();
@@ -524,8 +501,6 @@ export class SsoService {
 
   /**
    * Handles initiate sso.
-   * @param params - Input parameter.
-   * @param reqHost - Input parameter.
    */
   async initiateSso(
     params: {
@@ -652,8 +627,6 @@ export class SsoService {
 
   /**
    * Handles saml acs.
-   * @param input - Input parameter.
-   * @param pathTenantId - Input parameter.
    */
   async handleSamlAcs(
     input: { SAMLResponse?: string; RelayState?: string },
@@ -769,8 +742,6 @@ export class SsoService {
 
   /**
    * Handles oidc callback.
-   * @param query - Input parameter.
-   * @param pathTenantId - Input parameter.
    */
   async handleOidcCallback(
     query: { code?: string; state?: string; error?: string; error_description?: string },

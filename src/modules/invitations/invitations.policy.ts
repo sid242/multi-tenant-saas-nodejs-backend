@@ -21,7 +21,6 @@ function parseInvitationId(req: Request): string {
 
 /**
  * Handles invitation action columns.
- * @param tenantId - Input parameter.
  */
 export async function invitationActionColumns(tenantId: string) {
   const columns = getTableColumns(tenantInvitations);

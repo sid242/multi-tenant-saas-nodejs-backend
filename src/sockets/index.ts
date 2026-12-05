@@ -14,7 +14,6 @@ export type { SocketActorType, SocketManager, SocketUser } from './types';
 
 /**
  * Initializes socket.
- * @param httpServer - Input parameter.
  */
 export function initSocket(httpServer: HttpServer): SocketManager {
   const pub = createRedis('sio-pub', { url: env.SOCKET_REDIS_URL });

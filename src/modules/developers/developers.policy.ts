@@ -12,7 +12,6 @@ import { DEVELOPERS_PERMISSIONS as P } from './developers.permissions';
 
 /**
  * Handles api key action columns.
- * @param tenantId - Input parameter.
  */
 export async function apiKeyActionColumns(tenantId: string) {
   const columns = getTableColumns(apiKeys);
@@ -24,7 +23,6 @@ export async function apiKeyActionColumns(tenantId: string) {
 
 /**
  * Handles webhook action columns.
- * @param tenantId - Input parameter.
  */
 export async function webhookActionColumns(tenantId: string) {
   const columns = getTableColumns(webhookEndpoints);

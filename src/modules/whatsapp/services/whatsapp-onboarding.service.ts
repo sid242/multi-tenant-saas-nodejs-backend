@@ -38,9 +38,6 @@ export interface CompleteOnboardingInput {
 
 /**
  * Creates onboarding session.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param wabaId - Input parameter.
  */
 export async function createOnboardingSession(
   tenantId: string,
@@ -67,9 +64,6 @@ export async function createOnboardingSession(
 
 /**
  * Handles complete onboarding.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param input - Input parameter.
  */
 export async function completeOnboarding(
   tenantId: string,
@@ -209,9 +203,6 @@ export async function completeOnboarding(
 
 /**
  * Retrieves decrypted account token.
- * @param tenantId - Input parameter.
- * @param wabaId - Input parameter.
- * @param accountId - Input parameter.
  */
 export async function getDecryptedAccountToken(
   tenantId: string,

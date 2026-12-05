@@ -10,8 +10,6 @@ import { captureException } from '@/observability/sentry';
 
 /**
  * Handles not found.
- * @param req - Input parameter.
- * @param res - Input parameter.
  */
 export function notFound(req: Request, res: Response): void {
   const localized = t('errors.NOT_FOUND');
@@ -78,9 +76,6 @@ function resolveErrorDescriptor(err: unknown): ErrorDescriptor {
 
 /**
  * Handles error handler.
- * @param err - Input parameter.
- * @param req - Input parameter.
- * @param res - Input parameter.
  */
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   const resolved = resolveErrorDescriptor(err);

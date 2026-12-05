@@ -273,8 +273,6 @@ async function emitChannelStateToMembers(
 
 /**
  * Lists contacts.
- * @param ctx - Input parameter.
- * @param query - Input parameter.
  */
 export async function listContacts(ctx: ChatContext, query: ListContactsQuery) {
   return chatRepo.listActiveContacts(ctx, query.q);
@@ -282,8 +280,6 @@ export async function listContacts(ctx: ChatContext, query: ListContactsQuery) {
 
 /**
  * Lists channels.
- * @param ctx - Input parameter.
- * @param query - Input parameter.
  */
 export async function listChannels(ctx: ChatContext, query: ListChannelsQuery) {
   const { channels, myMemberships, memberCounts, directMembersMap } =
@@ -297,8 +293,6 @@ export async function listChannels(ctx: ChatContext, query: ListChannelsQuery) {
 
 /**
  * Retrieves channel details.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
  */
 export async function getChannelDetails(
   ctx: ChatContext,
@@ -332,8 +326,6 @@ export async function getChannelDetails(
 
 /**
  * Creates channel.
- * @param ctx - Input parameter.
- * @param input - Input parameter.
  */
 export async function createChannel(
   ctx: ChatContext,
@@ -378,8 +370,6 @@ export async function createChannel(
 
 /**
  * Creates or get direct channel.
- * @param ctx - Input parameter.
- * @param input - Input parameter.
  */
 export async function createOrGetDirectChannel(
   ctx: ChatContext,
@@ -428,9 +418,6 @@ export async function createOrGetDirectChannel(
 
 /**
  * Updates channel.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param input - Input parameter.
  */
 export async function updateChannel(
   ctx: ChatContext,
@@ -465,8 +452,6 @@ export async function updateChannel(
 
 /**
  * Handles join channel.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
  */
 export async function joinChannel(ctx: ChatContext, channelId: string): Promise<ChatChannelView> {
   const channel = await chatRepo.findChannelById(ctx, channelId);
@@ -497,8 +482,6 @@ export async function joinChannel(ctx: ChatContext, channelId: string): Promise<
 
 /**
  * Handles leave channel.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
  */
 export async function leaveChannel(ctx: ChatContext, channelId: string): Promise<{ left: true }> {
   const { channel, membership } = await requireChannelAndAccess(ctx, channelId, {
@@ -531,9 +514,6 @@ export async function leaveChannel(ctx: ChatContext, channelId: string): Promise
 
 /**
  * Adds channel members.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param input - Input parameter.
  */
 export async function addChannelMembers(
   ctx: ChatContext,
@@ -579,9 +559,6 @@ export async function addChannelMembers(
 
 /**
  * Removes channel member.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param targetActorId - Input parameter.
  */
 export async function removeChannelMember(
   ctx: ChatContext,
@@ -619,10 +596,6 @@ export async function removeChannelMember(
 
 /**
  * Updates channel member role.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param targetActorId - Input parameter.
- * @param input - Input parameter.
  */
 export async function updateChannelMemberRole(
   ctx: ChatContext,
@@ -649,9 +622,6 @@ export async function updateChannelMemberRole(
 
 /**
  * Updates channel preferences.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param input - Input parameter.
  */
 export async function updateChannelPreferences(
   ctx: ChatContext,
@@ -667,9 +637,6 @@ export async function updateChannelPreferences(
 
 /**
  * Lists messages.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param query - Input parameter.
  */
 export async function listMessages(
   ctx: ChatContext,
@@ -695,9 +662,6 @@ export async function listMessages(
 
 /**
  * Sends message.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param input - Input parameter.
  */
 export async function sendMessage(
   ctx: ChatContext,
@@ -841,10 +805,6 @@ export async function sendMessage(
 
 /**
  * Handles edit message.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param messageId - Input parameter.
- * @param input - Input parameter.
  */
 export async function editMessage(
   ctx: ChatContext,
@@ -888,9 +848,6 @@ export async function editMessage(
 
 /**
  * Deletes message.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param messageId - Input parameter.
  */
 export async function deleteMessage(
   ctx: ChatContext,
@@ -923,9 +880,6 @@ export async function deleteMessage(
 
 /**
  * Toggles pin message.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param messageId - Input parameter.
  */
 export async function togglePinMessage(
   ctx: ChatContext,
@@ -955,10 +909,6 @@ export async function togglePinMessage(
 
 /**
  * Toggles reaction.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param messageId - Input parameter.
- * @param input - Input parameter.
  */
 export async function toggleReaction(
   ctx: ChatContext,
@@ -993,9 +943,6 @@ export async function toggleReaction(
 
 /**
  * Handles mark channel read.
- * @param ctx - Input parameter.
- * @param channelId - Input parameter.
- * @param input - Input parameter.
  */
 export async function markChannelRead(ctx: ChatContext, channelId: string, input: MarkReadInput) {
   await requireChannelAndAccess(ctx, channelId, { requireMembership: true });
@@ -1032,8 +979,6 @@ export async function markChannelRead(ctx: ChatContext, channelId: string, input
 
 /**
  * Handles presign attachment upload.
- * @param ctx - Input parameter.
- * @param input - Input parameter.
  */
 export async function presignAttachmentUpload(ctx: ChatContext, input: PresignAttachmentInput) {
   await requireChannelAndAccess(ctx, input.channelId, {
@@ -1075,8 +1020,6 @@ export async function presignAttachmentUpload(ctx: ChatContext, input: PresignAt
 
 /**
  * Retrieves attachment download url.
- * @param ctx - Input parameter.
- * @param query - Input parameter.
  */
 export async function getAttachmentDownloadUrl(ctx: ChatContext, query: DownloadAttachmentQuery) {
   await requireChannelAndAccess(ctx, query.channelId);

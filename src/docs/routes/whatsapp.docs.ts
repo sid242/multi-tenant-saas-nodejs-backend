@@ -24,8 +24,7 @@ import {
 } from '@/modules/whatsapp/validators/whatsapp.dto';
 
 /**
- * Registers whats app docs.
- * @param registry - Input parameter.
+ * Registers WhatsApp docs.
  */
 export function registerWhatsAppDocs(registry: OpenAPIRegistry): void {
   const scope = {

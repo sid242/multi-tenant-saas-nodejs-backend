@@ -43,7 +43,6 @@ export const UserGroupMemberSchema = z.object({
 
 /**
  * Registers groups docs.
- * @param registry - Input parameter.
  */
 export function registerGroupsDocs(registry: OpenAPIRegistry): void {
   registry.register('UserGroup', UserGroupSchema);

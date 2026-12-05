@@ -48,7 +48,9 @@ export const listPolicies = asyncHandler(async (req: Request, res: Response) => 
 
 export const getPolicy = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const policyId = (req.valid?.params?.policyId ?? req.params.policyId) as string;
+  const policyId = String(
+    (req.valid?.params as { policyId?: string } | undefined)?.policyId ?? req.params.policyId,
+  );
   const policy = await policiesService.getPolicyById(tenantId, policyId);
 
   res.json(AppResponse.ok(policy));
@@ -64,7 +66,9 @@ export const createPolicy = asyncHandler(async (req: Request, res: Response) => 
 
 export const updatePolicy = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const policyId = (req.valid?.params?.policyId ?? req.params.policyId) as string;
+  const policyId = String(
+    (req.valid?.params as { policyId?: string } | undefined)?.policyId ?? req.params.policyId,
+  );
   const body = (req.valid?.body ?? req.body) as UpdatePolicyDto;
   const updated = await policiesService.updatePolicy(tenantId, policyId, body, req.user?.id);
 
@@ -73,7 +77,9 @@ export const updatePolicy = asyncHandler(async (req: Request, res: Response) => 
 
 export const deletePolicy = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const policyId = (req.valid?.params?.policyId ?? req.params.policyId) as string;
+  const policyId = String(
+    (req.valid?.params as { policyId?: string } | undefined)?.policyId ?? req.params.policyId,
+  );
   await policiesService.deletePolicy(tenantId, policyId, req.user?.id);
 
   res.json(AppResponse.ok(null, 'Policy deleted successfully'));
@@ -108,7 +114,9 @@ export const detachPolicyFromRole = asyncHandler(async (req: Request, res: Respo
 
 export const getPoliciesForRole = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const roleId = (req.valid?.params?.roleId ?? req.params.roleId) as string;
+  const roleId = String(
+    (req.valid?.params as { roleId?: string } | undefined)?.roleId ?? req.params.roleId,
+  );
   const policies = await policiesService.getPoliciesForRole(tenantId, roleId);
 
   res.json(AppResponse.ok(policies));
@@ -132,7 +140,9 @@ export const listPlatformPolicies = asyncHandler(async (req: Request, res: Respo
 });
 
 export const getPlatformPolicy = asyncHandler(async (req: Request, res: Response) => {
-  const policyId = (req.valid?.params?.policyId ?? req.params.policyId) as string;
+  const policyId = String(
+    (req.valid?.params as { policyId?: string } | undefined)?.policyId ?? req.params.policyId,
+  );
   const policy = await policiesService.getPlatformPolicyById(policyId);
 
   res.json(AppResponse.ok(policy));
@@ -146,7 +156,9 @@ export const createPlatformPolicy = asyncHandler(async (req: Request, res: Respo
 });
 
 export const updatePlatformPolicy = asyncHandler(async (req: Request, res: Response) => {
-  const policyId = (req.valid?.params?.policyId ?? req.params.policyId) as string;
+  const policyId = String(
+    (req.valid?.params as { policyId?: string } | undefined)?.policyId ?? req.params.policyId,
+  );
   const body = (req.valid?.body ?? req.body) as UpdatePolicyDto;
   const updated = await policiesService.updatePlatformPolicy(policyId, body, req.staff?.id);
 
@@ -154,7 +166,9 @@ export const updatePlatformPolicy = asyncHandler(async (req: Request, res: Respo
 });
 
 export const deletePlatformPolicy = asyncHandler(async (req: Request, res: Response) => {
-  const policyId = (req.valid?.params?.policyId ?? req.params.policyId) as string;
+  const policyId = String(
+    (req.valid?.params as { policyId?: string } | undefined)?.policyId ?? req.params.policyId,
+  );
   await policiesService.deletePlatformPolicy(policyId);
 
   res.json(AppResponse.ok(null, 'Platform policy deleted successfully'));
@@ -181,7 +195,9 @@ export const detachPolicyFromPlatformRole = asyncHandler(async (req: Request, re
 });
 
 export const getPoliciesForPlatformRole = asyncHandler(async (req: Request, res: Response) => {
-  const roleId = (req.valid?.params?.roleId ?? req.params.roleId) as string;
+  const roleId = String(
+    (req.valid?.params as { roleId?: string } | undefined)?.roleId ?? req.params.roleId,
+  );
   const policies = await policiesService.getPoliciesForPlatformRole(roleId);
 
   res.json(AppResponse.ok(policies));

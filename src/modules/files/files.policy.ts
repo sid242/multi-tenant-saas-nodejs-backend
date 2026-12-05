@@ -24,7 +24,6 @@ type FileAction = 'read' | 'create' | 'update' | 'delete' | 'share';
 
 /**
  * Normalizes file resource.
- * @param record - Input parameter.
  */
 export function normalizeFileResource(record: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -36,7 +35,6 @@ export function normalizeFileResource(record: Record<string, unknown>): Record<s
 
 /**
  * Handles file policy columns.
- * @param folder - Input parameter.
  */
 export function filePolicyColumns(folder = false): Record<string, PgColumn> {
   return folder
@@ -50,8 +48,6 @@ export function filePolicyColumns(folder = false): Record<string, PgColumn> {
 
 /**
  * Handles file policy where.
- * @param tenantId - Input parameter.
- * @param folder - Input parameter.
  */
 export async function filePolicyWhere(tenantId: string, folder = false): Promise<SQL | undefined> {
   return resourcePolicyWhere(tenantId, 'files', filePolicyColumns(folder));
@@ -59,8 +55,6 @@ export async function filePolicyWhere(tenantId: string, folder = false): Promise
 
 /**
  * Handles file action columns.
- * @param tenantId - Input parameter.
- * @param folder - Input parameter.
  */
 export async function fileActionColumns(tenantId: string, folder = false) {
   const columns = filePolicyColumns(folder);
@@ -74,7 +68,6 @@ export async function fileActionColumns(tenantId: string, folder = false) {
 
 /**
  * Enforces proposed file.
- * @param record - Input parameter.
  */
 export async function enforceProposedFile(record: Record<string, unknown>): Promise<void> {
   return enforceProposedResource('files', normalizeFileResource(record));
@@ -82,10 +75,6 @@ export async function enforceProposedFile(record: Record<string, unknown>): Prom
 
 /**
  * Resolves file org scope.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param input - Input parameter.
- * @param folderId - Input parameter.
  */
 export async function resolveFileOrgScope(
   tenantId: string,

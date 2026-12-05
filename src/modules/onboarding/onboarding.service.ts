@@ -65,7 +65,6 @@ const STEP_DEFINITIONS: Record<
 
 /**
  * Retrieves onboarding overview.
- * @param tenantId - Input parameter.
  */
 export async function getOnboardingOverview(tenantId: string) {
   const [storedRows, signals] = await Promise.all([
@@ -127,10 +126,6 @@ export async function getOnboardingOverview(tenantId: string) {
 
 /**
  * Updates step progress.
- * @param tenantId - Input parameter.
- * @param stepKey - Input parameter.
- * @param data - Input parameter.
- * @param userId - Input parameter.
  */
 export async function updateStepProgress(
   tenantId: string,
@@ -144,9 +139,6 @@ export async function updateStepProgress(
 
 /**
  * Handles skip step.
- * @param tenantId - Input parameter.
- * @param stepKey - Input parameter.
- * @param userId - Input parameter.
  */
 export async function skipStep(tenantId: string, stepKey: string, userId?: string) {
   return updateStepProgress(tenantId, stepKey, { status: 'SKIPPED' }, userId);

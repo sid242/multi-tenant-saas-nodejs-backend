@@ -134,8 +134,6 @@ export function isSupportDeniedRoute(req: Request): boolean {
 
 /**
  * Express middleware requiring support or user.
- * @param req - Input parameter.
- * @param next - Input parameter.
  */
 export async function requireSupportOrUser(
   req: Request,

@@ -22,7 +22,6 @@ export interface WebhookDeliveryJobData {
 
 /**
  * Processes webhook delivery.
- * @param job - Input parameter.
  */
 export async function processWebhookDelivery(job: Job<WebhookDeliveryJobData>): Promise<void> {
   const { deliveryId, endpointId, url, secretEncrypted, eventId, eventType, payload, attempt } =

@@ -13,7 +13,6 @@ import {
 
 /**
  * Registers analytics docs.
- * @param registry - Input parameter.
  */
 export function registerAnalyticsDocs(registry: OpenAPIRegistry): void {
   const tenant = z.object({ tenantId: z.string().uuid() });

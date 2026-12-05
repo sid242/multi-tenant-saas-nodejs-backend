@@ -16,7 +16,6 @@ import {
   type SQL,
 } from 'drizzle-orm';
 
-import type { DbExecutor } from '@/config/db';
 import {
   appModules,
   permissions,
@@ -73,7 +72,6 @@ export async function findAllModulesWithPermissions(): Promise<ModuleWithPermiss
 
 /**
  * Finds module by id.
- * @param id - Input parameter.
  */
 export async function findModuleById(id: string): Promise<AppModule | null> {
   const [record] = await primaryDbHandle()
@@ -86,7 +84,6 @@ export async function findModuleById(id: string): Promise<AppModule | null> {
 
 /**
  * Finds module by key.
- * @param key - Input parameter.
  */
 export async function findModuleByKey(key: string): Promise<AppModule | null> {
   const [record] = await primaryDbHandle()
@@ -99,7 +96,6 @@ export async function findModuleByKey(key: string): Promise<AppModule | null> {
 
 /**
  * Creates module.
- * @param data - Input parameter.
  */
 export async function createModule(data: NewAppModule): Promise<AppModule> {
   const [record] = await primaryDbHandle().insert(appModules).values(data).returning();
@@ -108,8 +104,6 @@ export async function createModule(data: NewAppModule): Promise<AppModule> {
 
 /**
  * Updates module.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateModule(
   id: string,
@@ -125,7 +119,6 @@ export async function updateModule(
 
 /**
  * Deletes module.
- * @param id - Input parameter.
  */
 export async function deleteModule(id: string): Promise<boolean> {
   const [deleted] = await primaryDbHandle()
@@ -137,7 +130,6 @@ export async function deleteModule(id: string): Promise<boolean> {
 
 /**
  * Synchronizes system modules.
- * @param definitions - Input parameter.
  */
 export async function syncSystemModules(definitions: DomainModuleDefinition[]): Promise<void> {
   const primaryDb = primaryDbHandle();
@@ -218,7 +210,6 @@ export async function findAllPermissions(): Promise<Permission[]> {
 
 /**
  * Finds permission by key.
- * @param key - Input parameter.
  */
 export async function findPermissionByKey(key: string): Promise<Permission | null> {
   const [record] = await primaryDbHandle()
@@ -231,7 +222,6 @@ export async function findPermissionByKey(key: string): Promise<Permission | nul
 
 /**
  * Finds permission by id.
- * @param id - Input parameter.
  */
 export async function findPermissionById(id: string): Promise<Permission | null> {
   const [record] = await primaryDbHandle()
@@ -244,7 +234,6 @@ export async function findPermissionById(id: string): Promise<Permission | null>
 
 /**
  * Finds permissions by module id.
- * @param moduleId - Input parameter.
  */
 export async function findPermissionsByModuleId(moduleId: string): Promise<Permission[]> {
   return primaryDbHandle()
@@ -256,7 +245,6 @@ export async function findPermissionsByModuleId(moduleId: string): Promise<Permi
 
 /**
  * Creates permission.
- * @param data - Input parameter.
  */
 export async function createPermission(data: NewPermission): Promise<Permission> {
   const [record] = await primaryDbHandle().insert(permissions).values(data).returning();
@@ -265,7 +253,6 @@ export async function createPermission(data: NewPermission): Promise<Permission>
 
 /**
  * Creates permissions batch.
- * @param data - Input parameter.
  */
 export async function createPermissionsBatch(data: NewPermission[]): Promise<Permission[]> {
   if (data.length === 0) return [];
@@ -274,8 +261,6 @@ export async function createPermissionsBatch(data: NewPermission[]): Promise<Per
 
 /**
  * Updates permission.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updatePermission(
   id: string,
@@ -291,7 +276,6 @@ export async function updatePermission(
 
 /**
  * Deletes permission.
- * @param id - Input parameter.
  */
 export async function deletePermission(id: string): Promise<boolean> {
   const [deleted] = await primaryDbHandle()
@@ -303,7 +287,6 @@ export async function deletePermission(id: string): Promise<boolean> {
 
 /**
  * Finds roles by tenant.
- * @param tenantId - Input parameter.
  */
 export async function findRolesByTenant(tenantId?: string | null): Promise<RoleRecord[]> {
   if (tenantId) {
@@ -319,7 +302,6 @@ export async function findRolesByTenant(tenantId?: string | null): Promise<RoleR
 
 /**
  * Finds role by id.
- * @param id - Input parameter.
  */
 export async function findRoleById(id: string): Promise<RoleRecord | null> {
   const ctx = currentTenantCtx();
@@ -333,8 +315,6 @@ export async function findRoleById(id: string): Promise<RoleRecord | null> {
 
 /**
  * Finds role by code.
- * @param code - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function findRoleByCode(
   code: string,
@@ -359,7 +339,6 @@ export async function findRoleByCode(
 
 /**
  * Creates role.
- * @param data - Input parameter.
  */
 export async function createRole(data: NewRoleRecord): Promise<RoleRecord> {
   const target = data.tenantId ? (assertTenantScope(data.tenantId), tenantDb()) : primaryDbHandle();
@@ -369,8 +348,6 @@ export async function createRole(data: NewRoleRecord): Promise<RoleRecord> {
 
 /**
  * Updates role.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateRole(
   id: string,
@@ -397,8 +374,6 @@ export async function updateRole(
 
 /**
  * Deletes role.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function deleteRole(id: string, tenantId?: string | null): Promise<boolean> {
   const ctx = currentTenantCtx();
@@ -418,7 +393,6 @@ export async function deleteRole(id: string, tenantId?: string | null): Promise<
 
 /**
  * Retrieves role permission keys.
- * @param roleId - Input parameter.
  */
 export async function getRolePermissionKeys(roleId: string): Promise<string[]> {
   const ctx = currentTenantCtx();
@@ -443,8 +417,6 @@ export async function getRolePermissionKeys(roleId: string): Promise<string[]> {
 
 /**
  * Sets role permissions.
- * @param roleId - Input parameter.
- * @param permissionIds - Input parameter.
  */
 export async function setRolePermissions(roleId: string, permissionIds: string[]): Promise<void> {
   const ctx = currentTenantCtx();
@@ -473,10 +445,6 @@ export function activeMemberRoleGrantsCondition() {
 
 /**
  * Assigns role to member.
- * @param memberId - Input parameter.
- * @param roleId - Input parameter.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
  */
 export async function assignRoleToMember(
   memberId: string,
@@ -525,9 +493,6 @@ export async function assignRoleToMember(
 
 /**
  * Removes role from member.
- * @param memberId - Input parameter.
- * @param roleId - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function removeRoleFromMember(
   memberId: string,
@@ -550,7 +515,6 @@ export async function removeRoleFromMember(
 
 /**
  * Retrieves member roles.
- * @param memberId - Input parameter.
  */
 export async function getMemberRoles(memberId: string): Promise<RoleRecord[]> {
   return tenantDb()
@@ -618,8 +582,6 @@ export interface ListRolesResult {
 
 /**
  * Lists roles with filters.
- * @param tenantId - Input parameter.
- * @param filters - Input parameter.
  */
 export async function listRolesWithFilters(
   tenantId: string | null,
@@ -964,9 +926,6 @@ export async function getEffectivePermissions(
 
 /**
  * Sets tenant module enabled.
- * @param tenantId - Input parameter.
- * @param moduleId - Input parameter.
- * @param isEnabled - Input parameter.
  */
 export async function setTenantModuleEnabled(
   tenantId: string,
@@ -985,7 +944,6 @@ export async function setTenantModuleEnabled(
 
 /**
  * Retrieves tenant modules.
- * @param tenantId - Input parameter.
  */
 export async function getTenantModules(tenantId: string): Promise<
   Array<{
@@ -1023,7 +981,6 @@ export async function getTenantModules(tenantId: string): Promise<
 
 /**
  * Finds disabled tenant modules.
- * @param tenantId - Input parameter.
  */
 export async function findDisabledTenantModules(
   tenantId: string,

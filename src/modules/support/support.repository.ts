@@ -19,7 +19,6 @@ export function generateTicketRef(): string {
 
 /**
  * Creates ticket.
- * @param data - Input parameter.
  */
 export async function createTicket(data: {
   tenantId: string;
@@ -72,8 +71,6 @@ export async function createTicket(data: {
 
 /**
  * Retrieves ticket by id.
- * @param tenantId - Input parameter.
- * @param ticketId - Input parameter.
  */
 export async function getTicketById(tenantId: string, ticketId: string) {
   const [ticket] = await tenantDb()
@@ -100,8 +97,6 @@ export async function getTicketById(tenantId: string, ticketId: string) {
 
 /**
  * Lists tenant tickets.
- * @param tenantId - Input parameter.
- * @param status - Input parameter.
  */
 export async function listTenantTickets(tenantId: string, status?: string) {
   const conditions = [eq(schema.supportTickets.tenantId, tenantId)];
@@ -126,7 +121,6 @@ export async function listTenantTickets(tenantId: string, status?: string) {
 
 /**
  * Lists all platform tickets.
- * @param status - Input parameter.
  */
 export async function listAllPlatformTickets(status?: string) {
   const conditions = [];
@@ -142,10 +136,6 @@ export async function listAllPlatformTickets(status?: string) {
 
 /**
  * Updates ticket.
- * @param tenantId - Input parameter.
- * @param ticketId - Input parameter.
- * @param data - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function updateTicket(
   tenantId: string,
@@ -218,7 +208,6 @@ export async function updateTicket(
 
 /**
  * Creates ticket message.
- * @param data - Input parameter.
  */
 export async function createTicketMessage(data: {
   ticketId: string;
@@ -249,8 +238,6 @@ export async function createTicketMessage(data: {
 
 /**
  * Lists ticket messages.
- * @param tenantId - Input parameter.
- * @param ticketId - Input parameter.
  */
 export async function listTicketMessages(tenantId: string, ticketId: string) {
   return tenantDb()
@@ -267,7 +254,6 @@ export async function listTicketMessages(tenantId: string, ticketId: string) {
 
 /**
  * Creates feedback item.
- * @param data - Input parameter.
  */
 export async function createFeedbackItem(data: {
   tenantId?: string | null;
@@ -294,7 +280,6 @@ export async function createFeedbackItem(data: {
 
 /**
  * Lists feedback items.
- * @param limit - Input parameter.
  */
 export async function listFeedbackItems(limit = 50) {
   return db

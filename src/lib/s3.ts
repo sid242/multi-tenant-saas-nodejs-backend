@@ -109,9 +109,6 @@ export interface CreateDownloadUrlOptions {
 
 /**
  * Creates download url.
- * @param key - Input parameter.
- * @param expiresIn - Input parameter.
- * @param options - Input parameter.
  */
 export const createDownloadUrl = (
   key: string,
@@ -154,24 +151,18 @@ export async function readUploadBytes(key: string): Promise<Uint8Array> {
 
 /**
  * Handles head object.
- * @param key - Input parameter.
  */
 export const headObject = (key: string): Promise<HeadObjectCommandOutput> =>
   s3.send(new HeadObjectCommand({ Bucket, Key: key }));
 
 /**
  * Deletes object.
- * @param key - Input parameter.
  */
 export const deleteObject = (key: string): Promise<DeleteObjectCommandOutput> =>
   s3.send(new DeleteObjectCommand({ Bucket, Key: key }));
 
 /**
  * Handles put object.
- * @param key - Input parameter.
- * @param body - Input parameter.
- * @param contentType - Input parameter.
- * @param metadata - Input parameter.
  */
 export const putObject = (
   key: string,
@@ -228,7 +219,6 @@ export async function ensurePublicBucketPolicies(): Promise<void> {
 
 /**
  * Builds s3 public url.
- * @param key - Input parameter.
  */
 export function buildS3PublicUrl(key: string): string {
   if (env.S3_ENDPOINT) {

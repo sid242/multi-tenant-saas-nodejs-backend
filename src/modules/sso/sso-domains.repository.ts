@@ -6,7 +6,6 @@ import { assertTenantScope, primaryDbHandle } from '@/db/tenancy/context';
 export const ssoDomainRepo = {
   /**
    * Lists the target value.
-   * @param tenantId - Input parameter.
    */
   list(tenantId: string) {
     assertTenantScope(tenantId);
@@ -17,7 +16,6 @@ export const ssoDomainRepo = {
   },
   /**
    * Handles verified owner.
-   * @param domain - Input parameter.
    */
   async verifiedOwner(domain: string) {
     const [record] = await primaryDbHandle()
@@ -29,8 +27,6 @@ export const ssoDomainRepo = {
   },
   /**
    * Finds the target value.
-   * @param tenantId - Input parameter.
-   * @param id - Input parameter.
    */
   async find(tenantId: string, id: string) {
     assertTenantScope(tenantId);
@@ -43,9 +39,6 @@ export const ssoDomainRepo = {
   },
   /**
    * Creates the target value.
-   * @param tenantId - Input parameter.
-   * @param domain - Input parameter.
-   * @param verificationToken - Input parameter.
    */
   async create(tenantId: string, domain: string, verificationToken: string) {
     assertTenantScope(tenantId);
@@ -58,8 +51,6 @@ export const ssoDomainRepo = {
   },
   /**
    * Verifies the target value.
-   * @param tenantId - Input parameter.
-   * @param id - Input parameter.
    */
   async verify(tenantId: string, id: string) {
     assertTenantScope(tenantId);
@@ -72,8 +63,6 @@ export const ssoDomainRepo = {
   },
   /**
    * Removes the target value.
-   * @param tenantId - Input parameter.
-   * @param id - Input parameter.
    */
   async remove(tenantId: string, id: string) {
     assertTenantScope(tenantId);

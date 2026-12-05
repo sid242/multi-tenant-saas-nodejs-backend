@@ -102,8 +102,6 @@ export async function resourceActionFlag(
 
 /**
  * Enforces proposed resource.
- * @param resource - Input parameter.
- * @param record - Input parameter.
  */
 export async function enforceProposedResource(
   resource: string,
@@ -132,7 +130,6 @@ export async function enforceProposedResource(
 
 /**
  * Handles bind resource policy.
- * @param fn - Input parameter.
  */
 export function bindResourcePolicy<T extends unknown[], R>(
   fn: (...args: T) => R,

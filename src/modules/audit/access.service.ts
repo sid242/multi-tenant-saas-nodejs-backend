@@ -86,8 +86,6 @@ export interface EffectiveAccessResult {
 
 /**
  * Retrieves effective access.
- * @param tenantId - Input parameter.
- * @param targetUserId - Input parameter.
  */
 export async function getEffectiveAccess(
   tenantId: string,

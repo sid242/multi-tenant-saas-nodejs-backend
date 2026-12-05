@@ -38,10 +38,6 @@ import { fileActionColumns, filePolicyWhere } from './files.policy';
 
 /**
  * Finds by id.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param includeDeleted - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findById(
   id: string,
@@ -68,8 +64,6 @@ export async function findById(
 
 /**
  * Creates file.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createFile(
   data: NewFileRecord,
@@ -93,9 +87,6 @@ export interface UpdateStatusAndSizeOptions {
 
 /**
  * Updates status and size.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function updateStatusAndSize(
   id: string,
@@ -139,10 +130,6 @@ export interface UpdateFileOptions {
 
 /**
  * Updates file.
- * @param id - Input parameter.
- * @param data - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function updateFile(
   id: string,
@@ -166,7 +153,6 @@ export async function updateFile(
 
 /**
  * Handles retry failed file scan.
- * @param file - Input parameter.
  */
 export async function retryFailedFileScan(file: FileRecord): Promise<FileRecord | null> {
   if (!file.tenantId) return null;
@@ -190,9 +176,6 @@ export async function retryFailedFileScan(file: FileRecord): Promise<FileRecord 
 
 /**
  * Handles complete file scan.
- * @param file - Input parameter.
- * @param scanStatus - Input parameter.
- * @param verified - Input parameter.
  */
 export async function completeFileScan(
   file: FileRecord,
@@ -222,9 +205,6 @@ export async function completeFileScan(
 
 /**
  * Handles increment download count.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function incrementDownloadCount(
   id: string,
@@ -258,7 +238,6 @@ export interface ListFilesOptions {
 
 /**
  * Finds files.
- * @param executor - Input parameter.
  */
 export async function findFiles(
   {
@@ -319,9 +298,6 @@ export async function findFiles(
 
 /**
  * Finds by owner id.
- * @param ownerId - Input parameter.
- * @param limit - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findByOwnerId(
   ownerId: string,
@@ -338,9 +314,6 @@ export async function findByOwnerId(
 
 /**
  * Finds all.
- * @param tenantId - Input parameter.
- * @param limit - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findAll(
   tenantId: string,
@@ -360,9 +333,6 @@ export async function findAll(
 
 /**
  * Finds by tenant id.
- * @param tenantId - Input parameter.
- * @param limit - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findByTenantId(
   tenantId: string,
@@ -382,10 +352,6 @@ export async function findByTenantId(
 
 /**
  * Handles soft delete file.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param deletedByMemberId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function softDeleteFile(
   id: string,
@@ -416,9 +382,6 @@ export async function softDeleteFile(
 
 /**
  * Handles restore file.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function restoreFile(
   id: string,
@@ -448,9 +411,6 @@ export async function restoreFile(
 
 /**
  * Deletes by id.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function deleteById(
   id: string,
@@ -468,10 +428,6 @@ export async function deleteById(
 
 /**
  * Handles reassign owner files.
- * @param tenantId - Input parameter.
- * @param oldOwnerId - Input parameter.
- * @param newOwnerId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function reassignOwnerFiles(
   tenantId: string,
@@ -497,8 +453,6 @@ export async function reassignOwnerFiles(
 
 /**
  * Creates folder.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createFolder(
   data: NewFileFolderRecord,
@@ -515,9 +469,6 @@ export async function createFolder(
 
 /**
  * Finds folders by tenant id.
- * @param tenantId - Input parameter.
- * @param parentId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findFoldersByTenantId(
   tenantId: string,
@@ -543,9 +494,6 @@ export async function findFoldersByTenantId(
 
 /**
  * Finds folder by id.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findFolderById(
   id: string,
@@ -569,10 +517,6 @@ export async function findFolderById(
 
 /**
  * Updates folder.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function updateFolder(
   id: string,
@@ -603,9 +547,6 @@ export async function updateFolder(
 
 /**
  * Deletes folder.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function deleteFolder(
   id: string,
@@ -630,8 +571,6 @@ export async function deleteFolder(
 
 /**
  * Creates share.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createShare(
   data: NewFileShareRecord,
@@ -648,8 +587,6 @@ export async function createShare(
 
 /**
  * Handles folder has children.
- * @param tenantId - Input parameter.
- * @param id - Input parameter.
  */
 export async function folderHasChildren(tenantId: string, id: string): Promise<boolean> {
   const executor = tenantDb();
@@ -668,8 +605,6 @@ export async function folderHasChildren(tenantId: string, id: string): Promise<b
 
 /**
  * Finds share by token hash.
- * @param tokenHash - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findShareByTokenHash(
   tokenHash: string,
@@ -691,9 +626,6 @@ export async function findShareByTokenHash(
 
 /**
  * Finds shares by file id.
- * @param fileId - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findSharesByFileId(
   fileId: string,
@@ -710,9 +642,6 @@ export async function findSharesByFileId(
 
 /**
  * Deletes share.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function deleteShare(
   id: string,
@@ -727,9 +656,6 @@ export async function deleteShare(
 
 /**
  * Handles increment share download count.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function incrementShareDownloadCount(
   id: string,
@@ -749,9 +675,6 @@ export async function incrementShareDownloadCount(
 
 /**
  * Handles consume share download slot.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function consumeShareDownloadSlot(
   id: string,
@@ -780,8 +703,6 @@ export async function consumeShareDownloadSlot(
 
 /**
  * Creates version.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createVersion(
   data: NewFileVersionRecord,
@@ -798,9 +719,6 @@ export async function createVersion(
 
 /**
  * Finds versions by file id.
- * @param fileId - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findVersionsByFileId(
   fileId: string,
@@ -817,10 +735,6 @@ export async function findVersionsByFileId(
 
 /**
  * Finds version.
- * @param fileId - Input parameter.
- * @param versionNumber - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findVersion(
   fileId: string,
@@ -860,8 +774,6 @@ export interface TenantStorageStats {
 
 /**
  * Retrieves tenant storage stats.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function getTenantStorageStats(
   tenantId: string,

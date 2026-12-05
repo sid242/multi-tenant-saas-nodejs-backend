@@ -76,7 +76,6 @@ async function getActorContextVersion(tenantId: string): Promise<string> {
 
 /**
  * Builds actor context for member.
- * @param input - Input parameter.
  */
 export async function buildActorContextForMember(
   input: BuildActorContextInput,
@@ -282,7 +281,6 @@ export async function buildActorContextForMember(
 
 /**
  * Builds actor context.
- * @param req - Input parameter.
  */
 export async function buildActorContext(req: Request): Promise<ActorContext> {
   return buildActorContextForMember({

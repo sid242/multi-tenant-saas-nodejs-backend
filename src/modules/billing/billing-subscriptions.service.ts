@@ -27,7 +27,6 @@ import { razorpayGateway } from './providers/razorpay';
 
 /**
  * Lists platform subscriptions.
- * @param query - Input parameter.
  */
 export async function listPlatformSubscriptions(query?: ListPlatformSubscriptionsQueryDto) {
   return billingRepo.listSubscriptionsForPlatform(query);
@@ -35,7 +34,6 @@ export async function listPlatformSubscriptions(query?: ListPlatformSubscription
 
 /**
  * Retrieves platform tenant subscription.
- * @param tenantId - Input parameter.
  */
 export async function getPlatformTenantSubscription(tenantId: string) {
   const sub = await billingRepo.findTenantSubscriptionWithPlan(tenantId);
@@ -55,9 +53,6 @@ export async function getPlatformTenantSubscription(tenantId: string) {
 
 /**
  * Assigns subscription.
- * @param actorStaffId - Input parameter.
- * @param dto - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function assignSubscription(
   actorStaffId: string,
@@ -140,10 +135,6 @@ export async function assignSubscription(
 
 /**
  * Updates platform tenant subscription.
- * @param actorStaffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param dto - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function updatePlatformTenantSubscription(
   actorStaffId: string,
@@ -240,7 +231,6 @@ export async function updatePlatformTenantSubscription(
 
 /**
  * Retrieves tenant billing overview.
- * @param tenantId - Input parameter.
  */
 export async function getTenantBillingOverview(tenantId: string) {
   const sub = await billingRepo.findTenantSubscriptionWithPlan(tenantId);
@@ -271,9 +261,6 @@ export async function getTenantBillingOverview(tenantId: string) {
 
 /**
  * Requests subscription change.
- * @param tenantId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function requestSubscriptionChange(
   tenantId: string,
@@ -311,8 +298,6 @@ export async function requestSubscriptionChange(
 
 /**
  * Assigns initial subscription.
- * @param tenantId - Input parameter.
- * @param planKey - Input parameter.
  */
 export async function assignInitialSubscription(tenantId: string, planKey = DEFAULT_PLAN_KEY) {
   const plan = await billingRepo.findPlanByKey(planKey);
@@ -331,9 +316,6 @@ export async function assignInitialSubscription(tenantId: string, planKey = DEFA
 
 /**
  * Cancels tenant subscription.
- * @param tenantId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function cancelTenantSubscription(
   tenantId: string,

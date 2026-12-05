@@ -182,11 +182,6 @@ export async function invalidateRbacCache(tenantId: string, _userId?: string): P
 
 /**
  * Creates custom tenant role.
- * @param tenantId - Input parameter.
- * @param inputOrName - Input parameter.
- * @param descOrCaller - Input parameter.
- * @param permissionsList - Input parameter.
- * @param callerId - Input parameter.
  */
 export async function createCustomTenantRole(
   tenantId: string,
@@ -294,10 +289,6 @@ export async function createCustomTenantRole(
 
 /**
  * Updates custom tenant role.
- * @param tenantId - Input parameter.
- * @param roleId - Input parameter.
- * @param data - Input parameter.
- * @param callerUserId - Input parameter.
  */
 export async function updateCustomTenantRole(
   tenantId: string,
@@ -388,8 +379,6 @@ export async function updateCustomTenantRole(
 
 /**
  * Deletes tenant role.
- * @param tenantId - Input parameter.
- * @param roleId - Input parameter.
  */
 export async function deleteTenantRole(tenantId: string, roleId: string): Promise<void> {
   const role = await rbacRepo.findRoleById(roleId);
@@ -423,8 +412,6 @@ export async function deleteTenantRole(tenantId: string, roleId: string): Promis
 
 /**
  * Lists roles.
- * @param tenantId - Input parameter.
- * @param filters - Input parameter.
  */
 export async function listRoles(
   tenantId: string | null,
@@ -435,8 +422,6 @@ export async function listRoles(
 
 /**
  * Retrieves role by id.
- * @param tenantId - Input parameter.
- * @param roleId - Input parameter.
  */
 export async function getRoleById(
   tenantId: string,
@@ -464,10 +449,6 @@ export async function getRoleById(
 
 /**
  * Handles clone tenant role.
- * @param tenantId - Input parameter.
- * @param roleId - Input parameter.
- * @param data - Input parameter.
- * @param callerUserId - Input parameter.
  */
 export async function cloneTenantRole(
   tenantId: string,
@@ -526,9 +507,6 @@ export async function cloneTenantRole(
 
 /**
  * Handles explain member access.
- * @param tenantId - Input parameter.
- * @param memberId - Input parameter.
- * @param permissionKey - Input parameter.
  */
 export async function explainMemberAccess(
   tenantId: string,
@@ -692,7 +670,6 @@ export async function listModulesWithPermissions(): Promise<ModuleWithPermission
 
 /**
  * Retrieves module by id.
- * @param moduleId - Input parameter.
  */
 export async function getModuleById(moduleId: string): Promise<ModuleWithPermissions> {
   const module = await rbacRepo.findModuleById(moduleId);
@@ -707,7 +684,6 @@ export async function getModuleById(moduleId: string): Promise<ModuleWithPermiss
 
 /**
  * Creates module.
- * @param data - Input parameter.
  */
 export async function createModule(data: dto.CreateModuleDto): Promise<ModuleWithPermissions> {
   const existing = await rbacRepo.findModuleByKey(data.key);
@@ -757,8 +733,6 @@ export async function createModule(data: dto.CreateModuleDto): Promise<ModuleWit
 
 /**
  * Updates module.
- * @param moduleId - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateModule(
   moduleId: string,
@@ -776,7 +750,6 @@ export async function updateModule(
 
 /**
  * Deletes module.
- * @param moduleId - Input parameter.
  */
 export async function deleteModule(moduleId: string): Promise<void> {
   const module = await rbacRepo.findModuleById(moduleId);
@@ -790,7 +763,6 @@ export async function deleteModule(moduleId: string): Promise<void> {
 
 /**
  * Creates permission.
- * @param data - Input parameter.
  */
 export async function createPermission(
   data: dto.CreatePermissionDto & { moduleId: string },
@@ -818,7 +790,6 @@ export async function createPermission(
 
 /**
  * Retrieves permission by id.
- * @param permissionId - Input parameter.
  */
 export async function getPermissionById(permissionId: string): Promise<Permission> {
   const perm = await rbacRepo.findPermissionById(permissionId);
@@ -828,8 +799,6 @@ export async function getPermissionById(permissionId: string): Promise<Permissio
 
 /**
  * Updates permission.
- * @param permissionId - Input parameter.
- * @param data - Input parameter.
  */
 export async function updatePermission(
   permissionId: string,
@@ -847,7 +816,6 @@ export async function updatePermission(
 
 /**
  * Deletes permission.
- * @param permissionId - Input parameter.
  */
 export async function deletePermission(permissionId: string): Promise<void> {
   const perm = await rbacRepo.findPermissionById(permissionId);
@@ -864,7 +832,6 @@ export async function deletePermission(permissionId: string): Promise<void> {
 
 /**
  * Lists tenant modules.
- * @param tenantId - Input parameter.
  */
 export async function listTenantModules(tenantId: string) {
   return cache.wrap(
@@ -878,9 +845,6 @@ export async function listTenantModules(tenantId: string) {
 
 /**
  * Sets tenant module status.
- * @param tenantId - Input parameter.
- * @param moduleId - Input parameter.
- * @param isEnabled - Input parameter.
  */
 export async function setTenantModuleStatus(
   tenantId: string,

@@ -6,7 +6,6 @@ import { getChildrenQueryDto, lookupQueryDto, pinParamDto } from '@/modules/geo/
 
 /**
  * Registers geo docs.
- * @param registry - Input parameter.
  */
 export function registerGeoDocs(registry: OpenAPIRegistry): void {
   const GeoItemSchema = registry.register(

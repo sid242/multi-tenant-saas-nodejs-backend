@@ -61,8 +61,6 @@ function resolveAddressExecutor(
 
 /**
  * Finds many by owner.
- * @param scope - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findManyByOwner(
   scope: OwnerScope,
@@ -94,9 +92,6 @@ export async function findManyByOwner(
 
 /**
  * Finds by id.
- * @param id - Input parameter.
- * @param scope - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findById(
   id: string,
@@ -132,9 +127,6 @@ export async function findById(
 
 /**
  * Creates address.
- * @param data - Input parameter.
- * @param executor - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function createAddress(
   data: NewAddress,
@@ -161,11 +153,6 @@ export async function createAddress(
 
 /**
  * Updates address.
- * @param id - Input parameter.
- * @param scope - Input parameter.
- * @param data - Input parameter.
- * @param executor - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function updateAddress(
   id: string,
@@ -219,9 +206,6 @@ export async function updateAddress(
 
 /**
  * Clears default for owner and type.
- * @param scope - Input parameter.
- * @param type - Input parameter.
- * @param executor - Input parameter.
  */
 export async function clearDefaultForOwnerAndType(
   scope: OwnerScope,
@@ -264,9 +248,6 @@ export async function clearDefaultForOwnerAndType(
 
 /**
  * Handles soft delete address.
- * @param id - Input parameter.
- * @param scope - Input parameter.
- * @param executor - Input parameter.
  */
 export async function softDeleteAddress(
   id: string,

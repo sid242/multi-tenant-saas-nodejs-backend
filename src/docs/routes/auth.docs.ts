@@ -19,7 +19,6 @@ import {
 
 /**
  * Registers auth docs.
- * @param registry - Input parameter.
  */
 export function registerAuthDocs(registry: OpenAPIRegistry): void {
   const RegisterInput = registry.register('RegisterInput', registerDto);

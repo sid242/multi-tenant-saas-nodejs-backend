@@ -21,10 +21,6 @@ import * as platformRepo from './platform.repository';
 
 /**
  * Migrates tenant to dedicated.
- * @param actorStaffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function migrateTenantToDedicated(
   actorStaffId: string,
@@ -287,9 +283,6 @@ export async function migrateTenantToDedicated(
 
 /**
  * Handles rollback tenant to shared.
- * @param actorStaffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function rollbackTenantToShared(
   actorStaffId: string,
@@ -350,7 +343,6 @@ export async function rollbackTenantToShared(
 
 /**
  * Retrieves tenant database health.
- * @param tenantId - Input parameter.
  */
 export async function getTenantDatabaseHealth(tenantId: string) {
   const [tenant] = await db
@@ -373,7 +365,6 @@ export function getDatabasePoolStats() {
 
 /**
  * Lists tenant databases.
- * @param filters - Input parameter.
  */
 export async function listTenantDatabases(filters?: ListTenantDatabasesQueryDto) {
   return platformRepo.listTenantDatabasesPaginated(filters);
@@ -381,10 +372,6 @@ export async function listTenantDatabases(filters?: ListTenantDatabasesQueryDto)
 
 /**
  * Executes tenant database operation.
- * @param actorStaffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function executeTenantDatabaseOperation(
   actorStaffId: string,
@@ -571,7 +558,6 @@ export async function executeTenantDatabaseOperation(
 
 /**
  * Retrieves tenant db operation.
- * @param operationId - Input parameter.
  */
 export async function getTenantDbOperation(operationId: string) {
   const op = await platformRepo.getTenantDbOperationById(operationId);
@@ -581,7 +567,6 @@ export async function getTenantDbOperation(operationId: string) {
 
 /**
  * Lists tenant db operations.
- * @param tenantId - Input parameter.
  */
 export async function listTenantDbOperations(tenantId: string) {
   return platformRepo.listTenantDbOperations(tenantId);
@@ -589,10 +574,6 @@ export async function listTenantDbOperations(tenantId: string) {
 
 /**
  * Approves tenant db operation.
- * @param operationId - Input parameter.
- * @param approverStaffId - Input parameter.
- * @param reason - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function approveTenantDbOperation(
   operationId: string,
@@ -636,9 +617,6 @@ export async function approveTenantDbOperation(
 
 /**
  * Cancels tenant db operation.
- * @param operationId - Input parameter.
- * @param staffId - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function cancelTenantDbOperation(
   operationId: string,

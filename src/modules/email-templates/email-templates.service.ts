@@ -1,5 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import { and, desc, eq, ilike } from 'drizzle-orm';
+import { and, eq, ilike } from 'drizzle-orm';
 import sanitizeHtml from 'sanitize-html';
 
 import { env } from '@/config/env';
@@ -7,7 +7,6 @@ import { logger } from '@/config/logger';
 import { redis } from '@/config/redis';
 import {
   emailMessages,
-  emailTemplates,
   tenantMembers,
   users,
   type EmailMessage,
@@ -28,7 +27,6 @@ import {
   createEmailTemplateDto,
   sesFeedbackDto,
   type BounceWebhookDto,
-  type CreateEmailTemplateDto,
   type CreateEmailTemplateInput,
   type CreateSuppressionDto,
   type ListDeliveryLogsQueryDto,
@@ -60,7 +58,6 @@ export const SYSTEM_TEMPLATE_REQUIRED_VARS: Record<string, string[]> = {
 
 /**
  * Handles escape html.
- * @param value - Input parameter.
  */
 export function escapeHtml(value: string): string {
   return String(value)
@@ -117,7 +114,6 @@ function isSafeEmailUrl(url: string): boolean {
 
 /**
  * Handles sanitize html content.
- * @param html - Input parameter.
  */
 export function sanitizeHtmlContent(html: string): string {
   if (!html) return '';
@@ -160,8 +156,6 @@ export function sanitizeHtmlContent(html: string): string {
 
 /**
  * Extracts variables.
- * @param html - Input parameter.
- * @param subject - Input parameter.
  */
 export function extractVariables(html: string, subject = ''): string[] {
   const combined = `${html} ${subject}`;
@@ -182,8 +176,6 @@ function resolveNestedValue(obj: Record<string, unknown>, path: string): unknown
 
 /**
  * Renders variables.
- * @param template - Input parameter.
- * @param variables - Input parameter.
  */
 export function renderVariables(template: string, variables: Record<string, unknown>): string {
   if (!template) return '';
@@ -225,8 +217,6 @@ function validateSystemTemplateVariables(slug: string, html: string, subject = '
 
 /**
  * Lists templates.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
  */
 export async function listTemplates(
   tenantId: string,
@@ -237,8 +227,6 @@ export async function listTemplates(
 
 /**
  * Retrieves template.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function getTemplate(id: string, tenantId: string): Promise<EmailTemplate> {
   const template = await repo.findTemplateById(id, tenantId);
@@ -250,9 +238,6 @@ export async function getTemplate(id: string, tenantId: string): Promise<EmailTe
 
 /**
  * Creates template.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param rawData - Input parameter.
  */
 export async function createTemplate(
   tenantId: string,
@@ -303,10 +288,6 @@ export async function createTemplate(
 
 /**
  * Updates template.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateTemplate(
   id: string,
@@ -368,8 +349,6 @@ export async function updateTemplate(
 
 /**
  * Deletes template.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function deleteTemplate(id: string, tenantId: string): Promise<{ success: boolean }> {
   const existing = await getTemplate(id, tenantId);
@@ -390,8 +369,6 @@ export async function deleteTemplate(id: string, tenantId: string): Promise<{ su
 
 /**
  * Lists template versions.
- * @param templateId - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function listTemplateVersions(
   templateId: string,
@@ -403,10 +380,6 @@ export async function listTemplateVersions(
 
 /**
  * Handles rollback template version.
- * @param templateId - Input parameter.
- * @param versionNumber - Input parameter.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
  */
 export async function rollbackTemplateVersion(
   templateId: string,
@@ -469,10 +442,6 @@ export const rollbackVersion = rollbackTemplateVersion;
 
 /**
  * Handles test send template.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param caller - Input parameter.
- * @param data - Input parameter.
  */
 export async function testSendTemplate(
   id: string,
@@ -581,8 +550,6 @@ export async function testSendTemplate(
 
 /**
  * Lists delivery logs.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
  */
 export async function listDeliveryLogs(
   tenantId: string,
@@ -593,8 +560,6 @@ export async function listDeliveryLogs(
 
 /**
  * Retrieves delivery log by id.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function getDeliveryLogById(id: string, tenantId: string): Promise<EmailMessage> {
   const message = await repo.findEmailMessageById(id, tenantId);
@@ -610,8 +575,6 @@ export async function getDeliveryLogById(id: string, tenantId: string): Promise<
 
 /**
  * Lists suppressions.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
  */
 export async function listSuppressions(
   tenantId: string,
@@ -622,9 +585,6 @@ export async function listSuppressions(
 
 /**
  * Creates suppression.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function createSuppression(
   tenantId: string,
@@ -647,8 +607,6 @@ export async function createSuppression(
 
 /**
  * Deletes suppression.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function deleteSuppression(
   id: string,
@@ -667,8 +625,6 @@ export async function deleteSuppression(
 
 /**
  * Verifies bounce webhook auth.
- * @param payload - Input parameter.
- * @param headers - Input parameter.
  */
 export async function verifyBounceWebhookAuth(
   payload: BounceWebhookDto,
@@ -701,8 +657,6 @@ export async function verifyBounceWebhookAuth(
 
 /**
  * Handles bounce webhook.
- * @param payload - Input parameter.
- * @param headers - Input parameter.
  */
 export async function handleBounceWebhook(
   payload: BounceWebhookDto,

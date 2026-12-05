@@ -25,9 +25,6 @@ import { tenantsRepo } from './tenants.repository';
 
 /**
  * Retrieves tenant audit trail.
- * @param tenantId - Input parameter.
- * @param page - Input parameter.
- * @param limit - Input parameter.
  */
 export async function getTenantAuditTrail(tenantId: string, page = 1, limit = 50) {
   return auditRepo.findAuditLogs({ tenantId, page, limit });
@@ -35,8 +32,6 @@ export async function getTenantAuditTrail(tenantId: string, page = 1, limit = 50
 
 /**
  * Searches tenant audit trail.
- * @param tenantId - Input parameter.
- * @param filters - Input parameter.
  */
 export async function searchTenantAuditTrail(tenantId: string, filters: SearchAuditLogsDto) {
   return auditRepo.findAuditLogs({ ...filters, tenantId });
@@ -44,7 +39,6 @@ export async function searchTenantAuditTrail(tenantId: string, filters: SearchAu
 
 /**
  * Retrieves tenant email config.
- * @param tenantId - Input parameter.
  */
 export async function getTenantEmailConfig(
   tenantId: string,
@@ -78,9 +72,6 @@ export async function getTenantEmailConfig(
 
 /**
  * Upserts tenant email config.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param data - Input parameter.
  */
 export async function upsertTenantEmailConfig(
   tenantId: string,
@@ -155,8 +146,6 @@ export async function upsertTenantEmailConfig(
 
 /**
  * Deletes tenant email config.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
  */
 export async function deleteTenantEmailConfig(
   tenantId: string,
@@ -183,8 +172,6 @@ export async function deleteTenantEmailConfig(
 
 /**
  * Handles test tenant email config.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
  */
 export async function testTenantEmailConfig(
   tenantId: string,
@@ -294,7 +281,6 @@ export async function testTenantEmailConfig(
 
 /**
  * Retrieves tenant settings.
- * @param tenantId - Input parameter.
  */
 export async function getTenantSettings(tenantId: string) {
   const existing = await tenantSettingsRepo.findSettingsByTenantId(tenantId);
@@ -329,9 +315,6 @@ export async function getTenantSettings(tenantId: string) {
 
 /**
  * Updates tenant settings.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function updateTenantSettings(
   tenantId: string,
@@ -371,7 +354,6 @@ export async function updateTenantSettings(
 
 /**
  * Retrieves tenant security policy.
- * @param tenantId - Input parameter.
  */
 export async function getTenantSecurityPolicy(tenantId: string) {
   const existing = await tenantSettingsRepo.findSecurityPolicyByTenantId(tenantId);
@@ -395,9 +377,6 @@ export async function getTenantSecurityPolicy(tenantId: string) {
 
 /**
  * Updates tenant security policy.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function updateTenantSecurityPolicy(
   tenantId: string,

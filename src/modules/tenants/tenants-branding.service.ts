@@ -27,7 +27,6 @@ import { tenantsRepo } from './tenants.repository';
 
 /**
  * Retrieves tenant branding.
- * @param tenantId - Input parameter.
  */
 export async function getTenantBranding(tenantId: string): Promise<PublicTenantBranding> {
   const tenant = await tenantsRepo.findTenantById(tenantId);
@@ -76,9 +75,6 @@ export async function getTenantBranding(tenantId: string): Promise<PublicTenantB
 
 /**
  * Updates tenant branding.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateTenantBranding(
   tenantId: string,
@@ -257,8 +253,6 @@ export async function updateTenantBranding(
 
 /**
  * Handles generate branding upload url.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
  */
 export async function generateBrandingUploadUrl(
   tenantId: string,
@@ -333,9 +327,6 @@ async function invalidateTenantBrandingAndUrlCaches(tenantId: string): Promise<v
 
 /**
  * Verifies tenant custom domain.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param bypassVerification - Input parameter.
  */
 export async function verifyTenantCustomDomain(
   tenantId: string,
@@ -504,8 +495,7 @@ export async function reverifyAllVerifiedDomains(): Promise<{ verified: number; 
 }
 
 /**
- * Retrieves tenant url settings.
- * @param tenantId - Input parameter.
+ * Retrieves tenant URL settings.
  */
 export async function getTenantUrlSettings(tenantId: string) {
   const tenant = await tenantsRepo.findTenantById(tenantId);
@@ -544,10 +534,7 @@ export async function getTenantUrlSettings(tenantId: string) {
 }
 
 /**
- * Updates tenant url settings.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param data - Input parameter.
+ * Updates tenant URL settings.
  */
 export async function updateTenantUrlSettings(
   tenantId: string,
@@ -652,8 +639,6 @@ export async function updateTenantUrlSettings(
 
 /**
  * Deletes tenant custom domain.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
  */
 export async function deleteTenantCustomDomain(tenantId: string, operatorUserId: string) {
   return updateTenantUrlSettings(tenantId, operatorUserId, {
@@ -663,10 +648,7 @@ export async function deleteTenantCustomDomain(tenantId: string, operatorUserId:
 }
 
 /**
- * Handles override tenant url settings.
- * @param tenantId - Input parameter.
- * @param staffId - Input parameter.
- * @param data - Input parameter.
+ * Handles override tenant URL settings.
  */
 export async function overrideTenantUrlSettings(
   tenantId: string,

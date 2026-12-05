@@ -177,8 +177,6 @@ export async function createAuditLog(data: NewAuditLog, executor?: DbExecutor): 
 
 /**
  * Finds audit logs.
- * @param filters - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findAuditLogs(
   filters: AuditLogFilters,
@@ -231,9 +229,6 @@ export async function findAuditLogs(
 
 /**
  * Finds audit logs for export.
- * @param filters - Input parameter.
- * @param maxLimit - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findAuditLogsForExport(
   filters: AuditLogFilters,
@@ -325,8 +320,6 @@ function buildConditions(filters: AuditLogFilters) {
 
 /**
  * Finds tenant audit policy.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findTenantAuditPolicy(
   tenantId: string,
@@ -343,9 +336,6 @@ export async function findTenantAuditPolicy(
 
 /**
  * Upserts tenant audit policy.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function upsertTenantAuditPolicy(
   tenantId: string,

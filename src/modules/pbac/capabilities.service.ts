@@ -57,7 +57,6 @@ function summarizeConditionsScope(conditionsJson: string): PbacCapabilityLevel {
 
 /**
  * Resolves my capabilities.
- * @param req - Input parameter.
  */
 export async function resolveMyCapabilities(req: Request): Promise<MyCapabilitiesPayload> {
   const tenantId = req.tenant!.id;

@@ -26,7 +26,6 @@ import { emailQueue } from '@/queues/index';
 
 /**
  * Retrieves me.
- * @param id - Input parameter.
  */
 export const getMe = (id: string): Promise<PublicUser> =>
   cache.wrap(`user:${id}`, 300, async () => {
@@ -62,8 +61,6 @@ export const getMe = (id: string): Promise<PublicUser> =>
 
 /**
  * Updates me.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateMe(id: string, data: UpdateMeDto): Promise<PublicUser> {
   const updatePayload: Record<string, unknown> = {};
@@ -87,8 +84,6 @@ export async function updateMe(id: string, data: UpdateMeDto): Promise<PublicUse
 
 /**
  * Retrieves login history.
- * @param userId - Input parameter.
- * @param query - Input parameter.
  */
 export async function getLoginHistory(
   userId: string,
@@ -111,7 +106,6 @@ export const listUsers = ({
 
 /**
  * Retrieves user by id.
- * @param id - Input parameter.
  */
 export async function getUserById(id: string): Promise<PublicUser> {
   const user = await userRepo.findById(id);
@@ -121,8 +115,6 @@ export async function getUserById(id: string): Promise<PublicUser> {
 
 /**
  * Updates user status.
- * @param targetUserId - Input parameter.
- * @param status - Input parameter.
  */
 export async function updateUserStatus(
   targetUserId: string,
@@ -147,7 +139,6 @@ export async function updateUserStatus(
 
 /**
  * Builds s3 public url.
- * @param key - Input parameter.
  */
 export function buildS3PublicUrl(key: string): string {
   if (env.S3_ENDPOINT) {
@@ -159,8 +150,6 @@ export function buildS3PublicUrl(key: string): string {
 
 /**
  * Retrieves avatar upload url.
- * @param userId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function getAvatarUploadUrl(userId: string, dto: AvatarUploadUrlDto) {
   const user = await userRepo.findById(userId);
@@ -188,7 +177,6 @@ export async function getAvatarUploadUrl(userId: string, dto: AvatarUploadUrlDto
 
 /**
  * Retrieves memberships.
- * @param userId - Input parameter.
  */
 export async function getMemberships(userId: string) {
   return getUserMembershipsWithCanonicalUrls(userId);
@@ -196,8 +184,6 @@ export async function getMemberships(userId: string) {
 
 /**
  * Requests email change.
- * @param userId - Input parameter.
- * @param newEmail - Input parameter.
  */
 export async function requestEmailChange(userId: string, newEmail: string) {
   const normalizedNewEmail = newEmail.toLowerCase().trim();
@@ -249,8 +235,6 @@ export async function requestEmailChange(userId: string, newEmail: string) {
 
 /**
  * Handles confirm email change.
- * @param userId - Input parameter.
- * @param token - Input parameter.
  */
 export async function confirmEmailChange(userId: string, token: string) {
   const record = await verifyAndConsumeHashedToken(token, 'EMAIL_CHANGE');

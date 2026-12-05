@@ -25,8 +25,6 @@ export interface CreateCampaignDto {
 
 /**
  * Checks whether recipient consent suppressed.
- * @param category - Input parameter.
- * @param consent - Input parameter.
  */
 export function isRecipientConsentSuppressed(
   category: string,
@@ -40,9 +38,6 @@ export function isRecipientConsentSuppressed(
 
 /**
  * Creates campaign.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function createCampaign(tenantId: string, userId: string, dto: CreateCampaignDto) {
   const recipients = new Map<string, CreateCampaignDto['recipients'][number]>();
@@ -157,10 +152,6 @@ async function findDefaultSendingNumber(tenantId: string, businessAccountId: str
 
 /**
  * Handles schedule campaign.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param campaignId - Input parameter.
- * @param scheduledAt - Input parameter.
  */
 export async function scheduleCampaign(
   tenantId: string,
@@ -221,9 +212,6 @@ export async function scheduleCampaign(
 
 /**
  * Cancels campaign.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param campaignId - Input parameter.
  */
 export async function cancelCampaign(tenantId: string, userId: string, campaignId: string) {
   const campaign = await campaignRepo.findCampaignById(tenantId, campaignId);
@@ -248,7 +236,6 @@ export async function cancelCampaign(tenantId: string, userId: string, campaignI
 
 /**
  * Lists campaigns.
- * @param tenantId - Input parameter.
  */
 export async function listCampaigns(tenantId: string) {
   return campaignRepo.listCampaigns(tenantId);
@@ -256,8 +243,6 @@ export async function listCampaigns(tenantId: string) {
 
 /**
  * Retrieves campaign.
- * @param tenantId - Input parameter.
- * @param id - Input parameter.
  */
 export async function getCampaign(tenantId: string, id: string) {
   const campaign = await campaignRepo.findCampaignById(tenantId, id);

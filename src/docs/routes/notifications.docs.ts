@@ -15,7 +15,6 @@ import {
 
 /**
  * Registers notifications docs.
- * @param registry - Input parameter.
  */
 export function registerNotificationsDocs(registry: OpenAPIRegistry): void {
   const NotificationSchema = registry.register(

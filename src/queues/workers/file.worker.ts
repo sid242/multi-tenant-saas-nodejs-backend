@@ -18,7 +18,6 @@ export interface FileJobData {
 
 /**
  * Processes file.
- * @param job - Input parameter.
  */
 export async function processFile(
   job: Job<FileJobData>,

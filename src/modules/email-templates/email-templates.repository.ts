@@ -36,9 +36,6 @@ export interface FindEmailTemplatesOptions {
 
 /**
  * Finds templates by tenant.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findTemplatesByTenant(
   tenantId: string,
@@ -103,9 +100,6 @@ export async function findTemplatesByTenant(
 
 /**
  * Finds template by id.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findTemplateById(
   id: string,
@@ -129,10 +123,6 @@ export async function findTemplateById(
 
 /**
  * Finds template by slug.
- * @param slug - Input parameter.
- * @param tenantId - Input parameter.
- * @param locale - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findTemplateBySlug(
   slug: string,
@@ -158,8 +148,6 @@ export async function findTemplateBySlug(
 
 /**
  * Creates template.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createTemplate(
   data: NewEmailTemplate,
@@ -183,11 +171,6 @@ export async function createTemplate(
 
 /**
  * Updates template.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param executor - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function updateTemplate(
   id: string,
@@ -238,9 +221,6 @@ export async function updateTemplate(
 
 /**
  * Deletes template.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function deleteTemplate(
   id: string,
@@ -267,8 +247,6 @@ export async function deleteTemplate(
 
 /**
  * Creates template version.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createTemplateVersion(
   data: NewEmailTemplateVersion,
@@ -287,9 +265,6 @@ export async function createTemplateVersion(
 
 /**
  * Finds template versions.
- * @param templateId - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findTemplateVersions(
   templateId: string,
@@ -319,10 +294,6 @@ export async function findTemplateVersions(
 
 /**
  * Finds template version by number.
- * @param templateId - Input parameter.
- * @param versionNumber - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findTemplateVersionByNumber(
   templateId: string,
@@ -367,8 +338,6 @@ export interface FindEmailMessagesOptions {
 
 /**
  * Records email message.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function recordEmailMessage(
   data: NewEmailMessage,
@@ -381,10 +350,6 @@ export async function recordEmailMessage(
 
 /**
  * Updates email message status.
- * @param id - Input parameter.
- * @param status - Input parameter.
- * @param meta - Input parameter.
- * @param executor - Input parameter.
  */
 export async function updateEmailMessageStatus(
   id: string,
@@ -438,9 +403,6 @@ async function emailDeliveryScopeConditions(tenantId: string) {
 
 /**
  * Finds email messages by tenant.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findEmailMessagesByTenant(
   tenantId: string,
@@ -498,9 +460,6 @@ export async function findEmailMessagesByTenant(
 
 /**
  * Finds email message by id.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findEmailMessageById(
   id: string,
@@ -535,9 +494,6 @@ export interface FindEmailSuppressionsOptions {
 
 /**
  * Finds suppression.
- * @param tenantId - Input parameter.
- * @param email - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findSuppression(
   tenantId: string,
@@ -560,9 +516,6 @@ export async function findSuppression(
 
 /**
  * Checks whether email suppressed.
- * @param tenantId - Input parameter.
- * @param email - Input parameter.
- * @param executor - Input parameter.
  */
 export async function isEmailSuppressed(
   tenantId: string,
@@ -575,9 +528,6 @@ export async function isEmailSuppressed(
 
 /**
  * Finds suppression by id.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findSuppressionById(
   id: string,
@@ -608,9 +558,6 @@ export async function findSuppressionById(
 
 /**
  * Creates suppression.
- * @param data - Input parameter.
- * @param executor - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function createSuppression(
   data: NewEmailSuppression,
@@ -661,9 +608,6 @@ export async function createSuppression(
 
 /**
  * Deletes suppression.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function deleteSuppression(
   id: string,
@@ -690,9 +634,6 @@ export async function deleteSuppression(
 
 /**
  * Deletes suppression by email.
- * @param tenantId - Input parameter.
- * @param email - Input parameter.
- * @param executor - Input parameter.
  */
 export async function deleteSuppressionByEmail(
   tenantId: string,
@@ -714,9 +655,6 @@ export async function deleteSuppressionByEmail(
 
 /**
  * Finds suppressions by tenant.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findSuppressionsByTenant(
   tenantId: string,

@@ -32,7 +32,6 @@ const SENSITIVE_KEYS = new Set([
 
 /**
  * Handles scrub value.
- * @param val - Input parameter.
  */
 export function scrubValue(val: unknown): unknown {
   if (val === null || val === undefined) return val;
@@ -70,7 +69,6 @@ export function initSentry(): void {
     sampleRate: env.SENTRY_SAMPLE_RATE,
     /**
      * Handles before send.
-     * @param event - Input parameter.
      */
     beforeSend(event) {
       // 1. Scrub HTTP headers
@@ -106,8 +104,6 @@ export function isSentryEnabled(): boolean {
 
 /**
  * Handles capture exception.
- * @param err - Input parameter.
- * @param context - Input parameter.
  */
 export function captureException(
   err: unknown,
@@ -150,8 +146,6 @@ export function captureException(
 
 /**
  * Handles capture job exception.
- * @param err - Input parameter.
- * @param job - Input parameter.
  */
 export function captureJobException(
   err: unknown,

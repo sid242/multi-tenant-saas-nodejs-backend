@@ -145,10 +145,6 @@ const STATIC_ACTIONS: SearchItem[] = [
 
 /**
  * Handles global search.
- * @param query - Input parameter.
- * @param tenantId - Input parameter.
- * @param userPermissions - Input parameter.
- * @param extraPages - Input parameter.
  */
 export async function globalSearch(
   query: SearchQueryDto,

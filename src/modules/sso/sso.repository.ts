@@ -25,7 +25,6 @@ import { withPlatformTransaction } from '@/db/tenancy/rls';
 export class SsoRepository {
   /**
    * Finds config by tenant id.
-   * @param tenantId - Input parameter.
    */
   async findConfigByTenantId(tenantId: string): Promise<TenantSsoConfig | null> {
     assertTenantScope(tenantId);
@@ -49,9 +48,6 @@ export class SsoRepository {
 
   /**
    * Records connection test.
-   * @param tenantId - Input parameter.
-   * @param configUpdatedAt - Input parameter.
-   * @param succeeded - Input parameter.
    */
   async recordConnectionTest(
     tenantId: string,
@@ -76,7 +72,6 @@ export class SsoRepository {
 
   /**
    * Finds active config by domain.
-   * @param domain - Input parameter.
    */
   async findActiveConfigByDomain(domain: string): Promise<TenantSsoConfig | null> {
     const normalized = domain?.trim()?.toLowerCase();
@@ -107,8 +102,6 @@ export class SsoRepository {
 
   /**
    * Upserts config.
-   * @param tenantId - Input parameter.
-   * @param data - Input parameter.
    */
   async upsertConfig(
     tenantId: string,
@@ -153,7 +146,6 @@ export class SsoRepository {
 
   /**
    * Creates scim token.
-   * @param data - Input parameter.
    */
   async createScimToken(data: NewTenantScimToken): Promise<TenantScimToken> {
     assertTenantScope(data.tenantId);
@@ -169,7 +161,6 @@ export class SsoRepository {
 
   /**
    * Finds scim token by hash.
-   * @param tokenHash - Input parameter.
    */
   async findScimTokenByHash(tokenHash: string): Promise<TenantScimToken | null> {
     return withPlatformTransaction(async () => {
@@ -185,8 +176,6 @@ export class SsoRepository {
 
   /**
    * Finds scim token by id.
-   * @param tenantId - Input parameter.
-   * @param id - Input parameter.
    */
   async findScimTokenById(tenantId: string, id: string): Promise<TenantScimToken | null> {
     return withPlatformTransaction(async () => {
@@ -202,7 +191,6 @@ export class SsoRepository {
 
   /**
    * Lists scim tokens.
-   * @param tenantId - Input parameter.
    */
   async listScimTokens(tenantId: string): Promise<TenantScimToken[]> {
     return withPlatformTransaction(async () => {
@@ -217,8 +205,6 @@ export class SsoRepository {
 
   /**
    * Updates scim token last used.
-   * @param id - Input parameter.
-   * @param ip - Input parameter.
    */
   async updateScimTokenLastUsed(id: string, ip?: string): Promise<void> {
     return withPlatformTransaction(async () => {
@@ -232,11 +218,6 @@ export class SsoRepository {
 
   /**
    * Rotates scim token.
-   * @param tenantId - Input parameter.
-   * @param id - Input parameter.
-   * @param tokenHash - Input parameter.
-   * @param tokenPrefix - Input parameter.
-   * @param expiresAt - Input parameter.
    */
   async rotateScimToken(
     tenantId: string,
@@ -264,8 +245,6 @@ export class SsoRepository {
 
   /**
    * Revokes scim token.
-   * @param tenantId - Input parameter.
-   * @param id - Input parameter.
    */
   async revokeScimToken(tenantId: string, id: string): Promise<boolean> {
     return withPlatformTransaction(async () => {

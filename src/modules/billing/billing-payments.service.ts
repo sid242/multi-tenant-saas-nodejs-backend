@@ -673,8 +673,6 @@ export async function activatePaidOrder(
 
 /**
  * Creates tenant order checkout.
- * @param tenantId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function createTenantOrderCheckout(tenantId: string, dto: CheckoutOrderDto) {
   const tenant = await tenantsRepo.findTenantById(tenantId);
@@ -760,9 +758,6 @@ export async function createTenantOrderCheckout(tenantId: string, dto: CheckoutO
 
 /**
  * Verifies tenant order payment.
- * @param tenantId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function verifyTenantOrderPayment(
   tenantId: string,
@@ -838,8 +833,6 @@ export async function verifyTenantOrderPayment(
 
 /**
  * Creates tenant subscription checkout.
- * @param tenantId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function createTenantSubscriptionCheckout(
   tenantId: string,
@@ -920,9 +913,6 @@ export async function createTenantSubscriptionCheckout(
 
 /**
  * Verifies tenant subscription payment.
- * @param tenantId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function verifyTenantSubscriptionPayment(
   tenantId: string,
@@ -1163,8 +1153,6 @@ export async function verifyTenantSubscriptionPayment(
 
 /**
  * Lists tenant payments.
- * @param tenantId - Input parameter.
- * @param query - Input parameter.
  */
 export async function listTenantPayments(tenantId: string, query?: ListPaymentsQueryDto) {
   return billingRepo.findPaymentsByTenantId(tenantId, query);
@@ -1172,7 +1160,6 @@ export async function listTenantPayments(tenantId: string, query?: ListPaymentsQ
 
 /**
  * Lists platform payments.
- * @param query - Input parameter.
  */
 export async function listPlatformPayments(query?: ListPlatformPaymentsQueryDto) {
   return billingRepo.listPaymentsForPlatform(query);
@@ -1180,8 +1167,6 @@ export async function listPlatformPayments(query?: ListPlatformPaymentsQueryDto)
 
 /**
  * Retrieves payment by id.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function getPaymentById(id: string, tenantId?: string) {
   const payment = await billingRepo.findPaymentById(id);
@@ -1194,10 +1179,6 @@ export async function getPaymentById(id: string, tenantId?: string) {
 
 /**
  * Issues payment refund.
- * @param actorStaffId - Input parameter.
- * @param paymentId - Input parameter.
- * @param dto - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function issuePaymentRefund(
   actorStaffId: string,

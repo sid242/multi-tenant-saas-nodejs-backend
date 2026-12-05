@@ -48,8 +48,6 @@ import { tenantsRepo } from './tenants.repository';
 
 /**
  * Lists members.
- * @param tenantId - Input parameter.
- * @param filters - Input parameter.
  */
 export async function listMembers(tenantId: string, filters?: ListMembersQueryDto) {
   if (filters && Object.keys(filters).length > 0) {
@@ -60,9 +58,6 @@ export async function listMembers(tenantId: string, filters?: ListMembersQueryDt
 
 /**
  * Exports members.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function exportMembers(
   tenantId: string,
@@ -143,8 +138,6 @@ export async function exportMembers(
 
 /**
  * Retrieves member detail.
- * @param tenantId - Input parameter.
- * @param memberId - Input parameter.
  */
 export async function getMemberDetail(tenantId: string, memberId: string) {
   const member = await tenantsRepo.findTenantMemberDetail(tenantId, memberId);
@@ -154,10 +147,6 @@ export async function getMemberDetail(tenantId: string, memberId: string) {
 
 /**
  * Updates member details.
- * @param tenantId - Input parameter.
- * @param memberId - Input parameter.
- * @param data - Input parameter.
- * @param operatorUserId - Input parameter.
  */
 export async function updateMemberDetails(
   tenantId: string,
@@ -225,11 +214,6 @@ export async function updateMemberDetails(
 
 /**
  * Adds member to tenant.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param payload - Input parameter.
- * @param explicitRoleName - Input parameter.
- * @param sendInviteEmail - Input parameter.
  */
 export async function addMemberToTenant(
   tenantId: string,
@@ -457,8 +441,6 @@ export async function addMemberToTenant(
 
 /**
  * Accepts tenant invitation.
- * @param token - Input parameter.
- * @param expectedTenantId - Input parameter.
  */
 export async function acceptTenantInvitation(
   token: string,
@@ -532,9 +514,6 @@ export async function acceptTenantInvitation(
 
 /**
  * Removes member from tenant.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param memberId - Input parameter.
  */
 export async function removeMemberFromTenant(
   tenantId: string,
@@ -591,11 +570,6 @@ export async function removeMemberFromTenant(
 
 /**
  * Updates member role.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param memberId - Input parameter.
- * @param newRoleName - Input parameter.
- * @param options - Input parameter.
  */
 export async function updateMemberRole(
   tenantId: string,
@@ -709,10 +683,6 @@ export async function updateMemberRole(
 
 /**
  * Updates tenant member status.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param memberId - Input parameter.
- * @param status - Input parameter.
  */
 export async function updateTenantMemberStatus(
   tenantId: string,
@@ -768,10 +738,6 @@ export async function updateTenantMemberStatus(
 
 /**
  * Handles offboard tenant member.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param memberId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function offboardTenantMember(
   tenantId: string,
@@ -883,9 +849,6 @@ export async function offboardTenantMember(
 
 /**
  * Handles bulk invite members.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param invites - Input parameter.
  */
 export async function bulkInviteMembers(
   tenantId: string,
@@ -929,10 +892,6 @@ export async function bulkInviteMembers(
 
 /**
  * Handles transfer tenant ownership.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param newOwnerMemberId - Input parameter.
- * @param newRoleForFormerOwner - Input parameter.
  */
 export async function transferTenantOwnership(
   tenantId: string,
@@ -1044,7 +1003,6 @@ export interface OrgChartNode {
 
 /**
  * Retrieves tenant org chart.
- * @param tenantId - Input parameter.
  */
 export async function getTenantOrgChart(tenantId: string): Promise<{
   roots: OrgChartNode[];
@@ -1102,8 +1060,6 @@ export async function getTenantOrgChart(tenantId: string): Promise<{
 
 /**
  * Validates member import.
- * @param tenantId - Input parameter.
- * @param rows - Input parameter.
  */
 export async function validateMemberImport(
   tenantId: string,
@@ -1191,11 +1147,6 @@ export async function validateMemberImport(
 
 /**
  * Executes member import.
- * @param tenantId - Input parameter.
- * @param operatorUserId - Input parameter.
- * @param rows - Input parameter.
- * @param sendInviteEmails - Input parameter.
- * @param onProgress - Input parameter.
  */
 export async function executeMemberImport(
   tenantId: string,

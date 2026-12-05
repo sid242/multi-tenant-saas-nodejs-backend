@@ -25,9 +25,6 @@ export class AppError extends Error {
 
   /**
    * Handles bad request.
-   * @param msg - Input parameter.
-   * @param details - Input parameter.
-   * @param params - Input parameter.
    */
   static badRequest(
     msg = 'Bad request',
@@ -39,9 +36,6 @@ export class AppError extends Error {
 
   /**
    * Handles unauthorized.
-   * @param msg - Input parameter.
-   * @param details - Input parameter.
-   * @param params - Input parameter.
    */
   static unauthorized(
     msg = 'Unauthorized',
@@ -53,9 +47,6 @@ export class AppError extends Error {
 
   /**
    * Handles forbidden.
-   * @param msg - Input parameter.
-   * @param details - Input parameter.
-   * @param params - Input parameter.
    */
   static forbidden(
     msg = 'Forbidden',
@@ -67,9 +58,6 @@ export class AppError extends Error {
 
   /**
    * Handles not found.
-   * @param msg - Input parameter.
-   * @param details - Input parameter.
-   * @param params - Input parameter.
    */
   static notFound(
     msg = 'Not found',
@@ -81,9 +69,6 @@ export class AppError extends Error {
 
   /**
    * Handles conflict.
-   * @param msg - Input parameter.
-   * @param details - Input parameter.
-   * @param params - Input parameter.
    */
   static conflict(msg = 'Conflict', details?: unknown, params?: Record<string, unknown>): AppError {
     return new AppError(409, msg, 'CONFLICT', details, params);
@@ -91,9 +76,6 @@ export class AppError extends Error {
 
   /**
    * Handles too many requests.
-   * @param msg - Input parameter.
-   * @param details - Input parameter.
-   * @param params - Input parameter.
    */
   static tooManyRequests(
     msg = 'Too many requests',
@@ -105,9 +87,6 @@ export class AppError extends Error {
 
   /**
    * Handles internal.
-   * @param msg - Input parameter.
-   * @param details - Input parameter.
-   * @param params - Input parameter.
    */
   static internal(
     msg = 'Internal server error',
@@ -119,9 +98,6 @@ export class AppError extends Error {
 
   /**
    * Handles service unavailable.
-   * @param msg - Input parameter.
-   * @param details - Input parameter.
-   * @param params - Input parameter.
    */
   static serviceUnavailable(
     msg = 'Service unavailable',

@@ -9,8 +9,6 @@ function digest(value: string): Buffer {
 
 /**
  * Handles safe secret equal.
- * @param candidate - Input parameter.
- * @param expected - Input parameter.
  */
 export function safeSecretEqual(candidate: string, expected?: string): boolean {
   if (!expected) return false;

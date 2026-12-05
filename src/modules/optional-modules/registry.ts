@@ -37,7 +37,6 @@ for (const key of installedModules) {
 
 /**
  * Checks whether module installed.
- * @param key - Input parameter.
  */
 export function isModuleInstalled(key: OptionalModuleKey): boolean {
   return installedModules.has(key);

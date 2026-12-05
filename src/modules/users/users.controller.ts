@@ -4,6 +4,16 @@ import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 import * as service from '@/modules/users/users.service';
 
+import type {
+  AvatarUploadUrlDto,
+  ConfirmEmailChangeDto,
+  ListLoginHistoryQueryDto,
+  ListUsersQueryDto,
+  RequestEmailChangeDto,
+  UpdateMeDto,
+  UpdateUserStatusDto,
+} from './users.dto';
+
 export const getMe = asyncHandler(async (req: Request, res: Response) => {
   const user = await service.getMe(req.user!.id);
   const support = req.supportSession;
@@ -23,17 +33,20 @@ export const getMe = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const updateMe = asyncHandler(async (req: Request, res: Response) => {
-  const user = await service.updateMe(req.user!.id, req.valid?.body);
+  const user = await service.updateMe(req.user!.id, req.valid?.body as UpdateMeDto);
   AppResponse.ok(user, 'Profile updated').send(res);
 });
 
 export const getLoginHistory = asyncHandler(async (req: Request, res: Response) => {
-  const history = await service.getLoginHistory(req.user!.id, req.valid?.query);
+  const history = await service.getLoginHistory(
+    req.user!.id,
+    req.valid?.query as ListLoginHistoryQueryDto,
+  );
   AppResponse.ok(history).send(res);
 });
 
 export const listUsers = asyncHandler(async (req: Request, res: Response) => {
-  const data = await service.listUsers(req.valid?.query);
+  const data = await service.listUsers(req.valid?.query as ListUsersQueryDto);
   AppResponse.ok(data).send(res);
 });
 
@@ -43,12 +56,16 @@ export const getUser = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const updateUserStatus = asyncHandler(async (req: Request, res: Response) => {
-  const user = await service.updateUserStatus(String(req.params.userId), req.valid?.body.status);
+  const { status } = req.valid!.body as UpdateUserStatusDto;
+  const user = await service.updateUserStatus(String(req.params.userId), status);
   AppResponse.ok(user, 'User status updated successfully').send(res);
 });
 
 export const getAvatarUploadUrl = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.getAvatarUploadUrl(req.user!.id, req.valid?.body);
+  const result = await service.getAvatarUploadUrl(
+    req.user!.id,
+    req.valid?.body as AvatarUploadUrlDto,
+  );
   AppResponse.ok(result, 'Avatar upload URL generated').send(res);
 });
 
@@ -58,11 +75,13 @@ export const getMemberships = asyncHandler(async (req: Request, res: Response) =
 });
 
 export const requestEmailChange = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.requestEmailChange(req.user!.id, req.valid?.body.newEmail);
+  const { newEmail } = req.valid!.body as RequestEmailChangeDto;
+  const result = await service.requestEmailChange(req.user!.id, newEmail);
   AppResponse.ok(result, result.message).send(res);
 });
 
 export const confirmEmailChange = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.confirmEmailChange(req.user!.id, req.valid?.body.token);
+  const { token } = req.valid!.body as ConfirmEmailChangeDto;
+  const result = await service.confirmEmailChange(req.user!.id, token);
   AppResponse.ok(result, result.message).send(res);
 });

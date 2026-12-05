@@ -10,12 +10,6 @@ type DbExec = Database | DatabaseTransaction;
 
 /**
  * Assigns entity.
- * @param tenantId - Input parameter.
- * @param entityType - Input parameter.
- * @param entityId - Input parameter.
- * @param assigneeMemberId - Input parameter.
- * @param assignedByMemberId - Input parameter.
- * @param db - Input parameter.
  */
 export async function assignEntity(
   tenantId: string,
@@ -76,11 +70,6 @@ export async function assignEntity(
 
 /**
  * Handles unassign entity.
- * @param tenantId - Input parameter.
- * @param entityType - Input parameter.
- * @param entityId - Input parameter.
- * @param assigneeMemberId - Input parameter.
- * @param db - Input parameter.
  */
 export async function unassignEntity(
   tenantId: string,
@@ -109,10 +98,6 @@ export async function unassignEntity(
 
 /**
  * Lists entity assignees.
- * @param tenantId - Input parameter.
- * @param entityType - Input parameter.
- * @param entityId - Input parameter.
- * @param db - Input parameter.
  */
 export async function listEntityAssignees(
   tenantId: string,
@@ -136,10 +121,6 @@ export async function listEntityAssignees(
 
 /**
  * Lists member assigned entity ids.
- * @param tenantId - Input parameter.
- * @param memberId - Input parameter.
- * @param entityType - Input parameter.
- * @param db - Input parameter.
  */
 export async function listMemberAssignedEntityIds(
   tenantId: string,
@@ -166,11 +147,6 @@ export async function listMemberAssignedEntityIds(
 
 /**
  * Handles reassign all entities.
- * @param tenantId - Input parameter.
- * @param fromMemberId - Input parameter.
- * @param toMemberId - Input parameter.
- * @param assignedByMemberId - Input parameter.
- * @param tx - Input parameter.
  */
 export async function reassignAllEntities(
   tenantId: string,

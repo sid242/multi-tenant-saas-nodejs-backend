@@ -18,7 +18,6 @@ export async function listFeatureFlags(): Promise<FeatureFlag[]> {
 
 /**
  * Finds feature flag by id.
- * @param id - Input parameter.
  */
 export async function findFeatureFlagById(id: string): Promise<FeatureFlag | null> {
   const db = primaryDbHandle();
@@ -28,7 +27,6 @@ export async function findFeatureFlagById(id: string): Promise<FeatureFlag | nul
 
 /**
  * Finds feature flag by key.
- * @param key - Input parameter.
  */
 export async function findFeatureFlagByKey(key: string): Promise<FeatureFlag | null> {
   const db = primaryDbHandle();
@@ -38,7 +36,6 @@ export async function findFeatureFlagByKey(key: string): Promise<FeatureFlag | n
 
 /**
  * Creates feature flag.
- * @param data - Input parameter.
  */
 export async function createFeatureFlag(data: NewFeatureFlag): Promise<FeatureFlag> {
   const db = primaryDbHandle();
@@ -49,8 +46,6 @@ export async function createFeatureFlag(data: NewFeatureFlag): Promise<FeatureFl
 
 /**
  * Updates feature flag.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateFeatureFlag(
   id: string,
@@ -67,7 +62,6 @@ export async function updateFeatureFlag(
 
 /**
  * Deletes feature flag.
- * @param id - Input parameter.
  */
 export async function deleteFeatureFlag(id: string): Promise<boolean> {
   const db = primaryDbHandle();
@@ -80,7 +74,6 @@ export async function deleteFeatureFlag(id: string): Promise<boolean> {
 
 /**
  * Handles touch feature flag.
- * @param id - Input parameter.
  */
 export async function touchFeatureFlag(id: string): Promise<void> {
   const db = primaryDbHandle();
@@ -91,7 +84,6 @@ export async function touchFeatureFlag(id: string): Promise<void> {
 
 /**
  * Lists rules by flag id.
- * @param flagId - Input parameter.
  */
 export async function listRulesByFlagId(flagId: string): Promise<FeatureFlagRule[]> {
   const db = primaryDbHandle();
@@ -104,7 +96,6 @@ export async function listRulesByFlagId(flagId: string): Promise<FeatureFlagRule
 
 /**
  * Lists rules by flag key.
- * @param flagKey - Input parameter.
  */
 export async function listRulesByFlagKey(flagKey: string): Promise<FeatureFlagRule[]> {
   const db = primaryDbHandle();
@@ -117,7 +108,6 @@ export async function listRulesByFlagKey(flagKey: string): Promise<FeatureFlagRu
 
 /**
  * Creates rule.
- * @param data - Input parameter.
  */
 export async function createRule(data: NewFeatureFlagRule): Promise<FeatureFlagRule> {
   const db = primaryDbHandle();
@@ -128,8 +118,6 @@ export async function createRule(data: NewFeatureFlagRule): Promise<FeatureFlagR
 
 /**
  * Updates rule.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateRule(
   id: string,
@@ -146,7 +134,6 @@ export async function updateRule(
 
 /**
  * Deletes rule.
- * @param id - Input parameter.
  */
 export async function deleteRule(id: string): Promise<boolean> {
   const db = primaryDbHandle();

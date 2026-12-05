@@ -21,7 +21,6 @@ export const UserSchema = z.object({
 
 /**
  * Registers users docs.
- * @param registry - Input parameter.
  */
 export function registerUsersDocs(registry: OpenAPIRegistry): { UserSchema: typeof UserSchema } {
   registry.register('User', UserSchema);

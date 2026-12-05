@@ -43,9 +43,6 @@ import type {
 
 /**
  * Handles consume platform recovery code.
- * @param staffId - Input parameter.
- * @param expectedCodes - Input parameter.
- * @param usedIndex - Input parameter.
  */
 export async function consumePlatformRecoveryCode(
   staffId: string,
@@ -71,7 +68,6 @@ export async function consumePlatformRecoveryCode(
 
 /**
  * Finds staff by email.
- * @param email - Input parameter.
  */
 export async function findStaffByEmail(email: string): Promise<PlatformStaff | null> {
   const [staff] = await db
@@ -84,7 +80,6 @@ export async function findStaffByEmail(email: string): Promise<PlatformStaff | n
 
 /**
  * Finds staff by id.
- * @param id - Input parameter.
  */
 export async function findStaffById(id: string) {
   const [staff] = await db
@@ -117,7 +112,6 @@ export async function findStaffById(id: string) {
 
 /**
  * Finds staff by invite token hash.
- * @param tokenHash - Input parameter.
  */
 export async function findStaffByInviteTokenHash(tokenHash: string): Promise<PlatformStaff | null> {
   const [staff] = await db
@@ -130,7 +124,6 @@ export async function findStaffByInviteTokenHash(tokenHash: string): Promise<Pla
 
 /**
  * Finds staff by employee code.
- * @param employeeCode - Input parameter.
  */
 export async function findStaffByEmployeeCode(employeeCode: string): Promise<PlatformStaff | null> {
   const [staff] = await db
@@ -143,7 +136,6 @@ export async function findStaffByEmployeeCode(employeeCode: string): Promise<Pla
 
 /**
  * Finds full staff by id.
- * @param id - Input parameter.
  */
 export async function findFullStaffById(id: string): Promise<PlatformStaff | null> {
   const [staff] = await db.select().from(platformStaff).where(eq(platformStaff.id, id)).limit(1);
@@ -152,9 +144,6 @@ export async function findFullStaffById(id: string): Promise<PlatformStaff | nul
 
 /**
  * Enables platform two factor.
- * @param staffId - Input parameter.
- * @param encryptedSecret - Input parameter.
- * @param recoveryCodes - Input parameter.
  */
 export async function enablePlatformTwoFactor(
   staffId: string,
@@ -175,7 +164,6 @@ export async function enablePlatformTwoFactor(
 
 /**
  * Disables platform two factor.
- * @param staffId - Input parameter.
  */
 export async function disablePlatformTwoFactor(staffId: string) {
   const [updated] = await db
@@ -192,8 +180,6 @@ export async function disablePlatformTwoFactor(staffId: string) {
 
 /**
  * Updates platform recovery codes.
- * @param staffId - Input parameter.
- * @param recoveryCodes - Input parameter.
  */
 export async function updatePlatformRecoveryCodes(staffId: string, recoveryCodes: string[]) {
   const [updated] = await db
@@ -208,7 +194,6 @@ export async function updatePlatformRecoveryCodes(staffId: string, recoveryCodes
 
 /**
  * Finds staff paginated.
- * @param filters - Input parameter.
  */
 export async function findStaffPaginated(filters: ListStaffQueryDto) {
   const conditions = [];
@@ -298,7 +283,6 @@ export async function findStaffPaginated(filters: ListStaffQueryDto) {
 
 /**
  * Creates staff.
- * @param data - Input parameter.
  */
 export async function createStaff(data: NewPlatformStaff) {
   const [created] = await db.insert(platformStaff).values(data).returning(publicPlatformStaff);
@@ -308,8 +292,6 @@ export async function createStaff(data: NewPlatformStaff) {
 
 /**
  * Updates staff.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateStaff(
   id: string,
@@ -342,7 +324,6 @@ export async function updateStaff(
 
 /**
  * Updates staff last login.
- * @param id - Input parameter.
  */
 export async function updateStaffLastLogin(id: string) {
   await db.update(platformStaff).set({ lastLoginAt: new Date() }).where(eq(platformStaff.id, id));
@@ -388,7 +369,6 @@ export async function listRoles() {
 
 /**
  * Finds role by id.
- * @param id - Input parameter.
  */
 export async function findRoleById(id: string) {
   const [role] = await db.select().from(platformRoles).where(eq(platformRoles.id, id)).limit(1);
@@ -397,7 +377,6 @@ export async function findRoleById(id: string) {
 
 /**
  * Finds role by key.
- * @param key - Input parameter.
  */
 export async function findRoleByKey(key: string) {
   const [role] = await db.select().from(platformRoles).where(eq(platformRoles.key, key)).limit(1);
@@ -406,7 +385,6 @@ export async function findRoleByKey(key: string) {
 
 /**
  * Retrieves role permission keys.
- * @param roleId - Input parameter.
  */
 export async function getRolePermissionKeys(roleId: string): Promise<string[]> {
   const rows = await db
@@ -470,7 +448,6 @@ export async function listPermissions(): Promise<PlatformPermission[]> {
 
 /**
  * Finds permissions by keys.
- * @param keys - Input parameter.
  */
 export async function findPermissionsByKeys(keys: string[]) {
   if (!keys.length) return [];
@@ -479,8 +456,6 @@ export async function findPermissionsByKeys(keys: string[]) {
 
 /**
  * Creates role.
- * @param data - Input parameter.
- * @param permissionIds - Input parameter.
  */
 export async function createRole(data: NewPlatformRole, permissionIds: string[]) {
   return db.transaction(async (tx) => {
@@ -500,9 +475,6 @@ export async function createRole(data: NewPlatformRole, permissionIds: string[])
 
 /**
  * Updates role.
- * @param id - Input parameter.
- * @param data - Input parameter.
- * @param permissionIds - Input parameter.
  */
 export async function updateRole(
   id: string,
@@ -538,8 +510,6 @@ export async function updateRole(
 
 /**
  * Creates support session.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createSupportSession(
   data: NewPlatformSupportSession,
@@ -552,7 +522,6 @@ export async function createSupportSession(
 
 /**
  * Finds support session by id.
- * @param id - Input parameter.
  */
 export async function findSupportSessionById(id: string) {
   const [session] = await db
@@ -565,8 +534,6 @@ export async function findSupportSessionById(id: string) {
 
 /**
  * Handles terminate support session.
- * @param id - Input parameter.
- * @param options - Input parameter.
  */
 export async function terminateSupportSession(
   id: string,
@@ -587,7 +554,6 @@ export async function terminateSupportSession(
 
 /**
  * Lists support sessions paginated.
- * @param filters - Input parameter.
  */
 export async function listSupportSessionsPaginated(filters?: ListSupportSessionsQueryDto) {
   const page = filters?.page ?? 1;
@@ -694,7 +660,6 @@ export async function listSupportSessionsPaginated(filters?: ListSupportSessions
 
 /**
  * Lists tenant support sessions.
- * @param tenantId - Input parameter.
  */
 export async function listTenantSupportSessions(tenantId: string) {
   return db
@@ -734,7 +699,6 @@ export async function listTenantSupportSessions(tenantId: string) {
 
 /**
  * Logs platform action.
- * @param data - Input parameter.
  */
 export async function logPlatformAction(data: NewPlatformAuditLog) {
   try {
@@ -749,7 +713,6 @@ export async function logPlatformAction(data: NewPlatformAuditLog) {
 
 /**
  * Handles query platform audit logs.
- * @param filters - Input parameter.
  */
 export async function queryPlatformAuditLogs(filters: QueryPlatformAuditLogsDto) {
   const conditions = [];
@@ -809,7 +772,6 @@ export async function queryPlatformAuditLogs(filters: QueryPlatformAuditLogsDto)
 
 /**
  * Finds tenants paginated.
- * @param filters - Input parameter.
  */
 export async function findTenantsPaginated(filters: ListPlatformTenantsQueryDto) {
   const conditions = [isNull(tenants.deletedAt)];
@@ -940,7 +902,6 @@ export async function findTenantsPaginated(filters: ListPlatformTenantsQueryDto)
 
 /**
  * Finds tenant detail by id.
- * @param id - Input parameter.
  */
 export async function findTenantDetailById(id: string) {
   const [tenant] = await db
@@ -1039,8 +1000,6 @@ export async function findTenantDetailById(id: string) {
 
 /**
  * Updates tenant platform fields.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateTenantPlatformFields(id: string, data: Partial<NewTenant>) {
   const [updated] = await db
@@ -1056,7 +1015,6 @@ export async function updateTenantPlatformFields(id: string, data: Partial<NewTe
 
 /**
  * Finds subscription by tenant id.
- * @param tenantId - Input parameter.
  */
 export async function findSubscriptionByTenantId(tenantId: string) {
   const [subscription] = await db
@@ -1081,8 +1039,6 @@ export async function findSubscriptionByTenantId(tenantId: string) {
 
 /**
  * Updates tenant subscription.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateTenantSubscription(tenantId: string, data: Partial<NewSubscription>) {
   const [updated] = await db
@@ -1098,7 +1054,6 @@ export async function updateTenantSubscription(tenantId: string, data: Partial<N
 
 /**
  * Finds tenant members.
- * @param tenantId - Input parameter.
  */
 export async function findTenantMembers(tenantId: string) {
   return db
@@ -1136,7 +1091,6 @@ export async function countActiveSuperAdmins(): Promise<number> {
 
 /**
  * Lists tenant databases paginated.
- * @param filters - Input parameter.
  */
 export async function listTenantDatabasesPaginated(filters?: ListTenantDatabasesQueryDto) {
   const page = filters?.page ?? 1;
@@ -1268,7 +1222,6 @@ export async function listTenantDatabasesPaginated(filters?: ListTenantDatabases
 
 /**
  * Creates tenant db operation.
- * @param data - Input parameter.
  */
 export async function createTenantDbOperation(data: NewTenantDbOperation) {
   const [record] = await db.insert(tenantDbOperations).values(data).returning();
@@ -1277,7 +1230,6 @@ export async function createTenantDbOperation(data: NewTenantDbOperation) {
 
 /**
  * Retrieves tenant db operation by id.
- * @param id - Input parameter.
  */
 export async function getTenantDbOperationById(id: string) {
   const [record] = await db
@@ -1290,8 +1242,6 @@ export async function getTenantDbOperationById(id: string) {
 
 /**
  * Lists tenant db operations.
- * @param tenantId - Input parameter.
- * @param limit - Input parameter.
  */
 export async function listTenantDbOperations(tenantId: string, limit = 20) {
   return db
@@ -1304,8 +1254,6 @@ export async function listTenantDbOperations(tenantId: string, limit = 20) {
 
 /**
  * Updates tenant db operation.
- * @param id - Input parameter.
- * @param updates - Input parameter.
  */
 export async function updateTenantDbOperation(id: string, updates: Partial<NewTenantDbOperation>) {
   const [record] = await db

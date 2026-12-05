@@ -9,7 +9,6 @@ import { findById, type OwnerScope } from './addresses.repository';
 
 /**
  * Normalizes address resource.
- * @param record - Input parameter.
  */
 export function normalizeAddressResource(record: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -25,7 +24,6 @@ export function normalizeAddressResource(record: Record<string, unknown>): Recor
 
 /**
  * Express middleware requiring address policy.
- * @param ownerType - Input parameter.
  */
 export function requireAddressPolicy(ownerType: 'TENANT' | 'MEMBER'): RequestHandler {
   return (req, res, next) => {

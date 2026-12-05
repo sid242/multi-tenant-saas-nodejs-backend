@@ -17,7 +17,6 @@ import { findTemplateById } from './email-templates.repository';
 
 /**
  * Handles template action columns.
- * @param tenantId - Input parameter.
  */
 export async function templateActionColumns(tenantId: string) {
   const columns = getTableColumns(emailTemplates);
@@ -48,7 +47,6 @@ export async function templateActionColumns(tenantId: string) {
 
 /**
  * Handles suppression action columns.
- * @param tenantId - Input parameter.
  */
 export async function suppressionActionColumns(tenantId: string) {
   const columns = getTableColumns(emailSuppressions);
@@ -65,9 +63,6 @@ export async function suppressionActionColumns(tenantId: string) {
 
 /**
  * Express middleware requiring email template policy.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
  */
 export const requireEmailTemplatePolicy: RequestHandler = (req, res, next) => {
   const parts = req.path.split('/').filter(Boolean);

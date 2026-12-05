@@ -67,8 +67,6 @@ export async function findPublicApiMembers(tenantId: string) {
 
 /**
  * Creates api key.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createApiKey(
   data: NewApiKeyRecord,
@@ -95,9 +93,6 @@ export async function createApiKey(
 
 /**
  * Finds api key by id.
- * @param tenantId - Input parameter.
- * @param keyId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findApiKeyById(
   tenantId: string,
@@ -121,8 +116,6 @@ export async function findApiKeyById(
 
 /**
  * Finds api key by key hash.
- * @param keyHash - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findApiKeyByKeyHash(
   keyHash: string,
@@ -134,9 +127,6 @@ export async function findApiKeyByKeyHash(
 
 /**
  * Lists api keys.
- * @param tenantId - Input parameter.
- * @param filter - Input parameter.
- * @param executor - Input parameter.
  */
 export async function listApiKeys(
   tenantId: string,
@@ -181,9 +171,6 @@ export async function listApiKeys(
 
 /**
  * Revokes api key.
- * @param tenantId - Input parameter.
- * @param keyId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function revokeApiKey(
   tenantId: string,
@@ -207,10 +194,6 @@ export async function revokeApiKey(
 
 /**
  * Updates api key usage.
- * @param keyId - Input parameter.
- * @param ip - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function updateApiKeyUsage(
   keyId: string,
@@ -231,8 +214,6 @@ export async function updateApiKeyUsage(
 
 /**
  * Counts active api keys.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function countActiveApiKeys(
   tenantId: string,
@@ -250,8 +231,6 @@ export async function countActiveApiKeys(
 
 /**
  * Creates webhook endpoint.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createWebhookEndpoint(
   data: NewWebhookEndpointRecord,
@@ -278,9 +257,6 @@ export async function createWebhookEndpoint(
 
 /**
  * Finds webhook endpoint by id.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findWebhookEndpointById(
   tenantId: string,
@@ -304,8 +280,6 @@ export async function findWebhookEndpointById(
 
 /**
  * Lists webhook endpoints.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function listWebhookEndpoints(
   tenantId: string,
@@ -326,10 +300,6 @@ export async function listWebhookEndpoints(
 
 /**
  * Updates webhook endpoint.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function updateWebhookEndpoint(
   tenantId: string,
@@ -359,9 +329,6 @@ export async function updateWebhookEndpoint(
 
 /**
  * Deletes webhook endpoint.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function deleteWebhookEndpoint(
   tenantId: string,
@@ -384,9 +351,6 @@ export async function deleteWebhookEndpoint(
 
 /**
  * Finds active endpoints for event.
- * @param tenantId - Input parameter.
- * @param eventType - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findActiveEndpointsForEvent(
   tenantId: string,
@@ -406,8 +370,6 @@ export async function findActiveEndpointsForEvent(
 
 /**
  * Creates webhook delivery.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createWebhookDelivery(
   data: NewWebhookDeliveryRecord,
@@ -421,10 +383,6 @@ export async function createWebhookDelivery(
 
 /**
  * Lists webhook deliveries.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
- * @param filter - Input parameter.
- * @param executor - Input parameter.
  */
 export async function listWebhookDeliveries(
   tenantId: string,
@@ -480,10 +438,6 @@ export async function listWebhookDeliveries(
 
 /**
  * Finds webhook delivery by id.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
- * @param deliveryId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findWebhookDeliveryById(
   tenantId: string,

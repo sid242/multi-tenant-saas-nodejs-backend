@@ -9,7 +9,6 @@ import { AppError } from '@/lib/errors';
 
 /**
  * Handles hash token.
- * @param rawToken - Input parameter.
  */
 export function hashToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -65,9 +64,6 @@ export async function createHashedVerificationToken({
 
 /**
  * Verifies and consume hashed token.
- * @param rawToken - Input parameter.
- * @param type - Input parameter.
- * @param options - Input parameter.
  */
 export async function verifyAndConsumeHashedToken(
   rawToken: string,
@@ -172,7 +168,6 @@ export async function incrementVerificationAttempt(
 
 /**
  * Handles consume verification token by id.
- * @param id - Input parameter.
  */
 export async function consumeVerificationTokenById(id: string): Promise<void> {
   const [updated] = await db

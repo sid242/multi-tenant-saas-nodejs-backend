@@ -9,11 +9,42 @@ import * as platformRepo from '@/modules/platform/platform.repository';
 import { rbacRepo } from '@/modules/rbac/rbac.repository';
 
 import * as importJobs from './member-import-jobs.service';
+import type {
+  AcceptInviteDto,
+  AddMemberDto,
+  BulkInviteMembersDto,
+  ChangeSlugDto,
+  CheckMemberEmailQueryDto,
+  CheckSlugQueryDto,
+  CreateTenantDto,
+  ExecuteMemberImportDto,
+  ExportMembersQueryDto,
+  ListMembersQueryDto,
+  OffboardMemberDto,
+  RequestBrandingUploadUrlDto,
+  SearchAuditLogsDto,
+  TestTenantEmailConfigDto,
+  TransferOwnershipDto,
+  UpdateMemberDto,
+  UpdateMemberRoleDto,
+  UpdateMemberStatusDto,
+  UpdateTenantBrandingDto,
+  UpdateTenantDto,
+  UpdateTenantSecurityPolicyDto,
+  UpdateTenantSettingsDto,
+  UpdateTenantUrlSettingsDto,
+  UpsertTenantEmailConfigDto,
+  ValidateMemberImportDto,
+  VerifyCustomDomainDto,
+} from './tenants.dto';
 import * as tenantsRepo from './tenants.repository';
 import * as tenantsService from './tenants.service';
 
 export const createTenant = asyncHandler(async (req: Request, res: Response) => {
-  const result = await tenantsService.createTenantOrganization(req.user!.id, req.valid!.body);
+  const result = await tenantsService.createTenantOrganization(
+    req.user!.id,
+    req.valid!.body as CreateTenantDto,
+  );
   AppResponse.created(result, 'Tenant organization created successfully').send(res);
 });
 
@@ -111,28 +142,32 @@ export const getTenant = asyncHandler(async (req: Request, res: Response) => {
 export const updateTenant = asyncHandler(async (req: Request, res: Response) => {
   const updated = await tenantsService.updateTenantDetails(
     req.tenant!.id,
-    req.valid!.body,
+    req.valid!.body as UpdateTenantDto,
     req.user?.id,
   );
   AppResponse.ok(updated, 'Tenant updated successfully').send(res);
 });
 
 export const changeTenantSlug = asyncHandler(async (req: Request, res: Response) => {
-  const updated = await tenantsService.updateTenantDetails(
-    req.tenant!.id,
-    { slug: req.valid!.body.slug },
-    req.user?.id,
-  );
+  const { slug } = req.valid!.body as ChangeSlugDto;
+  const updated = await tenantsService.updateTenantDetails(req.tenant!.id, { slug }, req.user?.id);
   AppResponse.ok(updated, 'Workspace slug updated successfully').send(res);
 });
 
 export const listMembers = asyncHandler(async (req: Request, res: Response) => {
-  const members = await tenantsService.listMembers(req.tenant!.id, req.valid?.query);
+  const members = await tenantsService.listMembers(
+    req.tenant!.id,
+    req.valid?.query as ListMembersQueryDto,
+  );
   AppResponse.ok(members).send(res);
 });
 
 export const exportMembers = asyncHandler(async (req: Request, res: Response) => {
-  const result = await tenantsService.exportMembers(req.tenant!.id, req.valid?.query, req.user?.id);
+  const result = await tenantsService.exportMembers(
+    req.tenant!.id,
+    req.valid?.query as ExportMembersQueryDto,
+    req.user?.id,
+  );
 
   if (result.format === 'json') {
     AppResponse.ok(result.data).send(res);
@@ -153,7 +188,7 @@ export const addMember = asyncHandler(async (req: Request, res: Response) => {
   const result = await tenantsService.addMemberToTenant(
     req.tenant!.id,
     req.user!.id,
-    req.valid!.body,
+    req.valid!.body as AddMemberDto,
   );
   AppResponse.created(result, 'Member added successfully').send(res);
 });
@@ -163,7 +198,7 @@ export const updateMember = asyncHandler(async (req: Request, res: Response) => 
   const updated = await tenantsService.updateMemberDetails(
     req.tenant!.id,
     memberId,
-    req.valid!.body,
+    req.valid!.body as UpdateMemberDto,
     req.user!.id,
   );
   AppResponse.ok(updated, 'Member details updated successfully').send(res);
@@ -181,61 +216,57 @@ export const offboardMember = asyncHandler(async (req: Request, res: Response) =
     req.tenant!.id,
     req.user!.id,
     memberId,
-    req.valid?.body ?? {},
+    (req.valid?.body ?? {}) as OffboardMemberDto,
   );
   AppResponse.ok(result, result.message).send(res);
 });
 
 export const acceptInvitation = asyncHandler(async (req: Request, res: Response) => {
-  const result = await tenantsService.acceptTenantInvitation(
-    req.valid!.body.token,
-    req.valid!.body.tenantId,
-  );
+  const { token, tenantId } = req.valid!.body as AcceptInviteDto;
+  const result = await tenantsService.acceptTenantInvitation(token, tenantId);
   AppResponse.ok(result, 'Workspace invitation accepted successfully').send(res);
 });
 
 export const updateMemberRole = asyncHandler(async (req: Request, res: Response) => {
   const memberId = String(req.params.memberId);
+  const { role, validFrom, validTo } = req.valid!.body as UpdateMemberRoleDto;
   const result = await tenantsService.updateMemberRole(
     req.tenant!.id,
     req.user!.id,
     memberId,
-    req.valid!.body.role,
-    {
-      validFrom: req.valid!.body.validFrom,
-      validTo: req.valid!.body.validTo,
-    },
+    role,
+    { validFrom, validTo },
   );
   AppResponse.ok(result).send(res);
 });
 
 export const updateMemberStatus = asyncHandler(async (req: Request, res: Response) => {
   const memberId = String(req.params.memberId);
+  const { status } = req.valid!.body as UpdateMemberStatusDto;
   const result = await tenantsService.updateTenantMemberStatus(
     req.tenant!.id,
     req.user!.id,
     memberId,
-    req.valid!.body.status,
+    status,
   );
   AppResponse.ok(result).send(res);
 });
 
 export const bulkInviteMembers = asyncHandler(async (req: Request, res: Response) => {
-  const result = await tenantsService.bulkInviteMembers(
-    req.tenant!.id,
-    req.user!.id,
-    req.valid!.body.invites,
-  );
+  const { invites } = req.valid!.body as BulkInviteMembersDto;
+  const result = await tenantsService.bulkInviteMembers(req.tenant!.id, req.user!.id, invites);
   AppResponse.ok(result, 'Bulk invitations processed').send(res);
 });
 
 export const transferOwnership = asyncHandler(async (req: Request, res: Response) => {
   const memberId = String(req.params.memberId);
+  const newRole =
+    (req.valid?.body as TransferOwnershipDto | undefined)?.newRoleForFormerOwner ?? 'ADMIN';
   const result = await tenantsService.transferTenantOwnership(
     req.tenant!.id,
     req.user!.id,
     memberId,
-    req.valid?.body?.newRoleForFormerOwner ?? 'ADMIN',
+    newRole,
   );
   AppResponse.ok(result).send(res);
 });
@@ -248,7 +279,10 @@ export const getTenantAuditTrail = asyncHandler(async (req: Request, res: Respon
 });
 
 export const searchTenantAuditTrail = asyncHandler(async (req: Request, res: Response) => {
-  const result = await tenantsService.searchTenantAuditTrail(req.tenant!.id, req.valid!.body);
+  const result = await tenantsService.searchTenantAuditTrail(
+    req.tenant!.id,
+    req.valid!.body as SearchAuditLogsDto,
+  );
   AppResponse.ok(result).send(res);
 });
 
@@ -261,7 +295,7 @@ export const upsertTenantEmailConfig = asyncHandler(async (req: Request, res: Re
   const result = await tenantsService.upsertTenantEmailConfig(
     req.tenant!.id,
     req.user!.id,
-    req.valid!.body,
+    req.valid!.body as UpsertTenantEmailConfigDto,
   );
   AppResponse.ok(result, 'Tenant email configuration saved successfully').send(res);
 });
@@ -272,7 +306,10 @@ export const deleteTenantEmailConfig = asyncHandler(async (req: Request, res: Re
 });
 
 export const testTenantEmailConfig = asyncHandler(async (req: Request, res: Response) => {
-  const result = await tenantsService.testTenantEmailConfig(req.tenant!.id, req.valid?.body ?? {});
+  const result = await tenantsService.testTenantEmailConfig(
+    req.tenant!.id,
+    (req.valid?.body ?? {}) as TestTenantEmailConfigDto,
+  );
   AppResponse.ok(result).send(res);
 });
 
@@ -303,19 +340,23 @@ export const updateTenantBranding = asyncHandler(async (req: Request, res: Respo
   const branding = await tenantsService.updateTenantBranding(
     req.tenant!.id,
     req.user!.id,
-    req.valid!.body,
+    req.valid!.body as UpdateTenantBrandingDto,
   );
   AppResponse.ok(branding, 'Workspace branding updated successfully').send(res);
 });
 
 export const requestBrandingUploadUrl = asyncHandler(async (req: Request, res: Response) => {
-  const post = await tenantsService.generateBrandingUploadUrl(req.tenant!.id, req.valid!.body);
+  const post = await tenantsService.generateBrandingUploadUrl(
+    req.tenant!.id,
+    req.valid!.body as RequestBrandingUploadUrlDto,
+  );
   AppResponse.created(post, 'Presigned branding upload URL generated').send(res);
 });
 
 export const verifyCustomDomain = asyncHandler(async (req: Request, res: Response) => {
   const isStaff = Boolean(req.staff?.id);
-  const bypass = isStaff && Boolean(req.valid?.body?.bypassVerification);
+  const bypass =
+    isStaff && Boolean((req.valid?.body as VerifyCustomDomainDto | undefined)?.bypassVerification);
   const branding = await tenantsService.verifyTenantCustomDomain(
     req.tenant!.id,
     req.user?.id ?? req.staff?.id ?? 'system',
@@ -333,7 +374,7 @@ export const updateTenantUrlSettings = asyncHandler(async (req: Request, res: Re
   const settings = await tenantsService.updateTenantUrlSettings(
     req.tenant!.id,
     req.user!.id,
-    req.valid!.body,
+    req.valid!.body as UpdateTenantUrlSettingsDto,
   );
   AppResponse.ok(settings, 'Workspace URL settings updated successfully').send(res);
 });
@@ -346,7 +387,8 @@ export const deleteTenantCustomDomain = asyncHandler(async (req: Request, res: R
 // ─── Real-Time Debounced Availability Checks ─────────────────────────────────
 
 export const checkTenantSlugAvailability = asyncHandler(async (req: Request, res: Response) => {
-  const slug = String(req.valid?.query?.slug ?? req.query.slug ?? '')
+  const querySlug = (req.valid?.query as Partial<CheckSlugQueryDto> | undefined)?.slug;
+  const slug = String(querySlug ?? req.query.slug ?? '')
     .toLowerCase()
     .trim();
   const existing = await tenantsRepo.findTenantBySlug(slug);
@@ -357,7 +399,8 @@ export const checkTenantSlugAvailability = asyncHandler(async (req: Request, res
 });
 
 export const checkMemberEmailAvailability = asyncHandler(async (req: Request, res: Response) => {
-  const email = String(req.valid?.query?.email ?? req.query.email ?? '')
+  const queryEmail = (req.valid?.query as Partial<CheckMemberEmailQueryDto> | undefined)?.email;
+  const email = String(queryEmail ?? req.query.email ?? '')
     .toLowerCase()
     .trim();
   const tenantId = req.tenant!.id;
@@ -382,7 +425,7 @@ export const getTenantSettings = asyncHandler(async (req: Request, res: Response
 
 export const updateTenantSettings = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant?.id ?? String(req.params.tenantId);
-  const body = req.valid?.body ?? req.body;
+  const body = (req.valid?.body ?? req.body) as UpdateTenantSettingsDto;
   const settings = await tenantsService.updateTenantSettings(tenantId, body, req.user!.id);
   AppResponse.ok(settings, 'Workspace settings updated successfully').send(res);
 });
@@ -395,7 +438,7 @@ export const getTenantSecurityPolicy = asyncHandler(async (req: Request, res: Re
 
 export const updateTenantSecurityPolicy = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant?.id ?? String(req.params.tenantId);
-  const body = req.valid?.body ?? req.body;
+  const body = (req.valid?.body ?? req.body) as UpdateTenantSecurityPolicyDto;
   const policy = await tenantsService.updateTenantSecurityPolicy(tenantId, body, req.user!.id);
   AppResponse.ok(policy, 'Workspace security policy updated successfully').send(res);
 });
@@ -410,29 +453,34 @@ export const getTenantOrgChart = asyncHandler(async (req: Request, res: Response
 
 export const validateMemberImport = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant?.id ?? String(req.params.tenantId);
-  const rows = req.valid?.body?.rows ?? req.body?.rows ?? [];
+  const body = (req.valid?.body ?? req.body) as Partial<ValidateMemberImportDto> | undefined;
+  const rows = body?.rows ?? [];
   const result = await tenantsService.validateMemberImport(tenantId, rows);
   AppResponse.ok(result, 'Import preview validated').send(res);
 });
 
 export const queueMemberImport = asyncHandler(async (req: Request, res: Response) => {
-  const job = await importJobs.queueMemberImport(req.tenant!.id, req.user!.id, req.valid?.body);
+  const job = await importJobs.queueMemberImport(
+    req.tenant!.id,
+    req.user!.id,
+    req.valid?.body as ExecuteMemberImportDto,
+  );
   new AppResponse(202, job, 'Member import queued').send(res);
 });
 
 export const getMemberImportJob = asyncHandler(async (req: Request, res: Response) => {
-  const job = await importJobs.getMemberImportJob(
-    req.tenant!.id,
-    req.user!.id,
-    req.valid?.params?.jobId,
+  const jobId = String(
+    (req.valid?.params as { jobId?: string } | undefined)?.jobId ?? req.params.jobId,
   );
+  const job = await importJobs.getMemberImportJob(req.tenant!.id, req.user!.id, jobId);
   AppResponse.ok(job).send(res);
 });
 
 export const executeMemberImport = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant?.id ?? String(req.params.tenantId);
-  const rows = req.valid?.body?.rows ?? req.body?.rows ?? [];
-  const sendInviteEmails = req.valid?.body?.sendInviteEmails ?? true;
+  const body = (req.valid?.body ?? req.body) as Partial<ExecuteMemberImportDto> | undefined;
+  const rows = body?.rows ?? [];
+  const sendInviteEmails = body?.sendInviteEmails ?? true;
   const result = await tenantsService.executeMemberImport(
     tenantId,
     req.user!.id,

@@ -4,6 +4,14 @@ import { asyncHandler } from '@/lib/async-handler';
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
 
+import type {
+  ListInvoicesQueryDto,
+  ListPaymentsQueryDto,
+  ListPlansQueryDto,
+  ListPlatformInvoicesQueryDto,
+  ListPlatformPaymentsQueryDto,
+  ListPlatformSubscriptionsQueryDto,
+} from './billing.dto';
 import * as service from './billing.service';
 import { parseAndVerifyRazorpayWebhook } from './providers/razorpay';
 
@@ -48,7 +56,7 @@ export const getTenantInvoices = asyncHandler(async (req: Request, res: Response
   const tenantId = req.tenant!.id;
   const result = await service.getTenantInvoices(
     tenantId,
-    (req.valid?.query ?? req.query) as unknown as Parameters<typeof service.getTenantInvoices>[1],
+    (req.valid?.query ?? req.query) as ListInvoicesQueryDto,
   );
   return AppResponse.ok(result.items, undefined, {
     total: result.total,
@@ -74,9 +82,7 @@ export const downloadTenantInvoice = asyncHandler(async (req: Request, res: Resp
 // ==========================================
 
 export const listPlatformPlans = asyncHandler(async (req: Request, res: Response) => {
-  const plans = await service.listAllPlans(
-    (req.valid?.query ?? req.query) as unknown as Parameters<typeof service.listAllPlans>[0],
-  );
+  const plans = await service.listAllPlans((req.valid?.query ?? req.query) as ListPlansQueryDto);
   return AppResponse.ok(plans).send(res);
 });
 
@@ -103,9 +109,7 @@ export const updatePlan = asyncHandler(async (req: Request, res: Response) => {
 
 export const listPlatformSubscriptions = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.listPlatformSubscriptions(
-    (req.valid?.query ?? req.query) as unknown as Parameters<
-      typeof service.listPlatformSubscriptions
-    >[0],
+    (req.valid?.query ?? req.query) as ListPlatformSubscriptionsQueryDto,
   );
   return AppResponse.ok(result.subscriptions, undefined, {
     total: result.total,
@@ -208,7 +212,7 @@ export const handleBillingWebhook = asyncHandler(async (req: Request, res: Respo
     provider: 'razorpay',
     eventId: eventIdHeader,
     eventType: event.event,
-    payload: event,
+    payload: event as unknown as Record<string, unknown>,
   };
 
   const result = await service.processBillingWebhook(webhookPayload);
@@ -221,9 +225,7 @@ export const handleBillingWebhook = asyncHandler(async (req: Request, res: Respo
 
 export const listPlatformInvoices = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.listPlatformInvoices(
-    (req.valid?.query ?? req.query) as unknown as Parameters<
-      typeof service.listPlatformInvoices
-    >[0],
+    (req.valid?.query ?? req.query) as ListPlatformInvoicesQueryDto,
   );
   return AppResponse.ok(result.items, undefined, {
     total: result.total,
@@ -300,7 +302,7 @@ export const listTenantPayments = asyncHandler(async (req: Request, res: Respons
   const tenantId = req.tenant!.id;
   const result = await service.listTenantPayments(
     tenantId,
-    (req.valid?.query ?? req.query) as unknown as Parameters<typeof service.listTenantPayments>[1],
+    (req.valid?.query ?? req.query) as ListPaymentsQueryDto,
   );
   return AppResponse.ok(result.items, undefined, {
     total: result.total,
@@ -321,9 +323,7 @@ export const getTenantPaymentById = asyncHandler(async (req: Request, res: Respo
 
 export const listPlatformPayments = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.listPlatformPayments(
-    (req.valid?.query ?? req.query) as unknown as Parameters<
-      typeof service.listPlatformPayments
-    >[0],
+    (req.valid?.query ?? req.query) as ListPlatformPaymentsQueryDto,
   );
   return AppResponse.ok(result.items, undefined, {
     total: result.total,

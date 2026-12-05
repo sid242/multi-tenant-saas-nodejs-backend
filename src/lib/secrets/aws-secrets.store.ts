@@ -37,7 +37,6 @@ export class AwsSecretsManagerStore implements SecretStore {
 
   /**
    * Retrieves the target value.
-   * @param ref - Input parameter.
    */
   async get(ref: string): Promise<string | null> {
     try {
@@ -57,9 +56,6 @@ export class AwsSecretsManagerStore implements SecretStore {
 
   /**
    * Handles put.
-   * @param name - Input parameter.
-   * @param value - Input parameter.
-   * @param tenantId - Input parameter.
    */
   async put(name: string, value: string, tenantId?: string): Promise<string> {
     try {
@@ -105,7 +101,6 @@ export class AwsSecretsManagerStore implements SecretStore {
 
   /**
    * Deletes the target value.
-   * @param ref - Input parameter.
    */
   async delete(ref: string): Promise<void> {
     try {

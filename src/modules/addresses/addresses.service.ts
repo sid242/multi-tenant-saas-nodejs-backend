@@ -12,8 +12,6 @@ import { addressRepo, type OwnerScope } from './addresses.repository';
 
 /**
  * Resolves geo.
- * @param input - Input parameter.
- * @param isPatch - Input parameter.
  */
 export async function resolveGeo(input: AddressBody | AddressPatch, isPatch = false) {
   const countryCode = input.countryCode ?? (isPatch ? undefined : 'IN');
@@ -157,7 +155,6 @@ function executeWithScope<T>(scope: OwnerScope, fn: (tx: DbExecutor) => Promise<
 
 /**
  * Lists addresses.
- * @param scope - Input parameter.
  */
 export async function listAddresses(scope: OwnerScope): Promise<Address[]> {
   return executeWithScope(scope, async (tx) => {
@@ -167,8 +164,6 @@ export async function listAddresses(scope: OwnerScope): Promise<Address[]> {
 
 /**
  * Retrieves address by id.
- * @param id - Input parameter.
- * @param scope - Input parameter.
  */
 export async function getAddressById(id: string, scope: OwnerScope): Promise<Address> {
   const address = await executeWithScope(scope, async (tx) => {
@@ -184,9 +179,6 @@ export async function getAddressById(id: string, scope: OwnerScope): Promise<Add
 
 /**
  * Creates address.
- * @param scope - Input parameter.
- * @param input - Input parameter.
- * @param userId - Input parameter.
  */
 export async function createAddress(
   scope: OwnerScope,
@@ -249,10 +241,6 @@ export async function createAddress(
 
 /**
  * Updates address.
- * @param id - Input parameter.
- * @param scope - Input parameter.
- * @param patch - Input parameter.
- * @param userId - Input parameter.
  */
 export async function updateAddress(
   id: string,
@@ -320,9 +308,6 @@ export async function updateAddress(
 
 /**
  * Sets default address.
- * @param id - Input parameter.
- * @param scope - Input parameter.
- * @param userId - Input parameter.
  */
 export async function setDefaultAddress(
   id: string,
@@ -357,9 +342,6 @@ export async function setDefaultAddress(
 
 /**
  * Deletes address.
- * @param id - Input parameter.
- * @param scope - Input parameter.
- * @param userId - Input parameter.
  */
 export async function deleteAddress(id: string, scope: OwnerScope, userId: string): Promise<void> {
   const existing = await getAddressById(id, scope);

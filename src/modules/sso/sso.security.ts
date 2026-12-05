@@ -16,8 +16,6 @@ const oidcIdentitySchema = z.object({
 });
 /**
  * Extracts oidc identity.
- * @param claims - Input parameter.
- * @param trustUnverifiedEmail - Input parameter.
  */
 export function extractOidcIdentity(claims: unknown, trustUnverifiedEmail = false) {
   const parsed = oidcIdentitySchema.safeParse(claims);
@@ -66,8 +64,6 @@ export function validateReturnTo(returnTo?: string | null): string {
 export { safeFetch } from '@/lib/ssrf';
 /**
  * Asserts safe url.
- * @param url - Input parameter.
- * @param options - Input parameter.
  */
 export async function assertSafeUrl(
   url: string,
@@ -78,7 +74,6 @@ export async function assertSafeUrl(
 
 /**
  * Handles oidc discovery url.
- * @param input - Input parameter.
  */
 export function oidcDiscoveryUrl(input: string): string {
   const base = input.replace(/\/$/, '');
@@ -88,7 +83,6 @@ export function oidcDiscoveryUrl(input: string): string {
 }
 /**
  * Handles oidc issuer.
- * @param input - Input parameter.
  */
 export function oidcIssuer(input: string): string {
   return input.replace(/\/?\.well-known\/openid-configuration\/?$/, '').replace(/\/$/, '');
@@ -102,8 +96,6 @@ const oidcDiscoverySchema = z.object({
 });
 /**
  * Parses oidc discovery.
- * @param input - Input parameter.
- * @param expectedIssuer - Input parameter.
  */
 export function parseOidcDiscovery(input: unknown, expectedIssuer: string) {
   const result = oidcDiscoverySchema.safeParse(input);

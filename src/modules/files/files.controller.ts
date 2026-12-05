@@ -10,29 +10,52 @@ import { AppResponse } from '@/lib/responses';
 import * as service from '@/modules/files/files.service';
 import { findTenantById, findTenantMember } from '@/modules/tenants/tenants.repository';
 
+import type {
+  CreateFolderDto,
+  CreateShareDto,
+  FileAndShareIdParamDto,
+  FileIdParamDto,
+  FolderIdParamDto,
+  ListFilesQueryDto,
+  RequestUploadDto,
+  RestoreVersionDto,
+  ShareTokenParamDto,
+  UpdateFileDto,
+  UpdateFolderDto,
+} from './files.dto';
 import { bindFilePolicy, filePolicyWhere } from './files.policy';
 import * as fileRepo from './files.repository';
 
 export const listFiles = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.listFiles(req.user!.id, req.tenant?.id, req.valid?.query);
+  const result = await service.listFiles(
+    req.user!.id,
+    req.tenant?.id,
+    req.valid?.query as ListFilesQueryDto,
+  );
   AppResponse.ok(result).send(res);
 });
 
 export const requestUpload = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.requestUpload(req.user!.id, req.valid?.body, req.tenant?.id);
+  const result = await service.requestUpload(
+    req.user!.id,
+    req.valid?.body as RequestUploadDto,
+    req.tenant?.id,
+  );
   AppResponse.created(result, 'Upload requested').send(res);
 });
 
 export const confirmUpload = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.confirmUpload(req.user!.id, req.valid?.params.id, req.tenant?.id);
+  const { id } = req.valid!.params as FileIdParamDto;
+  const result = await service.confirmUpload(req.user!.id, id, req.tenant?.id);
   AppResponse.ok(result, 'Upload confirmed').send(res);
 });
 
 export const getDownloadUrl = asyncHandler(async (req: Request, res: Response) => {
   const disposition = req.query.disposition === 'inline' ? 'inline' : 'attachment';
+  const params = req.valid?.params as Partial<FileIdParamDto> | undefined;
   const result = await service.getDownloadUrl(
     req.user!.id,
-    (req.valid?.params?.id ?? req.params.id) as string,
+    params?.id ?? String(req.params.id),
     req.tenant?.id,
     disposition,
   );
@@ -40,24 +63,27 @@ export const getDownloadUrl = asyncHandler(async (req: Request, res: Response) =
 });
 
 export const updateFile = asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.valid!.params as FileIdParamDto;
   const result = await service.updateFile(
     req.user!.id,
-    req.valid?.params.id,
+    id,
     req.tenant?.id,
-    req.valid?.body,
+    req.valid?.body as UpdateFileDto,
   );
   AppResponse.ok(result, 'File updated').send(res);
 });
 
 export const deleteFile = asyncHandler(async (req: Request, res: Response) => {
   const permanent = req.query.permanent === 'true';
-  await service.deleteFile(req.user!.id, req.valid?.params.id, req.tenant?.id, permanent);
+  const { id } = req.valid!.params as FileIdParamDto;
+  await service.deleteFile(req.user!.id, id, req.tenant?.id, permanent);
   res.status(204).end();
 });
 
 export const restoreFile = asyncHandler(async (req: Request, res: Response) => {
   if (!req.tenant?.id) throw AppError.badRequest('Tenant context required');
-  const result = await service.restoreFile(req.user!.id, req.valid?.params.id, req.tenant.id);
+  const { id } = req.valid!.params as FileIdParamDto;
+  const result = await service.restoreFile(req.user!.id, id, req.tenant.id);
   AppResponse.ok(result, 'File restored').send(res);
 });
 
@@ -74,25 +100,32 @@ export const listFolders = asyncHandler(async (req: Request, res: Response) => {
 
 export const createFolder = asyncHandler(async (req: Request, res: Response) => {
   if (!req.tenant?.id) throw AppError.badRequest('Tenant context required');
-  const folder = await service.createFolder(req.user!.id, req.tenant.id, req.valid?.body);
+  const folder = await service.createFolder(
+    req.user!.id,
+    req.tenant.id,
+    req.valid?.body as CreateFolderDto,
+  );
   AppResponse.created(folder, 'Folder created').send(res);
 });
 
 export const getFolder = asyncHandler(async (req: Request, res: Response) => {
   if (!req.tenant?.id) throw AppError.badRequest('Tenant context required');
-  const folder = await service.getFolder(req.tenant.id, req.valid?.params.id);
+  const { id } = req.valid!.params as FolderIdParamDto;
+  const folder = await service.getFolder(req.tenant.id, id);
   AppResponse.ok(folder).send(res);
 });
 
 export const updateFolder = asyncHandler(async (req: Request, res: Response) => {
   if (!req.tenant?.id) throw AppError.badRequest('Tenant context required');
-  const folder = await service.updateFolder(req.tenant.id, req.valid?.params.id, req.valid?.body);
+  const { id } = req.valid!.params as FolderIdParamDto;
+  const folder = await service.updateFolder(req.tenant.id, id, req.valid?.body as UpdateFolderDto);
   AppResponse.ok(folder, 'Folder updated').send(res);
 });
 
 export const deleteFolder = asyncHandler(async (req: Request, res: Response) => {
   if (!req.tenant?.id) throw AppError.badRequest('Tenant context required');
-  await service.deleteFolder(req.tenant.id, req.valid?.params.id);
+  const { id } = req.valid!.params as FolderIdParamDto;
+  await service.deleteFolder(req.tenant.id, id);
   res.status(204).end();
 });
 
@@ -102,31 +135,35 @@ export const deleteFolder = asyncHandler(async (req: Request, res: Response) => 
 
 export const createShare = asyncHandler(async (req: Request, res: Response) => {
   if (!req.tenant?.id) throw AppError.badRequest('Tenant context required');
+  const { id } = req.valid!.params as FileIdParamDto;
   const share = await service.createShare(
     req.user!.id,
     req.tenant.id,
-    req.valid?.params.id,
-    req.valid?.body,
+    id,
+    req.valid?.body as CreateShareDto,
   );
   AppResponse.created(share, 'Share link created').send(res);
 });
 
 export const listShares = asyncHandler(async (req: Request, res: Response) => {
   if (!req.tenant?.id) throw AppError.badRequest('Tenant context required');
-  const shares = await service.listShares(req.user!.id, req.tenant.id, req.valid?.params.id);
+  const { id } = req.valid!.params as FileIdParamDto;
+  const shares = await service.listShares(req.user!.id, req.tenant.id, id);
   AppResponse.ok(shares).send(res);
 });
 
 export const revokeShare = asyncHandler(async (req: Request, res: Response) => {
   if (!req.tenant?.id) throw AppError.badRequest('Tenant context required');
-  const fileId = (req.valid?.params?.id ?? req.params.id) as string;
-  const shareId = (req.valid?.params?.shareId ?? req.params.shareId) as string;
+  const params = req.valid?.params as Partial<FileAndShareIdParamDto> | undefined;
+  const fileId = params?.id ?? String(req.params.id);
+  const shareId = params?.shareId ?? String(req.params.shareId);
   await service.revokeShare(req.user!.id, req.tenant.id, fileId, shareId);
   res.status(204).end();
 });
 
 export const accessShare = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.accessShare(req.valid?.params.token, req.body?.password);
+  const { token } = req.valid!.params as ShareTokenParamDto;
+  const result = await service.accessShare(token, req.body?.password);
   AppResponse.ok(result).send(res);
 });
 
@@ -136,18 +173,16 @@ export const accessShare = asyncHandler(async (req: Request, res: Response) => {
 
 export const listVersions = asyncHandler(async (req: Request, res: Response) => {
   if (!req.tenant?.id) throw AppError.badRequest('Tenant context required');
-  const versions = await service.listVersions(req.user!.id, req.tenant.id, req.valid?.params.id);
+  const { id } = req.valid!.params as FileIdParamDto;
+  const versions = await service.listVersions(req.user!.id, req.tenant.id, id);
   AppResponse.ok(versions).send(res);
 });
 
 export const restoreVersion = asyncHandler(async (req: Request, res: Response) => {
   if (!req.tenant?.id) throw AppError.badRequest('Tenant context required');
-  const result = await service.restoreVersion(
-    req.user!.id,
-    req.tenant.id,
-    req.valid?.params.id,
-    req.valid?.body.versionNumber,
-  );
+  const { id } = req.valid!.params as FileIdParamDto;
+  const { versionNumber } = req.valid!.body as RestoreVersionDto;
+  const result = await service.restoreVersion(req.user!.id, req.tenant.id, id, versionNumber);
   AppResponse.ok(result, 'Version restored').send(res);
 });
 

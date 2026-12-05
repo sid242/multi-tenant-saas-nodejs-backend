@@ -6,7 +6,6 @@ import { ssoDomainDto, ssoDomainParamDto } from '@/modules/sso/sso.dto';
 
 /**
  * Registers sso docs.
- * @param registry - Input parameter.
  */
 export function registerSsoDocs(registry: OpenAPIRegistry): void {
   const domain = z.object({

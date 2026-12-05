@@ -63,7 +63,6 @@ const ChatMessageSchema = z.object({
 
 /**
  * Registers chat docs.
- * @param registry - Input parameter.
  */
 export function registerChatDocs(registry: OpenAPIRegistry): void {
   registry.register('ChatParticipant', ChatParticipantSchema);

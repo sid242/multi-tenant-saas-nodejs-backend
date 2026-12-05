@@ -15,8 +15,6 @@ import { billingRepo } from './billing.repository';
 
 /**
  * Retrieves tenant invoices.
- * @param tenantId - Input parameter.
- * @param query - Input parameter.
  */
 export async function getTenantInvoices(tenantId: string, query?: ListInvoicesQueryDto) {
   return billingRepo.findInvoicesByTenantId(tenantId, query);
@@ -24,8 +22,6 @@ export async function getTenantInvoices(tenantId: string, query?: ListInvoicesQu
 
 /**
  * Retrieves tenant invoice by id.
- * @param tenantId - Input parameter.
- * @param invoiceId - Input parameter.
  */
 export async function getTenantInvoiceById(tenantId: string, invoiceId: string) {
   const invoice = await billingRepo.findInvoiceById(invoiceId);
@@ -37,8 +33,6 @@ export async function getTenantInvoiceById(tenantId: string, invoiceId: string) 
 
 /**
  * Downloads tenant invoice.
- * @param tenantId - Input parameter.
- * @param invoiceId - Input parameter.
  */
 export async function downloadTenantInvoice(tenantId: string, invoiceId: string) {
   const invoice = await getTenantInvoiceById(tenantId, invoiceId);
@@ -60,7 +54,6 @@ export async function downloadTenantInvoice(tenantId: string, invoiceId: string)
 
 /**
  * Lists platform invoices.
- * @param query - Input parameter.
  */
 export async function listPlatformInvoices(query?: ListPlatformInvoicesQueryDto) {
   return billingRepo.listInvoicesForPlatform(query);
@@ -68,7 +61,6 @@ export async function listPlatformInvoices(query?: ListPlatformInvoicesQueryDto)
 
 /**
  * Retrieves platform invoice by id.
- * @param invoiceId - Input parameter.
  */
 export async function getPlatformInvoiceById(invoiceId: string) {
   const invoice = await billingRepo.findInvoiceById(invoiceId);
@@ -78,9 +70,6 @@ export async function getPlatformInvoiceById(invoiceId: string) {
 
 /**
  * Creates platform invoice.
- * @param actorStaffId - Input parameter.
- * @param dto - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function createPlatformInvoice(
   actorStaffId: string,
@@ -120,11 +109,6 @@ export async function createPlatformInvoice(
 
 /**
  * Updates invoice status.
- * @param actorStaffId - Input parameter.
- * @param invoiceId - Input parameter.
- * @param status - Input parameter.
- * @param paidAt - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function updateInvoiceStatus(
   actorStaffId: string,

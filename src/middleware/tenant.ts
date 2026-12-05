@@ -62,8 +62,6 @@ function isIpAllowedByList(clientIp: string | undefined, allowlist: string[]): b
 
 /**
  * Checks whether rls pilot enabled.
- * @param tenant - Input parameter.
- * @param req - Input parameter.
  */
 export function isRlsPilotEnabled(
   tenant?: { databaseMode?: string; metadata?: unknown },
@@ -156,14 +154,15 @@ async function applySupportSessionContext(
   if (!supportSessionId || !req.staff?.id) return null;
 
   const session = await platformRepo.findSupportSessionById(supportSessionId);
-  const isSessionActive =
-    Boolean(session) &&
-    session?.status === 'ACTIVE' &&
-    session?.tenantId === tenantId &&
-    session?.staffId === req.staff.id &&
-    new Date(session!.expiresAt) > new Date();
-
-  if (!isSessionActive || !session) return null;
+  if (
+    !session ||
+    session.status !== 'ACTIVE' ||
+    session.tenantId !== tenantId ||
+    session.staffId !== req.staff.id ||
+    new Date(session.expiresAt) <= new Date()
+  ) {
+    return null;
+  }
 
   req.supportSession = {
     id: session.id,
@@ -455,9 +454,6 @@ export async function resolveTenantContext(
 
 /**
  * Express middleware requiring tenant.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
  */
 export async function requireTenant(
   req: Request,

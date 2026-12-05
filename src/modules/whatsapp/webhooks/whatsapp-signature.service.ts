@@ -6,8 +6,6 @@ import { AppError } from '@/lib/errors';
 
 /**
  * Verifies meta signature.
- * @param signatureHeader - Input parameter.
- * @param rawBody - Input parameter.
  */
 export function verifyMetaSignature(
   signatureHeader?: string | string[],
@@ -48,8 +46,6 @@ export function verifyMetaSignature(
 
 /**
  * Asserts valid meta signature.
- * @param signatureHeader - Input parameter.
- * @param rawBody - Input parameter.
  */
 export function assertValidMetaSignature(
   signatureHeader?: string | string[],

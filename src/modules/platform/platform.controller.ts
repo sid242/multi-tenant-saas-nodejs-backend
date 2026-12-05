@@ -4,9 +4,46 @@ import { asyncHandler } from '@/lib/async-handler';
 import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
+import type {
+  DisableTwoFactorDto,
+  EnableTwoFactorDto,
+  VerifyTwoFactorChallengeDto,
+} from '@/modules/auth/auth.dto';
 import * as tenantsService from '@/modules/tenants/tenants.service';
 
 import * as platform2FaService from './platform-2fa.service';
+import type {
+  AcceptStaffInviteDto,
+  ActivateTenantDto,
+  ApproveTenantDatabaseOperationDto,
+  ChangePlatformPasswordDto,
+  CloseTenantDto,
+  CompleteStaffPasswordResetDto,
+  CreatePlatformRoleDto,
+  CreateStaffDto,
+  EndSupportSessionDto,
+  ExecuteTenantDatabaseOperationDto,
+  InviteStaffDto,
+  ListPlatformTenantsQueryDto,
+  ListStaffQueryDto,
+  ListSupportSessionsQueryDto,
+  ListTenantDatabasesQueryDto,
+  LoginStaffDto,
+  MigrateTenantDatabaseDto,
+  ProvisionTenantDto,
+  QueryPlatformAuditLogsDto,
+  ResetStaffPasswordDto,
+  RetryProvisioningDto,
+  StaffAvatarUploadUrlDto,
+  StartSupportSessionDto,
+  SuspendStaffDto,
+  SuspendTenantDto,
+  UpdatePlatformProfileDto,
+  UpdatePlatformRoleDto,
+  UpdatePlatformTenantDto,
+  UpdatePlatformTenantSubscriptionDto,
+  UpdateStaffDto,
+} from './platform.dto';
 import * as platformRepo from './platform.repository';
 import * as service from './platform.service';
 import { completeStaffPasswordReset as completeReset } from './staff-password-reset.service';
@@ -20,7 +57,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
   const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
   const result = await service.loginStaff(
-    req.valid?.body,
+    req.valid?.body as LoginStaffDto,
     ip,
     userAgent,
     req.id ? String(req.id) : undefined,
@@ -44,9 +81,10 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 export const verifyTwoFactor = asyncHandler(async (req: Request, res: Response) => {
   const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
+  const { challengeToken, code } = req.valid!.body as VerifyTwoFactorChallengeDto;
   const result = await platform2FaService.verifyPlatformTwoFactorChallenge(
-    req.valid?.body.challengeToken,
-    req.valid?.body.code,
+    challengeToken,
+    code,
     ip,
     userAgent,
     req.id ? String(req.id) : undefined,
@@ -68,19 +106,14 @@ export const setupTwoFactor = asyncHandler(async (req: Request, res: Response) =
 });
 
 export const enableTwoFactor = asyncHandler(async (req: Request, res: Response) => {
-  const result = await platform2FaService.enablePlatformTwoFactor(
-    req.staff!.id,
-    req.valid?.body.code,
-  );
+  const { code } = req.valid!.body as EnableTwoFactorDto;
+  const result = await platform2FaService.enablePlatformTwoFactor(req.staff!.id, code);
   AppResponse.ok(result, result.message).send(res);
 });
 
 export const disableTwoFactor = asyncHandler(async (req: Request, res: Response) => {
-  const result = await platform2FaService.disablePlatformTwoFactor(
-    req.staff!.id,
-    req.valid?.body.password,
-    req.valid?.body.code,
-  );
+  const { password, code } = req.valid!.body as DisableTwoFactorDto;
+  const result = await platform2FaService.disablePlatformTwoFactor(req.staff!.id, password, code);
   AppResponse.ok(result, result.message).send(res);
 });
 
@@ -99,21 +132,24 @@ export const getMe = asyncHandler(async (req: Request, res: Response) => {
 export const updateMe = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.updateStaffProfile(
     req.staff!.id,
-    req.valid?.body,
+    req.valid?.body as UpdatePlatformProfileDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Profile updated successfully').send(res);
 });
 
 export const getStaffAvatarUploadUrl = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.getStaffAvatarUploadUrl(req.staff!.id, req.valid?.body);
+  const result = await service.getStaffAvatarUploadUrl(
+    req.staff!.id,
+    req.valid?.body as StaffAvatarUploadUrlDto,
+  );
   AppResponse.ok(result, 'Avatar upload URL generated').send(res);
 });
 
 export const changePassword = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.changeStaffPassword(
     req.staff!.id,
-    req.valid?.body,
+    req.valid?.body as ChangePlatformPasswordDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Password changed successfully').send(res);
@@ -126,12 +162,13 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const listStaff = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.listStaff(req.valid?.query);
+  const result = await service.listStaff(req.valid?.query as ListStaffQueryDto);
   AppResponse.ok(result).send(res);
 });
 
 export const checkStaffEmailAvailability = asyncHandler(async (req: Request, res: Response) => {
-  const email = String(req.valid?.query?.email ?? req.query.email ?? '')
+  const queryEmail = (req.valid?.query as { email?: string } | undefined)?.email;
+  const email = String(queryEmail ?? req.query.email ?? '')
     .toLowerCase()
     .trim();
   const existing = await platformRepo.findStaffByEmail(email);
@@ -149,7 +186,7 @@ export const getStaff = asyncHandler(async (req: Request, res: Response) => {
 export const createStaff = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.createStaff(
     req.staff!,
-    req.valid?.body,
+    req.valid?.body as CreateStaffDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.created(result, 'Platform staff member created successfully').send(res);
@@ -158,7 +195,7 @@ export const createStaff = asyncHandler(async (req: Request, res: Response) => {
 export const inviteStaff = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.inviteStaff(
     req.staff!,
-    req.valid?.body,
+    req.valid?.body as InviteStaffDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.created(result, 'Platform staff invitation sent successfully').send(res);
@@ -166,7 +203,7 @@ export const inviteStaff = asyncHandler(async (req: Request, res: Response) => {
 
 export const acceptStaffInvite = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.acceptStaffInvite(
-    req.valid?.body,
+    req.valid?.body as AcceptStaffInviteDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Staff invitation accepted and account activated successfully').send(res);
@@ -194,17 +231,18 @@ export const updateStaff = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.updateStaff(
     req.staff!,
     req.params.id as string,
-    req.valid?.body,
+    req.valid?.body as UpdateStaffDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Platform staff member updated successfully').send(res);
 });
 
 export const suspendStaff = asyncHandler(async (req: Request, res: Response) => {
+  const reason = (req.valid?.body as SuspendStaffDto | undefined)?.reason;
   const result = await service.suspendStaff(
     req.staff!,
     req.params.id as string,
-    req.valid?.body?.reason,
+    reason,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Platform staff account suspended successfully').send(res);
@@ -223,14 +261,17 @@ export const resetStaffPassword = asyncHandler(async (req: Request, res: Respons
   const result = await service.resetStaffPassword(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body,
+    req.valid?.body as ResetStaffPasswordDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, result.message).send(res);
 });
 
 export const completeStaffPasswordReset = asyncHandler(async (req: Request, res: Response) => {
-  const result = await completeReset(req.valid!.body, req.id ? String(req.id) : undefined);
+  const result = await completeReset(
+    req.valid!.body as CompleteStaffPasswordResetDto,
+    req.id ? String(req.id) : undefined,
+  );
   AppResponse.ok(result, result.message).send(res);
 });
 
@@ -251,7 +292,7 @@ export const getRole = asyncHandler(async (req: Request, res: Response) => {
 export const createRole = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.createRole(
     req.staff!.id,
-    req.valid?.body,
+    req.valid?.body as CreatePlatformRoleDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.created(result, 'Platform role created successfully').send(res);
@@ -261,7 +302,7 @@ export const updateRole = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.updateRole(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body,
+    req.valid?.body as UpdatePlatformRoleDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Platform role updated successfully').send(res);
@@ -283,7 +324,7 @@ export const startSupportSession = asyncHandler(async (req: Request, res: Respon
   const result = await service.startSupportSession(
     req.staff!,
     req.params.id as string,
-    req.valid?.body,
+    req.valid?.body as StartSupportSessionDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.created(result, 'Tenant support session initiated and audited').send(res);
@@ -303,17 +344,18 @@ export const enterSupportSession = asyncHandler(async (req: Request, res: Respon
 });
 
 export const endSupportSession = asyncHandler(async (req: Request, res: Response) => {
+  const outcome = (req.valid?.body as EndSupportSessionDto | undefined)?.outcome;
   const result = await service.endSupportSession(
     req.staff!,
     req.params.id as string,
-    req.valid?.body?.outcome,
+    outcome,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Tenant support session terminated').send(res);
 });
 
 export const listSupportSessions = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.listSupportSessions(req.valid?.query);
+  const result = await service.listSupportSessions(req.valid?.query as ListSupportSessionsQueryDto);
   AppResponse.ok(result).send(res);
 });
 
@@ -322,7 +364,7 @@ export const listSupportSessions = asyncHandler(async (req: Request, res: Respon
 // ==========================================
 
 export const queryAuditLogs = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.queryAuditLogs(req.valid?.query);
+  const result = await service.queryAuditLogs(req.valid?.query as QueryPlatformAuditLogsDto);
   AppResponse.ok(result).send(res);
 });
 
@@ -338,7 +380,7 @@ export const verifyPlatformTenantAuditChain = asyncHandler(async (req: Request, 
 // ==========================================
 
 export const listTenants = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.listTenants(req.valid?.query);
+  const result = await service.listTenants(req.valid?.query as ListPlatformTenantsQueryDto);
   AppResponse.ok(result).send(res);
 });
 
@@ -355,7 +397,7 @@ export const listTenantMembers = asyncHandler(async (req: Request, res: Response
 export const provisionTenant = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.provisionTenant(
     req.staff!.id,
-    req.valid?.body,
+    req.valid?.body as ProvisionTenantDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.created(result, 'Tenant workspace provisioned successfully').send(res);
@@ -365,47 +407,51 @@ export const updateTenant = asyncHandler(async (req: Request, res: Response) => 
   const result = await service.updateTenant(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body,
+    req.valid?.body as UpdatePlatformTenantDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Tenant workspace updated successfully').send(res);
 });
 
 export const suspendTenant = asyncHandler(async (req: Request, res: Response) => {
+  const { reason } = req.valid!.body as SuspendTenantDto;
   const result = await service.suspendTenant(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body?.reason,
+    reason,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Tenant workspace suspended').send(res);
 });
 
 export const activateTenant = asyncHandler(async (req: Request, res: Response) => {
+  const reason = (req.valid?.body as ActivateTenantDto | undefined)?.reason;
   const result = await service.activateTenant(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body?.reason,
+    reason,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Tenant workspace reactivated').send(res);
 });
 
 export const retryTenantProvisioning = asyncHandler(async (req: Request, res: Response) => {
+  const reason = (req.valid?.body as RetryProvisioningDto | undefined)?.reason;
   const result = await service.retryTenantProvisioning(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body?.reason,
+    reason,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Tenant provisioning workflow retried successfully').send(res);
 });
 
 export const closeTenant = asyncHandler(async (req: Request, res: Response) => {
+  const { reason } = req.valid!.body as CloseTenantDto;
   const result = await service.closeTenant(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body?.reason,
+    reason,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Tenant workspace closed successfully').send(res);
@@ -420,7 +466,7 @@ export const updateTenantSubscription = asyncHandler(async (req: Request, res: R
   const result = await service.updateTenantSubscription(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body,
+    req.valid?.body as UpdatePlatformTenantSubscriptionDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Tenant subscription updated successfully').send(res);
@@ -434,7 +480,7 @@ export const migrateTenantDatabase = asyncHandler(async (req: Request, res: Resp
   const result = await service.migrateTenantToDedicated(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body,
+    req.valid?.body as MigrateTenantDatabaseDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Tenant successfully migrated to dedicated database cluster').send(res);
@@ -463,13 +509,13 @@ export const overrideTenantUrlSettings = asyncHandler(async (req: Request, res: 
   const result = await tenantsService.overrideTenantUrlSettings(
     req.params.id as string,
     req.staff!.id,
-    req.valid?.body,
+    req.valid?.body as Parameters<typeof tenantsService.overrideTenantUrlSettings>[2],
   );
   AppResponse.ok(result, 'Tenant URL settings overridden successfully').send(res);
 });
 
 export const listTenantDatabases = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.listTenantDatabases(req.valid?.query);
+  const result = await service.listTenantDatabases(req.valid?.query as ListTenantDatabasesQueryDto);
   AppResponse.ok(result).send(res);
 });
 
@@ -477,7 +523,7 @@ export const executeTenantDatabaseOperation = asyncHandler(async (req: Request, 
   const result = await service.executeTenantDatabaseOperation(
     req.staff!.id,
     req.params.id as string,
-    req.valid?.body,
+    req.valid?.body as ExecuteTenantDatabaseOperationDto,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Tenant database operation initiated successfully').send(res);
@@ -494,10 +540,13 @@ export const listTenantDbOperations = asyncHandler(async (req: Request, res: Res
 });
 
 export const approveTenantDbOperation = asyncHandler(async (req: Request, res: Response) => {
+  const reason =
+    (req.valid?.body as ApproveTenantDatabaseOperationDto | undefined)?.reason ??
+    'Approved by operator';
   const result = await service.approveTenantDbOperation(
     req.params.opId as string,
     req.staff!.id,
-    req.valid?.body?.reason ?? 'Approved by operator',
+    reason,
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Database operation approved successfully').send(res);

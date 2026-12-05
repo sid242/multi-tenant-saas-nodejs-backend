@@ -29,8 +29,6 @@ export function currentPlatformTransaction(): DatabaseTransaction | undefined {
 }
 /**
  * Runs with platform db.
- * @param tx - Input parameter.
- * @param fn - Input parameter.
  */
 export function runWithPlatformDb<T>(tx: DatabaseTransaction, fn: () => T): T {
   return platformAsyncStorage.run(tx, fn);

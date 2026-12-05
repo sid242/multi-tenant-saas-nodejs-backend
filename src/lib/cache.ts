@@ -38,7 +38,6 @@ export async function incrementFixedWindow(
 export const cache = {
   /**
    * Retrieves the target value.
-   * @param key - Input parameter.
    */
   async get<T = unknown>(key: string): Promise<T | null> {
     try {
@@ -52,9 +51,6 @@ export const cache = {
 
   /**
    * Sets the target value.
-   * @param key - Input parameter.
-   * @param value - Input parameter.
-   * @param ttlSeconds - Input parameter.
    */
   async set(key: string, value: unknown, ttlSeconds = 60): Promise<void> {
     try {
@@ -66,7 +62,6 @@ export const cache = {
 
   /**
    * Handles del.
-   * @param keys - Input parameter.
    */
   async del(...keys: string[]): Promise<void> {
     if (!keys.length) return;
@@ -91,9 +86,6 @@ export const cache = {
 
   /**
    * Handles wrap.
-   * @param key - Input parameter.
-   * @param ttlSeconds - Input parameter.
-   * @param loader - Input parameter.
    */
   async wrap<T>(key: string, ttlSeconds: number, loader: () => Promise<T>): Promise<T> {
     const hit = await this.get<T>(key);

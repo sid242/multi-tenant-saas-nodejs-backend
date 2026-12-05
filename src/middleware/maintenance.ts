@@ -17,9 +17,6 @@ const EXEMPT_PATHS = [
 
 /**
  * Handles maintenance middleware.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
  */
 export async function maintenanceMiddleware(
   req: Request,

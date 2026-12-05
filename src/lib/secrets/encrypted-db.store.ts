@@ -13,7 +13,6 @@ import type { SecretStore } from './secret-store.interface';
 export class EncryptedDbSecretStore implements SecretStore {
   /**
    * Retrieves the target value.
-   * @param ref - Input parameter.
    */
   async get(ref: string): Promise<string | null> {
     if (!ref) return null;
@@ -54,9 +53,6 @@ export class EncryptedDbSecretStore implements SecretStore {
 
   /**
    * Handles put.
-   * @param name - Input parameter.
-   * @param value - Input parameter.
-   * @param tenantId - Input parameter.
    */
   async put(name: string, value: string, tenantId?: string): Promise<string> {
     if (!tenantId) {
@@ -91,7 +87,6 @@ export class EncryptedDbSecretStore implements SecretStore {
 
   /**
    * Deletes the target value.
-   * @param ref - Input parameter.
    */
   async delete(ref: string): Promise<void> {
     if (!ref) return;

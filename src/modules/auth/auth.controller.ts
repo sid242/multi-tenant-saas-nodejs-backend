@@ -11,6 +11,27 @@ import * as sessionsRepo from '@/modules/auth/sessions.repository';
 import { revokeRefreshToken } from '@/modules/auth/tokens';
 import * as twoFactorService from '@/modules/auth/two-factor.service';
 
+import type {
+  ChangePasswordDto,
+  CreateHandoffDto,
+  DisableTwoFactorDto,
+  EnableTwoFactorDto,
+  ForgotPasswordDto,
+  ImpersonateUserDto,
+  LoginDto,
+  RedeemHandoffDto,
+  RefreshTokenDto,
+  RegenerateRecoveryCodesDto,
+  RegisterDto,
+  RequestEmailVerificationDto,
+  RequestMagicLinkDto,
+  ResetPasswordDto,
+  RevokeOtherSessionsDto,
+  VerifyEmailDto,
+  VerifyMagicLinkDto,
+  VerifyTwoFactorChallengeDto,
+} from './auth.dto';
+
 function extractClientContext(req: Request): service.ClientContext {
   const ip = getClientIp(req);
   const userAgent = req.headers['user-agent'];
@@ -24,7 +45,7 @@ function extractClientContext(req: Request): service.ClientContext {
 }
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.register(req.valid?.body, extractClientContext(req));
+  const result = await service.register(req.valid?.body as RegisterDto, extractClientContext(req));
   if ('accessToken' in result && result.accessToken) {
     setAuthCookies(res, result as unknown as Parameters<typeof setAuthCookies>[1]);
   }
@@ -32,7 +53,7 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const login = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.login(req.valid?.body, extractClientContext(req));
+  const result = await service.login(req.valid?.body as LoginDto, extractClientContext(req));
 
   // If 2FA is required, return the challenge (no cookies set)
   if ('twoFactorRequired' in result && result.twoFactorRequired) {
@@ -45,7 +66,9 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const refresh = asyncHandler(async (req: Request, res: Response) => {
-  const token = req.valid?.body?.refreshToken ?? req.cookies?.[REFRESH_TOKEN_COOKIE];
+  const token =
+    (req.valid?.body as Partial<RefreshTokenDto> | undefined)?.refreshToken ??
+    req.cookies?.[REFRESH_TOKEN_COOKIE];
   if (!token) {
     throw AppError.unauthorized('Refresh token is required');
   }
@@ -55,7 +78,9 @@ export const refresh = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const logout = asyncHandler(async (req: Request, res: Response) => {
-  const token = req.valid?.body?.refreshToken ?? req.cookies?.[REFRESH_TOKEN_COOKIE];
+  const token =
+    (req.valid?.body as Partial<RefreshTokenDto> | undefined)?.refreshToken ??
+    req.cookies?.[REFRESH_TOKEN_COOKIE];
   if (token) {
     await revokeRefreshToken(token);
   }
@@ -64,12 +89,12 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const forgotPassword = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.forgotPassword(req.valid?.body);
+  const result = await service.forgotPassword(req.valid?.body as ForgotPasswordDto);
   AppResponse.ok(result).send(res);
 });
 
 export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.resetPassword(req.valid?.body);
+  const result = await service.resetPassword(req.valid?.body as ResetPasswordDto);
   clearAuthCookies(res);
   AppResponse.ok(result).send(res);
 });
@@ -78,20 +103,20 @@ export const changePassword = asyncHandler(async (req: Request, res: Response) =
   if (!req.user?.id) {
     throw AppError.unauthorized();
   }
-  const result = await service.changePassword(req.user.id, req.valid?.body);
+  const result = await service.changePassword(req.user.id, req.valid?.body as ChangePasswordDto);
   AppResponse.ok(result, 'Password changed successfully.').send(res);
 });
 
 export const requestEmailVerification = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.requestEmailVerification({
     userId: req.user?.id,
-    email: req.valid?.body?.email,
+    email: (req.valid?.body as RequestEmailVerificationDto | undefined)?.email,
   });
   AppResponse.ok(result, result?.message ?? 'Verification email sent').send(res);
 });
 
 export const verifyEmail = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.verifyEmail(req.valid?.body);
+  const result = await service.verifyEmail(req.valid?.body as VerifyEmailDto);
   AppResponse.ok(result, result?.message ?? 'Email verified successfully').send(res);
 });
 
@@ -126,18 +151,21 @@ export const revokeSession = asyncHandler(async (req: Request, res: Response) =>
 });
 
 export const revokeOtherSessions = asyncHandler(async (req: Request, res: Response) => {
-  const currentSessionId = req.valid?.body?.currentSessionId;
+  const currentSessionId = (req.valid?.body as RevokeOtherSessionsDto | undefined)
+    ?.currentSessionId;
   const result = await service.revokeOtherSessions(req.user!.id, currentSessionId);
   AppResponse.ok(result, result.message).send(res);
 });
 
 export const requestMagicLink = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.requestMagicLink(req.valid!.body.email);
+  const { email } = req.valid!.body as RequestMagicLinkDto;
+  const result = await service.requestMagicLink(email);
   AppResponse.ok(result, result.message).send(res);
 });
 
 export const verifyMagicLink = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.verifyMagicLink(req.valid!.body.token);
+  const { token } = req.valid!.body as VerifyMagicLinkDto;
+  const result = await service.verifyMagicLink(token);
   AppResponse.ok(result, 'Authenticated successfully via magic link').send(res);
 });
 
@@ -151,19 +179,20 @@ export const setupTwoFactor = asyncHandler(async (req: Request, res: Response) =
 
 export const enableTwoFactor = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user?.id) throw AppError.unauthorized();
-  const result = await twoFactorService.enableTwoFactor(req.user.id, req.valid?.body?.code);
+  const { code } = (req.valid?.body ?? {}) as EnableTwoFactorDto;
+  const result = await twoFactorService.enableTwoFactor(req.user.id, code);
   AppResponse.ok(result, result.message).send(res);
 });
 
 export const disableTwoFactor = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user?.id) throw AppError.unauthorized();
-  const { password, code } = req.valid?.body ?? {};
+  const { password, code } = (req.valid?.body ?? {}) as DisableTwoFactorDto;
   const result = await twoFactorService.disableTwoFactor(req.user.id, password, code);
   AppResponse.ok(result, result.message).send(res);
 });
 
 export const verifyTwoFactorChallenge = asyncHandler(async (req: Request, res: Response) => {
-  const { challengeToken, code } = req.valid?.body ?? {};
+  const { challengeToken, code } = (req.valid?.body ?? {}) as VerifyTwoFactorChallengeDto;
   const result = await twoFactorService.verifyTwoFactorChallenge(
     challengeToken,
     code,
@@ -181,7 +210,10 @@ export const getTwoFactorStatus = asyncHandler(async (req: Request, res: Respons
 
 export const regenerateRecoveryCodes = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user?.id) throw AppError.unauthorized();
-  const result = await twoFactorService.regenerateRecoveryCodes(req.user.id, req.valid?.body ?? {});
+  const result = await twoFactorService.regenerateRecoveryCodes(
+    req.user.id,
+    (req.valid?.body ?? {}) as RegenerateRecoveryCodesDto,
+  );
   AppResponse.ok(result, result.message).send(res);
 });
 
@@ -191,14 +223,14 @@ export const createHandoff = asyncHandler(async (req: Request, res: Response) =>
   if (!req.user?.id) throw AppError.unauthorized();
   const result = await service.createHandoff(
     req.user.id,
-    req.valid!.body,
+    req.valid!.body as CreateHandoffDto,
     req.authMethod ?? 'PASSWORD',
   );
   AppResponse.ok(result, 'Handoff code created').send(res);
 });
 
 export const redeemHandoff = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.redeemHandoff(req.valid!.body);
+  const result = await service.redeemHandoff(req.valid!.body as RedeemHandoffDto);
   setAuthCookies(res, result);
   AppResponse.ok(result, 'Handoff code redeemed successfully').send(res);
 });
@@ -213,7 +245,7 @@ export const impersonate = asyncHandler(async (req: Request, res: Response) => {
     throw AppError.unauthorized('Authentication required to impersonate');
   }
 
-  const { targetUserId, reason, durationMinutes } = req.valid!.body;
+  const { targetUserId, reason, durationMinutes } = req.valid!.body as ImpersonateUserDto;
   const result = await service.impersonateUser({
     caller: { id: callerId, type: callerType },
     targetUserId,

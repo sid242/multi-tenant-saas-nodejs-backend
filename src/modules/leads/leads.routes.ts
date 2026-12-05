@@ -14,11 +14,10 @@ import { leadsRepo } from './leads.repository';
 
 const router: Router = Router();
 async function targetLead(req: Request) {
-  const record = await leadsRepo.findLeadById(
-    req.tenant!.id,
-    String(req.valid?.params?.leadId ?? req.params.leadId),
-    req.db,
+  const leadId = String(
+    (req.valid?.params as Partial<dto.LeadIdParamDto> | undefined)?.leadId ?? req.params.leadId,
   );
+  const record = await leadsRepo.findLeadById(req.tenant!.id, leadId, req.db);
   return record ? normalizeLeadResource(record) : null;
 }
 
@@ -42,7 +41,7 @@ router.post(
       normalizeLeadResource(
         await leadCreateResource(
           req.tenant!.id,
-          req.valid?.body,
+          req.valid?.body as dto.CreateLeadDto,
           req.user?.id,
           req.db ?? tenantDb(),
         ),

@@ -1,22 +1,9 @@
-import {
-  and,
-  desc,
-  eq,
-  getTableColumns,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-  sql,
-} from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gte, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import * as schema from '@/db/schema';
 import {
   activityFeed,
-  auditLogs,
-  emailMessages,
   files,
   platformMetricsDaily,
   reportDefinitions,
@@ -44,7 +31,6 @@ import {
 
 /**
  * Inserts usage event.
- * @param data - Input parameter.
  */
 export async function insertUsageEvent(data: {
   tenantId: string;
@@ -79,7 +65,6 @@ export async function insertUsageEvent(data: {
 
 /**
  * Upserts usage daily.
- * @param data - Input parameter.
  */
 export async function upsertUsageDaily(data: {
   tenantId: string;
@@ -111,10 +96,6 @@ export async function upsertUsageDaily(data: {
 
 /**
  * Retrieves daily usage rollup.
- * @param tenantId - Input parameter.
- * @param from - Input parameter.
- * @param to - Input parameter.
- * @param meter - Input parameter.
  */
 export async function getDailyUsageRollup(
   tenantId: string,
@@ -143,7 +124,6 @@ export async function getDailyUsageRollup(
 
 /**
  * Inserts activity feed item.
- * @param data - Input parameter.
  */
 export async function insertActivityFeedItem(data: {
   tenantId: string;
@@ -179,8 +159,6 @@ export async function insertActivityFeedItem(data: {
 
 /**
  * Retrieves activity feed.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
  */
 export async function getActivityFeed(
   tenantId: string,
@@ -216,7 +194,6 @@ export async function getActivityFeed(
 
 /**
  * Creates report definition.
- * @param data - Input parameter.
  */
 export async function createReportDefinition(data: {
   tenantId: string;
@@ -263,7 +240,6 @@ export async function createReportDefinition(data: {
 
 /**
  * Lists report definitions.
- * @param tenantId - Input parameter.
  */
 export async function listReportDefinitions(tenantId: string) {
   return tenantDb()
@@ -280,8 +256,6 @@ export async function listReportDefinitions(tenantId: string) {
 
 /**
  * Retrieves report definition by id.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function getReportDefinitionById(id: string, tenantId: string) {
   const [def] = await tenantDb()
@@ -301,7 +275,6 @@ export async function getReportDefinitionById(id: string, tenantId: string) {
 
 /**
  * Creates report run.
- * @param data - Input parameter.
  */
 export async function createReportRun(data: {
   tenantId: string;
@@ -333,9 +306,6 @@ export async function createReportRun(data: {
 
 /**
  * Updates report run.
- * @param id - Input parameter.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateReportRun(
   id: string,
@@ -353,8 +323,6 @@ export async function updateReportRun(
 
 /**
  * Lists report runs.
- * @param tenantId - Input parameter.
- * @param definitionId - Input parameter.
  */
 export async function listReportRuns(tenantId: string, definitionId?: string) {
   const conditions = [eq(reportRuns.tenantId, tenantId)];
@@ -395,7 +363,6 @@ export async function listReportRuns(tenantId: string, definitionId?: string) {
 
 /**
  * Lists report file rows.
- * @param tenantId - Input parameter.
  */
 export async function listReportFileRows(tenantId: string) {
   return tenantDb()
@@ -420,7 +387,6 @@ export async function listReportFileRows(tenantId: string) {
 
 /**
  * Retrieves active member counts.
- * @param tenantId - Input parameter.
  */
 export async function getActiveMemberCounts(tenantId: string) {
   const now = new Date();
@@ -478,8 +444,6 @@ export async function getActiveMemberCounts(tenantId: string) {
 
 /**
  * Retrieves logins by day.
- * @param tenantId - Input parameter.
- * @param daysAgo - Input parameter.
  */
 export async function getLoginsByDay(tenantId: string, daysAgo = 30) {
   const cutoff = new Date(Date.now() - daysAgo * 24 * 3600 * 1000);
@@ -505,7 +469,6 @@ export async function getLoginsByDay(tenantId: string, daysAgo = 30) {
 
 /**
  * Retrieves role distribution.
- * @param tenantId - Input parameter.
  */
 export async function getRoleDistribution(tenantId: string) {
   const rows = await tenantDb()
@@ -523,7 +486,6 @@ export async function getRoleDistribution(tenantId: string) {
 
 /**
  * Retrieves storage stats.
- * @param tenantId - Input parameter.
  */
 export async function getStorageStats(tenantId: string) {
   const conditions = and(
@@ -566,7 +528,6 @@ export async function getStorageStats(tenantId: string) {
 
 /**
  * Retrieves invite stats.
- * @param tenantId - Input parameter.
  */
 export async function getInviteStats(tenantId: string) {
   const [totalRes] = await tenantDb()
@@ -597,7 +558,6 @@ export async function getInviteStats(tenantId: string) {
 
 /**
  * Retrieves security posture.
- * @param tenantId - Input parameter.
  */
 export async function getSecurityPosture(tenantId: string) {
   // Total members
@@ -644,7 +604,7 @@ export async function getSecurityPosture(tenantId: string) {
 // Platform Executive Metrics
 // -----------------------------------------------------------------------------
 
-/** Retrieves platform overview kp is. */
+/** Retrieves platform overview KPIs. */
 export async function getPlatformOverviewKPIs() {
   const [tenantCounts] = await db
     .select({
@@ -700,7 +660,6 @@ export async function getPlatformOverviewKPIs() {
 
 /**
  * Lists platform daily metrics.
- * @param limitDays - Input parameter.
  */
 export async function listPlatformDailyMetrics(limitDays = 30) {
   return db

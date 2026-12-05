@@ -4,7 +4,6 @@ import { AppError } from '@/lib/errors';
 
 /**
  * Express middleware requiring permission.
- * @param permission - Input parameter.
  */
 export function requirePermission(permission: string): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction): void => {
@@ -25,7 +24,6 @@ export function requirePermission(permission: string): RequestHandler {
 
 /**
  * Express middleware requiring permissions.
- * @param permissionsList - Input parameter.
  */
 export function requirePermissions(permissionsList: string[]): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction): void => {
@@ -47,7 +45,6 @@ export function requirePermissions(permissionsList: string[]): RequestHandler {
 
 /**
  * Express middleware requiring any permission.
- * @param permissionsList - Input parameter.
  */
 export function requireAnyPermission(permissionsList: string[]): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction): void => {

@@ -6,7 +6,6 @@ import { hasValidBffSecret } from './bff-secret';
 
 /**
  * Normalizes ip.
- * @param value - Input parameter.
  */
 export function normalizeIp(value?: string): string | undefined {
   if (!value || !isIP(value.trim())) return undefined;
@@ -29,7 +28,6 @@ export function getClientIp(req: Request): string | undefined {
 
 /**
  * Checks whether valid ip range.
- * @param value - Input parameter.
  */
 export function isValidIpRange(value: string): boolean {
   const [address, prefix, extra] = value.trim().split('/');
@@ -40,8 +38,6 @@ export function isValidIpRange(value: string): boolean {
 
 /**
  * Checks whether ip allowed.
- * @param clientIp - Input parameter.
- * @param allowedRanges - Input parameter.
  */
 export function isIpAllowed(
   clientIp: string | undefined,

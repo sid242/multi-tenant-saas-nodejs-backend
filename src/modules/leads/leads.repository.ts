@@ -47,9 +47,6 @@ export type LeadWithValueMinor = Lead & { valueMinor: number };
 export class LeadsRepository {
   /**
    * Checks whether active member.
-   * @param tenantId - Input parameter.
-   * @param memberId - Input parameter.
-   * @param targetDb - Input parameter.
    */
   async isActiveMember(
     tenantId: string,
@@ -72,9 +69,6 @@ export class LeadsRepository {
 
   /**
    * Finds lead by id.
-   * @param tenantId - Input parameter.
-   * @param leadId - Input parameter.
-   * @param targetDb - Input parameter.
    */
   async findLeadById(
     tenantId: string,
@@ -96,10 +90,6 @@ export class LeadsRepository {
 
   /**
    * Lists leads.
-   * @param tenantId - Input parameter.
-   * @param filters - Input parameter.
-   * @param pbacScopeClause - Input parameter.
-   * @param targetDb - Input parameter.
    */
   async listLeads(
     tenantId: string,
@@ -173,10 +163,6 @@ export class LeadsRepository {
 
   /**
    * Creates lead.
-   * @param tenantId - Input parameter.
-   * @param data - Input parameter.
-   * @param createdByUserId - Input parameter.
-   * @param targetDb - Input parameter.
    */
   async createLead(
     tenantId: string,
@@ -224,11 +210,6 @@ export class LeadsRepository {
 
   /**
    * Updates lead.
-   * @param tenantId - Input parameter.
-   * @param leadId - Input parameter.
-   * @param data - Input parameter.
-   * @param updatedByUserId - Input parameter.
-   * @param targetDb - Input parameter.
    */
   async updateLead(
     tenantId: string,
@@ -282,9 +263,6 @@ export class LeadsRepository {
 
   /**
    * Deletes lead.
-   * @param tenantId - Input parameter.
-   * @param leadId - Input parameter.
-   * @param targetDb - Input parameter.
    */
   async deleteLead(
     tenantId: string,

@@ -27,9 +27,6 @@ export interface PaginatedNotificationsResult {
 
 /**
  * Finds many.
- * @param userId - Input parameter.
- * @param query - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function findMany(
   userId: string,
@@ -101,8 +98,6 @@ export async function findMany(
 
 /**
  * Counts unread.
- * @param userId - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function countUnread(userId: string, tenantId?: string | null): Promise<number> {
   const conditions = [
@@ -125,8 +120,6 @@ export async function countUnread(userId: string, tenantId?: string | null): Pro
 
 /**
  * Finds by id.
- * @param id - Input parameter.
- * @param userId - Input parameter.
  */
 export async function findById(
   id: string,
@@ -141,8 +134,6 @@ export async function findById(
 
 /**
  * Handles mark as read.
- * @param id - Input parameter.
- * @param userId - Input parameter.
  */
 export async function markAsRead(
   id: string,
@@ -168,8 +159,6 @@ export async function markAsRead(
 
 /**
  * Handles mark all as read.
- * @param userId - Input parameter.
- * @param options - Input parameter.
  */
 export async function markAllAsRead(
   userId: string,
@@ -198,8 +187,6 @@ export async function markAllAsRead(
 
 /**
  * Handles archive.
- * @param id - Input parameter.
- * @param userId - Input parameter.
  */
 export async function archive(id: string, userId: string): Promise<NotificationRecord | undefined> {
   const [updated] = await db
@@ -212,8 +199,6 @@ export async function archive(id: string, userId: string): Promise<NotificationR
 
 /**
  * Deletes notification.
- * @param id - Input parameter.
- * @param userId - Input parameter.
  */
 export async function deleteNotification(id: string, userId: string): Promise<boolean> {
   const deleted = await db
@@ -225,7 +210,6 @@ export async function deleteNotification(id: string, userId: string): Promise<bo
 
 /**
  * Creates notification.
- * @param data - Input parameter.
  */
 export async function createNotification(
   data: NewNotificationRecord,
@@ -247,7 +231,6 @@ export async function createNotification(
 
 /**
  * Creates many notifications.
- * @param records - Input parameter.
  */
 export async function createManyNotifications(
   records: NewNotificationRecord[],
@@ -259,8 +242,6 @@ export async function createManyNotifications(
 // Notification Preferences
 /**
  * Retrieves preferences.
- * @param userId - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function getPreferences(
   userId: string,
@@ -281,9 +262,6 @@ export async function getPreferences(
 
 /**
  * Upserts preferences.
- * @param userId - Input parameter.
- * @param items - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function upsertPreferences(
   userId: string,
@@ -363,8 +341,6 @@ function toPushDevice(row: PushSubscriptionRecord): PushDevice {
 
 /**
  * Upserts push subscription.
- * @param actor - Input parameter.
- * @param input - Input parameter.
  */
 export async function upsertPushSubscription(
   actor: PushActor,
@@ -439,8 +415,6 @@ export async function upsertPushSubscription(
 
 /**
  * Deletes push subscription.
- * @param actor - Input parameter.
- * @param endpoint - Input parameter.
  */
 export async function deletePushSubscription(actor: PushActor, endpoint: string): Promise<boolean> {
   const res = await db
@@ -452,8 +426,6 @@ export async function deletePushSubscription(actor: PushActor, endpoint: string)
 
 /**
  * Deletes push subscription by id.
- * @param actor - Input parameter.
- * @param id - Input parameter.
  */
 export async function deletePushSubscriptionById(actor: PushActor, id: string): Promise<boolean> {
   const res = await db
@@ -465,7 +437,6 @@ export async function deletePushSubscriptionById(actor: PushActor, id: string): 
 
 /**
  * Deletes push device row by id.
- * @param id - Input parameter.
  */
 export async function deletePushDeviceRowById(id: string): Promise<boolean> {
   const res = await db
@@ -477,7 +448,6 @@ export async function deletePushDeviceRowById(id: string): Promise<boolean> {
 
 /**
  * Lists push devices for actor.
- * @param actor - Input parameter.
  */
 export async function listPushDevicesForActor(actor: PushActor): Promise<PushSubscriptionRecord[]> {
   return db
@@ -489,7 +459,6 @@ export async function listPushDevicesForActor(actor: PushActor): Promise<PushSub
 
 /**
  * Retrieves enabled push devices for actor.
- * @param actor - Input parameter.
  */
 export async function getEnabledPushDevicesForActor(actor: PushActor): Promise<PushDevice[]> {
   const rows = await db
@@ -501,7 +470,6 @@ export async function getEnabledPushDevicesForActor(actor: PushActor): Promise<P
 
 /**
  * Retrieves push subscriptions for user.
- * @param userId - Input parameter.
  */
 export async function getPushSubscriptionsForUser(
   userId: string,
@@ -514,7 +482,6 @@ export async function getPushSubscriptionsForUser(
 
 /**
  * Handles mark push device sent.
- * @param id - Input parameter.
  */
 export async function markPushDeviceSent(id: string): Promise<void> {
   await db
@@ -529,8 +496,6 @@ export async function markPushDeviceSent(id: string): Promise<void> {
 
 /**
  * Handles mark push device failed.
- * @param id - Input parameter.
- * @param disableThreshold - Input parameter.
  */
 export async function markPushDeviceFailed(id: string, disableThreshold = 5): Promise<void> {
   await db
@@ -545,7 +510,6 @@ export async function markPushDeviceFailed(id: string, disableThreshold = 5): Pr
 // Housekeeping
 /**
  * Handles cleanup old notifications.
- * @param retentionDays - Input parameter.
  */
 export async function cleanupOldNotifications(retentionDays = 90): Promise<number> {
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);

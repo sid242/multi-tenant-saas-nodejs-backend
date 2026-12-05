@@ -32,7 +32,6 @@ export interface SocketAuthState {
 
 /**
  * Retrieves socket auth state.
- * @param socket - Input parameter.
  */
 export function getSocketAuthState(socket: Socket): SocketAuthState {
   return socket.data as SocketAuthState;

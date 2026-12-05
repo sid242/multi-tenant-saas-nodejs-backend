@@ -62,7 +62,6 @@ function isPrivateIpv6(ip: string): boolean {
 
 /**
  * Checks whether disallowed ip.
- * @param ip - Input parameter.
  */
 export function isDisallowedIp(ip: string): boolean {
   const family = net.isIP(ip);
@@ -190,9 +189,6 @@ export async function safeFetch(
         signal: init.signal ?? undefined,
         /**
          * Handles lookup.
-         * @param host - Input parameter.
-         * @param lookupOptions - Input parameter.
-         * @param callback - Input parameter.
          */
         lookup(host, lookupOptions, callback) {
           lookup(host, { ...lookupOptions, all: true }, (error, addresses) => {

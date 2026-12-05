@@ -334,7 +334,6 @@ const tenantTableMap = new Map<string, TenantTableRegistration>(
 
 /**
  * Checks whether tenant table.
- * @param tableName - Input parameter.
  */
 export function isTenantTable(tableName: string): boolean {
   return tenantTableMap.has(tableName);
@@ -342,7 +341,6 @@ export function isTenantTable(tableName: string): boolean {
 
 /**
  * Retrieves tenant table.
- * @param name - Input parameter.
  */
 export function getTenantTable(name: string): TenantTableRegistration | undefined {
   return tenantTableMap.get(name);

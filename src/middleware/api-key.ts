@@ -11,8 +11,6 @@ import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
 /**
  * Express middleware requiring api key.
- * @param req - Input parameter.
- * @param next - Input parameter.
  */
 export async function requireApiKey(
   req: Request,

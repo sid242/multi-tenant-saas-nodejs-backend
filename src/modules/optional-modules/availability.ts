@@ -15,8 +15,6 @@ import {
 
 /**
  * Checks whether module available.
- * @param key - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function isModuleAvailable(
   key: OptionalModuleKey,
@@ -39,7 +37,6 @@ export async function isModuleAvailable(
 
 /**
  * Retrieves module availability.
- * @param tenantId - Input parameter.
  */
 export async function getModuleAvailability(tenantId: string) {
   const entries = await Promise.all(
@@ -50,7 +47,6 @@ export async function getModuleAvailability(tenantId: string) {
 
 /**
  * Express middleware requiring module.
- * @param key - Input parameter.
  */
 export function requireModule(key: OptionalModuleKey): RequestHandler {
   return async (req, _res, next) => {

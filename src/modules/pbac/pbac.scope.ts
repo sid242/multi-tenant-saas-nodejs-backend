@@ -24,7 +24,6 @@ export function requireAppliedPolicyScope(
 
 /**
  * Applies policy scope.
- * @param input - Input parameter.
  */
 export async function applyPolicyScope(input: {
   req: Request;

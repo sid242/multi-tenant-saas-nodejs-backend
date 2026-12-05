@@ -15,7 +15,6 @@ function parseMemberId(req: Request): string {
 
 /**
  * Handles member action columns.
- * @param tenantId - Input parameter.
  */
 export async function memberActionColumns(tenantId: string) {
   const columns = getTableColumns(tenantMembers);

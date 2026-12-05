@@ -24,9 +24,6 @@ export async function getStates() {
 
 /**
  * Retrieves children.
- * @param parentId - Input parameter.
- * @param levelId - Input parameter.
- * @param q - Input parameter.
  */
 export async function getChildren(parentId: number, levelId: number, q?: string) {
   const normalizedQ = q?.trim().toLowerCase() ?? '';
@@ -50,7 +47,6 @@ export async function getChildren(parentId: number, levelId: number, q?: string)
 
 /**
  * Retrieves pin details.
- * @param pin - Input parameter.
  */
 export async function getPinDetails(pin: string) {
   const cacheKey = `geo:pin:${pin}`;
@@ -84,8 +80,6 @@ export async function getPinDetails(pin: string) {
 
 /**
  * Handles lookup coordinates.
- * @param lat - Input parameter.
- * @param lng - Input parameter.
  */
 export async function lookupCoordinates(lat: number, lng: number) {
   // Round to ~11 meters for cache locality

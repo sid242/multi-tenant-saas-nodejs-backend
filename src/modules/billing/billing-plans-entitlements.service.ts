@@ -66,7 +66,6 @@ export interface TenantEntitlements {
 
 /**
  * Invalidates tenant billing cache.
- * @param tenantId - Input parameter.
  */
 export async function invalidateTenantBillingCache(tenantId: string): Promise<void> {
   await Promise.all([
@@ -141,7 +140,6 @@ export async function onPlanChanged(
 
 /**
  * Retrieves tenant entitlements.
- * @param tenantId - Input parameter.
  */
 export async function getTenantEntitlements(tenantId: string): Promise<TenantEntitlements> {
   return cache.wrap(CACHE_KEYS.TENANT_ENTITLEMENTS(tenantId), 300, async () => {
@@ -297,9 +295,6 @@ export async function getTenantEntitlements(tenantId: string): Promise<TenantEnt
 
 /**
  * Asserts quota.
- * @param tenantId - Input parameter.
- * @param entitlementKey - Input parameter.
- * @param projectedIncrement - Input parameter.
  */
 export async function assertQuota(
   tenantId: string,
@@ -365,9 +360,6 @@ export async function assertQuota(
 
 /**
  * Enforces limit.
- * @param tenantId - Input parameter.
- * @param limitKey - Input parameter.
- * @param projectedIncrement - Input parameter.
  */
 export async function enforceLimit(
   tenantId: string,
@@ -397,7 +389,6 @@ export async function listPublicPlans() {
 
 /**
  * Lists platform plans.
- * @param query - Input parameter.
  */
 export async function listPlatformPlans(query?: ListPlansQueryDto) {
   return billingRepo.findAllPlans(query);
@@ -407,7 +398,6 @@ export const listAllPlans = listPlatformPlans;
 
 /**
  * Retrieves plan by id.
- * @param id - Input parameter.
  */
 export async function getPlanById(id: string) {
   return cache.wrap(CACHE_KEYS.PLAN_BY_ID(id), 300, async () => {
@@ -419,9 +409,6 @@ export async function getPlanById(id: string) {
 
 /**
  * Creates plan.
- * @param actorStaffId - Input parameter.
- * @param dto - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function createPlan(actorStaffId: string, dto: CreatePlanDto, requestId?: string) {
   const existing = await billingRepo.findPlanByKey(dto.key);
@@ -455,10 +442,6 @@ export async function createPlan(actorStaffId: string, dto: CreatePlanDto, reque
 
 /**
  * Updates plan.
- * @param actorStaffId - Input parameter.
- * @param id - Input parameter.
- * @param dto - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function updatePlan(
   actorStaffId: string,
@@ -502,10 +485,6 @@ export async function listEntitlementDefinitions() {
 
 /**
  * Sets tenant override.
- * @param actorStaffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param dto - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function setTenantOverride(
   actorStaffId: string,
@@ -542,10 +521,6 @@ export async function setTenantOverride(
 
 /**
  * Removes tenant override.
- * @param actorStaffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param entitlementKey - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function removeTenantOverride(
   actorStaffId: string,
@@ -596,10 +571,6 @@ export async function seedDefaultPlans(): Promise<void> {
 
 /**
  * Handles override tenant entitlements.
- * @param actorStaffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param dto - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function overrideTenantEntitlements(
   actorStaffId: string,

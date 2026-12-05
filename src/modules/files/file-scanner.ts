@@ -5,7 +5,6 @@ import { logger } from '@/config/logger';
 
 /**
  * Handles scan file bytes.
- * @param bytes - Input parameter.
  */
 export async function scanFileBytes(bytes: Uint8Array): Promise<'CLEAN' | 'INFECTED'> {
   if (!env.CLAMD_HOST) {

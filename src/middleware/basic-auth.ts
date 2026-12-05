@@ -11,9 +11,6 @@ const safeEqual = (a: string, b?: string): boolean => {
 
 /**
  * Handles basic auth.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
  */
 export function basicAuth(req: Request, res: Response, next: NextFunction): void {
   const [scheme, encoded] = (req.headers.authorization || '').split(' ');

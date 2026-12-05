@@ -95,8 +95,6 @@ export interface InvoiceWithDetails extends Invoice {
 
 /**
  * Finds plan by key.
- * @param key - Input parameter.
- * @param tx - Input parameter.
  */
 export async function findPlanByKey(key: string, tx?: DbExecutor): Promise<PlanWithModules | null> {
   const client = tx ?? db;
@@ -117,8 +115,6 @@ export async function findPlanByKey(key: string, tx?: DbExecutor): Promise<PlanW
 
 /**
  * Finds plan by id.
- * @param id - Input parameter.
- * @param tx - Input parameter.
  */
 export async function findPlanById(id: string, tx?: DbExecutor): Promise<PlanWithModules | null> {
   const client = tx ?? db;
@@ -153,7 +149,6 @@ export async function findActivePublicPlans(): Promise<PlanWithModules[]> {
 
 /**
  * Finds all plans.
- * @param options - Input parameter.
  */
 export async function findAllPlans(
   options?: Partial<ListPlansQueryDto>,
@@ -236,7 +231,6 @@ export async function findAllPlans(
 
 /**
  * Retrieves plan module keys.
- * @param planId - Input parameter.
  */
 export async function getPlanModuleKeys(planId: string): Promise<string[]> {
   const rows = await db
@@ -250,9 +244,6 @@ export async function getPlanModuleKeys(planId: string): Promise<string[]> {
 
 /**
  * Creates plan.
- * @param data - Input parameter.
- * @param moduleKeys - Input parameter.
- * @param entitlementsMap - Input parameter.
  */
 export async function createPlan(
   data: NewPlan,
@@ -301,10 +292,6 @@ export async function createPlan(
 
 /**
  * Updates plan.
- * @param id - Input parameter.
- * @param data - Input parameter.
- * @param moduleKeys - Input parameter.
- * @param entitlementsMap - Input parameter.
  */
 export async function updatePlan(
   id: string,
@@ -393,7 +380,6 @@ export async function findEntitlementDefinitions(): Promise<EntitlementDefinitio
 
 /**
  * Finds plan entitlements.
- * @param planId - Input parameter.
  */
 export async function findPlanEntitlements(planId: string): Promise<Record<string, unknown>> {
   const rows = await db.select().from(planEntitlements).where(eq(planEntitlements.planId, planId));
@@ -407,9 +393,6 @@ export async function findPlanEntitlements(planId: string): Promise<Record<strin
 
 /**
  * Sets plan entitlements.
- * @param planId - Input parameter.
- * @param entitlementsMap - Input parameter.
- * @param tx - Input parameter.
  */
 export async function setPlanEntitlements(
   planId: string,
@@ -441,7 +424,6 @@ export async function setPlanEntitlements(
 
 /**
  * Finds tenant entitlement overrides.
- * @param tenantId - Input parameter.
  */
 export async function findTenantEntitlementOverrides(
   tenantId: string,
@@ -459,7 +441,6 @@ export async function findTenantEntitlementOverrides(
 
 /**
  * Sets tenant entitlement override.
- * @param data - Input parameter.
  */
 export async function setTenantEntitlementOverride(data: {
   tenantId: string;
@@ -514,8 +495,6 @@ export async function setTenantEntitlementOverride(data: {
 
 /**
  * Removes tenant entitlement override.
- * @param tenantId - Input parameter.
- * @param entitlementKey - Input parameter.
  */
 export async function removeTenantEntitlementOverride(
   tenantId: string,
@@ -539,7 +518,6 @@ export async function removeTenantEntitlementOverride(
 
 /**
  * Finds tenant subscription.
- * @param tenantId - Input parameter.
  */
 export async function findTenantSubscription(tenantId: string): Promise<Subscription | null> {
   const [record] = await db
@@ -554,7 +532,6 @@ export async function findTenantSubscription(tenantId: string): Promise<Subscrip
 
 /**
  * Finds tenant subscription with plan.
- * @param tenantId - Input parameter.
  */
 export async function findTenantSubscriptionWithPlan(
   tenantId: string,
@@ -574,8 +551,6 @@ export async function findTenantSubscriptionWithPlan(
 
 /**
  * Creates subscription.
- * @param data - Input parameter.
- * @param tx - Input parameter.
  */
 export async function createSubscription(
   data: NewSubscription,
@@ -589,9 +564,6 @@ export async function createSubscription(
 
 /**
  * Updates subscription.
- * @param id - Input parameter.
- * @param data - Input parameter.
- * @param tx - Input parameter.
  */
 export async function updateSubscription(
   id: string,
@@ -610,8 +582,6 @@ export async function updateSubscription(
 
 /**
  * Creates subscription event.
- * @param data - Input parameter.
- * @param tx - Input parameter.
  */
 export async function createSubscriptionEvent(
   data: NewSubscriptionEvent,
@@ -625,7 +595,6 @@ export async function createSubscriptionEvent(
 
 /**
  * Finds subscription events.
- * @param tenantId - Input parameter.
  */
 export async function findSubscriptionEvents(tenantId: string): Promise<SubscriptionEvent[]> {
   return db
@@ -638,7 +607,6 @@ export async function findSubscriptionEvents(tenantId: string): Promise<Subscrip
 
 /**
  * Lists subscriptions for platform.
- * @param options - Input parameter.
  */
 export async function listSubscriptionsForPlatform(options?: ListPlatformSubscriptionsQueryDto) {
   const page = options?.page ?? 1;
@@ -742,7 +710,6 @@ export async function listSubscriptionsForPlatform(options?: ListPlatformSubscri
 
 /**
  * Retrieves tenant usage.
- * @param tenantId - Input parameter.
  */
 export async function getTenantUsage(tenantId: string): Promise<TenantUsage> {
   // 1. Members count (active members + pending invitations)
@@ -801,9 +768,6 @@ export async function getTenantUsage(tenantId: string): Promise<TenantUsage> {
 
 /**
  * Sets tenant usage record.
- * @param tenantId - Input parameter.
- * @param entitlementKey - Input parameter.
- * @param currentUsage - Input parameter.
  */
 export async function setTenantUsageRecord(
   tenantId: string,
@@ -842,8 +806,6 @@ export async function setTenantUsageRecord(
 
 /**
  * Finds billing webhook.
- * @param provider - Input parameter.
- * @param eventId - Input parameter.
  */
 export async function findBillingWebhook(
   provider: string,
@@ -859,7 +821,6 @@ export async function findBillingWebhook(
 
 /**
  * Creates billing webhook.
- * @param data - Input parameter.
  */
 export async function createBillingWebhook(data: NewBillingWebhook): Promise<BillingWebhook> {
   const [record] = await db.insert(billingWebhooks).values(data).returning();
@@ -868,7 +829,6 @@ export async function createBillingWebhook(data: NewBillingWebhook): Promise<Bil
 
 /**
  * Records webhook received.
- * @param data - Input parameter.
  */
 export async function recordWebhookReceived(data: {
   provider: string;
@@ -893,9 +853,6 @@ export async function recordWebhookReceived(data: {
 
 /**
  * Updates billing webhook status.
- * @param id - Input parameter.
- * @param status - Input parameter.
- * @param errorMessage - Input parameter.
  */
 export async function updateBillingWebhookStatus(
   id: string,
@@ -914,7 +871,6 @@ export async function updateBillingWebhookStatus(
 
 /**
  * Finds subscription by provider id.
- * @param providerSubscriptionId - Input parameter.
  */
 export async function findSubscriptionByProviderId(
   providerSubscriptionId: string,
@@ -933,8 +889,6 @@ export async function findSubscriptionByProviderId(
 
 /**
  * Handles generate invoice number.
- * @param year - Input parameter.
- * @param tx - Input parameter.
  */
 export async function generateInvoiceNumber(
   year: number = new Date().getFullYear(),
@@ -961,8 +915,6 @@ export async function generateInvoiceNumber(
 
 /**
  * Creates invoice.
- * @param data - Input parameter.
- * @param tx - Input parameter.
  */
 export async function createInvoice(
   data: Omit<NewInvoice, 'id' | 'invoiceNumber' | 'totalCents' | 'createdAt' | 'updatedAt'> & {
@@ -1004,7 +956,6 @@ export async function createInvoice(
 
 /**
  * Finds invoice by id.
- * @param id - Input parameter.
  */
 export async function findInvoiceById(id: string): Promise<InvoiceWithDetails | null> {
   const [row] = await db
@@ -1030,8 +981,6 @@ export async function findInvoiceById(id: string): Promise<InvoiceWithDetails | 
 
 /**
  * Finds invoices by tenant id.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
  */
 export async function findInvoicesByTenantId(
   tenantId: string,
@@ -1072,7 +1021,6 @@ export async function findInvoicesByTenantId(
 
 /**
  * Lists invoices for platform.
- * @param options - Input parameter.
  */
 export async function listInvoicesForPlatform(options?: {
   page?: number;
@@ -1118,9 +1066,6 @@ export async function listInvoicesForPlatform(options?: {
 
 /**
  * Updates invoice status.
- * @param id - Input parameter.
- * @param status - Input parameter.
- * @param paidAt - Input parameter.
  */
 export async function updateInvoiceStatus(
   id: string,
@@ -1146,8 +1091,6 @@ export async function updateInvoiceStatus(
 
 /**
  * Creates payment.
- * @param data - Input parameter.
- * @param tx - Input parameter.
  */
 export async function createPayment(data: NewPayment, tx?: DbExecutor): Promise<Payment> {
   const client = tx ?? db;
@@ -1158,8 +1101,6 @@ export async function createPayment(data: NewPayment, tx?: DbExecutor): Promise<
 
 /**
  * Upserts payment.
- * @param data - Input parameter.
- * @param tx - Input parameter.
  */
 export async function upsertPayment(data: NewPayment, tx?: DbExecutor): Promise<Payment> {
   const client = tx ?? db;
@@ -1191,7 +1132,6 @@ export async function upsertPayment(data: NewPayment, tx?: DbExecutor): Promise<
 
 /**
  * Finds payment by id.
- * @param id - Input parameter.
  */
 export async function findPaymentById(id: string): Promise<Payment | null> {
   const [record] = await db.select().from(payments).where(eq(payments.id, id)).limit(1);
@@ -1200,7 +1140,6 @@ export async function findPaymentById(id: string): Promise<Payment | null> {
 
 /**
  * Finds payment by order id.
- * @param orderId - Input parameter.
  */
 export async function findPaymentByOrderId(orderId: string): Promise<Payment | null> {
   const [record] = await db
@@ -1213,7 +1152,6 @@ export async function findPaymentByOrderId(orderId: string): Promise<Payment | n
 
 /**
  * Finds payment by payment id.
- * @param paymentId - Input parameter.
  */
 export async function findPaymentByPaymentId(paymentId: string): Promise<Payment | null> {
   const [record] = await db
@@ -1226,9 +1164,6 @@ export async function findPaymentByPaymentId(paymentId: string): Promise<Payment
 
 /**
  * Updates payment.
- * @param id - Input parameter.
- * @param data - Input parameter.
- * @param tx - Input parameter.
  */
 export async function updatePayment(
   id: string,
@@ -1246,10 +1181,6 @@ export async function updatePayment(
 
 /**
  * Finds recent created payment.
- * @param tenantId - Input parameter.
- * @param planKey - Input parameter.
- * @param billingInterval - Input parameter.
- * @param maxAgeMs - Input parameter.
  */
 export async function findRecentCreatedPayment(
   tenantId: string,
@@ -1285,7 +1216,6 @@ export async function findRecentCreatedPayment(
 
 /**
  * Handles expire stale created payments.
- * @param maxAgeMs - Input parameter.
  */
 export async function expireStaleCreatedPayments(maxAgeMs = 24 * 60 * 60 * 1000): Promise<number> {
   const cutoff = new Date(Date.now() - maxAgeMs);
@@ -1305,8 +1235,6 @@ export async function expireStaleCreatedPayments(maxAgeMs = 24 * 60 * 60 * 1000)
 
 /**
  * Finds payments by tenant id.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
  */
 export async function findPaymentsByTenantId(
   tenantId: string,
@@ -1343,7 +1271,6 @@ export async function findPaymentsByTenantId(
 
 /**
  * Lists payments for platform.
- * @param options - Input parameter.
  */
 export async function listPaymentsForPlatform(options?: Partial<ListPlatformPaymentsQueryDto>) {
   const page = Math.max(1, options?.page ?? 1);
@@ -1391,8 +1318,6 @@ export async function listPaymentsForPlatform(options?: Partial<ListPlatformPaym
 
 /**
  * Creates refund.
- * @param data - Input parameter.
- * @param tx - Input parameter.
  */
 export async function createRefund(data: NewRefund, tx?: DbExecutor): Promise<Refund> {
   const client = tx ?? db;
@@ -1407,8 +1332,6 @@ export async function createRefund(data: NewRefund, tx?: DbExecutor): Promise<Re
 
 /**
  * Finds refund by id.
- * @param id - Input parameter.
- * @param tx - Input parameter.
  */
 export async function findRefundById(id: string, tx?: DbExecutor): Promise<Refund | null> {
   const client = tx ?? db;
@@ -1418,8 +1341,6 @@ export async function findRefundById(id: string, tx?: DbExecutor): Promise<Refun
 
 /**
  * Finds refund by provider refund id.
- * @param providerRefundId - Input parameter.
- * @param tx - Input parameter.
  */
 export async function findRefundByProviderRefundId(
   providerRefundId: string,
@@ -1436,8 +1357,6 @@ export async function findRefundByProviderRefundId(
 
 /**
  * Finds refunds by payment id.
- * @param paymentId - Input parameter.
- * @param tx - Input parameter.
  */
 export async function findRefundsByPaymentId(
   paymentId: string,
@@ -1453,8 +1372,6 @@ export async function findRefundsByPaymentId(
 
 /**
  * Finds refunds by tenant id.
- * @param tenantId - Input parameter.
- * @param tx - Input parameter.
  */
 export async function findRefundsByTenantId(tenantId: string, tx?: DbExecutor): Promise<Refund[]> {
   const client = tx ?? db;
@@ -1467,9 +1384,6 @@ export async function findRefundsByTenantId(tenantId: string, tx?: DbExecutor): 
 
 /**
  * Updates refund.
- * @param id - Input parameter.
- * @param data - Input parameter.
- * @param tx - Input parameter.
  */
 export async function updateRefund(
   id: string,
@@ -1491,8 +1405,6 @@ export async function updateRefund(
 
 /**
  * Creates subscription change.
- * @param data - Input parameter.
- * @param actor - Input parameter.
  */
 export async function createSubscriptionChange(
   data: NewSubscriptionChange,
@@ -1517,7 +1429,6 @@ export async function createSubscriptionChange(
 
 /**
  * Finds subscription changes by tenant.
- * @param tenantId - Input parameter.
  */
 export async function findSubscriptionChangesByTenant(
   tenantId: string,

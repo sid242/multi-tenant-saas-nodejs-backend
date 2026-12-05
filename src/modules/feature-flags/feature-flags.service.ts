@@ -2,10 +2,8 @@ import crypto from 'node:crypto';
 
 import { env } from '@/config/env';
 import { redis } from '@/config/redis';
-import type { NewFeatureFlag, NewFeatureFlagRule } from '@/db/schema';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
-import { logSecurityEvent } from '@/modules/audit/audit.service';
 
 import type {
   CreateFeatureFlagDto,
@@ -30,9 +28,6 @@ export interface EvaluateOptions {
 
 /**
  * Evaluates the target value.
- * @param flagKey - Input parameter.
- * @param context - Input parameter.
- * @param options - Input parameter.
  */
 export async function evaluate(
   flagKey: string,
@@ -144,8 +139,6 @@ export async function evaluate(
 
 /**
  * Evaluates all.
- * @param context - Input parameter.
- * @param options - Input parameter.
  */
 export async function evaluateAll(
   context: EvaluationContextDto = {},
@@ -175,7 +168,6 @@ export async function listFlags() {
 
 /**
  * Retrieves flag details.
- * @param id - Input parameter.
  */
 export async function getFlagDetails(id: string) {
   const flag = await repo.findFeatureFlagById(id);
@@ -186,8 +178,6 @@ export async function getFlagDetails(id: string) {
 
 /**
  * Creates flag.
- * @param dto - Input parameter.
- * @param staffId - Input parameter.
  */
 export async function createFlag(dto: CreateFeatureFlagDto, staffId?: string) {
   const existing = await repo.findFeatureFlagByKey(dto.key);
@@ -212,11 +202,8 @@ export async function createFlag(dto: CreateFeatureFlagDto, staffId?: string) {
 
 /**
  * Updates flag.
- * @param id - Input parameter.
- * @param dto - Input parameter.
- * @param staffId - Input parameter.
  */
-export async function updateFlag(id: string, dto: UpdateFeatureFlagDto, staffId?: string) {
+export async function updateFlag(id: string, dto: UpdateFeatureFlagDto, _staffId?: string) {
   const existing = await repo.findFeatureFlagById(id);
   if (!existing) throw AppError.notFound('Feature flag not found');
 
@@ -234,10 +221,8 @@ export async function updateFlag(id: string, dto: UpdateFeatureFlagDto, staffId?
 
 /**
  * Deletes flag.
- * @param id - Input parameter.
- * @param staffId - Input parameter.
  */
-export async function deleteFlag(id: string, staffId?: string) {
+export async function deleteFlag(id: string, _staffId?: string) {
   const existing = await repo.findFeatureFlagById(id);
   if (!existing) throw AppError.notFound('Feature flag not found');
 
@@ -248,8 +233,6 @@ export async function deleteFlag(id: string, staffId?: string) {
 
 /**
  * Creates rule.
- * @param flagId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function createRule(flagId: string, dto: CreateFeatureFlagRuleDto) {
   const flag = await repo.findFeatureFlagById(flagId);
@@ -270,8 +253,6 @@ export async function createRule(flagId: string, dto: CreateFeatureFlagRuleDto) 
 
 /**
  * Updates rule.
- * @param ruleId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function updateRule(ruleId: string, dto: UpdateFeatureFlagRuleDto) {
   const updated = await repo.updateRule(ruleId, {
@@ -288,7 +269,6 @@ export async function updateRule(ruleId: string, dto: UpdateFeatureFlagRuleDto) 
 
 /**
  * Deletes rule.
- * @param ruleId - Input parameter.
  */
 export async function deleteRule(ruleId: string) {
   const deleted = await repo.deleteRule(ruleId);

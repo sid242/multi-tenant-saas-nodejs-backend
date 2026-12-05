@@ -25,7 +25,6 @@ function isUniqueViolation(err: unknown): boolean {
 
 /**
  * Lists departments.
- * @param tenantId - Input parameter.
  */
 export async function listDepartments(tenantId: string) {
   const policyWhere = await resourcePolicyWhere(tenantId, 'org', getTableColumns(departments));
@@ -38,8 +37,6 @@ export async function listDepartments(tenantId: string) {
 
 /**
  * Creates department.
- * @param tenantId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function createDepartment(tenantId: string, dto: CreateDepartmentDto) {
   if (dto.parentId) {
@@ -80,9 +77,6 @@ export async function createDepartment(tenantId: string, dto: CreateDepartmentDt
 
 /**
  * Updates department.
- * @param tenantId - Input parameter.
- * @param departmentId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function updateDepartment(
   tenantId: string,
@@ -161,8 +155,6 @@ export async function updateDepartment(
 
 /**
  * Deletes department.
- * @param tenantId - Input parameter.
- * @param departmentId - Input parameter.
  */
 export async function deleteDepartment(tenantId: string, departmentId: string) {
   const deleted = await withTenantTransaction(tenantId, async (tx) => {
@@ -212,7 +204,6 @@ export async function deleteDepartment(tenantId: string, departmentId: string) {
 
 /**
  * Lists shifts.
- * @param tenantId - Input parameter.
  */
 export async function listShifts(tenantId: string) {
   const policyWhere = await resourcePolicyWhere(tenantId, 'org', getTableColumns(shifts));
@@ -225,8 +216,6 @@ export async function listShifts(tenantId: string) {
 
 /**
  * Creates shift.
- * @param tenantId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function createShift(tenantId: string, dto: CreateShiftDto) {
   try {
@@ -251,9 +240,6 @@ export async function createShift(tenantId: string, dto: CreateShiftDto) {
 
 /**
  * Updates shift.
- * @param tenantId - Input parameter.
- * @param shiftId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function updateShift(tenantId: string, shiftId: string, dto: UpdateShiftDto) {
   const [existing] = await tenantDb()
@@ -289,8 +275,6 @@ export async function updateShift(tenantId: string, shiftId: string, dto: Update
 
 /**
  * Deletes shift.
- * @param tenantId - Input parameter.
- * @param shiftId - Input parameter.
  */
 export async function deleteShift(tenantId: string, shiftId: string) {
   const [deleted] = await tenantDb()
@@ -308,8 +292,6 @@ export async function deleteShift(tenantId: string, shiftId: string) {
 
 /**
  * Retrieves member scopes.
- * @param tenantId - Input parameter.
- * @param memberId - Input parameter.
  */
 export async function getMemberScopes(tenantId: string, memberId: string) {
   const [member] = await tenantDb()
@@ -357,10 +339,6 @@ export async function getMemberScopes(tenantId: string, memberId: string) {
 
 /**
  * Handles replace member scopes.
- * @param tenantId - Input parameter.
- * @param memberId - Input parameter.
- * @param grantedByMemberId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function replaceMemberScopes(
   tenantId: string,
@@ -500,7 +478,6 @@ export async function replaceMemberScopes(
 
 /**
  * Retrieves tenant geo access.
- * @param tenantId - Input parameter.
  */
 export async function getTenantGeoAccess(tenantId: string) {
   return tenantDb()
@@ -512,8 +489,6 @@ export async function getTenantGeoAccess(tenantId: string) {
 
 /**
  * Handles replace tenant geo access.
- * @param tenantId - Input parameter.
- * @param items - Input parameter.
  */
 export async function replaceTenantGeoAccess(tenantId: string, items: GeoScopeItemDto[]) {
   const deduped = new Map<string, GeoScopeItemDto>();
@@ -542,8 +517,6 @@ export async function replaceTenantGeoAccess(tenantId: string, items: GeoScopeIt
 
 /**
  * Validates department belongs to tenant.
- * @param tenantId - Input parameter.
- * @param departmentId - Input parameter.
  */
 export async function validateDepartmentBelongsToTenant(
   tenantId: string,
@@ -567,8 +540,6 @@ export async function validateDepartmentBelongsToTenant(
 
 /**
  * Validates shift belongs to tenant.
- * @param tenantId - Input parameter.
- * @param shiftId - Input parameter.
  */
 export async function validateShiftBelongsToTenant(
   tenantId: string,
@@ -586,8 +557,6 @@ export async function validateShiftBelongsToTenant(
 
 /**
  * Finds operator member id.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
  */
 export async function findOperatorMemberId(
   tenantId: string,

@@ -14,7 +14,6 @@ import {
 
 /**
  * Registers email templates docs.
- * @param registry - Input parameter.
  */
 export function registerEmailTemplatesDocs(registry: OpenAPIRegistry): void {
   const EmailTemplateSchema = registry.register(

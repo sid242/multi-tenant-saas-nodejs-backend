@@ -18,7 +18,6 @@ import { getReportDefinitionById } from './analytics.repository';
 
 /**
  * Handles report action columns.
- * @param tenantId - Input parameter.
  */
 export async function reportActionColumns(tenantId: string) {
   const columns = getTableColumns(reportDefinitions);
@@ -41,7 +40,6 @@ export async function reportActionColumns(tenantId: string) {
 
 /**
  * Handles report authorization version.
- * @param tenantId - Input parameter.
  */
 export async function reportAuthorizationVersion(tenantId: string) {
   const generation = await authorizationCacheKey(tenantId, 'report-export');
@@ -51,7 +49,6 @@ export async function reportAuthorizationVersion(tenantId: string) {
 
 /**
  * Handles report download columns.
- * @param tenantId - Input parameter.
  */
 export async function reportDownloadColumns(tenantId: string) {
   const req = resourceRequest();

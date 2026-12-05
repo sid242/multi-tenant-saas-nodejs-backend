@@ -35,8 +35,6 @@ export interface VerifyOtpDto {
 
 /**
  * Sends otp.
- * @param dto - Input parameter.
- * @param clientIp - Input parameter.
  */
 export async function sendOtp(
   dto: SendOtpDto,
@@ -133,7 +131,6 @@ export async function sendOtp(
 
 /**
  * Verifies otp.
- * @param dto - Input parameter.
  */
 export async function verifyOtp(dto: VerifyOtpDto): Promise<{
   verified: boolean;

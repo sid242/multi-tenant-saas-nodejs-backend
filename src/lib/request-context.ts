@@ -24,7 +24,6 @@ export function getLocale(): Locale {
 
 /**
  * Sets request locale.
- * @param locale - Input parameter.
  */
 export function setRequestLocale(locale: Locale): void {
   const store = requestContext.getStore();
@@ -38,9 +37,6 @@ export function setRequestLocale(locale: Locale): void {
 
 /**
  * Requests context middleware.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
  */
 export function requestContextMiddleware(req: Request, res: Response, next: NextFunction): void {
   const rawClientHost =

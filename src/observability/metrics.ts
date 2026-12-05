@@ -17,9 +17,6 @@ const httpDuration = new client.Histogram({
 
 /**
  * Handles metrics middleware.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
  */
 export function metricsMiddleware(req: Request, res: Response, next: NextFunction): void {
   const end = httpDuration.startTimer();

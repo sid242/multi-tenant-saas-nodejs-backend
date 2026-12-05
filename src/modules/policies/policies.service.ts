@@ -185,8 +185,6 @@ function buildTemplateConditionTree(
 export class PoliciesService {
   /**
    * Lists policies.
-   * @param tenantId - Input parameter.
-   * @param filters - Input parameter.
    */
   async listPolicies(
     tenantId: string,
@@ -197,8 +195,6 @@ export class PoliciesService {
 
   /**
    * Retrieves policy by id.
-   * @param tenantId - Input parameter.
-   * @param policyId - Input parameter.
    */
   async getPolicyById(tenantId: string, policyId: string): Promise<Policy> {
     const policy = await policiesRepo.findPolicyById(tenantId, policyId);
@@ -210,9 +206,6 @@ export class PoliciesService {
 
   /**
    * Creates policy.
-   * @param tenantId - Input parameter.
-   * @param data - Input parameter.
-   * @param userId - Input parameter.
    */
   async createPolicy(tenantId: string, data: CreatePolicyDto, userId?: string): Promise<Policy> {
     validatePolicy(data.resource, data.action, data.conditions);
@@ -236,9 +229,6 @@ export class PoliciesService {
 
   /**
    * Creates policy from template.
-   * @param tenantId - Input parameter.
-   * @param data - Input parameter.
-   * @param userId - Input parameter.
    */
   async createPolicyFromTemplate(
     tenantId: string,
@@ -271,10 +261,6 @@ export class PoliciesService {
 
   /**
    * Updates policy.
-   * @param tenantId - Input parameter.
-   * @param policyId - Input parameter.
-   * @param data - Input parameter.
-   * @param userId - Input parameter.
    */
   async updatePolicy(
     tenantId: string,
@@ -317,9 +303,6 @@ export class PoliciesService {
 
   /**
    * Deletes policy.
-   * @param tenantId - Input parameter.
-   * @param policyId - Input parameter.
-   * @param userId - Input parameter.
    */
   async deletePolicy(tenantId: string, policyId: string, userId?: string): Promise<void> {
     const before = await this.getPolicyById(tenantId, policyId);
@@ -343,10 +326,6 @@ export class PoliciesService {
 
   /**
    * Attaches policy to role.
-   * @param tenantId - Input parameter.
-   * @param policyId - Input parameter.
-   * @param roleId - Input parameter.
-   * @param userId - Input parameter.
    */
   async attachPolicyToRole(
     tenantId: string,
@@ -380,10 +359,6 @@ export class PoliciesService {
 
   /**
    * Detaches policy from role.
-   * @param tenantId - Input parameter.
-   * @param policyId - Input parameter.
-   * @param roleId - Input parameter.
-   * @param userId - Input parameter.
    */
   async detachPolicyFromRole(
     tenantId: string,
@@ -413,8 +388,6 @@ export class PoliciesService {
 
   /**
    * Retrieves policies for role.
-   * @param tenantId - Input parameter.
-   * @param roleId - Input parameter.
    */
   async getPoliciesForRole(tenantId: string, roleId: string): Promise<Policy[]> {
     const role = await rbacRepo.findRoleById(roleId);
@@ -495,7 +468,6 @@ export class PoliciesService {
 
   /**
    * Lists platform policies.
-   * @param filters - Input parameter.
    */
   async listPlatformPolicies(
     filters: ListPoliciesQueryDto,
@@ -505,7 +477,6 @@ export class PoliciesService {
 
   /**
    * Retrieves platform policy by id.
-   * @param policyId - Input parameter.
    */
   async getPlatformPolicyById(policyId: string): Promise<Policy> {
     const policy = await policiesRepo.findPlatformPolicyById(policyId);
@@ -517,8 +488,6 @@ export class PoliciesService {
 
   /**
    * Creates platform policy.
-   * @param data - Input parameter.
-   * @param staffId - Input parameter.
    */
   async createPlatformPolicy(data: CreatePolicyDto, staffId?: string): Promise<Policy> {
     validatePolicy(data.resource, data.action, data.conditions);
@@ -532,8 +501,6 @@ export class PoliciesService {
 
   /**
    * Updates platform policy.
-   * @param policyId - Input parameter.
-   * @param data - Input parameter.
    */
   async updatePlatformPolicy(
     policyId: string,
@@ -565,7 +532,6 @@ export class PoliciesService {
 
   /**
    * Deletes platform policy.
-   * @param policyId - Input parameter.
    */
   async deletePlatformPolicy(policyId: string): Promise<void> {
     await this.getPlatformPolicyById(policyId);
@@ -579,8 +545,6 @@ export class PoliciesService {
 
   /**
    * Attaches policy to platform role.
-   * @param policyId - Input parameter.
-   * @param roleId - Input parameter.
    */
   async attachPolicyToPlatformRole(policyId: string, roleId: string): Promise<{ message: string }> {
     const policy = await this.getPlatformPolicyById(policyId);
@@ -591,8 +555,6 @@ export class PoliciesService {
 
   /**
    * Detaches policy from platform role.
-   * @param policyId - Input parameter.
-   * @param roleId - Input parameter.
    */
   async detachPolicyFromPlatformRole(
     policyId: string,
@@ -606,7 +568,6 @@ export class PoliciesService {
 
   /**
    * Retrieves policies for platform role.
-   * @param roleId - Input parameter.
    */
   async getPoliciesForPlatformRole(roleId: string): Promise<Policy[]> {
     return policiesRepo.getPoliciesByPlatformRoleId(roleId);

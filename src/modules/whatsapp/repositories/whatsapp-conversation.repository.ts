@@ -27,7 +27,6 @@ import { contactReadScope } from './whatsapp-contact.repository';
 
 /**
  * Handles conversation policy where.
- * @param tenantId - Input parameter.
  */
 export async function conversationPolicyWhere(tenantId: string) {
   return resourcePolicyWhere(
@@ -67,8 +66,6 @@ async function conversationActions(tenantId: string) {
 // The legacy API calls this a staff ID, but it references User, not PlatformStaff.
 /**
  * Finds active assignee.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
  */
 export async function findActiveAssignee(tenantId: string, userId: string): Promise<string | null> {
   const [member] = await tenantDb()
@@ -87,8 +84,6 @@ export async function findActiveAssignee(tenantId: string, userId: string): Prom
 
 /**
  * Finds active assignee by member id.
- * @param tenantId - Input parameter.
- * @param memberId - Input parameter.
  */
 export async function findActiveAssigneeByMemberId(
   tenantId: string,
@@ -110,9 +105,6 @@ export async function findActiveAssigneeByMemberId(
 
 /**
  * Finds conversation by contact and phone.
- * @param tenantId - Input parameter.
- * @param phoneNumberId - Input parameter.
- * @param contactId - Input parameter.
  */
 export async function findConversationByContactAndPhone(
   tenantId: string,
@@ -136,8 +128,6 @@ export async function findConversationByContactAndPhone(
 
 /**
  * Finds conversation by id.
- * @param tenantId - Input parameter.
- * @param id - Input parameter.
  */
 export async function findConversationById(
   tenantId: string,
@@ -159,10 +149,6 @@ export async function findConversationById(
 
 /**
  * Lists conversations.
- * @param tenantId - Input parameter.
- * @param status - Input parameter.
- * @param limit - Input parameter.
- * @param offset - Input parameter.
  */
 export async function listConversations(
   tenantId: string,
@@ -186,8 +172,6 @@ export async function listConversations(
 
 /**
  * Creates conversation.
- * @param data - Input parameter.
- * @param trustedActorUserId - Input parameter.
  */
 export async function createConversation(
   data: NewWhatsAppConversationRecord,
@@ -210,10 +194,6 @@ export async function createConversation(
 
 /**
  * Updates conversation.
- * @param tenantId - Input parameter.
- * @param id - Input parameter.
- * @param patch - Input parameter.
- * @param options - Input parameter.
  */
 export async function updateConversation(
   tenantId: string,

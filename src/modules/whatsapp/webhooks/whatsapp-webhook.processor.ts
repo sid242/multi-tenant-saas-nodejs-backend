@@ -25,8 +25,7 @@ export interface WebhookJobData {
 }
 
 /**
- * Processes whats app webhook job.
- * @param job - Input parameter.
+ * Processes WhatsApp webhook job.
  */
 export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promise<void> {
   const { tenantId, phoneNumberId: defaultPhoneId, payload } = job.data;

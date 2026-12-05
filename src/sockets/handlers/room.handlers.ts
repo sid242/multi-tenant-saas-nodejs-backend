@@ -22,9 +22,6 @@ export const defaultRoomAuthDeps: RoomAuthDependencies = {
 
 /**
  * Handles authorize room access.
- * @param socket - Input parameter.
- * @param roomId - Input parameter.
- * @param deps - Input parameter.
  */
 export async function authorizeRoomAccess(
   socket: Socket,
@@ -83,8 +80,6 @@ export async function authorizeRoomAccess(
 
 /**
  * Registers room handlers.
- * @param io - Input parameter.
- * @param socket - Input parameter.
  */
 export function registerRoomHandlers(io: Server, socket: Socket): void {
   const { user, supportSession } = getSocketAuthState(socket);

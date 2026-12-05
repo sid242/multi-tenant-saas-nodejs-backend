@@ -11,9 +11,6 @@ const emitter = new Emitter(emitterClient);
 
 /**
  * Emits to user.
- * @param userId - Input parameter.
- * @param event - Input parameter.
- * @param payload - Input parameter.
  */
 export const emitToUser = (userId: string, event: string, payload: unknown): void => {
   emitter?.to?.(`user:${userId}`)?.emit?.(event, payload);
@@ -22,10 +19,6 @@ export const emitToUser = (userId: string, event: string, payload: unknown): voi
 
 /**
  * Emits to workspace user.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param event - Input parameter.
- * @param payload - Input parameter.
  */
 export function emitToWorkspaceUser(
   tenantId: string,
@@ -40,9 +33,6 @@ export function emitToWorkspaceUser(
 
 /**
  * Emits to room.
- * @param room - Input parameter.
- * @param event - Input parameter.
- * @param payload - Input parameter.
  */
 export const emitToRoom = (room: string, event: string, payload: unknown): void => {
   emitter.to(`room:${room}`).emit(event, payload);
@@ -50,9 +40,6 @@ export const emitToRoom = (room: string, event: string, payload: unknown): void 
 
 /**
  * Emits to staff.
- * @param staffId - Input parameter.
- * @param event - Input parameter.
- * @param payload - Input parameter.
  */
 export const emitToStaff = (staffId: string, event: string, payload: unknown): void => {
   emitter?.to?.(`staff:${staffId}`)?.emit?.(event, payload);
@@ -60,11 +47,6 @@ export const emitToStaff = (staffId: string, event: string, payload: unknown): v
 
 /**
  * Emits to chat channel.
- * @param scope - Input parameter.
- * @param scopeId - Input parameter.
- * @param channelId - Input parameter.
- * @param event - Input parameter.
- * @param payload - Input parameter.
  */
 export const emitToChatChannel = (
   scope: 'tenant' | 'platform',
@@ -78,10 +60,6 @@ export const emitToChatChannel = (
 
 /**
  * Emits to chat scope.
- * @param scope - Input parameter.
- * @param scopeId - Input parameter.
- * @param event - Input parameter.
- * @param payload - Input parameter.
  */
 export const emitToChatScope = (
   scope: 'tenant' | 'platform',
@@ -95,11 +73,6 @@ export const emitToChatScope = (
 
 /**
  * Emits to chat actor.
- * @param scope - Input parameter.
- * @param scopeId - Input parameter.
- * @param actorId - Input parameter.
- * @param event - Input parameter.
- * @param payload - Input parameter.
  */
 export const emitToChatActor = (
   scope: 'tenant' | 'platform',
@@ -120,8 +93,6 @@ export const closeSocketEmitter = (): Promise<string> => emitterClient.quit();
 
 /**
  * Disconnects workspace member.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
  */
 export function disconnectWorkspaceMember(tenantId: string, userId: string): void {
   const room = `workspace-user:${tenantId}:${userId}`;
@@ -133,7 +104,6 @@ export function disconnectWorkspaceMember(tenantId: string, userId: string): voi
 
 /**
  * Disconnects support session.
- * @param sessionId - Input parameter.
  */
 export function disconnectSupportSession(sessionId: string): void {
   emitter.in(`session:${sessionId}`).disconnectSockets(true);

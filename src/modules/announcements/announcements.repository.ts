@@ -31,7 +31,6 @@ export async function findActiveAnnouncements(): Promise<Announcement[]> {
 
 /**
  * Retrieves user dismissals.
- * @param userId - Input parameter.
  */
 export async function getUserDismissals(userId: string): Promise<string[]> {
   const db = primaryDbHandle();
@@ -44,8 +43,6 @@ export async function getUserDismissals(userId: string): Promise<string[]> {
 
 /**
  * Handles dismiss announcement.
- * @param announcementId - Input parameter.
- * @param userId - Input parameter.
  */
 export async function dismissAnnouncement(announcementId: string, userId: string): Promise<void> {
   const db = primaryDbHandle();
@@ -60,7 +57,6 @@ export async function listAllAnnouncements(): Promise<Announcement[]> {
 
 /**
  * Finds announcement by id.
- * @param id - Input parameter.
  */
 export async function findAnnouncementById(id: string): Promise<Announcement | null> {
   const db = primaryDbHandle();
@@ -70,7 +66,6 @@ export async function findAnnouncementById(id: string): Promise<Announcement | n
 
 /**
  * Creates announcement.
- * @param data - Input parameter.
  */
 export async function createAnnouncement(data: NewAnnouncement): Promise<Announcement> {
   const db = primaryDbHandle();
@@ -81,8 +76,6 @@ export async function createAnnouncement(data: NewAnnouncement): Promise<Announc
 
 /**
  * Updates announcement.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateAnnouncement(
   id: string,
@@ -99,7 +92,6 @@ export async function updateAnnouncement(
 
 /**
  * Deletes announcement.
- * @param id - Input parameter.
  */
 export async function deleteAnnouncement(id: string): Promise<boolean> {
   const db = primaryDbHandle();
@@ -114,8 +106,6 @@ export async function deleteAnnouncement(id: string): Promise<boolean> {
 
 /**
  * Lists changelog.
- * @param limit - Input parameter.
- * @param offset - Input parameter.
  */
 export async function listChangelog(
   limit = 20,
@@ -137,7 +127,6 @@ export async function listChangelog(
 
 /**
  * Creates changelog.
- * @param data - Input parameter.
  */
 export async function createChangelog(data: NewChangelogEntry): Promise<ChangelogEntry> {
   const db = primaryDbHandle();
@@ -148,8 +137,6 @@ export async function createChangelog(data: NewChangelogEntry): Promise<Changelo
 
 /**
  * Updates changelog.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateChangelog(
   id: string,
@@ -166,7 +153,6 @@ export async function updateChangelog(
 
 /**
  * Deletes changelog.
- * @param id - Input parameter.
  */
 export async function deleteChangelog(id: string): Promise<boolean> {
   const db = primaryDbHandle();

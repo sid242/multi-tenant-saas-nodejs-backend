@@ -15,8 +15,6 @@ export interface ScimListMembersOptions {
 export class ScimRepository {
   /**
    * Finds member by user id.
-   * @param tenantId - Input parameter.
-   * @param userId - Input parameter.
    */
   async findMemberByUserId(tenantId: string, userId: string) {
     assertTenantScope(tenantId);
@@ -37,8 +35,6 @@ export class ScimRepository {
 
   /**
    * Finds member by external id.
-   * @param tenantId - Input parameter.
-   * @param externalId - Input parameter.
    */
   async findMemberByExternalId(tenantId: string, externalId: string) {
     assertTenantScope(tenantId);
@@ -59,8 +55,6 @@ export class ScimRepository {
 
   /**
    * Lists members.
-   * @param tenantId - Input parameter.
-   * @param options - Input parameter.
    */
   async listMembers(tenantId: string, options: ScimListMembersOptions) {
     assertTenantScope(tenantId);
@@ -95,7 +89,6 @@ export class ScimRepository {
 
   /**
    * Creates member.
-   * @param data - Input parameter.
    */
   async createMember(data: {
     tenantId: string;
@@ -120,9 +113,6 @@ export class ScimRepository {
 
   /**
    * Updates member.
-   * @param tenantId - Input parameter.
-   * @param memberId - Input parameter.
-   * @param data - Input parameter.
    */
   async updateMember(
     tenantId: string,
@@ -165,8 +155,6 @@ export class ScimRepository {
 
   /**
    * Removes member.
-   * @param tenantId - Input parameter.
-   * @param memberId - Input parameter.
    */
   async removeMember(tenantId: string, memberId: string) {
     assertTenantScope(tenantId);
@@ -188,7 +176,6 @@ export class ScimRepository {
   // Primary Database Identity Lookups (Primary DB Handle)
   /**
    * Finds user by id.
-   * @param userId - Input parameter.
    */
   async findUserById(userId: string) {
     const [user] = await primaryDbHandle()
@@ -202,7 +189,6 @@ export class ScimRepository {
 
   /**
    * Finds user by email.
-   * @param email - Input parameter.
    */
   async findUserByEmail(email: string) {
     const [user] = await primaryDbHandle()
@@ -216,7 +202,6 @@ export class ScimRepository {
 
   /**
    * Finds users by ids.
-   * @param userIds - Input parameter.
    */
   async findUsersByIds(userIds: string[]) {
     if (!userIds.length) return [];
@@ -228,7 +213,6 @@ export class ScimRepository {
 
   /**
    * Creates managed user.
-   * @param data - Input parameter.
    */
   async createManagedUser(data: {
     email: string;
@@ -261,8 +245,6 @@ export class ScimRepository {
 
   /**
    * Updates user display name.
-   * @param userId - Input parameter.
-   * @param name - Input parameter.
    */
   async updateUserDisplayName(userId: string, name: string) {
     const parts = name.trim().split(/\s+/);

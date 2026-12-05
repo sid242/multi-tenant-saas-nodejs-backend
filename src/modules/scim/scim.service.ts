@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { logger } from '@/config/logger';
-import { REDIS_PREFIXES } from '@/constants/index';
 import type { TenantMember, User } from '@/db/schema';
-import { cache } from '@/lib/cache';
 import * as auditRepo from '@/modules/audit/audit.repository';
 import * as billingService from '@/modules/billing/billing.service';
 import { groupsRepo } from '@/modules/groups/groups.repository';
@@ -61,7 +59,6 @@ export class ScimService {
 
   /**
    * Retrieves schema by id.
-   * @param id - Input parameter.
    */
   getSchemaById(id: string) {
     if (id === 'urn:ietf:params:scim:schemas:core:2.0:User' || id === 'User') {
@@ -111,7 +108,6 @@ export class ScimService {
 
   /**
    * Retrieves resource type by id.
-   * @param id - Input parameter.
    */
   getResourceTypeById(id: string) {
     if (id.toLowerCase() === 'user') {
@@ -202,8 +198,6 @@ export class ScimService {
 
   /**
    * Lists users.
-   * @param tenantId - Input parameter.
-   * @param query - Input parameter.
    */
   async listUsers(tenantId: string, query: ScimQueryDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
@@ -341,8 +335,6 @@ export class ScimService {
 
   /**
    * Retrieves user.
-   * @param tenantId - Input parameter.
-   * @param userId - Input parameter.
    */
   async getUser(tenantId: string, userId: string) {
     await billingService.assertQuota(tenantId, 'sso.scim');
@@ -362,8 +354,6 @@ export class ScimService {
 
   /**
    * Creates user.
-   * @param tenantId - Input parameter.
-   * @param payload - Input parameter.
    */
   async createUser(tenantId: string, payload: ScimCreateUserDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
@@ -445,9 +435,6 @@ export class ScimService {
 
   /**
    * Updates user.
-   * @param tenantId - Input parameter.
-   * @param userId - Input parameter.
-   * @param payload - Input parameter.
    */
   async updateUser(tenantId: string, userId: string, payload: ScimCreateUserDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
@@ -496,9 +483,6 @@ export class ScimService {
 
   /**
    * Patches user.
-   * @param tenantId - Input parameter.
-   * @param userId - Input parameter.
-   * @param payload - Input parameter.
    */
   async patchUser(tenantId: string, userId: string, payload: ScimPatchUserDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
@@ -577,8 +561,6 @@ export class ScimService {
 
   /**
    * Deletes user.
-   * @param tenantId - Input parameter.
-   * @param userId - Input parameter.
    */
   async deleteUser(tenantId: string, userId: string) {
     await billingService.assertQuota(tenantId, 'sso.scim');
@@ -602,8 +584,6 @@ export class ScimService {
 
   /**
    * Lists groups.
-   * @param tenantId - Input parameter.
-   * @param query - Input parameter.
    */
   async listGroups(tenantId: string, query: ScimQueryDto) {
     await billingService.assertQuota(tenantId, 'sso.scim');
@@ -638,8 +618,6 @@ export class ScimService {
 
   /**
    * Retrieves group.
-   * @param tenantId - Input parameter.
-   * @param groupId - Input parameter.
    */
   async getGroup(tenantId: string, groupId: string) {
     await billingService.assertQuota(tenantId, 'sso.scim');

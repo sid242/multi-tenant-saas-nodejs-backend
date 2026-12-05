@@ -5,7 +5,6 @@ import { env } from '@/config/env';
 
 /**
  * Checks whether valid bff secret.
- * @param req - Input parameter.
  */
 export function hasValidBffSecret(req: Request): boolean {
   const input = req.headers?.['x-bff-secret'];

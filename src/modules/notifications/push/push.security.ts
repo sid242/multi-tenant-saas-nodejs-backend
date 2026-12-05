@@ -11,7 +11,6 @@ export const ALLOWED_PUSH_SUFFIX_HOSTS = ['.push.apple.com', '.notify.windows.co
 
 /**
  * Checks whether allowed push endpoint.
- * @param rawUrl - Input parameter.
  */
 export function isAllowedPushEndpoint(rawUrl: string): boolean {
   let parsed: URL;
@@ -37,7 +36,6 @@ export function isAllowedPushEndpoint(rawUrl: string): boolean {
 
 /**
  * Asserts valid push endpoint.
- * @param endpoint - Input parameter.
  */
 export function assertValidPushEndpoint(endpoint: string): string {
   if (!isAllowedPushEndpoint(endpoint)) {

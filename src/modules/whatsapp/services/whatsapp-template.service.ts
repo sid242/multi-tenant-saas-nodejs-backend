@@ -27,7 +27,6 @@ export interface UpdateTemplateDto {
 
 /**
  * Lists templates.
- * @param filters - Input parameter.
  */
 export async function listTemplates(filters: templateRepo.ListTemplatesFilters) {
   return templateRepo.listTemplates(filters);
@@ -35,8 +34,6 @@ export async function listTemplates(filters: templateRepo.ListTemplatesFilters) 
 
 /**
  * Retrieves template by id.
- * @param tenantId - Input parameter.
- * @param id - Input parameter.
  */
 export async function getTemplateById(tenantId: string, id: string) {
   const template = await templateRepo.findTemplateById(tenantId, id);
@@ -50,9 +47,6 @@ export async function getTemplateById(tenantId: string, id: string) {
 
 /**
  * Creates draft template.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function createDraftTemplate(
   tenantId: string,
@@ -106,10 +100,6 @@ export async function createDraftTemplate(
 
 /**
  * Updates template.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param id - Input parameter.
- * @param dto - Input parameter.
  */
 export async function updateTemplate(
   tenantId: string,
@@ -147,9 +137,6 @@ export async function updateTemplate(
 
 /**
  * Handles submit template to meta.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param id - Input parameter.
  */
 export async function submitTemplateToMeta(tenantId: string, userId: string, id: string) {
   const template = await getTemplateById(tenantId, id);
@@ -195,8 +182,6 @@ export async function submitTemplateToMeta(tenantId: string, userId: string, id:
 
 /**
  * Synchronizes templates.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
  */
 export async function syncTemplates(tenantId: string, userId: string) {
   const { account, accessToken } = await getDecryptedAccountToken(tenantId);
@@ -256,9 +241,6 @@ export async function syncTemplates(tenantId: string, userId: string) {
 
 /**
  * Deletes template.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param id - Input parameter.
  */
 export async function deleteTemplate(tenantId: string, userId: string, id: string) {
   const template = await getTemplateById(tenantId, id);

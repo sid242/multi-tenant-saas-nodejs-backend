@@ -33,7 +33,6 @@ import * as platformRepo from './platform.repository';
 
 /**
  * Lists tenants.
- * @param filters - Input parameter.
  */
 export async function listTenants(filters: ListPlatformTenantsQueryDto) {
   return platformRepo.findTenantsPaginated(filters);
@@ -41,7 +40,6 @@ export async function listTenants(filters: ListPlatformTenantsQueryDto) {
 
 /**
  * Retrieves tenant by id.
- * @param id - Input parameter.
  */
 export async function getTenantById(id: string) {
   const tenant = await platformRepo.findTenantDetailById(id);
@@ -76,9 +74,6 @@ export async function getTenantById(id: string) {
 
 /**
  * Provisions tenant.
- * @param actorStaffId - Input parameter.
- * @param rawInput - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function provisionTenant(
   actorStaffId: string,
@@ -355,10 +350,6 @@ export async function provisionTenant(
 
 /**
  * Handles retry tenant provisioning.
- * @param actorStaffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param reason - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function retryTenantProvisioning(
   actorStaffId: string,
@@ -525,10 +516,6 @@ export async function retryTenantProvisioning(
 
 /**
  * Closes tenant.
- * @param actorStaffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param reason - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function closeTenant(
   actorStaffId: string,
@@ -571,10 +558,6 @@ export async function closeTenant(
 
 /**
  * Updates tenant.
- * @param actorStaffId - Input parameter.
- * @param id - Input parameter.
- * @param data - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function updateTenant(
   actorStaffId: string,
@@ -667,10 +650,6 @@ export async function updateTenant(
 
 /**
  * Handles suspend tenant.
- * @param actorStaffId - Input parameter.
- * @param id - Input parameter.
- * @param reason - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function suspendTenant(
   actorStaffId: string,
@@ -704,10 +683,6 @@ export async function suspendTenant(
 
 /**
  * Handles activate tenant.
- * @param actorStaffId - Input parameter.
- * @param id - Input parameter.
- * @param reason - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function activateTenant(
   actorStaffId: string,
@@ -741,7 +716,6 @@ export async function activateTenant(
 
 /**
  * Retrieves tenant subscription.
- * @param tenantId - Input parameter.
  */
 export async function getTenantSubscription(tenantId: string) {
   const subscription = await platformRepo.findSubscriptionByTenantId(tenantId);
@@ -751,10 +725,6 @@ export async function getTenantSubscription(tenantId: string) {
 
 /**
  * Updates tenant subscription.
- * @param actorStaffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function updateTenantSubscription(
   actorStaffId: string,

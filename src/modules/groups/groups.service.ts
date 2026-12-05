@@ -31,7 +31,6 @@ async function invalidateTenantGroupAccess(tenantId: string, userId?: string): P
 
 /**
  * Handles slugify.
- * @param name - Input parameter.
  */
 export function slugify(name: string): string {
   return name
@@ -48,9 +47,6 @@ export function slugify(name: string): string {
 
 /**
  * Creates tenant group.
- * @param tenantId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param input - Input parameter.
  */
 export async function createTenantGroup(
   tenantId: string,
@@ -103,8 +99,6 @@ export async function createTenantGroup(
 
 /**
  * Lists tenant groups.
- * @param tenantId - Input parameter.
- * @param query - Input parameter.
  */
 export async function listTenantGroups(tenantId: string, query: ListGroupsQuery) {
   return groupsRepo.listGroups({
@@ -122,8 +116,6 @@ export async function listTenantGroups(tenantId: string, query: ListGroupsQuery)
 
 /**
  * Retrieves tenant group.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
  */
 export async function getTenantGroup(tenantId: string, groupId: string) {
   const group = await groupsRepo.findGroupById(groupId, 'TENANT', tenantId);
@@ -135,10 +127,6 @@ export async function getTenantGroup(tenantId: string, groupId: string) {
 
 /**
  * Updates tenant group.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param input - Input parameter.
  */
 export async function updateTenantGroup(
   tenantId: string,
@@ -208,9 +196,6 @@ export async function updateTenantGroup(
 
 /**
  * Handles archive tenant group.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function archiveTenantGroup(tenantId: string, groupId: string, actorUserId: string) {
   const existing = await groupsRepo.findGroupById(groupId, 'TENANT', tenantId);
@@ -246,10 +231,6 @@ export async function archiveTenantGroup(tenantId: string, groupId: string, acto
 
 /**
  * Adds tenant group members.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param input - Input parameter.
  */
 export async function addTenantGroupMembers(
   tenantId: string,
@@ -323,10 +304,6 @@ export async function addTenantGroupMembers(
 
 /**
  * Removes tenant group member.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param targetUserId - Input parameter.
  */
 export async function removeTenantGroupMember(
   tenantId: string,
@@ -363,10 +340,6 @@ export async function removeTenantGroupMember(
 
 /**
  * Lists tenant group members.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
- * @param page - Input parameter.
- * @param limit - Input parameter.
  */
 export async function listTenantGroupMembers(
   tenantId: string,
@@ -388,10 +361,6 @@ export async function listTenantGroupMembers(
 
 /**
  * Handles bind tenant group role.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param input - Input parameter.
  */
 export async function bindTenantGroupRole(
   tenantId: string,
@@ -459,10 +428,6 @@ export async function bindTenantGroupRole(
 
 /**
  * Handles unbind tenant group role.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param roleId - Input parameter.
  */
 export async function unbindTenantGroupRole(
   tenantId: string,
@@ -501,8 +466,6 @@ export async function unbindTenantGroupRole(
 
 /**
  * Lists tenant group roles.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
  */
 export async function listTenantGroupRoles(tenantId: string, groupId: string) {
   const group = await groupsRepo.findGroupById(groupId, 'TENANT', tenantId);
@@ -515,8 +478,6 @@ export async function listTenantGroupRoles(tenantId: string, groupId: string) {
 
 /**
  * Retrieves tenant group permissions.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
  */
 export async function getTenantGroupPermissions(tenantId: string, groupId: string) {
   const group = await groupsRepo.findGroupById(groupId, 'TENANT', tenantId);
@@ -538,8 +499,6 @@ export async function getTenantGroupPermissions(tenantId: string, groupId: strin
 
 /**
  * Lists tenant group policies.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
  */
 export async function listTenantGroupPolicies(tenantId: string, groupId: string) {
   const group = await groupsRepo.findGroupById(groupId, 'TENANT', tenantId);
@@ -552,10 +511,6 @@ export async function listTenantGroupPolicies(tenantId: string, groupId: string)
 
 /**
  * Handles bind tenant group policy.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param input - Input parameter.
  */
 export async function bindTenantGroupPolicy(
   tenantId: string,
@@ -608,10 +563,6 @@ export async function bindTenantGroupPolicy(
 
 /**
  * Handles unbind tenant group policy.
- * @param tenantId - Input parameter.
- * @param groupId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param policyId - Input parameter.
  */
 export async function unbindTenantGroupPolicy(
   tenantId: string,
@@ -653,8 +604,6 @@ export async function unbindTenantGroupPolicy(
 
 /**
  * Creates platform group.
- * @param actorStaffId - Input parameter.
- * @param input - Input parameter.
  */
 export async function createPlatformGroup(actorStaffId: string, input: CreateGroupInput) {
   const slug = input.slug ? input.slug.toLowerCase() : slugify(input.name);
@@ -695,7 +644,6 @@ export async function createPlatformGroup(actorStaffId: string, input: CreateGro
 
 /**
  * Lists platform groups.
- * @param query - Input parameter.
  */
 export async function listPlatformGroups(query: ListGroupsQuery) {
   return groupsRepo.listGroups({
@@ -711,7 +659,6 @@ export async function listPlatformGroups(query: ListGroupsQuery) {
 
 /**
  * Retrieves platform group.
- * @param groupId - Input parameter.
  */
 export async function getPlatformGroup(groupId: string) {
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
@@ -723,9 +670,6 @@ export async function getPlatformGroup(groupId: string) {
 
 /**
  * Updates platform group.
- * @param groupId - Input parameter.
- * @param actorStaffId - Input parameter.
- * @param input - Input parameter.
  */
 export async function updatePlatformGroup(
   groupId: string,
@@ -783,8 +727,6 @@ export async function updatePlatformGroup(
 
 /**
  * Handles archive platform group.
- * @param groupId - Input parameter.
- * @param actorStaffId - Input parameter.
  */
 export async function archivePlatformGroup(groupId: string, actorStaffId: string) {
   await assertPlatformGroupManageable(groupId, actorStaffId);
@@ -818,9 +760,6 @@ export async function archivePlatformGroup(groupId: string, actorStaffId: string
 
 /**
  * Adds platform group members.
- * @param groupId - Input parameter.
- * @param actorStaffId - Input parameter.
- * @param input - Input parameter.
  */
 export async function addPlatformGroupMembers(
   groupId: string,
@@ -889,9 +828,6 @@ export async function addPlatformGroupMembers(
 
 /**
  * Removes platform group member.
- * @param groupId - Input parameter.
- * @param actorStaffId - Input parameter.
- * @param targetStaffId - Input parameter.
  */
 export async function removePlatformGroupMember(
   groupId: string,
@@ -924,9 +860,6 @@ export async function removePlatformGroupMember(
 
 /**
  * Lists platform group members.
- * @param groupId - Input parameter.
- * @param page - Input parameter.
- * @param limit - Input parameter.
  */
 export async function listPlatformGroupMembers(groupId: string, page = 1, limit = 20) {
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
@@ -943,7 +876,6 @@ export async function listPlatformGroupMembers(groupId: string, page = 1, limit 
 
 /**
  * Lists platform group roles.
- * @param groupId - Input parameter.
  */
 export async function listPlatformGroupRoles(groupId: string) {
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
@@ -956,9 +888,6 @@ export async function listPlatformGroupRoles(groupId: string) {
 
 /**
  * Handles bind platform group role.
- * @param groupId - Input parameter.
- * @param actorStaffId - Input parameter.
- * @param input - Input parameter.
  */
 export async function bindPlatformGroupRole(
   groupId: string,
@@ -1013,9 +942,6 @@ export async function bindPlatformGroupRole(
 
 /**
  * Handles unbind platform group role.
- * @param groupId - Input parameter.
- * @param actorStaffId - Input parameter.
- * @param roleId - Input parameter.
  */
 export async function unbindPlatformGroupRole(
   groupId: string,
@@ -1050,7 +976,6 @@ export async function unbindPlatformGroupRole(
 
 /**
  * Retrieves platform group permissions.
- * @param groupId - Input parameter.
  */
 export async function getPlatformGroupPermissions(groupId: string) {
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
@@ -1068,7 +993,6 @@ export async function getPlatformGroupPermissions(groupId: string) {
 
 /**
  * Lists platform group policies.
- * @param groupId - Input parameter.
  */
 export async function listPlatformGroupPolicies(groupId: string) {
   const group = await groupsRepo.findGroupById(groupId, 'PLATFORM');
@@ -1081,9 +1005,6 @@ export async function listPlatformGroupPolicies(groupId: string) {
 
 /**
  * Handles bind platform group policy.
- * @param groupId - Input parameter.
- * @param actorStaffId - Input parameter.
- * @param input - Input parameter.
  */
 export async function bindPlatformGroupPolicy(
   groupId: string,
@@ -1138,9 +1059,6 @@ export async function bindPlatformGroupPolicy(
 
 /**
  * Handles unbind platform group policy.
- * @param groupId - Input parameter.
- * @param actorStaffId - Input parameter.
- * @param policyId - Input parameter.
  */
 export async function unbindPlatformGroupPolicy(
   groupId: string,

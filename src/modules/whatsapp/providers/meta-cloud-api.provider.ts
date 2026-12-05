@@ -183,7 +183,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Sends template message.
-   * @param input - Input parameter.
    */
   async sendTemplateMessage(input: SendTemplateMessageInput): Promise<ProviderSendResult> {
     const payload = {
@@ -226,7 +225,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Sends text message.
-   * @param input - Input parameter.
    */
   async sendTextMessage(input: SendTextMessageInput): Promise<ProviderSendResult> {
     const payload = {
@@ -268,7 +266,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Sends media message.
-   * @param input - Input parameter.
    */
   async sendMediaMessage(input: SendMediaMessageInput): Promise<ProviderSendResult> {
     const payload: Record<string, unknown> = {
@@ -307,7 +304,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Creates template.
-   * @param input - Input parameter.
    */
   async createTemplate(input: CreateTemplateInput): Promise<ProviderTemplateResult> {
     const payload = {
@@ -338,7 +334,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Retrieves templates.
-   * @param input - Input parameter.
    */
   async getTemplates(input: GetTemplatesInput): Promise<ProviderTemplateResult[]> {
     const limit = input.limit ?? 100;
@@ -374,7 +369,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Deletes template.
-   * @param input - Input parameter.
    */
   async deleteTemplate(input: DeleteTemplateInput): Promise<void> {
     const endpoint = `/${input.wabaId}/message_templates?name=${encodeURIComponent(input.name)}`;
@@ -386,8 +380,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Retrieves phone numbers.
-   * @param wabaId - Input parameter.
-   * @param accessToken - Input parameter.
    */
   async getPhoneNumbers(wabaId: string, accessToken: string): Promise<ProviderPhoneNumber[]> {
     const res = await this.request<{
@@ -416,7 +408,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Uploads media.
-   * @param input - Input parameter.
    */
   async uploadMedia(input: UploadMediaInput): Promise<ProviderMediaResult> {
     const formData = new FormData();
@@ -437,7 +428,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Handles exchange code for token.
-   * @param code - Input parameter.
    */
   async exchangeCodeForToken(code: string): Promise<TokenExchangeResult> {
     const appId = env.META_APP_ID;
@@ -472,7 +462,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Handles debug token.
-   * @param inputToken - Input parameter.
    */
   async debugToken(inputToken: string): Promise<TokenDebugResult> {
     const appId = env.META_APP_ID;
@@ -512,8 +501,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Subscribes waba webhooks.
-   * @param wabaId - Input parameter.
-   * @param accessToken - Input parameter.
    */
   async subscribeWabaWebhooks(wabaId: string, accessToken: string): Promise<boolean> {
     try {
@@ -530,8 +517,6 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
 
   /**
    * Unsubscribes waba webhooks.
-   * @param wabaId - Input parameter.
-   * @param accessToken - Input parameter.
    */
   async unsubscribeWabaWebhooks(wabaId: string, accessToken: string): Promise<boolean> {
     try {

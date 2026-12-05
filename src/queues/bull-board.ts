@@ -7,7 +7,6 @@ import { allQueues } from '@/queues/index';
 
 /**
  * Handles bull board router.
- * @param basePath - Input parameter.
  */
 export function bullBoardRouter(basePath = '/admin/queues'): Router {
   const serverAdapter = new ExpressAdapter();

@@ -22,10 +22,6 @@ import { requiresSupportWriteAccess } from './support-scope';
 
 /**
  * Starts support session.
- * @param actor - Input parameter.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function startSupportSession(
   actor: string | StaffActorContext,
@@ -227,10 +223,6 @@ export async function startSupportSession(
 
 /**
  * Handles enter support session.
- * @param actorStaffId - Input parameter.
- * @param sessionId - Input parameter.
- * @param requestId - Input parameter.
- * @param isNested - Input parameter.
  */
 export async function enterSupportSession(
   actorStaffId: string,
@@ -299,7 +291,6 @@ export async function enterSupportSession(
 
 /**
  * Lists tenant members.
- * @param tenantId - Input parameter.
  */
 export async function listTenantMembers(tenantId: string) {
   return platformRepo.findTenantMembers(tenantId);
@@ -307,10 +298,6 @@ export async function listTenantMembers(tenantId: string) {
 
 /**
  * Handles end support session.
- * @param actor - Input parameter.
- * @param sessionId - Input parameter.
- * @param outcome - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function endSupportSession(
   actor: string | StaffActorContext,
@@ -352,7 +339,6 @@ export async function endSupportSession(
 
 /**
  * Lists support sessions.
- * @param filters - Input parameter.
  */
 export async function listSupportSessions(filters?: ListSupportSessionsQueryDto) {
   return platformRepo.listSupportSessionsPaginated(filters);
@@ -364,7 +350,6 @@ export async function listSupportSessions(filters?: ListSupportSessionsQueryDto)
 
 /**
  * Handles query audit logs.
- * @param filters - Input parameter.
  */
 export async function queryAuditLogs(filters: QueryPlatformAuditLogsDto) {
   return platformRepo.queryPlatformAuditLogs(filters);

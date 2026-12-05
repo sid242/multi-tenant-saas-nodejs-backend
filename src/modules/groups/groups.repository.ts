@@ -101,8 +101,6 @@ export interface GroupWithMemberCount extends UserGroup {
 
 /**
  * Creates group.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createGroup(data: NewUserGroup, executor?: DbExecutor): Promise<UserGroup> {
   const exec = resolveGroupExecutor(data.scope, data.tenantId ?? undefined, executor);
@@ -122,10 +120,6 @@ export async function createGroup(data: NewUserGroup, executor?: DbExecutor): Pr
 
 /**
  * Finds group by id.
- * @param id - Input parameter.
- * @param scope - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findGroupById(
   id: string,
@@ -157,10 +151,6 @@ export async function findGroupById(
 
 /**
  * Finds group by slug.
- * @param slug - Input parameter.
- * @param scope - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findGroupBySlug(
   slug: string,
@@ -193,8 +183,6 @@ export async function findGroupBySlug(
 
 /**
  * Lists groups.
- * @param filters - Input parameter.
- * @param executor - Input parameter.
  */
 export async function listGroups(
   filters: GroupListFilters,
@@ -317,11 +305,6 @@ export async function listGroups(
 
 /**
  * Updates group.
- * @param id - Input parameter.
- * @param scope - Input parameter.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function updateGroup(
   id: string,
@@ -377,10 +360,6 @@ export async function updateGroup(
 
 /**
  * Handles archive group.
- * @param id - Input parameter.
- * @param scope - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function archiveGroup(
   id: string,
@@ -413,8 +392,6 @@ export async function archiveGroup(
 
 /**
  * Adds group members.
- * @param members - Input parameter.
- * @param executor - Input parameter.
  */
 export async function addGroupMembers(
   members: NewUserGroupMember[],
@@ -438,11 +415,6 @@ export async function addGroupMembers(
 
 /**
  * Removes group member.
- * @param groupId - Input parameter.
- * @param memberId - Input parameter.
- * @param scope - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function removeGroupMember(
   groupId: string,
@@ -476,10 +448,6 @@ export async function removeGroupMember(
 
 /**
  * Finds existing member ids.
- * @param groupId - Input parameter.
- * @param ids - Input parameter.
- * @param scope - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findExistingMemberIds(
   groupId: string,
@@ -509,11 +477,6 @@ export async function findExistingMemberIds(
 
 /**
  * Lists tenant group members.
- * @param groupId - Input parameter.
- * @param tenantId - Input parameter.
- * @param page - Input parameter.
- * @param limit - Input parameter.
- * @param executor - Input parameter.
  */
 export async function listTenantGroupMembers(
   groupId: string,
@@ -584,10 +547,6 @@ export async function listTenantGroupMembers(
 
 /**
  * Lists platform group members.
- * @param groupId - Input parameter.
- * @param page - Input parameter.
- * @param limit - Input parameter.
- * @param executor - Input parameter.
  */
 export async function listPlatformGroupMembers(
   groupId: string,
@@ -649,9 +608,6 @@ export async function listPlatformGroupMembers(
 
 /**
  * Validates active tenant members.
- * @param tenantId - Input parameter.
- * @param userIds - Input parameter.
- * @param executor - Input parameter.
  */
 export async function validateActiveTenantMembers(
   tenantId: string,
@@ -678,8 +634,6 @@ export async function validateActiveTenantMembers(
 
 /**
  * Validates active platform staff.
- * @param staffIds - Input parameter.
- * @param executor - Input parameter.
  */
 export async function validateActivePlatformStaff(
   staffIds: string[],
@@ -698,9 +652,6 @@ export async function validateActivePlatformStaff(
 
 /**
  * Handles bind role to group.
- * @param groupId - Input parameter.
- * @param roleId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function bindRoleToGroup(
   groupId: string,
@@ -713,9 +664,6 @@ export async function bindRoleToGroup(
 
 /**
  * Handles unbind role from group.
- * @param groupId - Input parameter.
- * @param roleId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function unbindRoleFromGroup(
   groupId: string,
@@ -732,8 +680,6 @@ export async function unbindRoleFromGroup(
 
 /**
  * Lists group roles.
- * @param groupId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function listGroupRoles(
   groupId: string,
@@ -784,8 +730,6 @@ export async function listGroupRoles(
 
 /**
  * Retrieves group contributed permissions.
- * @param groupId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function getGroupContributedPermissions(
   groupId: string,
@@ -805,8 +749,6 @@ export async function getGroupContributedPermissions(
 
 /**
  * Finds group member user ids.
- * @param groupId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findGroupMemberUserIds(
   groupId: string,
@@ -822,9 +764,6 @@ export async function findGroupMemberUserIds(
 
 /**
  * Handles bind platform role to group.
- * @param groupId - Input parameter.
- * @param roleId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function bindPlatformRoleToGroup(
   groupId: string,
@@ -837,9 +776,6 @@ export async function bindPlatformRoleToGroup(
 
 /**
  * Handles unbind platform role from group.
- * @param groupId - Input parameter.
- * @param roleId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function unbindPlatformRoleFromGroup(
   groupId: string,
@@ -858,8 +794,6 @@ export async function unbindPlatformRoleFromGroup(
 
 /**
  * Lists platform group roles.
- * @param groupId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function listPlatformGroupRoles(
   groupId: string,
@@ -929,8 +863,6 @@ export async function listPlatformGroupRoles(
 
 /**
  * Retrieves platform group contributed permissions.
- * @param groupId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function getPlatformGroupContributedPermissions(
   groupId: string,
@@ -953,10 +885,6 @@ export async function getPlatformGroupContributedPermissions(
 
 /**
  * Handles bind policy to group.
- * @param groupId - Input parameter.
- * @param policyId - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function bindPolicyToGroup(
   groupId: string,
@@ -973,11 +901,6 @@ export async function bindPolicyToGroup(
 
 /**
  * Handles unbind policy from group.
- * @param groupId - Input parameter.
- * @param policyId - Input parameter.
- * @param scope - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function unbindPolicyFromGroup(
   groupId: string,
@@ -1003,10 +926,6 @@ export async function unbindPolicyFromGroup(
 
 /**
  * Lists group policies.
- * @param groupId - Input parameter.
- * @param scope - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function listGroupPolicies(
   groupId: string,

@@ -60,10 +60,6 @@ export async function listStates(): Promise<GeoItem[]> {
 
 /**
  * Lists children.
- * @param parentId - Input parameter.
- * @param levelId - Input parameter.
- * @param q - Input parameter.
- * @param limit - Input parameter.
  */
 export async function listChildren(
   parentId: number,
@@ -102,7 +98,6 @@ export async function listChildren(
 
 /**
  * Finds by ids.
- * @param ids - Input parameter.
  */
 export async function findByIds(ids: number[]) {
   if (!ids?.length) return [];
@@ -115,7 +110,6 @@ export async function findByIds(ids: number[]) {
 
 /**
  * Finds by pin code.
- * @param pin - Input parameter.
  */
 export async function findByPinCode(pin: string) {
   const rows = await db
@@ -153,7 +147,6 @@ function extractRows(result: unknown): RawGeoRow[] {
 
 /**
  * Handles state id of.
- * @param entityId - Input parameter.
  */
 export async function stateIdOf(entityId: number): Promise<number | null> {
   const result = await db.execute(sql`
@@ -171,7 +164,6 @@ export async function stateIdOf(entityId: number): Promise<number | null> {
 
 /**
  * Handles ancestor chain of.
- * @param entityId - Input parameter.
  */
 export async function ancestorChainOf(
   entityId: number,
@@ -198,8 +190,6 @@ export async function ancestorChainOf(
 
 /**
  * Handles lookup point.
- * @param lat - Input parameter.
- * @param lng - Input parameter.
  */
 export async function lookupPoint(
   lat: number,

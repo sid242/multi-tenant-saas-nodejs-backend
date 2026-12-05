@@ -22,8 +22,6 @@ export const DEFAULT_TENANT_PLAN = 'FREE';
 
 /**
  * Creates tenant organization.
- * @param creatorUserId - Input parameter.
- * @param data - Input parameter.
  */
 export async function createTenantOrganization(
   creatorUserId: string,
@@ -83,7 +81,6 @@ export async function createTenantOrganization(
 
 /**
  * Retrieves user tenants.
- * @param userId - Input parameter.
  */
 export async function getUserTenants(
   userId: string,
@@ -99,7 +96,6 @@ export async function getUserTenants(
 
 /**
  * Retrieves tenant details.
- * @param tenantId - Input parameter.
  */
 export async function getTenantDetails(tenantId: string): Promise<PublicTenant> {
   const tenant = await tenantsRepo.findTenantById(tenantId);
@@ -138,9 +134,6 @@ export async function getTenantDetails(tenantId: string): Promise<PublicTenant> 
 
 /**
  * Updates tenant details.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function updateTenantDetails(
   tenantId: string,
@@ -206,7 +199,6 @@ export async function updateTenantDetails(
 
 /**
  * Checks whether tenant unavailable.
- * @param status - Input parameter.
  */
 export function isTenantUnavailable(status?: string | null): boolean {
   return status === 'SUSPENDED' || status === 'DEACTIVATED';
@@ -378,7 +370,7 @@ async function resolveByHost(
   host: string,
   baseDomain: string,
   platformHost: string,
-): Promise<PublicTenantResolution | null> {
+): Promise<PublicTenantResolution | { notFound: true } | null> {
   if (host === baseDomain || host === platformHost) {
     return { kind: 'platform', canonicalBase: buildPlatformUrl() };
   }
@@ -397,7 +389,7 @@ async function resolveByHost(
         if (['www', 'app', 'platform'].includes(label)) {
           return { kind: 'platform', canonicalBase: buildPlatformUrl() };
         }
-        return null;
+        return { notFound: true };
       }
 
       const { tenant, isRedirect, redirectedFromSlug } = await findTenantWithSlugRedirect(label);
@@ -467,6 +459,10 @@ export async function resolvePublicTenant(options: {
     const baseDomain = env.APP_BASE_DOMAIN.toLowerCase().split(':')[0] ?? 'localhost';
     const platformHost = env.PLATFORM_HOST.toLowerCase().split(':')[0] ?? 'localhost';
     const result = await resolveByHost(host, baseDomain, platformHost);
+    if (result && 'notFound' in result) {
+      await cache.set(cacheKey, { notFound: true }, 30);
+      throw new AppError(404, 'Workspace not found', 'TENANT_NOT_FOUND');
+    }
     if (result) {
       await cache.set(cacheKey, result, 300);
       return result;

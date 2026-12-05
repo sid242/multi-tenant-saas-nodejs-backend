@@ -19,8 +19,6 @@ export function createScopedDatabase(database: Database, unitOfWork: UnitOfWork)
     return new Proxy(sample, {
       /**
        * Retrieves the target value.
-       * @param target - Input parameter.
-       * @param key - Input parameter.
        */
       get(target, key) {
         if (key === 'then') {
@@ -63,8 +61,6 @@ export function createScopedDatabase(database: Database, unitOfWork: UnitOfWork)
   return new Proxy(scoped, {
     /**
      * Retrieves the target value.
-     * @param target - Input parameter.
-     * @param key - Input parameter.
      */
     get(target, key) {
       if (key === 'transaction')

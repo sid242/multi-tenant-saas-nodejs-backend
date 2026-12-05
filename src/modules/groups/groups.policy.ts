@@ -8,9 +8,6 @@ import { findGroupById } from './groups.repository';
 
 /**
  * Express middleware requiring group policy.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
  */
 export const requireGroupPolicy: RequestHandler = (req, res, next) => {
   const parts = req.path.split('/').filter(Boolean);

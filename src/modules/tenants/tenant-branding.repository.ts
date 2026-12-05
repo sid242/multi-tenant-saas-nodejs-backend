@@ -5,7 +5,6 @@ import { tenantBrandings, type NewTenantBranding, type TenantBranding } from '@/
 
 /**
  * Finds branding by tenant id.
- * @param tenantId - Input parameter.
  */
 export async function findBrandingByTenantId(tenantId: string): Promise<TenantBranding | null> {
   const [record] = await db
@@ -18,7 +17,6 @@ export async function findBrandingByTenantId(tenantId: string): Promise<TenantBr
 
 /**
  * Finds branding by custom domain.
- * @param domain - Input parameter.
  */
 export async function findBrandingByCustomDomain(domain: string): Promise<TenantBranding | null> {
   const [record] = await db
@@ -31,7 +29,6 @@ export async function findBrandingByCustomDomain(domain: string): Promise<Tenant
 
 /**
  * Upserts tenant branding.
- * @param data - Input parameter.
  */
 export async function upsertTenantBranding(data: NewTenantBranding): Promise<TenantBranding> {
   const [record] = await db
@@ -72,7 +69,6 @@ export async function upsertTenantBranding(data: NewTenantBranding): Promise<Ten
 
 /**
  * Deletes tenant branding.
- * @param tenantId - Input parameter.
  */
 export async function deleteTenantBranding(tenantId: string): Promise<boolean> {
   const [deleted] = await db
@@ -84,10 +80,6 @@ export async function deleteTenantBranding(tenantId: string): Promise<boolean> {
 
 /**
  * Updates custom domain status.
- * @param tenantId - Input parameter.
- * @param status - Input parameter.
- * @param verifiedAt - Input parameter.
- * @param tlsStatus - Input parameter.
  */
 export async function updateCustomDomainStatus(
   tenantId: string,
@@ -118,8 +110,6 @@ export async function updateCustomDomainStatus(
 
 /**
  * Updates custom domain.
- * @param tenantId - Input parameter.
- * @param domain - Input parameter.
  */
 export async function updateCustomDomain(
   tenantId: string,

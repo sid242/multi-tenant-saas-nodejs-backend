@@ -8,7 +8,6 @@ export type AsyncRouteHandler = (
 
 /**
  * Handles async handler.
- * @param fn - Input parameter.
  */
 export const asyncHandler =
   (fn: AsyncRouteHandler): RequestHandler =>

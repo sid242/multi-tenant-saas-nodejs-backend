@@ -6,9 +6,6 @@ import { AppError } from '@/lib/errors';
 
 /**
  * Handles member org defaults.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function memberOrgDefaults(
   tenantId: string,
@@ -26,9 +23,6 @@ export async function memberOrgDefaults(
 
 /**
  * Validates org scope.
- * @param tenantId - Input parameter.
- * @param scope - Input parameter.
- * @param executor - Input parameter.
  */
 export async function validateOrgScope(
   tenantId: string,

@@ -33,10 +33,7 @@ import {
 import { WHATSAPP_PERMISSIONS as P } from './whatsapp.permissions';
 
 /**
- * Express middleware requiring whats app contact policy.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
+ * Express middleware requiring WhatsApp contact policy.
  */
 export const requireWhatsAppContactPolicy: RequestHandler = (req, res, next) => {
   const id = req.path.split('/').filter(Boolean)[0];
@@ -124,10 +121,7 @@ export const requireWhatsAppPhoneTarget = requireResourcePolicy({
   },
 });
 /**
- * Express middleware requiring whats app onboarding.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
+ * Express middleware requiring WhatsApp onboarding.
  */
 export const requireWhatsAppOnboarding: RequestHandler = async (req, res, next) => {
   try {
@@ -170,9 +164,7 @@ export const requireWhatsAppOnboarding: RequestHandler = async (req, res, next) 
 };
 
 /**
- * Checks whats app onboarding scope.
- * @param req - Input parameter.
- * @param next - Input parameter.
+ * Checks WhatsApp onboarding scope.
  */
 export const checkWhatsAppOnboardingScope: RequestHandler = async (req, _res, next) => {
   try {
@@ -219,10 +211,7 @@ async function conversationTarget(tenantId: string, id: string) {
 }
 
 /**
- * Express middleware requiring whats app conversation policy.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
+ * Express middleware requiring WhatsApp conversation policy.
  */
 export const requireWhatsAppConversationPolicy: RequestHandler = (req, res, next) => {
   const id = req.path.split('/').filter(Boolean)[0];
@@ -281,10 +270,7 @@ export const requireWhatsAppOutboundPolicy = requireResourcePolicy({
 });
 
 /**
- * Express middleware requiring whats app attachment presign policy.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
+ * Express middleware requiring WhatsApp attachment presign policy.
  */
 export const requireWhatsAppAttachmentPresignPolicy: RequestHandler = (req, res, next) => {
   const parsed = presignWhatsAppAttachmentSchema.safeParse(req.valid?.body ?? req.body);
@@ -329,10 +315,7 @@ async function campaignTarget(tenantId: string, id: string) {
 }
 
 /**
- * Handles whats app org scope.
- * @param tenantId - Input parameter.
- * @param actorUserId - Input parameter.
- * @param input - Input parameter.
+ * Handles WhatsApp org scope.
  */
 export async function whatsAppOrgScope(
   tenantId: string,
@@ -349,8 +332,7 @@ export async function whatsAppOrgScope(
 }
 
 /**
- * Handles whats app template actions.
- * @param tenantId - Input parameter.
+ * Handles WhatsApp template actions.
  */
 export async function whatsAppTemplateActions(tenantId: string) {
   const columns = getTableColumns(whatsAppTemplates);
@@ -387,8 +369,7 @@ export async function whatsAppTemplateActions(tenantId: string) {
   };
 }
 /**
- * Handles whats app campaign actions.
- * @param tenantId - Input parameter.
+ * Handles WhatsApp campaign actions.
  */
 export async function whatsAppCampaignActions(tenantId: string) {
   return {
@@ -403,10 +384,7 @@ export async function whatsAppCampaignActions(tenantId: string) {
 }
 
 /**
- * Express middleware requiring whats app template policy.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
+ * Express middleware requiring WhatsApp template policy.
  */
 export const requireWhatsAppTemplatePolicy: RequestHandler = (req, res, next) => {
   const parts = req.path.split('/').filter(Boolean),
@@ -448,10 +426,7 @@ export const requireWhatsAppTemplatePolicy: RequestHandler = (req, res, next) =>
 };
 
 /**
- * Express middleware requiring whats app campaign policy.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
+ * Express middleware requiring WhatsApp campaign policy.
  */
 export const requireWhatsAppCampaignPolicy: RequestHandler = (req, res, next) => {
   const id = req.path.split('/').filter(Boolean)[0];

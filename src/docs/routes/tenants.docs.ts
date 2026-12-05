@@ -30,7 +30,6 @@ export const TenantMemberSchema = z.object({
 
 /**
  * Registers tenants docs.
- * @param registry - Input parameter.
  */
 export function registerTenantsDocs(registry: OpenAPIRegistry): void {
   registry.register('Tenant', TenantSchema);

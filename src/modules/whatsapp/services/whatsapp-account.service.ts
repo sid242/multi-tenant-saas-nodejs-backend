@@ -33,7 +33,6 @@ export interface WhatsAppAccountResponse {
 
 /**
  * Retrieves account.
- * @param tenantId - Input parameter.
  */
 export async function getAccount(tenantId: string): Promise<WhatsAppAccountResponse | null> {
   const account = await accountRepo.findAccountByTenantId(tenantId);
@@ -65,8 +64,7 @@ export async function getAccount(tenantId: string): Promise<WhatsAppAccountRespo
 }
 
 /**
- * Checks and flag expiring whats app tokens.
- * @param tenantId - Input parameter.
+ * Checks and flag expiring WhatsApp tokens.
  */
 export async function checkAndFlagExpiringWhatsAppTokens(
   tenantId: string,
@@ -130,8 +128,6 @@ export async function checkAndFlagExpiringWhatsAppTokens(
 
 /**
  * Retrieves phone numbers.
- * @param tenantId - Input parameter.
- * @param readOnly - Input parameter.
  */
 export async function getPhoneNumbers(tenantId: string, readOnly = false) {
   return accountRepo.listPhoneNumbers(tenantId, undefined, readOnly);
@@ -139,9 +135,6 @@ export async function getPhoneNumbers(tenantId: string, readOnly = false) {
 
 /**
  * Sets default phone number.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param phoneNumberId - Input parameter.
  */
 export async function setDefaultPhoneNumber(
   tenantId: string,
@@ -169,10 +162,6 @@ export async function setDefaultPhoneNumber(
 
 /**
  * Sets phone number enabled.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param id - Input parameter.
- * @param isEnabled - Input parameter.
  */
 export async function setPhoneNumberEnabled(
   tenantId: string,
@@ -201,9 +190,6 @@ export async function setPhoneNumberEnabled(
 
 /**
  * Disconnects account.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param accountId - Input parameter.
  */
 export async function disconnectAccount(tenantId: string, userId: string, accountId: string) {
   if (!(await accountRepo.assertDisconnectAllowed(tenantId, accountId)))
@@ -239,8 +225,6 @@ export async function disconnectAccount(tenantId: string, userId: string, accoun
 
 /**
  * Handles refresh account status.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
  */
 export async function refreshAccountStatus(tenantId: string, userId: string) {
   const { account, accessToken } = await getDecryptedAccountToken(tenantId);

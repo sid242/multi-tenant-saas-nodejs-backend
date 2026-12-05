@@ -1,6 +1,5 @@
 /**
  * Handles sleep.
- * @param ms - Input parameter.
  */
 export const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -25,7 +24,6 @@ export async function forEachConcurrent<T>(
 
 /**
  * Parses list.
- * @param csv - Input parameter.
  */
 export const parseList = (csv: string): string[] =>
   csv
@@ -45,7 +43,6 @@ export const safeFilename = (name: string): string =>
 
 /**
  * Handles generate slug.
- * @param value - Input parameter.
  */
 export const generateSlug = (value: string): string => {
   return (

@@ -6,11 +6,6 @@ import { createStaffSession } from './staff-sessions.repository';
 
 /**
  * Issues staff token.
- * @param staff - Input parameter.
- * @param roleKey - Input parameter.
- * @param ipAddress - Input parameter.
- * @param userAgent - Input parameter.
- * @param enrollment - Input parameter.
  */
 export async function issueStaffToken(
   staff: { id: string; email: string; roleId: string },

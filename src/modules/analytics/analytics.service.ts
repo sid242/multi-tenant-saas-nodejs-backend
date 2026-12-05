@@ -20,9 +20,6 @@ import * as analyticsRepo from './analytics.repository';
 
 /**
  * Records usage.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param actorMemberId - Input parameter.
  */
 export async function recordUsage(
   tenantId: string,
@@ -86,10 +83,6 @@ export async function recordUsage(
 
 /**
  * Retrieves tenant usage rollup.
- * @param tenantId - Input parameter.
- * @param from - Input parameter.
- * @param to - Input parameter.
- * @param meter - Input parameter.
  */
 export async function getTenantUsageRollup(
   tenantId: string,
@@ -106,8 +99,6 @@ export async function getTenantUsageRollup(
 
 /**
  * Retrieves analytics overview.
- * @param tenantId - Input parameter.
- * @param range - Input parameter.
  */
 export async function getAnalyticsOverview(tenantId: string, range: '7d' | '30d' | '90d' = '30d') {
   const cacheKey = `analytics:overview:${tenantId}:${range}`;
@@ -149,8 +140,6 @@ export async function getAnalyticsOverview(tenantId: string, range: '7d' | '30d'
 
 /**
  * Records activity.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
  */
 export async function recordActivity(
   tenantId: string,
@@ -180,8 +169,6 @@ export async function recordActivity(
 
 /**
  * Retrieves activity feed.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
  */
 export async function getActivityFeed(
   tenantId: string,
@@ -196,9 +183,6 @@ export async function getActivityFeed(
 
 /**
  * Creates report definition.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
- * @param userId - Input parameter.
  */
 export async function createReportDefinition(
   tenantId: string,
@@ -239,7 +223,6 @@ export async function createReportDefinition(
 
 /**
  * Lists report definitions.
- * @param tenantId - Input parameter.
  */
 export async function listReportDefinitions(tenantId: string) {
   return analyticsRepo.listReportDefinitions(tenantId);
@@ -312,9 +295,6 @@ async function fetchReportRows(
 
 /**
  * Triggers report run.
- * @param tenantId - Input parameter.
- * @param definitionId - Input parameter.
- * @param userId - Input parameter.
  */
 export async function triggerReportRun(tenantId: string, definitionId: string, userId: string) {
   const definition = await analyticsRepo.getReportDefinitionById(definitionId, tenantId);
@@ -411,8 +391,6 @@ export async function triggerReportRun(tenantId: string, definitionId: string, u
 
 /**
  * Lists report runs.
- * @param tenantId - Input parameter.
- * @param definitionId - Input parameter.
  */
 export async function listReportRuns(tenantId: string, definitionId?: string) {
   return analyticsRepo.listReportRuns(tenantId, definitionId);

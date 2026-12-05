@@ -41,7 +41,6 @@ export function warnIfWebPushUnconfigured(): void {
 
 /**
  * Retrieves ttl for category.
- * @param category - Input parameter.
  */
 export function getTtlForCategory(category?: string): number {
   switch (category) {
@@ -57,7 +56,6 @@ export function getTtlForCategory(category?: string): number {
 
 /**
  * Handles serialize push payload.
- * @param message - Input parameter.
  */
 export function serializePushPayload(message: PushMessage): string {
   const base = {
@@ -110,7 +108,6 @@ function parseRetryAfterMs(
 
 /**
  * Creates web push provider.
- * @param client - Input parameter.
  */
 export function createWebPushProvider(client: WebPushClient = webPush): PushProvider {
   const ensureVapid = (): boolean => {
@@ -137,8 +134,6 @@ export function createWebPushProvider(client: WebPushClient = webPush): PushProv
 
     /**
      * Sends the target value.
-     * @param device - Input parameter.
-     * @param message - Input parameter.
      */
     async send(device: PushDevice, message: PushMessage): Promise<PushResult> {
       if (!ensureVapid()) {

@@ -32,8 +32,6 @@ export interface InvitationWithDetails extends TenantInvitation {
 
 /**
  * Finds invitation by token hash.
- * @param tokenHash - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findInvitationByTokenHash(
   tokenHash: string,
@@ -85,9 +83,6 @@ export async function findInvitationByTokenHash(
 
 /**
  * Finds pending invitation by email.
- * @param tenantId - Input parameter.
- * @param email - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findPendingInvitationByEmail(
   tenantId: string,
@@ -112,9 +107,6 @@ export async function findPendingInvitationByEmail(
 
 /**
  * Finds invitation by id.
- * @param tenantId - Input parameter.
- * @param id - Input parameter.
- * @param executor - Input parameter.
  */
 export async function findInvitationById(
   tenantId: string,
@@ -173,8 +165,6 @@ export async function findInvitationById(
 
 /**
  * Lists invitations.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function listInvitations(
   tenantId: string,
@@ -225,8 +215,6 @@ export async function listInvitations(
 
 /**
  * Creates invitation.
- * @param data - Input parameter.
- * @param executor - Input parameter.
  */
 export async function createInvitation(
   data: NewTenantInvitation,
@@ -263,10 +251,6 @@ export async function createInvitation(
 
 /**
  * Updates invitation.
- * @param id - Input parameter.
- * @param data - Input parameter.
- * @param tenantId - Input parameter.
- * @param executor - Input parameter.
  */
 export async function updateInvitation(
   id: string,
@@ -291,9 +275,6 @@ export async function updateInvitation(
 
 /**
  * Revokes invitation.
- * @param tenantId - Input parameter.
- * @param id - Input parameter.
- * @param executor - Input parameter.
  */
 export async function revokeInvitation(
   tenantId: string,

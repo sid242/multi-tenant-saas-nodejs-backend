@@ -15,7 +15,6 @@ const ACTOR_CONTEXT_VERSION_TTL_SECONDS = 30 * 24 * 3600;
 
 /**
  * Handles actor context version key.
- * @param tenantId - Input parameter.
  */
 export function actorContextVersionKey(tenantId: string): string {
   return `pbac:actor_ver:${tenantId}`;
@@ -23,7 +22,6 @@ export function actorContextVersionKey(tenantId: string): string {
 
 /**
  * Handles bump tenant actor context version.
- * @param tenantId - Input parameter.
  */
 export async function bumpTenantActorContextVersion(tenantId: string): Promise<void> {
   try {
@@ -37,10 +35,6 @@ export async function bumpTenantActorContextVersion(tenantId: string): Promise<v
 
 /**
  * Sets manager.
- * @param tenantId - Input parameter.
- * @param memberId - Input parameter.
- * @param newManagerId - Input parameter.
- * @param db - Input parameter.
  */
 export async function setManager(
   tenantId: string,
@@ -220,8 +214,6 @@ export async function reparentDirectReportsOnOffboard(
 
 /**
  * Handles rebuild tenant hierarchy.
- * @param tenantId - Input parameter.
- * @param db - Input parameter.
  */
 export async function rebuildTenantHierarchy(tenantId: string, db?: DbExec): Promise<number> {
   const run = async (tx: DbExec): Promise<number> => {
@@ -295,7 +287,6 @@ export async function rebuildTenantHierarchy(tenantId: string, db?: DbExec): Pro
 
 /**
  * Enqueues hierarchy rebuild.
- * @param tenantId - Input parameter.
  */
 export async function enqueueHierarchyRebuild(tenantId: string): Promise<{ jobId: string | null }> {
   const job = await maintenanceQueue.add(
@@ -308,9 +299,6 @@ export async function enqueueHierarchyRebuild(tenantId: string): Promise<{ jobId
 
 /**
  * Retrieves subtree member ids.
- * @param tenantId - Input parameter.
- * @param managerMemberId - Input parameter.
- * @param options - Input parameter.
  */
 export async function getSubtreeMemberIds(
   tenantId: string,
@@ -338,8 +326,6 @@ export async function getSubtreeMemberIds(
 
 /**
  * Retrieves reporting chain.
- * @param tenantId - Input parameter.
- * @param memberId - Input parameter.
  */
 export async function getReportingChain(tenantId: string, memberId: string) {
   const rows = await tenantDb()
@@ -369,7 +355,6 @@ export async function getReportingChain(tenantId: string, memberId: string) {
 
 /**
  * Retrieves hierarchy nodes.
- * @param tenantId - Input parameter.
  */
 export async function getHierarchyNodes(tenantId: string) {
   return tenantDb()

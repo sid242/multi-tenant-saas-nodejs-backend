@@ -20,15 +20,6 @@ import { leadsRepo, type LeadWithValueMinor } from './leads.repository';
 export class LeadsService {
   /**
    * Lists leads.
-   * @param tenantId - Input parameter.
-   * @param filters - Input parameter.
-   * @param actorContext - Input parameter.
-   * @param roleIds - Input parameter.
-   * @param isOwnerOrSupport - Input parameter.
-   * @param isSupportSession - Input parameter.
-   * @param supportSessionScope - Input parameter.
-   * @param targetDb - Input parameter.
-   * @param appliedScope - Input parameter.
    */
   async listLeads(
     tenantId: string,
@@ -93,9 +84,6 @@ export class LeadsService {
 
   /**
    * Retrieves lead by id.
-   * @param tenantId - Input parameter.
-   * @param leadId - Input parameter.
-   * @param targetDb - Input parameter.
    */
   async getLeadById(
     tenantId: string,
@@ -111,10 +99,6 @@ export class LeadsService {
 
   /**
    * Creates lead.
-   * @param tenantId - Input parameter.
-   * @param data - Input parameter.
-   * @param userId - Input parameter.
-   * @param targetDb - Input parameter.
    */
   async createLead(
     tenantId: string,
@@ -141,14 +125,6 @@ export class LeadsService {
 
   /**
    * Updates lead.
-   * @param tenantId - Input parameter.
-   * @param leadId - Input parameter.
-   * @param data - Input parameter.
-   * @param userId - Input parameter.
-   * @param actorContext - Input parameter.
-   * @param roleIds - Input parameter.
-   * @param isOwnerOrSupport - Input parameter.
-   * @param targetDb - Input parameter.
    */
   async updateLead(
     tenantId: string,
@@ -275,9 +251,6 @@ export class LeadsService {
 
   /**
    * Deletes lead.
-   * @param tenantId - Input parameter.
-   * @param leadId - Input parameter.
-   * @param targetDb - Input parameter.
    */
   async deleteLead(tenantId: string, leadId: string, targetDb?: Database): Promise<void> {
     await this.getLeadById(tenantId, leadId, targetDb);

@@ -77,7 +77,6 @@ export async function createSessionRecord({
 
 /**
  * Finds session by refresh token hash.
- * @param refreshTokenHash - Input parameter.
  */
 export async function findSessionByRefreshTokenHash(
   refreshTokenHash: string,
@@ -93,7 +92,6 @@ export async function findSessionByRefreshTokenHash(
 
 /**
  * Finds session by id.
- * @param sessionId - Input parameter.
  */
 export async function findSessionById(sessionId: string): Promise<SessionRecord | null> {
   const [record] = await db.select().from(sessions).where(eq(sessions.id, sessionId)).limit(1);
@@ -103,7 +101,6 @@ export async function findSessionById(sessionId: string): Promise<SessionRecord 
 
 /**
  * Finds user active sessions.
- * @param userId - Input parameter.
  */
 export async function findUserActiveSessions(userId: string): Promise<SessionRecord[]> {
   return db
@@ -121,9 +118,6 @@ export async function findUserActiveSessions(userId: string): Promise<SessionRec
 
 /**
  * Revokes session by id.
- * @param sessionId - Input parameter.
- * @param userId - Input parameter.
- * @param reason - Input parameter.
  */
 export async function revokeSessionById(
   sessionId: string,
@@ -141,8 +135,6 @@ export async function revokeSessionById(
 
 /**
  * Revokes session family.
- * @param familyId - Input parameter.
- * @param reason - Input parameter.
  */
 export async function revokeSessionFamily(
   familyId: string,
@@ -156,9 +148,6 @@ export async function revokeSessionFamily(
 
 /**
  * Revokes other user sessions.
- * @param userId - Input parameter.
- * @param keepSessionId - Input parameter.
- * @param reason - Input parameter.
  */
 export async function revokeOtherUserSessions(
   userId: string,
@@ -184,8 +173,6 @@ export async function revokeOtherUserSessions(
 
 /**
  * Revokes all user sessions.
- * @param userId - Input parameter.
- * @param reason - Input parameter.
  */
 export async function revokeAllUserSessions(
   userId: string,
@@ -199,8 +186,6 @@ export async function revokeAllUserSessions(
 
 /**
  * Handles mark session rotated.
- * @param sessionId - Input parameter.
- * @param replacedBySessionId - Input parameter.
  */
 export async function markSessionRotated(
   sessionId: string,
@@ -222,7 +207,6 @@ export async function markSessionRotated(
 
 /**
  * Handles touch session active.
- * @param sessionId - Input parameter.
  */
 export async function touchSessionActive(sessionId: string): Promise<void> {
   await db.update(sessions).set({ lastActiveAt: new Date() }).where(eq(sessions.id, sessionId));

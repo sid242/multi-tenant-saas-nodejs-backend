@@ -11,9 +11,6 @@ import { findTenantById } from '@/modules/tenants/tenants.repository';
 
 /**
  * Express middleware requiring scim auth.
- * @param req - Input parameter.
- * @param res - Input parameter.
- * @param next - Input parameter.
  */
 export async function requireScimAuth(
   req: Request,

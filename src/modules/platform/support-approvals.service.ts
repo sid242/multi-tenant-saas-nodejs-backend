@@ -65,10 +65,6 @@ async function resolveSupportTargetMember(
 
 /**
  * Requests support approval.
- * @param staffId - Input parameter.
- * @param tenantId - Input parameter.
- * @param input - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function requestSupportApproval(
   staffId: string,
@@ -124,7 +120,6 @@ export async function requestSupportApproval(
 
 /**
  * Lists staff support approvals.
- * @param staffId - Input parameter.
  */
 export async function listStaffSupportApprovals(staffId: string) {
   const staff = await requireStaffPermission(staffId, [
@@ -181,8 +176,6 @@ async function requireOwner(tenantId: string, userId: string) {
 
 /**
  * Lists tenant support approvals.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
  */
 export async function listTenantSupportApprovals(tenantId: string, userId: string) {
   await requireOwner(tenantId, userId);
@@ -231,9 +224,6 @@ async function resolveApprovalActor(
 
 /**
  * Approves support access.
- * @param approvalId - Input parameter.
- * @param actor - Input parameter.
- * @param requestId - Input parameter.
  */
 export async function approveSupportAccess(
   approvalId: string,
@@ -280,9 +270,6 @@ export async function approveSupportAccess(
 
 /**
  * Handles consume support approval.
- * @param tx - Input parameter.
- * @param approvalId - Input parameter.
- * @param context - Input parameter.
  */
 export async function consumeSupportApproval(
   tx: DbExecutor,

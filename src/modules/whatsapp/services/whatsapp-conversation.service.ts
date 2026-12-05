@@ -8,10 +8,6 @@ import { sendTextMessage } from './whatsapp-message.service';
 
 /**
  * Lists conversations.
- * @param tenantId - Input parameter.
- * @param status - Input parameter.
- * @param limit - Input parameter.
- * @param offset - Input parameter.
  */
 export async function listConversations(tenantId: string, status?: string, limit = 50, offset = 0) {
   const conversations = await convRepo.listConversations(tenantId, status, limit, offset);
@@ -38,10 +34,6 @@ export async function listConversations(tenantId: string, status?: string, limit
 
 /**
  * Retrieves conversation messages.
- * @param tenantId - Input parameter.
- * @param conversationId - Input parameter.
- * @param limit - Input parameter.
- * @param offset - Input parameter.
  */
 export async function getConversationMessages(
   tenantId: string,
@@ -66,10 +58,6 @@ export async function getConversationMessages(
 
 /**
  * Handles reply to conversation.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param conversationId - Input parameter.
- * @param text - Input parameter.
  */
 export async function replyToConversation(
   tenantId: string,
@@ -96,11 +84,6 @@ export async function replyToConversation(
 
 /**
  * Assigns conversation.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param conversationId - Input parameter.
- * @param staffId - Input parameter.
- * @param scope - Input parameter.
  */
 export async function assignConversation(
   tenantId: string,

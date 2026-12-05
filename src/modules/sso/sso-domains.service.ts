@@ -30,7 +30,6 @@ const personalDomains = new Set([
 
 /**
  * Normalizes sso domain.
- * @param input - Input parameter.
  */
 export function normalizeSsoDomain(input: string): string {
   const domain = domainToASCII(input.trim().toLowerCase());
@@ -49,7 +48,6 @@ export function normalizeSsoDomain(input: string): string {
 
 /**
  * Lists sso domains.
- * @param tenantId - Input parameter.
  */
 export async function listSsoDomains(tenantId: string) {
   assertTenantScope(tenantId);
@@ -58,9 +56,6 @@ export async function listSsoDomains(tenantId: string) {
 
 /**
  * Handles claim sso domain.
- * @param tenantId - Input parameter.
- * @param input - Input parameter.
- * @param userId - Input parameter.
  */
 export async function claimSsoDomain(tenantId: string, input: string, userId: string) {
   assertTenantScope(tenantId);
@@ -81,9 +76,6 @@ export async function claimSsoDomain(tenantId: string, input: string, userId: st
 
 /**
  * Verifies sso domain.
- * @param tenantId - Input parameter.
- * @param id - Input parameter.
- * @param userId - Input parameter.
  */
 export async function verifySsoDomain(tenantId: string, id: string, userId: string) {
   assertTenantScope(tenantId);
@@ -117,9 +109,6 @@ export async function verifySsoDomain(tenantId: string, id: string, userId: stri
 
 /**
  * Removes sso domain.
- * @param tenantId - Input parameter.
- * @param id - Input parameter.
- * @param userId - Input parameter.
  */
 export async function removeSsoDomain(tenantId: string, id: string, userId: string) {
   assertTenantScope(tenantId);
@@ -136,8 +125,6 @@ export async function removeSsoDomain(tenantId: string, id: string, userId: stri
 
 /**
  * Asserts verified sso domain.
- * @param tenantId - Input parameter.
- * @param domain - Input parameter.
  */
 export async function assertVerifiedSsoDomain(tenantId: string, domain: string): Promise<void> {
   const record = await ssoDomainRepo.verifiedOwner(domain);

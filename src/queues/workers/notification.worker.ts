@@ -51,8 +51,6 @@ const defaultSendPushDeps: SendPushDeps = {
 
 /**
  * Handles send push job.
- * @param data - Input parameter.
- * @param deps - Input parameter.
  */
 export async function handleSendPushJob(
   data: SendPushJobData,
@@ -150,7 +148,6 @@ export async function handleSendPushJob(
 
 /**
  * Processes notification.
- * @param job - Input parameter.
  */
 export async function processNotification(job: Job): Promise<void> {
   switch (job.name) {

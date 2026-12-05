@@ -15,7 +15,6 @@ type LoggableRequest = IncomingMessage & {
 
 /**
  * Retrieves log custom props.
- * @param req - Input parameter.
  */
 export function getLogCustomProps(req: IncomingMessage): Record<string, unknown> {
   const typedReq = req as LoggableRequest;

@@ -80,7 +80,6 @@ export const AccessExplanationSchema = z.object({
 
 /**
  * Registers rbac docs.
- * @param registry - Input parameter.
  */
 export function registerRbacDocs(registry: OpenAPIRegistry): void {
   registry.register('Permission', PermissionSchema);

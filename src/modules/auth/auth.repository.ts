@@ -31,7 +31,6 @@ export async function createUser({
 
 /**
  * Finds by email.
- * @param email - Input parameter.
  */
 export async function findByEmail(email: string): Promise<User | null> {
   const [record] = await db
@@ -44,7 +43,6 @@ export async function findByEmail(email: string): Promise<User | null> {
 
 /**
  * Finds public user by id.
- * @param id - Input parameter.
  */
 export async function findPublicUserById(id: string): Promise<PublicUser | null> {
   const [user] = await db.select(publicUser).from(users).where(eq(users.id, id)).limit(1);
@@ -53,7 +51,6 @@ export async function findPublicUserById(id: string): Promise<PublicUser | null>
 
 /**
  * Finds by id.
- * @param id - Input parameter.
  */
 export async function findById(id: string): Promise<User | null> {
   const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
@@ -62,8 +59,6 @@ export async function findById(id: string): Promise<User | null> {
 
 /**
  * Updates password.
- * @param id - Input parameter.
- * @param passwordHash - Input parameter.
  */
 export async function updatePassword(id: string, passwordHash: string): Promise<PublicUser | null> {
   const [user] = await db
@@ -80,9 +75,6 @@ export async function updatePassword(id: string, passwordHash: string): Promise<
 
 /**
  * Handles consume recovery code.
- * @param userId - Input parameter.
- * @param expectedCodes - Input parameter.
- * @param usedIndex - Input parameter.
  */
 export async function consumeRecoveryCode(
   userId: string,
@@ -104,7 +96,6 @@ export async function consumeRecoveryCode(
 
 /**
  * Handles mark email verified.
- * @param id - Input parameter.
  */
 export async function markEmailVerified(id: string): Promise<PublicUser | null> {
   const [user] = await db
@@ -117,9 +108,6 @@ export async function markEmailVerified(id: string): Promise<PublicUser | null> 
 
 /**
  * Enables two factor.
- * @param id - Input parameter.
- * @param encryptedSecret - Input parameter.
- * @param hashedRecoveryCodes - Input parameter.
  */
 export async function enableTwoFactor(
   id: string,
@@ -138,7 +126,6 @@ export async function enableTwoFactor(
 
 /**
  * Disables two factor.
- * @param id - Input parameter.
  */
 export async function disableTwoFactor(id: string): Promise<void> {
   await db
@@ -153,8 +140,6 @@ export async function disableTwoFactor(id: string): Promise<void> {
 
 /**
  * Updates recovery codes.
- * @param id - Input parameter.
- * @param hashedCodes - Input parameter.
  */
 export async function updateRecoveryCodes(id: string, hashedCodes: string[]): Promise<void> {
   await db.update(users).set({ twoFactorRecoveryCodes: hashedCodes }).where(eq(users.id, id));
@@ -162,7 +147,6 @@ export async function updateRecoveryCodes(id: string, hashedCodes: string[]): Pr
 
 /**
  * Updates login success.
- * @param id - Input parameter.
  */
 export async function updateLoginSuccess(id: string): Promise<void> {
   await db
@@ -178,7 +162,6 @@ export async function updateLoginSuccess(id: string): Promise<void> {
 
 /**
  * Records failed login.
- * @param id - Input parameter.
  */
 export async function recordFailedLogin(
   id: string,

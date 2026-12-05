@@ -16,7 +16,6 @@ export interface RecordLoginEventParams {
 
 /**
  * Records login event.
- * @param params - Input parameter.
  */
 export async function recordLoginEvent(params: RecordLoginEventParams): Promise<UserLoginEvent> {
   const [event] = await db
@@ -46,7 +45,6 @@ export interface PaginatedLoginHistoryResult {
 
 /**
  * Finds login history by user id.
- * @param userId - Input parameter.
  */
 export async function findLoginHistoryByUserId(
   userId: string,

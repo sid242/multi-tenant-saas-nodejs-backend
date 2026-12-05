@@ -34,7 +34,6 @@ import { forEachConcurrent } from '@/lib/utils';
 
 /**
  * Creates data export request.
- * @param data - Input parameter.
  */
 export async function createDataExportRequest(data: {
   userId: string;
@@ -56,7 +55,6 @@ export async function createDataExportRequest(data: {
 
 /**
  * Retrieves data export by id.
- * @param id - Input parameter.
  */
 export async function getDataExportById(id: string) {
   const [found] = await platformDb()
@@ -69,8 +67,6 @@ export async function getDataExportById(id: string) {
 
 /**
  * Retrieves recent user data export.
- * @param userId - Input parameter.
- * @param hoursAgo - Input parameter.
  */
 export async function getRecentUserDataExport(userId: string, hoursAgo = 24) {
   const cutoff = new Date(Date.now() - hoursAgo * 3600 * 1000);
@@ -91,7 +87,6 @@ export async function getRecentUserDataExport(userId: string, hoursAgo = 24) {
 
 /**
  * Lists user data exports.
- * @param userId - Input parameter.
  */
 export async function listUserDataExports(userId: string) {
   return platformDb()
@@ -104,7 +99,6 @@ export async function listUserDataExports(userId: string) {
 
 /**
  * Lists tenant data exports.
- * @param tenantId - Input parameter.
  */
 export async function listTenantDataExports(tenantId: string) {
   return platformDb()
@@ -117,8 +111,6 @@ export async function listTenantDataExports(tenantId: string) {
 
 /**
  * Updates data export request.
- * @param id - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateDataExportRequest(
   id: string,
@@ -135,7 +127,6 @@ export async function updateDataExportRequest(
 // Account Deletion Requests
 /**
  * Creates account deletion request.
- * @param data - Input parameter.
  */
 export async function createAccountDeletionRequest(data: {
   userId: string;
@@ -158,7 +149,6 @@ export async function createAccountDeletionRequest(data: {
 
 /**
  * Retrieves active account deletion request.
- * @param userId - Input parameter.
  */
 export async function getActiveAccountDeletionRequest(userId: string) {
   const [found] = await platformDb()
@@ -177,7 +167,6 @@ export async function getActiveAccountDeletionRequest(userId: string) {
 
 /**
  * Cancels account deletion request.
- * @param id - Input parameter.
  */
 export async function cancelAccountDeletionRequest(id: string) {
   const [updated] = await platformDb()
@@ -207,7 +196,6 @@ export async function getExpiredCoolingPeriodRequests() {
 
 /**
  * Handles mark account deletion anonymized.
- * @param id - Input parameter.
  */
 export async function markAccountDeletionAnonymized(id: string) {
   const [updated] = await platformDb()
@@ -224,7 +212,6 @@ export async function markAccountDeletionAnonymized(id: string) {
 // Check sole ownership across active tenants
 /**
  * Retrieves user sole owner tenants.
- * @param userId - Input parameter.
  */
 export async function getUserSoleOwnerTenants(userId: string) {
   const ownerMemberships = await platformDb()
@@ -295,7 +282,6 @@ export async function acquireTenantPrivacyLock(executor: DbExecutor, tenantId: s
 
 /**
  * Retrieves user membership tenant ids.
- * @param userId - Input parameter.
  */
 export async function getUserMembershipTenantIds(userId: string): Promise<string[]> {
   const rows = await platformDb()
@@ -307,7 +293,6 @@ export async function getUserMembershipTenantIds(userId: string): Promise<string
 
 /**
  * Retrieves user dedicated tenants.
- * @param userId - Input parameter.
  */
 export async function getUserDedicatedTenants(userId: string) {
   const rows = await platformDb()
@@ -391,7 +376,6 @@ async function scrubUserRecord(executor: DbExecutor, userId: string, now: Date) 
 // Anonymize user profile & purge personal credentials across primary and dedicated fleet DBs
 /**
  * Handles anonymize user.
- * @param userId - Input parameter.
  */
 export async function anonymizeUser(userId: string) {
   const now = new Date();
@@ -438,8 +422,6 @@ export async function anonymizeUser(userId: string) {
 // Tenant Closures & Tombstones
 /**
  * Sets tenant closed.
- * @param tenantId - Input parameter.
- * @param data - Input parameter.
  */
 export async function setTenantClosed(
   tenantId: string,
@@ -459,7 +441,6 @@ export async function setTenantClosed(
 
 /**
  * Cancels tenant closed.
- * @param tenantId - Input parameter.
  */
 export async function cancelTenantClosed(tenantId: string) {
   const [updated] = await platformDb()
@@ -485,7 +466,6 @@ export async function getTenantsDueForPurge() {
 
 /**
  * Creates tenant tombstone.
- * @param data - Input parameter.
  */
 export async function createTenantTombstone(data: {
   tenantId: string;
@@ -515,7 +495,6 @@ export async function createTenantTombstone(data: {
 // Legal Holds
 /**
  * Handles place legal hold.
- * @param data - Input parameter.
  */
 export async function placeLegalHold(data: {
   tenantId: string;
@@ -535,7 +514,6 @@ export async function placeLegalHold(data: {
 
 /**
  * Handles release legal hold.
- * @param data - Input parameter.
  */
 export async function releaseLegalHold(data: {
   id: string;
@@ -556,7 +534,6 @@ export async function releaseLegalHold(data: {
 
 /**
  * Retrieves active legal hold.
- * @param tenantId - Input parameter.
  */
 export async function getActiveLegalHold(tenantId: string) {
   const [found] = await platformDb()
@@ -569,7 +546,6 @@ export async function getActiveLegalHold(tenantId: string) {
 
 /**
  * Lists legal holds.
- * @param tenantId - Input parameter.
  */
 export async function listLegalHolds(tenantId?: string) {
   if (tenantId) {
@@ -588,7 +564,6 @@ export async function listLegalHolds(tenantId?: string) {
 
 /**
  * Checks whether tenant under legal hold.
- * @param tenantId - Input parameter.
  */
 export async function isTenantUnderLegalHold(tenantId: string): Promise<boolean> {
   const hold = await getActiveLegalHold(tenantId);
@@ -597,7 +572,6 @@ export async function isTenantUnderLegalHold(tenantId: string): Promise<boolean>
 
 /**
  * Handles does user belong to legal hold tenant.
- * @param userId - Input parameter.
  */
 export async function doesUserBelongToLegalHoldTenant(userId: string): Promise<boolean> {
   const userMemberships = await platformDb()
@@ -616,7 +590,6 @@ export async function doesUserBelongToLegalHoldTenant(userId: string): Promise<b
 // Consent Records & Legal Documents
 /**
  * Records consent.
- * @param data - Input parameter.
  */
 export async function recordConsent(data: {
   userId: string;
@@ -655,7 +628,6 @@ export async function recordConsent(data: {
 
 /**
  * Retrieves user consent records.
- * @param userId - Input parameter.
  */
 export async function getUserConsentRecords(userId: string) {
   return platformDb()
@@ -676,7 +648,6 @@ export async function listActiveLegalDocuments() {
 
 /**
  * Upserts legal document.
- * @param data - Input parameter.
  */
 export async function upsertLegalDocument(data: {
   type: 'TERMS' | 'PRIVACY' | 'MARKETING' | 'COOKIES';
@@ -717,8 +688,6 @@ export interface PurgeTenantOptions {
 
 /**
  * Handles collect tenant object keys.
- * @param executor - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function collectTenantObjectKeys(
   executor: DbExecutor,
@@ -804,8 +773,6 @@ async function deleteTenantRowsInExecutor(executor: DbExecutor, tenantId: string
 // Purge Tenant Rows & stored objects/versions across shared or dedicated DBs
 /**
  * Purges tenant data.
- * @param tenantId - Input parameter.
- * @param options - Input parameter.
  */
 export async function purgeTenantData(tenantId: string, options?: PurgeTenantOptions) {
   const [tenant] = await platformDb()
@@ -902,9 +869,6 @@ export async function listActiveDedicatedTenants() {
 
 /**
  * Retrieves pending export objects for erasure.
- * @param exportCutoff - Input parameter.
- * @param holdTenantIds - Input parameter.
- * @param limit - Input parameter.
  */
 export async function getPendingExportObjectsForErasure(
   exportCutoff: Date,
@@ -940,7 +904,6 @@ export async function getPendingExportObjectsForErasure(
 
 /**
  * Clears export object key.
- * @param id - Input parameter.
  */
 export async function clearExportObjectKey(id: string) {
   await platformDb()

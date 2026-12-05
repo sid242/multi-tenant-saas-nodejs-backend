@@ -372,7 +372,6 @@ export interface TwoFactorStatus {
 
 /**
  * Retrieves two factor status.
- * @param userId - Input parameter.
  */
 export async function getTwoFactorStatus(userId: string): Promise<TwoFactorStatus> {
   const user = await authRepo.findById(userId);

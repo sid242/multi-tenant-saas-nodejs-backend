@@ -58,7 +58,6 @@ export const manualBillingProvider = new ManualBillingProvider();
 
 /**
  * Retrieves billing provider.
- * @param providerName - Input parameter.
  */
 export function getBillingProvider(providerName = 'manual'): BillingProvider {
   const normalized = providerName.toLowerCase();

@@ -48,9 +48,6 @@ export interface NotifyParams {
 
 /**
  * Checks whether within quiet hours.
- * @param start - Input parameter.
- * @param end - Input parameter.
- * @param timezone - Input parameter.
  */
 export function isWithinQuietHours(
   start?: string | null,
@@ -83,7 +80,6 @@ export function isWithinQuietHours(
 
 /**
  * Handles notify.
- * @param params - Input parameter.
  */
 export async function notify(params: NotifyParams): Promise<void> {
   const catalogEntry = getCatalogEntry(params.type);
@@ -208,9 +204,6 @@ export async function notify(params: NotifyParams): Promise<void> {
 
 /**
  * Lists notifications.
- * @param userId - Input parameter.
- * @param query - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function listNotifications(
   userId: string,
@@ -222,8 +215,6 @@ export async function listNotifications(
 
 /**
  * Retrieves unread count.
- * @param userId - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function getUnreadCount(userId: string, tenantId?: string | null) {
   const unreadCount = await repo.countUnread(userId, tenantId);
@@ -232,8 +223,6 @@ export async function getUnreadCount(userId: string, tenantId?: string | null) {
 
 /**
  * Handles mark as read.
- * @param id - Input parameter.
- * @param userId - Input parameter.
  */
 export async function markAsRead(id: string, userId: string) {
   const updated = await repo.markAsRead(id, userId);
@@ -245,8 +234,6 @@ export async function markAsRead(id: string, userId: string) {
 
 /**
  * Handles mark all as read.
- * @param userId - Input parameter.
- * @param options - Input parameter.
  */
 export async function markAllAsRead(
   userId: string,
@@ -258,8 +245,6 @@ export async function markAllAsRead(
 
 /**
  * Handles archive notification.
- * @param id - Input parameter.
- * @param userId - Input parameter.
  */
 export async function archiveNotification(id: string, userId: string) {
   const updated = await repo.archive(id, userId);
@@ -271,8 +256,6 @@ export async function archiveNotification(id: string, userId: string) {
 
 /**
  * Deletes notification.
- * @param id - Input parameter.
- * @param userId - Input parameter.
  */
 export async function deleteNotification(id: string, userId: string) {
   const deleted = await repo.deleteNotification(id, userId);
@@ -284,8 +267,6 @@ export async function deleteNotification(id: string, userId: string) {
 
 /**
  * Retrieves user preferences.
- * @param userId - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function getUserPreferences(userId: string, tenantId?: string | null) {
   const rawPrefs = await repo.getPreferences(userId, tenantId);
@@ -321,9 +302,6 @@ export async function getUserPreferences(userId: string, tenantId?: string | nul
 
 /**
  * Updates user preferences.
- * @param userId - Input parameter.
- * @param items - Input parameter.
- * @param tenantId - Input parameter.
  */
 export async function updateUserPreferences(
   userId: string,
@@ -358,7 +336,6 @@ export function getPushPublicKeyConfig() {
 
 /**
  * Lists push devices.
- * @param actorOrUserId - Input parameter.
  */
 export async function listPushDevices(actorOrUserId: PushActor | string) {
   const actor = normalizePushActor(actorOrUserId);
@@ -380,8 +357,6 @@ export async function listPushDevices(actorOrUserId: PushActor | string) {
 
 /**
  * Subscribes push.
- * @param actorOrUserId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function subscribePush(actorOrUserId: PushActor | string, dto: PushSubscribeDto) {
   const actor = normalizePushActor(actorOrUserId);
@@ -399,8 +374,6 @@ export async function subscribePush(actorOrUserId: PushActor | string, dto: Push
 
 /**
  * Unsubscribes push.
- * @param actorOrUserId - Input parameter.
- * @param endpoint - Input parameter.
  */
 export async function unsubscribePush(actorOrUserId: PushActor | string, endpoint: string) {
   const actor = normalizePushActor(actorOrUserId);
@@ -410,8 +383,6 @@ export async function unsubscribePush(actorOrUserId: PushActor | string, endpoin
 
 /**
  * Removes push device.
- * @param actorOrUserId - Input parameter.
- * @param deviceId - Input parameter.
  */
 export async function removePushDevice(actorOrUserId: PushActor | string, deviceId: string) {
   const actor = normalizePushActor(actorOrUserId);
@@ -424,8 +395,6 @@ export async function removePushDevice(actorOrUserId: PushActor | string, device
 
 /**
  * Sends test push.
- * @param actorOrUserId - Input parameter.
- * @param options - Input parameter.
  */
 export async function sendTestPush(
   actorOrUserId: PushActor | string,
@@ -468,7 +437,6 @@ export async function sendTestPush(
 
 /**
  * Handles notify staff push.
- * @param params - Input parameter.
  */
 export async function notifyStaffPush(params: {
   staffIds: string[];
@@ -515,8 +483,6 @@ export async function notifyStaffPush(params: {
 
 /**
  * Handles broadcast.
- * @param input - Input parameter.
- * @param staffId - Input parameter.
  */
 export async function broadcast(
   input: BroadcastNotificationDto,

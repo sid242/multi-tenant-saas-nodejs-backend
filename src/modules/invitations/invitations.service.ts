@@ -53,9 +53,6 @@ export interface AcceptInvitationDto {
 
 /**
  * Creates tenant invitation.
- * @param tenantId - Input parameter.
- * @param actor - Input parameter.
- * @param dto - Input parameter.
  */
 export async function createTenantInvitation(
   tenantId: string,
@@ -200,7 +197,6 @@ export async function createTenantInvitation(
 
 /**
  * Lists tenant invitations.
- * @param tenantId - Input parameter.
  */
 export async function listTenantInvitations(tenantId: string) {
   return invitationsRepo.listInvitations(tenantId);
@@ -208,9 +204,6 @@ export async function listTenantInvitations(tenantId: string) {
 
 /**
  * Revokes tenant invitation.
- * @param tenantId - Input parameter.
- * @param invitationId - Input parameter.
- * @param actorUserId - Input parameter.
  */
 export async function revokeTenantInvitation(
   tenantId: string,
@@ -239,8 +232,6 @@ export async function revokeTenantInvitation(
 
 /**
  * Handles resend tenant invitation.
- * @param tenantId - Input parameter.
- * @param invitationId - Input parameter.
  */
 export async function resendTenantInvitation(tenantId: string, invitationId: string) {
   const invitation = await invitationsRepo.findInvitationById(tenantId, invitationId);
@@ -290,7 +281,6 @@ export async function resendTenantInvitation(tenantId: string, invitationId: str
 
 /**
  * Handles preview invitation.
- * @param token - Input parameter.
  */
 export async function previewInvitation(token: string) {
   if (!token) throw AppError.badRequest('Token parameter is required');
@@ -383,8 +373,6 @@ export async function previewInvitation(token: string) {
 
 /**
  * Accepts tenant invitation.
- * @param dto - Input parameter.
- * @param clientUser - Input parameter.
  */
 export async function acceptTenantInvitation(
   dto: AcceptInvitationDto,

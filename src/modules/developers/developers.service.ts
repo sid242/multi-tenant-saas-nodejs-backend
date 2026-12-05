@@ -60,9 +60,6 @@ async function assertGrantableApiKeyScopes(
 
 /**
  * Creates api key.
- * @param tenantId - Input parameter.
- * @param actorMemberId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function createApiKey(
   tenantId: string,
@@ -113,8 +110,6 @@ export async function createApiKey(
 
 /**
  * Lists api keys.
- * @param tenantId - Input parameter.
- * @param query - Input parameter.
  */
 export async function listApiKeys(tenantId: string, query: ListApiKeysQueryDto) {
   return repo.listApiKeys(tenantId, {
@@ -126,8 +121,6 @@ export async function listApiKeys(tenantId: string, query: ListApiKeysQueryDto) 
 
 /**
  * Retrieves api key.
- * @param tenantId - Input parameter.
- * @param keyId - Input parameter.
  */
 export async function getApiKey(tenantId: string, keyId: string) {
   const key = await repo.findApiKeyById(tenantId, keyId);
@@ -137,9 +130,6 @@ export async function getApiKey(tenantId: string, keyId: string) {
 
 /**
  * Revokes api key.
- * @param tenantId - Input parameter.
- * @param keyId - Input parameter.
- * @param actorMemberId - Input parameter.
  */
 export async function revokeApiKey(tenantId: string, keyId: string, actorMemberId?: string) {
   const revoked = await repo.revokeApiKey(tenantId, keyId);
@@ -162,9 +152,6 @@ export async function revokeApiKey(tenantId: string, keyId: string, actorMemberI
 
 /**
  * Rotates api key.
- * @param tenantId - Input parameter.
- * @param keyId - Input parameter.
- * @param actorMemberId - Input parameter.
  */
 export async function rotateApiKey(tenantId: string, keyId: string, actorMemberId?: string) {
   const oldKey = await repo.findApiKeyById(tenantId, keyId);
@@ -215,9 +202,6 @@ export async function rotateApiKey(tenantId: string, keyId: string, actorMemberI
 
 /**
  * Creates webhook endpoint.
- * @param tenantId - Input parameter.
- * @param actorMemberId - Input parameter.
- * @param dto - Input parameter.
  */
 export async function createWebhookEndpoint(
   tenantId: string,
@@ -263,7 +247,6 @@ export async function createWebhookEndpoint(
 
 /**
  * Lists webhook endpoints.
- * @param tenantId - Input parameter.
  */
 export async function listWebhookEndpoints(tenantId: string) {
   return repo.listWebhookEndpoints(tenantId);
@@ -271,8 +254,6 @@ export async function listWebhookEndpoints(tenantId: string) {
 
 /**
  * Retrieves webhook endpoint.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
  */
 export async function getWebhookEndpoint(tenantId: string, endpointId: string) {
   const ep = await repo.findWebhookEndpointById(tenantId, endpointId);
@@ -282,10 +263,6 @@ export async function getWebhookEndpoint(tenantId: string, endpointId: string) {
 
 /**
  * Updates webhook endpoint.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
- * @param dto - Input parameter.
- * @param actorMemberId - Input parameter.
  */
 export async function updateWebhookEndpoint(
   tenantId: string,
@@ -327,9 +304,6 @@ export async function updateWebhookEndpoint(
 
 /**
  * Deletes webhook endpoint.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
- * @param actorMemberId - Input parameter.
  */
 export async function deleteWebhookEndpoint(
   tenantId: string,
@@ -352,9 +326,6 @@ export async function deleteWebhookEndpoint(
 
 /**
  * Rotates webhook secret.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
- * @param actorMemberId - Input parameter.
  */
 export async function rotateWebhookSecret(
   tenantId: string,
@@ -387,9 +358,6 @@ export async function rotateWebhookSecret(
 
 /**
  * Lists webhook deliveries.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
- * @param query - Input parameter.
  */
 export async function listWebhookDeliveries(
   tenantId: string,
@@ -406,9 +374,6 @@ export async function listWebhookDeliveries(
 
 /**
  * Handles redeliver webhook.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
- * @param deliveryId - Input parameter.
  */
 export async function redeliverWebhook(tenantId: string, endpointId: string, deliveryId: string) {
   const ep = await getWebhookEndpoint(tenantId, endpointId);
@@ -437,8 +402,6 @@ export async function redeliverWebhook(tenantId: string, endpointId: string, del
 
 /**
  * Sends test event.
- * @param tenantId - Input parameter.
- * @param endpointId - Input parameter.
  */
 export async function sendTestEvent(tenantId: string, endpointId: string) {
   const ep = await getWebhookEndpoint(tenantId, endpointId);
@@ -485,10 +448,6 @@ export async function sendTestEvent(tenantId: string, endpointId: string) {
 
 /**
  * Dispatches webhook event.
- * @param tenantId - Input parameter.
- * @param eventType - Input parameter.
- * @param eventId - Input parameter.
- * @param payload - Input parameter.
  */
 export async function dispatchWebhookEvent(
   tenantId: string,

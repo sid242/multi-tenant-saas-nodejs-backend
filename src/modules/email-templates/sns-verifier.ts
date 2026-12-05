@@ -11,8 +11,6 @@ const certificates = new Map<string, { pem: string; expires: number }>();
 
 /**
  * Handles claim sns message.
- * @param replayKey - Input parameter.
- * @param store - Input parameter.
  */
 export async function claimSnsMessage(
   replayKey: string,
@@ -51,8 +49,6 @@ export function snsSigningString(payload: BounceWebhookDto): string {
 
 /**
  * Handles sns certificate url.
- * @param raw - Input parameter.
- * @param topicArn - Input parameter.
  */
 export function snsCertificateUrl(raw: string, topicArn: string): URL {
   const topic =
@@ -92,9 +88,6 @@ async function loadCertificate(url: URL): Promise<string> {
       {
         /**
          * Handles lookup.
-         * @param host - Input parameter.
-         * @param options - Input parameter.
-         * @param callback - Input parameter.
          */
         lookup(host, options, callback) {
           lookup(host, { ...options, all: true }, (error, addresses) => {
@@ -145,9 +138,6 @@ async function loadCertificate(url: URL): Promise<string> {
 
 /**
  * Verifies sns message.
- * @param payload - Input parameter.
- * @param allowedTopic - Input parameter.
- * @param certificateLoader - Input parameter.
  */
 export async function verifySnsMessage(
   payload: BounceWebhookDto,

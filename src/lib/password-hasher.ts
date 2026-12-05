@@ -62,7 +62,6 @@ export class PasswordHashPool {
 
   /**
    * Runs the target value.
-   * @param input - Input parameter.
    */
   run(input: HashInput): Promise<string | boolean> {
     if (
@@ -199,8 +198,6 @@ export const getPasswordHashPoolStats = () => pool.getStats();
 export const passwordHasher = {
   /**
    * Handles hash.
-   * @param value - Input parameter.
-   * @param rounds - Input parameter.
    */
   async hash(value: string, rounds = 12): Promise<string> {
     const result = await pool.run({ operation: 'hash', value, rounds });
@@ -209,8 +206,6 @@ export const passwordHasher = {
   },
   /**
    * Handles compare.
-   * @param value - Input parameter.
-   * @param hash - Input parameter.
    */
   async compare(value: string, hash: string): Promise<boolean> {
     const result = await pool.run({ operation: 'compare', value, hash });

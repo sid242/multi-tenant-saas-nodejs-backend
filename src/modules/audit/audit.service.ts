@@ -104,7 +104,6 @@ export async function logSecurityEvent(event: AuditEventPayload): Promise<void> 
 
 /**
  * Retrieves audit trail.
- * @param filters - Input parameter.
  */
 export async function getAuditTrail(filters: auditRepo.AuditLogFilters): Promise<{
   items: auditRepo.EnrichedAuditLog[];
@@ -245,7 +244,6 @@ export async function exportAuditLogs(
 
 /**
  * Retrieves tenant audit policy.
- * @param tenantId - Input parameter.
  */
 export async function getTenantAuditPolicy(tenantId: string): Promise<TenantAuditPolicy> {
   const policy = await auditRepo.findTenantAuditPolicy(tenantId);
@@ -268,9 +266,6 @@ export async function getTenantAuditPolicy(tenantId: string): Promise<TenantAudi
 
 /**
  * Updates tenant audit policy.
- * @param tenantId - Input parameter.
- * @param userId - Input parameter.
- * @param data - Input parameter.
  */
 export async function updateTenantAuditPolicy(
   tenantId: string,
@@ -317,7 +312,6 @@ export async function updateTenantAuditPolicy(
 
 /**
  * Purges tenant expired logs.
- * @param tenantId - Input parameter.
  */
 export async function purgeTenantExpiredLogs(tenantId: string): Promise<{ deletedCount: number }> {
   const policy = await getTenantAuditPolicy(tenantId);
