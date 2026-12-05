@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import express from 'express';
 import postgres from 'postgres';
@@ -243,10 +243,18 @@ after(async () => {
         server.close((err) => (err ? reject(err) : resolve())),
       );
     if (dedicatedClient) {
-      await contentDb.delete(tenants).where(inArray(tenants.id, [tenantId, otherTenantId]));
+      await contentDb.transaction(async tx => {
+        await tx.execute(sql`SET LOCAL app.allow_audit_purge = 'true'`);
+        await tx.delete(auditLogs).where(inArray(auditLogs.tenantId, [tenantId, otherTenantId]));
+        await tx.delete(tenants).where(inArray(tenants.id, [tenantId, otherTenantId]));
+      });
       await contentDb.delete(users).where(inArray(users.id, [userId, otherUserId]));
     }
-    await db.delete(tenants).where(inArray(tenants.id, [tenantId, otherTenantId]));
+    await db.transaction(async tx => {
+      await tx.execute(sql`SET LOCAL app.allow_audit_purge = 'true'`);
+      await tx.delete(auditLogs).where(inArray(auditLogs.tenantId, [tenantId, otherTenantId]));
+      await tx.delete(tenants).where(inArray(tenants.id, [tenantId, otherTenantId]));
+    });
     await db.delete(users).where(inArray(users.id, [userId, otherUserId]));
   } finally {
     await Promise.allSettled([closeQueues(), closeSocketEmitter(), closeRedisClients(), closeDb()]);

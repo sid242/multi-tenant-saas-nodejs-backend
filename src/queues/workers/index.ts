@@ -93,6 +93,11 @@ export function startWorkers(): Worker[] {
 /** Cron-style jobs. upsert is idempotent, so it's safe when many worker replicas boot. */
 export async function registerSchedulers(): Promise<void> {
   await maintenanceQueue.upsertJobScheduler(
+    'publish-scheduled-blog',
+    { pattern: '* * * * *' },
+    { name: 'publish-scheduled-blog' },
+  );
+  await maintenanceQueue.upsertJobScheduler(
     'cleanup-pending-files',
     { pattern: '0 * * * *' }, // hourly
     { name: 'cleanup-pending-files' },

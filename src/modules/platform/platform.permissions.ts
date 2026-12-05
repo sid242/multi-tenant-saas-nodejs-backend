@@ -3,6 +3,17 @@
  * Platform permissions govern internal SaaS staff operations, distinct from tenant-user permissions.
  */
 export const PLATFORM_PERMISSIONS = {
+  BLOG_SCHEDULE: 'blog:schedule',
+  BLOG_DELETE: 'blog:delete',
+  BLOG_REVIEW: 'blog:review',
+  BLOG_TAXONOMY: 'blog:manage_taxonomy',
+  BLOG_AUTHORS:'blog:manage_authors',
+  BLOG_MEDIA:'blog:manage_media',
+  BLOG_READ: 'blog:read',
+  BLOG_CREATE: 'blog:create',
+  BLOG_UPDATE: 'blog:update',
+  BLOG_PUBLISH: 'blog:publish',
+
   // Platform Staff Management
   STAFF_READ: 'platform_staff:read',
   STAFF_CREATE: 'platform_staff:create',
@@ -100,6 +111,46 @@ export interface PlatformPermissionDefinition {
 }
 
 export const PLATFORM_PERMISSION_CATALOGUE: PlatformPermissionDefinition[] = [
+{key:PLATFORM_PERMISSIONS.BLOG_AUTHORS,name:'Manage blog authors',description:'Manage public author profiles',resource:'blog',action:'manage_authors'},
+{key:PLATFORM_PERMISSIONS.BLOG_MEDIA,name:'Manage blog media',description:'Upload and verify editorial images',resource:'blog',action:'manage_media'},
+{key:PLATFORM_PERMISSIONS.BLOG_TAXONOMY,name:'Manage blog taxonomy',description:'Manage editorial categories and tags',resource:'blog',action:'manage_taxonomy'},
+{key:PLATFORM_PERMISSIONS.BLOG_DELETE,name:'Delete posts',description:'Soft-delete blog posts',resource:'blog',action:'delete'},
+{key:PLATFORM_PERMISSIONS.BLOG_REVIEW,name:'Review posts',description:'Approve or request editorial changes',resource:'blog',action:'review'},
+  {
+    key: PLATFORM_PERMISSIONS.BLOG_SCHEDULE,
+    name: 'Schedule blog posts',
+    description: 'Schedule platform article publication',
+    resource: 'blog',
+    action: 'schedule',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.BLOG_READ,
+    name: 'View blog',
+    description: 'View platform blog posts',
+    resource: 'blog',
+    action: 'read',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.BLOG_CREATE,
+    name: 'Create blog drafts',
+    description: 'Create platform blog drafts',
+    resource: 'blog',
+    action: 'create',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.BLOG_UPDATE,
+    name: 'Edit blog posts',
+    description: 'Edit platform blog posts',
+    resource: 'blog',
+    action: 'update',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.BLOG_PUBLISH,
+    name: 'Publish blog posts',
+    description: 'Publish, unpublish or archive blog posts',
+    resource: 'blog',
+    action: 'publish',
+  },
   {
     key: PLATFORM_PERMISSIONS.STAFF_READ,
     name: 'View Platform Staff',

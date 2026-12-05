@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import express from 'express';
 import { z } from 'zod';
 
@@ -12,6 +12,7 @@ import { env } from '@/config/env';
 import { cacheRedis, closeRedisClients, redis } from '@/config/redis';
 import {
   activityFeed,
+  auditLogs,
   addresses,
   departments,
   emailTemplates,
@@ -974,7 +975,11 @@ after(async () => {
       await new Promise<void>((resolve, reject) =>
         server.close((err) => (err ? reject(err) : resolve())),
       );
-    await db.delete(tenants).where(inArray(tenants.id, [tenantId, foreignWaTenantId]));
+    await db.transaction(async tx => {
+      await tx.execute(sql`SET LOCAL app.allow_audit_purge = 'true'`);
+      await tx.delete(auditLogs).where(inArray(auditLogs.tenantId, [tenantId, foreignWaTenantId]));
+      await tx.delete(tenants).where(inArray(tenants.id, [tenantId, foreignWaTenantId]));
+    });
     await cacheRedis.del(`analytics:overview:${tenantId}:30d`);
     await db.delete(users).where(inArray(users.id, [userId, userWithoutScopeId]));
   } finally {

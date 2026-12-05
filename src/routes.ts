@@ -16,6 +16,7 @@ import { platformMetricsRouter } from '@/modules/analytics/analytics.routes';
 import announcementsRoutes from '@/modules/announcements/announcements.routes';
 import * as billingController from '@/modules/billing/billing.controller';
 import billingRoutes from '@/modules/billing/billing.routes';
+import { blogAdminRouter, blogPublicRouter } from '@/modules/blog/blog.routes';
 import { platformChatRouter, tenantChatRouter } from '@/modules/chat/chat.routes';
 import developersRoutes from '@/modules/developers/developers.routes';
 import emailTemplateRoutes from '@/modules/email-templates/email-templates.routes';
@@ -67,6 +68,8 @@ for (const key of optionalModuleKeys.filter(isModuleInstalled)) {
 }
 router.use('/notifications', notificationsRoutes);
 router.use('/search', searchRoutes);
+router.use('/platform/blog', blogAdminRouter);
+router.use('/public/blog', blogPublicRouter);
 router.use('/platform', platformRoutes);
 router.use('/email-templates', emailTemplateRoutes);
 router.use('/billing', billingRoutes);
