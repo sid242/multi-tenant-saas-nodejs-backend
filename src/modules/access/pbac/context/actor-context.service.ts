@@ -204,22 +204,25 @@ export async function buildActorContextForMember(
 
   const deptSet = new Set<string>();
   const deptQueue: string[] = [];
-  const addActiveDept = (id: string) => {
-    if (activeDeptIds.has(id) && !deptSet.has(id)) {
-      deptSet.add(id);
+  const expandedDepartments = new Set<string>();
+  const addActiveDept = (id: string, includeChildren: boolean) => {
+    if (!activeDeptIds.has(id)) return;
+    deptSet.add(id);
+    if (includeChildren && !expandedDepartments.has(id)) {
+      expandedDepartments.add(id);
       deptQueue.push(id);
     }
   };
-  if (primaryDepartmentId) addActiveDept(primaryDepartmentId);
+  if (primaryDepartmentId) addActiveDept(primaryDepartmentId, false);
   for (const s of scopeRows) {
     if (s.dimension === 'DEPARTMENT' && s.departmentId) {
-      addActiveDept(s.departmentId);
+      addActiveDept(s.departmentId, s.includeChildren);
     }
   }
   while (deptQueue.length > 0) {
     const current = deptQueue.shift()!;
     for (const childId of deptChildren.get(current) ?? []) {
-      addActiveDept(childId);
+      addActiveDept(childId, true);
     }
   }
 

@@ -76,6 +76,28 @@ export function primaryDbHandle(): Database {
   return primaryDb;
 }
 
+/** Primary-only policy records still require the caller's tenant RLS context. */
+export function primaryTenantPolicyDb(tenantId: string): Database {
+  assertTenantScope(tenantId);
+  return createScopedDatabase(primaryDb, async (callback, config) =>
+    primaryDb.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE tenant_app_role`);
+      await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`);
+      return callback(tx);
+    }, config),
+  );
+}
+
+/** Primary-only platform policy records use the audited platform database role. */
+export function primaryPlatformPolicyDb(): Database {
+  return createScopedDatabase(primaryDb, async (callback, config) =>
+    primaryDb.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE app_platform_role`);
+      return callback(tx);
+    }, config),
+  );
+}
+
 /**
  * Returns the platform database handle for background workers and maintenance tasks.
  */

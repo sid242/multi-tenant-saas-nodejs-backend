@@ -5,6 +5,7 @@ import {
   isValidAction,
   isValidResource,
 } from '@/modules/access/pbac/registry/pbac.registry';
+import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 
 export const policyEffectSchema = z.enum(['allow', 'deny']);
 
@@ -188,11 +189,51 @@ export const updatePolicyDto = z
 
 export type UpdatePolicyDto = z.infer<typeof updatePolicyDto>;
 
+export function isValidPlatformPolicyTarget(resource: string, action: string): boolean {
+  const keys = Object.values(PLATFORM_PERMISSIONS);
+  return (
+    (resource === '*' || keys.some((key) => key.startsWith(`${resource}:`))) &&
+    (action === '*' ||
+      keys.some((key) => {
+        const [candidateResource, candidateAction] = key.split(':');
+        return candidateAction === action && (resource === '*' || candidateResource === resource);
+      }))
+  );
+}
+
+export const createPlatformPolicyDto = z
+  .object({
+    name: z.string().min(2).max(100),
+    description: z.string().max(500).optional(),
+    resource: z.string().min(1).max(50),
+    action: z.string().min(1).max(50),
+    effect: policyEffectSchema.default('allow'),
+    conditions: alwaysConditionSchema,
+    priority: z.coerce.number().int().default(0),
+    isActive: z.boolean().default(true),
+  })
+  .refine((data) => isValidPlatformPolicyTarget(data.resource, data.action), {
+    message: 'Unknown platform resource or action',
+    path: ['action'],
+  });
+
+export const updatePlatformPolicyDto = z.object({
+  name: z.string().min(2).max(100).optional(),
+  description: z.string().max(500).optional(),
+  resource: z.string().min(1).max(50).optional(),
+  action: z.string().min(1).max(50).optional(),
+  effect: policyEffectSchema.optional(),
+  conditions: alwaysConditionSchema.optional(),
+  priority: z.coerce.number().int().optional(),
+  isActive: z.boolean().optional(),
+});
+
 export const evaluatePolicyDto = z.object({
   roleId: z.string().uuid().optional(),
   policyId: z.string().uuid().optional(),
   resource: z.string().min(1).max(50),
   action: z.string().min(1).max(50),
+  effect: z.enum(['allow', 'deny']).optional(),
   record: z.record(z.string(), z.unknown()).optional().default({}),
   actor: z
     .object({
@@ -200,6 +241,17 @@ export const evaluatePolicyDto = z.object({
       memberId: z.string().optional(),
       roleKeys: z.array(z.string()).optional().default([]),
       departmentId: z.string().nullable().optional(),
+      primaryDepartmentId: z.string().nullable().optional(),
+      departmentIds: z.array(z.string()).optional(),
+      shiftId: z.string().nullable().optional(),
+      shiftIds: z.array(z.string()).optional(),
+      geoIds: z.array(z.string()).optional(),
+      geoStateIds: z.array(z.number()).optional(),
+      geoDistrictIds: z.array(z.number()).optional(),
+      geoLocalityIds: z.array(z.number()).optional(),
+      teamMemberIds: z.array(z.string()).nullable().optional(),
+      groupIds: z.array(z.string()).optional(),
+      groupSlugs: z.array(z.string()).optional(),
       regionId: z.string().nullable().optional(),
       attributes: z.record(z.string(), z.unknown()).optional(),
     })

@@ -40,7 +40,13 @@ import {
 } from '@/db/schema';
 import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { resolveActorStaffId } from '@/db/tenancy/actor-staff';
-import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
+import {
+  assertTenantScope,
+  primaryDbHandle,
+  primaryPlatformPolicyDb,
+  primaryTenantPolicyDb,
+  tenantDb,
+} from '@/db/tenancy/context';
 import { attachUsers } from '@/lib/attach-users';
 import { mergeDefined } from '@/lib/merge-defined';
 import {
@@ -892,7 +898,7 @@ export async function bindPolicyToGroup(
   tenantId?: string,
   executor?: DbExecutor,
 ): Promise<void> {
-  const exec = resolveGroupExecutor(tenantId ? 'TENANT' : 'PLATFORM', tenantId, executor);
+  const exec = executor ?? (tenantId ? primaryTenantPolicyDb(tenantId) : primaryPlatformPolicyDb());
   await exec
     .insert(groupPolicies)
     .values({ groupId, policyId, tenantId: tenantId ?? null })
@@ -909,7 +915,9 @@ export async function unbindPolicyFromGroup(
   tenantId?: string,
   executor?: DbExecutor,
 ): Promise<boolean> {
-  const exec = resolveGroupExecutor(scope, tenantId, executor);
+  const exec =
+    executor ??
+    (scope === 'TENANT' && tenantId ? primaryTenantPolicyDb(tenantId) : primaryPlatformPolicyDb());
   const conditions = [eq(groupPolicies.groupId, groupId), eq(groupPolicies.policyId, policyId)];
   if (scope === 'TENANT' && tenantId) {
     conditions.push(eq(groupPolicies.tenantId, tenantId));
@@ -941,7 +949,9 @@ export async function listGroupPolicies(
     roleCode: string | null;
   }>;
 }> {
-  const exec = resolveGroupExecutor(scope, tenantId, executor);
+  const exec =
+    executor ??
+    (scope === 'TENANT' && tenantId ? primaryTenantPolicyDb(tenantId) : primaryPlatformPolicyDb());
 
   const directWhere =
     scope === 'TENANT' && tenantId

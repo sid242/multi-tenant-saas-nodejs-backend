@@ -1,19 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
 
-import { db } from '@/config/db';
 import { env } from '@/config/env';
-import {
-  userGroupMembers,
-  userGroups,
-  type PublicUser,
-  type TenantMember,
-} from '@/db/schema/index';
+import { userGroupMembers, type PublicUser, type TenantMember } from '@/db/schema/index';
 import { tenantDb } from '@/db/tenancy/context';
 import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
 import { passwordHasher as bcrypt } from '@/lib/password-hasher';
+import {
+  assertTenantGroupMembershipGrantable,
+  assertTenantRoleGrantable,
+} from '@/modules/access/groups/groups.service';
 import { enforceProposedResource } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
 import * as rbacService from '@/modules/access/rbac/rbac.service';
@@ -30,6 +27,7 @@ import {
 } from '@/modules/identity/sessions/tokens';
 import * as assignmentsService from '@/modules/organization/assignments/assignments.service';
 import * as hierarchyService from '@/modules/organization/hierarchy/hierarchy.service';
+import { assertPrimaryScopesGrantable } from '@/modules/organization/member-scopes/member-scopes.service';
 import * as orgService from '@/modules/organization/org.service';
 import { buildTenantUrl } from '@/modules/tenants/tenant-url.service';
 import {
@@ -165,6 +163,13 @@ export async function updateMemberDetails(
     await orgService.validateShiftBelongsToTenant(tenantId, data.shiftId);
   }
 
+  if (operatorUserId) {
+    await assertPrimaryScopesGrantable(tenantId, operatorUserId, {
+      departmentId: data.primaryDepartmentId,
+      shiftId: data.shiftId,
+    });
+  }
+
   if (data.managerMemberId !== undefined) {
     await hierarchyService.setManager(tenantId, memberId, data.managerMemberId);
   }
@@ -268,7 +273,23 @@ export async function addMemberToTenant(
     ) {
       throw AppError.forbidden('Permission to assign this workspace role is required');
     }
+    await assertTenantRoleGrantable(tenantId, operatorUserId, matchedRole);
   }
+
+  const uniqueGroupIds = Array.from(new Set(dto.groupIds ?? []));
+  for (const groupId of uniqueGroupIds) {
+    await assertTenantGroupMembershipGrantable(tenantId, groupId, operatorUserId);
+  }
+
+  const orgDefaults = await memberOrgDefaults(tenantId, operatorUserId, tenantDb());
+  const primaryDepartmentId =
+    dto.primaryDepartmentId === undefined ? orgDefaults.departmentId : dto.primaryDepartmentId;
+  const shiftId = dto.shiftId === undefined ? orgDefaults.shiftId : dto.shiftId;
+  await validateOrgScope(tenantId, { departmentId: primaryDepartmentId, shiftId }, tenantDb());
+  await assertPrimaryScopesGrantable(tenantId, operatorUserId, {
+    departmentId: primaryDepartmentId,
+    shiftId,
+  });
 
   const normalizedEmail = dto.email.toLowerCase().trim();
   let targetUser = await authRepo.findByEmail(normalizedEmail);
@@ -308,12 +329,6 @@ export async function addMemberToTenant(
   }
 
   const existing = await tenantsRepo.findTenantMember(tenantId, targetUser.id);
-
-  const orgDefaults = await memberOrgDefaults(tenantId, operatorUserId, tenantDb());
-  const primaryDepartmentId =
-    dto.primaryDepartmentId === undefined ? orgDefaults.departmentId : dto.primaryDepartmentId;
-  const shiftId = dto.shiftId === undefined ? orgDefaults.shiftId : dto.shiftId;
-  await validateOrgScope(tenantId, { departmentId: primaryDepartmentId, shiftId }, tenantDb());
 
   let member: TenantMember;
   if (existing) {
@@ -367,16 +382,7 @@ export async function addMemberToTenant(
   await rbacRepo.assignRoleToMember(member.id, matchedRole.id);
 
   // If user groups were provided, validate tenant ownership and associate them with tenantId
-  if (dto.groupIds && dto.groupIds.length > 0) {
-    const uniqueGroupIds = Array.from(new Set(dto.groupIds));
-    const validGroups = await tenantDb()
-      .select({ id: userGroups.id })
-      .from(userGroups)
-      .where(and(eq(userGroups.tenantId, tenantId), inArray(userGroups.id, uniqueGroupIds)));
-    if (validGroups.length !== uniqueGroupIds.length) {
-      throw AppError.badRequest('One or more user groups do not belong to this workspace');
-    }
-
+  if (uniqueGroupIds.length > 0) {
     for (const groupId of uniqueGroupIds) {
       await tenantDb()
         .insert(userGroupMembers)

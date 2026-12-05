@@ -53,6 +53,7 @@ export async function createDepartment(tenantId: string, dto: CreateDepartmentDt
         parentId: dto.parentId ?? null,
       })
       .returning();
+    await bumpTenantActorContextVersion(tenantId);
     return created;
   } catch (err) {
     if (isUniqueViolation(err)) {
@@ -131,6 +132,9 @@ export async function updateDepartment(
       })
       .where(and(eq(departments.tenantId, tenantId), eq(departments.id, departmentId)))
       .returning();
+    if (dto.parentId !== undefined && dto.parentId !== existing.parentId) {
+      await bumpTenantActorContextVersion(tenantId);
+    }
     return updated;
   } catch (err) {
     if (isUniqueViolation(err)) {

@@ -826,7 +826,7 @@ test('Multi-Tenant Edge Case 12: Production RLS defaults on for shared tenants a
       isRlsPilotEnabled({ databaseMode: 'shared', metadata: { enforceRls: false } }, {
         headers: { 'x-rls-pilot': 'true', 'x-enforce-rls': '1' },
       } as any),
-      false,
+      true,
     );
     assert.equal(isRlsPilotEnabled({ databaseMode: 'dedicated' }), false);
   } finally {

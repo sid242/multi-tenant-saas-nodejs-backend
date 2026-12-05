@@ -1,8 +1,8 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { PgColumn } from 'drizzle-orm/pg-core';
 
-import { db } from '@/config/db';
 import { groupPolicies, policies, Policy, rolePolicies } from '@/db/schema/access/policies';
+import { primaryTenantPolicyDb } from '@/db/tenancy/context';
 import { authorizationCacheKey, invalidateAuthorizationCache } from '@/lib/authorization-cache';
 import { cache } from '@/lib/cache';
 import { compilePoliciesToSqlScope } from '@/modules/access/pbac/engine/pbac.compiler';
@@ -53,7 +53,7 @@ export class PbacService {
     );
 
     return cache.wrap(cacheKey, PBAC_CACHE_TTL, async () => {
-      const rows = await db
+      const rows = await primaryTenantPolicyDb(tenantId)
         .select({ policy: policies })
         .from(rolePolicies)
         .innerJoin(policies, eq(rolePolicies.policyId, policies.id))
@@ -79,7 +79,7 @@ export class PbacService {
     );
 
     return cache.wrap(cacheKey, PBAC_CACHE_TTL, async () => {
-      const rows = await db
+      const rows = await primaryTenantPolicyDb(tenantId)
         .select({ policy: policies })
         .from(groupPolicies)
         .innerJoin(policies, eq(groupPolicies.policyId, policies.id))

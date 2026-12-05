@@ -528,6 +528,15 @@ export async function updateStaff(
       );
     }
 
+    if (data.status === 'ACTIVE' && staff.status !== 'ACTIVE') {
+      const roleId = data.roleId ?? staff.roleId;
+      await assertPlatformRoleGrantable(actorCtx.id, roleId);
+      await assertPlatformPermissionsGrantable(
+        actorCtx.id,
+        await platformRepo.getEffectiveStaffPermissionKeys(staff.id, roleId),
+      );
+    }
+
     if (data.status === 'SUSPENDED' || data.status === 'DEACTIVATED') {
       if (staff.roleKey === PLATFORM_ROLES.SUPER_ADMIN) {
         if (actorCtx.roleKey !== PLATFORM_ROLES.SUPER_ADMIN) {
@@ -607,6 +616,14 @@ export async function suspendStaff(
 export async function activateStaff(actorStaffId: string, staffId: string, requestId?: string) {
   const staff = await platformRepo.findStaffById(staffId);
   if (!staff) throw AppError.notFound('Platform staff member not found');
+
+  if (staff.status !== 'ACTIVE') {
+    await assertPlatformRoleGrantable(actorStaffId, staff.roleId);
+    await assertPlatformPermissionsGrantable(
+      actorStaffId,
+      await platformRepo.getEffectiveStaffPermissionKeys(staff.id, staff.roleId),
+    );
+  }
 
   const updated = await platformRepo.updateStaff(staffId, { status: 'ACTIVE' });
 

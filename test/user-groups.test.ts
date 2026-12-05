@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Request, Response } from 'express';
 
 import { requirePlatformPermission } from '../src/middleware/platform';
 import * as groupsDto from '../src/modules/access/groups/groups.dto';
@@ -132,15 +133,16 @@ test('requirePermission enforces tenant group permission authorization', () => {
   assert.equal(errorCaught.status, 403);
 });
 
-test('requirePlatformPermission enforces platform group authorization', () => {
-  const middleware = requirePlatformPermission('platform_groups::create');
+test('requirePlatformPermission enforces platform group authorization', async () => {
+  const middleware = requirePlatformPermission('platform_groups:create');
+  const id = '11111111-1111-4111-8111-111111111111';
 
   // 1. Super Admin bypass
   let superAdminCalled = false;
-  middleware(
-    { staff: { roleKey: 'SUPER_ADMIN', permissions: [] } } as any,
-    {} as any,
-    (err?: any) => {
+  await middleware(
+    { staff: { id, roleId: id, roleKey: 'SUPER_ADMIN', permissions: [] } } as unknown as Request,
+    {} as Response,
+    (err?: unknown) => {
       assert.ifError(err);
       superAdminCalled = true;
     },
@@ -149,10 +151,12 @@ test('requirePlatformPermission enforces platform group authorization', () => {
 
   // 2. Operator with explicit permission
   let staffCalled = false;
-  middleware(
-    { staff: { roleKey: 'STAFF', permissions: ['platform_groups::create'] } } as any,
-    {} as any,
-    (err?: any) => {
+  await middleware(
+    {
+      staff: { id, roleId: id, roleKey: 'STAFF', permissions: ['platform_groups:create'] },
+    } as unknown as Request,
+    {} as Response,
+    (err?: unknown) => {
       assert.ifError(err);
       staffCalled = true;
     },
@@ -160,14 +164,16 @@ test('requirePlatformPermission enforces platform group authorization', () => {
   assert.ok(staffCalled);
 
   // 3. Operator lacking permission gets 403
-  let errorCaught: any = null;
-  middleware(
-    { staff: { roleKey: 'STAFF', permissions: ['platform_groups::read'] } } as any,
-    {} as any,
-    (err?: any) => {
+  let errorCaught: unknown = null;
+  await middleware(
+    {
+      staff: { id, roleId: id, roleKey: 'STAFF', permissions: ['platform_groups:read'] },
+    } as unknown as Request,
+    {} as Response,
+    (err?: unknown) => {
       errorCaught = err;
     },
   );
   assert.ok(errorCaught);
-  assert.equal(errorCaught.status, 403);
+  assert.equal((errorCaught as { status: number }).status, 403);
 });

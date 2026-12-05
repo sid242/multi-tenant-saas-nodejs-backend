@@ -1,11 +1,15 @@
 import { and, asc, desc, eq, getTableColumns, ilike, isNull, or, sql, SQL } from 'drizzle-orm';
 
-import { db, type DbExecutor } from '@/config/db';
+import type { DbExecutor } from '@/config/db';
 import { platformRolePolicies, policies, Policy, rolePolicies } from '@/db/schema/access/policies';
 import { roles } from '@/db/schema/access/rbac';
 import { platformRoles } from '@/db/schema/platform/platform-roles';
 import { resolveActorMemberId } from '@/db/tenancy/actor-member';
-import { assertTenantScope } from '@/db/tenancy/context';
+import {
+  assertTenantScope,
+  primaryPlatformPolicyDb,
+  primaryTenantPolicyDb,
+} from '@/db/tenancy/context';
 import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { CreatePolicyDto, ListPoliciesQueryDto, UpdatePolicyDto } from './policies.dto';
@@ -18,7 +22,7 @@ export class PoliciesRepository {
    * Finds policy by id.
    */
   async findPolicyById(tenantId: string, policyId: string): Promise<Policy | null> {
-    const [record] = await db
+    const [record] = await primaryTenantPolicyDb(tenantId)
       .select()
       .from(policies)
       .where(and(eq(policies.id, policyId), eq(policies.tenantId, tenantId)))
@@ -31,7 +35,7 @@ export class PoliciesRepository {
    * Finds policy by name.
    */
   async findPolicyByName(tenantId: string, name: string): Promise<Policy | null> {
-    const [record] = await db
+    const [record] = await primaryTenantPolicyDb(tenantId)
       .select()
       .from(policies)
       .where(and(eq(policies.name, name), eq(policies.tenantId, tenantId)))
@@ -73,14 +77,14 @@ export class PoliciesRepository {
     const page = filters?.page ?? 1;
     const offset = (page - 1) * limit;
 
-    const [countResult] = await db
+    const [countResult] = await primaryTenantPolicyDb(tenantId)
       .select({ count: sql<number>`count(*)::int` })
       .from(policies)
       .where(whereClause);
 
     const total = countResult?.count ?? 0;
 
-    const items = await db
+    const items = await primaryTenantPolicyDb(tenantId)
       .select()
       .from(policies)
       .where(whereClause)
@@ -103,7 +107,7 @@ export class PoliciesRepository {
     tenantId: string,
     data: CreatePolicyDto,
     createdByUserId?: string,
-    executor: DbExecutor = db,
+    executor: DbExecutor = primaryTenantPolicyDb(tenantId),
   ): Promise<Policy> {
     assertTenantScope(tenantId);
     // Policies are primary-only; resolve their FK attribution on that same executor.
@@ -142,7 +146,7 @@ export class PoliciesRepository {
     policyId: string,
     data: UpdatePolicyDto,
     updatedByUserId?: string,
-    executor: DbExecutor = db,
+    executor: DbExecutor = primaryTenantPolicyDb(tenantId),
   ): Promise<Policy | null> {
     assertTenantScope(tenantId);
     const updatedByMemberId =
@@ -177,7 +181,7 @@ export class PoliciesRepository {
    * Deletes policy.
    */
   async deletePolicy(tenantId: string, policyId: string): Promise<boolean> {
-    const [deleted] = await db
+    const [deleted] = await primaryTenantPolicyDb(tenantId)
       .delete(policies)
       .where(and(eq(policies.id, policyId), eq(policies.tenantId, tenantId)))
       .returning();
@@ -189,7 +193,7 @@ export class PoliciesRepository {
    * Attaches policy to role.
    */
   async attachPolicyToRole(tenantId: string, roleId: string, policyId: string): Promise<void> {
-    await db
+    await primaryTenantPolicyDb(tenantId)
       .insert(rolePolicies)
       .values({
         tenantId,
@@ -203,7 +207,7 @@ export class PoliciesRepository {
    * Detaches policy from role.
    */
   async detachPolicyFromRole(tenantId: string, roleId: string, policyId: string): Promise<boolean> {
-    const [deleted] = await db
+    const [deleted] = await primaryTenantPolicyDb(tenantId)
       .delete(rolePolicies)
       .where(
         and(
@@ -221,7 +225,7 @@ export class PoliciesRepository {
    * Retrieves policies by role id.
    */
   async getPoliciesByRoleId(tenantId: string, roleId: string): Promise<Policy[]> {
-    const rows = await db
+    const rows = await primaryTenantPolicyDb(tenantId)
       .select({ policy: policies })
       .from(rolePolicies)
       .innerJoin(policies, eq(rolePolicies.policyId, policies.id))
@@ -238,7 +242,7 @@ export class PoliciesRepository {
     tenantId: string,
     policyId: string,
   ): Promise<Array<{ id: string; name: string; code: string | null }>> {
-    const rows = await db
+    const rows = await primaryTenantPolicyDb(tenantId)
       .select({
         id: roles.id,
         name: roles.name,
@@ -259,7 +263,7 @@ export class PoliciesRepository {
    * Finds platform policy by id.
    */
   async findPlatformPolicyById(policyId: string): Promise<Policy | null> {
-    const [record] = await db
+    const [record] = await primaryPlatformPolicyDb()
       .select()
       .from(policies)
       .where(and(eq(policies.id, policyId), isNull(policies.tenantId)))
@@ -272,7 +276,7 @@ export class PoliciesRepository {
    * Finds platform policy by name.
    */
   async findPlatformPolicyByName(name: string): Promise<Policy | null> {
-    const [record] = await db
+    const [record] = await primaryPlatformPolicyDb()
       .select()
       .from(policies)
       .where(and(eq(policies.name, name), isNull(policies.tenantId)))
@@ -311,14 +315,14 @@ export class PoliciesRepository {
     const page = filters?.page ?? 1;
     const offset = (page - 1) * limit;
 
-    const [countResult] = await db
+    const [countResult] = await primaryPlatformPolicyDb()
       .select({ count: sql<number>`count(*)::int` })
       .from(policies)
       .where(whereClause);
 
     const total = countResult?.count ?? 0;
 
-    const items = await db
+    const items = await primaryPlatformPolicyDb()
       .select()
       .from(policies)
       .where(whereClause)
@@ -340,7 +344,7 @@ export class PoliciesRepository {
   async createPlatformPolicy(
     data: CreatePolicyDto,
     createdByStaffId?: string,
-    executor: DbExecutor = db,
+    executor: DbExecutor = primaryPlatformPolicyDb(),
   ): Promise<Policy> {
     const [created] = await executor
       .insert(policies)
@@ -378,7 +382,7 @@ export class PoliciesRepository {
     if (data?.priority !== undefined) updateValues.priority = data.priority;
     if (data?.isActive !== undefined) updateValues.isActive = data.isActive;
 
-    const [updated] = await db
+    const [updated] = await primaryPlatformPolicyDb()
       .update(policies)
       .set(updateValues)
       .where(and(eq(policies.id, policyId), isNull(policies.tenantId)))
@@ -391,7 +395,7 @@ export class PoliciesRepository {
    * Deletes platform policy.
    */
   async deletePlatformPolicy(policyId: string): Promise<boolean> {
-    const [deleted] = await db
+    const [deleted] = await primaryPlatformPolicyDb()
       .delete(policies)
       .where(and(eq(policies.id, policyId), isNull(policies.tenantId)))
       .returning();
@@ -403,7 +407,7 @@ export class PoliciesRepository {
    * Attaches policy to platform role.
    */
   async attachPolicyToPlatformRole(roleId: string, policyId: string): Promise<void> {
-    await db
+    await primaryPlatformPolicyDb()
       .insert(platformRolePolicies)
       .values({
         roleId,
@@ -416,7 +420,7 @@ export class PoliciesRepository {
    * Detaches policy from platform role.
    */
   async detachPolicyFromPlatformRole(roleId: string, policyId: string): Promise<boolean> {
-    const [deleted] = await db
+    const [deleted] = await primaryPlatformPolicyDb()
       .delete(platformRolePolicies)
       .where(
         and(eq(platformRolePolicies.roleId, roleId), eq(platformRolePolicies.policyId, policyId)),
@@ -430,7 +434,7 @@ export class PoliciesRepository {
    * Retrieves policies by platform role id.
    */
   async getPoliciesByPlatformRoleId(roleId: string): Promise<Policy[]> {
-    const rows = await db
+    const rows = await primaryPlatformPolicyDb()
       .select({ policy: policies })
       .from(platformRolePolicies)
       .innerJoin(policies, eq(platformRolePolicies.policyId, policies.id))
@@ -446,7 +450,7 @@ export class PoliciesRepository {
   async getPlatformRolesByPolicyId(
     policyId: string,
   ): Promise<Array<{ id: string; name: string; key: string }>> {
-    const rows = await db
+    const rows = await primaryPlatformPolicyDb()
       .select({
         id: platformRoles.id,
         name: platformRoles.name,

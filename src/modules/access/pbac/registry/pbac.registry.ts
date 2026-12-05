@@ -1,3 +1,33 @@
+import { groupResource } from '@/modules/access/groups/groups.resource';
+import { memberResource } from '@/modules/access/members/members.resource';
+import { policyResource } from '@/modules/access/pbac/admin/policies.resource';
+import { roleResource } from '@/modules/access/rbac/roles.resource';
+import { addressResource } from '@/modules/addresses/addresses.resource';
+import { activityResource, usageResource } from '@/modules/analytics/activity.resource';
+import { reportResource } from '@/modules/analytics/reports.resource';
+import { chatResource } from '@/modules/chat/chat.resource';
+import { apiKeyResource, webhookResource } from '@/modules/developers/developers.resources';
+import {
+  emailDeliveryResource,
+  emailSuppressionResource,
+  emailTemplateResource,
+} from '@/modules/email-templates/email-templates.resource';
+import { invitationResource } from '@/modules/identity/invitations/invitations.resource';
+import { leadResource } from '@/modules/leads/leads.resource';
+import {
+  onboardingResource,
+  supportTicketResource,
+} from '@/modules/onboarding/onboarding.resource';
+import { tenantResource } from '@/modules/tenants/tenants.resource';
+import {
+  whatsAppAccountResource,
+  whatsAppCampaignResource,
+  whatsAppContactResource,
+  whatsAppConversationResource,
+  whatsAppTemplateResource,
+  whatsAppUsageResource,
+} from '@/modules/whatsapp/whatsapp-policy.resources';
+
 /**
  * PBAC Attribute & Resource Registry
  * Defines all available resources, actions, and attributes with their types.
@@ -152,122 +182,12 @@ export const PBAC_REGISTRY: {
   }[];
 } = {
   resources: [
-    {
-      resource: 'whatsapp-contacts',
-      displayName: 'WhatsApp contacts and consent',
-      description: 'Contact scope also governs consent records and delivery source access',
-      actions: ['read', 'create', 'update-consent', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'createdByMemberId',
-        'departmentId',
-        'shiftId',
-        'phoneNumber',
-        'displayName',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Contact ${key}`,
-      })),
-    },
-    {
-      resource: 'whatsapp-accounts',
-      displayName: 'WhatsApp accounts and numbers',
-      description: 'Scoped business account connections and their phone numbers',
-      actions: ['read', 'create', 'update', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'createdByMemberId',
-        'departmentId',
-        'shiftId',
-        'wabaId',
-        'connectionStatus',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Account ${key}`,
-      })),
-    },
-    {
-      resource: 'whatsapp-usage',
-      displayName: 'WhatsApp usage',
-      description:
-        'Usage records and currency/category aggregates with inherited message visibility',
-      actions: ['read', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'wabaId',
-        'phoneNumberId',
-        'recipientCountry',
-        'templateCategory',
-        'currency',
-        'deliveryStatus',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `WhatsApp usage ${key}`,
-      })),
-    },
-    {
-      resource: 'whatsapp-conversations',
-      displayName: 'WhatsApp conversations',
-      description: 'Inbox conversations and inherited message history',
-      actions: ['read', 'reply', 'assign', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'createdByMemberId',
-        'assignedMemberId',
-        'departmentId',
-        'shiftId',
-        'status',
-        'contactId',
-        'phoneNumberId',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Conversation ${key}`,
-      })),
-    },
-    {
-      resource: 'activity',
-      displayName: 'Activity feed',
-      description: 'Immutable workspace activity scoped by actor and organization',
-      actions: ['read', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'actorMemberId',
-        'departmentId',
-        'shiftId',
-        'entityType',
-        'verb',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Activity ${key}`,
-      })),
-    },
-    {
-      resource: 'usage',
-      displayName: 'Metered usage',
-      description: 'Workspace meter aggregates; scope by meter rather than individual actor',
-      actions: ['read', 'create', '*'],
-      attributes: ['tenantId', 'meter', 'unit'].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Usage ${key}`,
-      })),
-    },
+    whatsAppContactResource,
+    whatsAppAccountResource,
+    whatsAppUsageResource,
+    whatsAppConversationResource,
+    activityResource,
+    usageResource,
     {
       resource: 'analytics',
       displayName: 'Workspace analytics',
@@ -282,126 +202,12 @@ export const PBAC_REGISTRY: {
         },
       ],
     },
-    {
-      resource: 'addresses',
-      displayName: 'Workspace addresses',
-      description: 'Private member and workspace address scopes',
-      actions: ['read', 'create', 'update', 'delete', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'memberId',
-        'createdByMemberId',
-        'departmentId',
-        'shiftId',
-        'stateGeoId',
-        'districtGeoId',
-        'localityGeoId',
-        'ownerType',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Address ${key}`,
-      })),
-    },
-    {
-      resource: 'whatsapp-templates',
-      displayName: 'WhatsApp templates',
-      description: 'Scoped WhatsApp template administration',
-      actions: ['read', 'create', 'update', 'delete', 'submit', 'sync', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'createdByMemberId',
-        'departmentId',
-        'shiftId',
-        'status',
-        'category',
-        'language',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `WhatsApp template ${key}`,
-      })),
-    },
-    {
-      resource: 'whatsapp-campaigns',
-      displayName: 'WhatsApp campaigns',
-      description: 'Scoped campaign drafts and execution',
-      actions: ['read', 'create', 'manage', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'createdByMemberId',
-        'departmentId',
-        'shiftId',
-        'status',
-        'templateId',
-        'phoneNumberId',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `WhatsApp campaign ${key}`,
-      })),
-    },
-    {
-      displayName: 'Email templates',
-      description: 'Workspace template content and inherited version history',
-      resource: 'email-templates',
-      actions: ['read', 'create', 'update', 'delete', 'send', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'createdByMemberId',
-        'departmentId',
-        'shiftId',
-        'category',
-        'status',
-        'locale',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Email template ${key}`,
-      })),
-    },
-    {
-      resource: 'reports',
-      displayName: 'Reports and exports',
-      description: 'Report definitions and their generated runs',
-      actions: ['read', 'create', 'export', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'createdByMemberId',
-        'departmentId',
-        'shiftId',
-        'type',
-        'format',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Report ${key}`,
-      })),
-    },
-    {
-      resource: 'groups',
-      displayName: 'Workspace groups',
-      description: 'Scoped group administration',
-      actions: ['read', 'create', 'update', 'delete', '*'],
-      attributes: ['id', 'tenantId', 'createdByMemberId', 'departmentId', 'shiftId', 'status'].map(
-        (key) => ({
-          name: key,
-          path: `resource.${key}`,
-          type: 'string' as const,
-          description: `Group ${key}`,
-        }),
-      ),
-    },
+    addressResource,
+    whatsAppTemplateResource,
+    whatsAppCampaignResource,
+    emailTemplateResource,
+    reportResource,
+    groupResource,
     {
       resource: 'files',
       displayName: 'Files and folders',
@@ -423,131 +229,19 @@ export const PBAC_REGISTRY: {
         description: `File ${key}`,
       })),
     },
-    {
-      resource: 'leads',
-      displayName: 'CRM Leads',
-      description: 'Customer leads and sales prospect records',
-      actions: ['read', 'create', 'update', 'delete', 'reassign', 'set_confidential', '*'],
-      attributes: [
-        {
-          name: 'Lead ID',
-          path: 'resource.id',
-          type: 'string',
-          description: 'Unique identifier of the lead',
-        },
-        {
-          name: 'Tenant ID',
-          path: 'resource.tenantId',
-          type: 'string',
-          description: 'Owning tenant UUID of the lead',
-        },
-        {
-          name: 'Created By Member ID',
-          path: 'resource.createdByMemberId',
-          type: 'string',
-          description: 'Member who created the lead',
-        },
-        ...[
-          'departmentScopeId',
-          'shiftId',
-          'countryGeoId',
-          'stateGeoId',
-          'districtGeoId',
-          'localityGeoId',
-          'currency',
-        ].map((key) => ({
-          name: key,
-          path: `resource.${key}`,
-          type: 'string' as const,
-          description: `Lead ${key}`,
-        })),
-        {
-          name: 'Name',
-          path: 'resource.name',
-          type: 'string',
-          description: 'Lead or organization name',
-        },
-        {
-          name: 'Assigned Member ID',
-          path: 'resource.assignedMemberId',
-          type: 'string',
-          description: 'Member assigned to handle the lead',
-        },
-        {
-          name: 'Department ID',
-          path: 'resource.departmentId',
-          type: 'string',
-          description: 'Department owning the lead record',
-        },
-        {
-          name: 'Region ID',
-          path: 'resource.regionId',
-          type: 'string',
-          description: 'Geographic region of the lead',
-        },
-        {
-          name: 'Is Confidential',
-          path: 'resource.isConfidential',
-          type: 'boolean',
-          description: 'Whether the lead contains sensitive or confidential data',
-        },
-        {
-          name: 'Status',
-          path: 'resource.status',
-          type: 'string',
-          description: 'Current lifecycle status of the lead',
-        },
-        {
-          name: 'Created At',
-          path: 'resource.createdAt',
-          type: 'date',
-          description: 'Creation timestamp',
-        },
-      ],
-    },
-    {
-      resource: 'tenants',
-      displayName: 'Tenants & Workspaces',
-      description: 'Workspace accounts and settings',
-      actions: ['read', 'update', 'delete', 'export', 'close', '*'],
-      attributes: [
-        {
-          name: 'Tenant ID',
-          path: 'resource.id',
-          type: 'string',
-          description: 'Workspace ID',
-        },
-        {
-          name: 'Workspace Name',
-          path: 'resource.name',
-          type: 'string',
-          description: 'Display name of the workspace',
-        },
-        {
-          name: 'Plan',
-          path: 'resource.plan',
-          type: 'string',
-          description: 'Subscription plan key',
-        },
-      ],
-    },
+    leadResource,
+    tenantResource,
     {
       resource: 'billing',
       displayName: 'Billing & Subscriptions',
       description: 'Payment orders, invoices, and subscriptions',
-      actions: ['read', 'manage', 'checkout', 'refund', '*'],
+      actions: ['read', 'manage', 'checkout', '*'],
       attributes: [
         {
           name: 'Tenant ID',
           path: 'resource.tenantId',
           type: 'string',
           description: 'Workspace owning the billing record',
-        },
-        {
-          name: 'Amount (Minor)',
-          path: 'resource.amountMinor',
-          type: 'number',
-          description: 'Payment amount in smallest currency unit',
         },
         {
           name: 'Currency',
@@ -563,184 +257,16 @@ export const PBAC_REGISTRY: {
         },
       ],
     },
-    {
-      resource: 'roles',
-      displayName: 'Roles & Permissions',
-      description: 'Workspace role assignments and security policies',
-      actions: ['read', 'create', 'update', 'delete', 'assign', '*'],
-      attributes: [
-        {
-          name: 'Role ID',
-          path: 'resource.id',
-          type: 'string',
-          description: 'Unique role identifier',
-        },
-        {
-          name: 'Role Name',
-          path: 'resource.name',
-          type: 'string',
-          description: 'Role name',
-        },
-      ],
-    },
-    {
-      resource: 'email-delivery-logs',
-      displayName: 'Email Delivery Logs',
-      description:
-        'Outbound email message logs (template sends inherit parent template read scope)',
-      actions: ['read', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'templateId',
-        'createdByMemberId',
-        'departmentId',
-        'shiftId',
-        'status',
-        'provider',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Email delivery log ${key}`,
-      })),
-    },
-    {
-      resource: 'email-suppressions',
-      displayName: 'Email Suppressions',
-      description: 'Scoped email suppression entries',
-      actions: ['read', 'create', 'delete', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'createdByMemberId',
-        'departmentId',
-        'shiftId',
-        'reason',
-        'email',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Email suppression ${key}`,
-      })),
-    },
-    {
-      resource: 'api-keys',
-      displayName: 'Developer API Keys',
-      description: 'Scoped workspace API keys',
-      actions: ['read', 'create', 'update', 'delete', '*'],
-      attributes: ['id', 'tenantId', 'createdByMemberId', 'departmentId', 'shiftId', 'prefix'].map(
-        (key) => ({
-          name: key,
-          path: `resource.${key}`,
-          type: 'string' as const,
-          description: `API key ${key}`,
-        }),
-      ),
-    },
-    {
-      resource: 'webhooks',
-      displayName: 'Developer Webhooks',
-      description: 'Scoped webhook endpoints and delivery logs',
-      actions: ['read', 'create', 'update', 'delete', 'manage', '*'],
-      attributes: ['id', 'tenantId', 'createdByMemberId', 'departmentId', 'shiftId', 'status'].map(
-        (key) => ({
-          name: key,
-          path: `resource.${key}`,
-          type: 'string' as const,
-          description: `Webhook ${key}`,
-        }),
-      ),
-    },
-    {
-      resource: 'support-tickets',
-      displayName: 'Support Tickets',
-      description: 'Scoped tenant support tickets and replies',
-      actions: ['read', 'create', 'reply', 'update', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'createdByMemberId',
-        'departmentId',
-        'shiftId',
-        'status',
-        'priority',
-        'category',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Support ticket ${key}`,
-      })),
-    },
-    {
-      resource: 'onboarding',
-      displayName: 'Workspace Onboarding',
-      description: 'Workspace onboarding checklist progress',
-      actions: ['read', 'update', '*'],
-      attributes: ['id', 'tenantId', 'updatedByMemberId'].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Onboarding ${key}`,
-      })),
-    },
-    {
-      resource: 'chat',
-      displayName: 'Tenant Team Chat',
-      description: 'Scoped workspace chat channels, messages, and attachments',
-      actions: ['read', 'create', 'update', 'write', '*'],
-      attributes: ['id', 'tenantId', 'createdByMemberId', 'departmentId', 'shiftId', 'type'].map(
-        (key) => ({
-          name: key,
-          path: `resource.${key}`,
-          type: 'string' as const,
-          description: `Chat channel ${key}`,
-        }),
-      ),
-    },
-    {
-      resource: 'members',
-      displayName: 'Workspace Members',
-      description: 'Scoped team member directory, export, and lifecycle administration',
-      actions: ['read', 'create', 'update', 'delete', 'export', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'primaryDepartmentId',
-        'shiftId',
-        'managerMemberId',
-        'status',
-        'employmentType',
-        'location',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Member ${key}`,
-      })),
-    },
-    {
-      resource: 'invitations',
-      displayName: 'Workspace Invitations',
-      description: 'Scoped pending and historical member invitations',
-      actions: ['read', 'create', 'update', 'delete', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'invitedByMemberId',
-        'departmentId',
-        'shiftId',
-        'status',
-        'roleId',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Invitation ${key}`,
-      })),
-    },
+    roleResource,
+    emailDeliveryResource,
+    emailSuppressionResource,
+    apiKeyResource,
+    webhookResource,
+    supportTicketResource,
+    onboardingResource,
+    chatResource,
+    memberResource,
+    invitationResource,
     {
       resource: 'audit',
       displayName: 'Audit Trail',
@@ -762,20 +288,7 @@ export const PBAC_REGISTRY: {
         description: `Audit log ${key}`,
       })),
     },
-    {
-      resource: 'policies',
-      displayName: 'Access Policies',
-      description: 'PBAC policy definitions and role attachments',
-      actions: ['read', 'create', 'update', 'delete', '*'],
-      attributes: ['id', 'tenantId', 'createdByMemberId', 'resource', 'action', 'effect'].map(
-        (key) => ({
-          name: key,
-          path: `resource.${key}`,
-          type: 'string' as const,
-          description: `Policy ${key}`,
-        }),
-      ),
-    },
+    policyResource,
     {
       resource: 'org',
       displayName: 'Organization Structure',
@@ -877,6 +390,7 @@ export function isValidResource(resource: string): boolean {
  * Validates whether an action string is valid for a given resource.
  */
 export function isValidAction(resource: string, action: string): boolean {
+  if (!isValidResource(resource)) return false;
   if (action === '*') return true;
   if (resource === '*') return true;
   const def = PBAC_REGISTRY.resources.find((r) => r.resource === resource);
@@ -895,7 +409,6 @@ export function isValidAttributePath(resource: string, path: string): boolean {
   // Actor and env attributes are always valid across all resources
   if (COMMON_ACTOR_ATTRIBUTES.some((a) => a.path === path)) return true;
   if (COMMON_ENV_ATTRIBUTES.some((a) => a.path === path)) return true;
-  if (path.startsWith('actor.attributes.')) return true;
 
   if (resource === '*') {
     // If wildcard resource, any attribute in any known resource is valid
@@ -915,13 +428,67 @@ export function arePolicyConditionsValid(resource: string, tree: unknown, depth 
   if (typeof node.attribute === 'string') {
     if (!node.attribute.startsWith('resource.') || !isValidAttributePath(resource, node.attribute))
       return false;
-    if (!PBAC_REGISTRY.operators.some((item) => item.operator === node.operator)) return false;
+    const definitions = PBAC_REGISTRY.resources
+      .filter((item) => resource === '*' || item.resource === resource)
+      .flatMap((item) => item.attributes.filter((attribute) => attribute.path === node.attribute));
+    const operator = PBAC_REGISTRY.operators.find((item) => item.operator === node.operator);
     if (
-      typeof node.value === 'string' &&
-      /^(actor|env)\./.test(node.value) &&
-      !isValidAttributePath(resource, node.value)
+      !operator ||
+      definitions.length === 0 ||
+      definitions.some((item) => !operator.supportedTypes.includes(item.type))
     )
       return false;
+    if (
+      node.operator !== '$isNull' &&
+      node.operator !== '$isNotNull' &&
+      node.operator !== '$inTeamOf'
+    ) {
+      const dynamic = typeof node.value === 'string' && /^(actor|env)\./.test(node.value);
+      const reference = dynamic
+        ? [...COMMON_ACTOR_ATTRIBUTES, ...COMMON_ENV_ATTRIBUTES].find(
+            (item) => item.path === node.value,
+          )
+        : undefined;
+      if (dynamic && !reference) return false;
+      const isList = node.operator === '$in' || node.operator === '$nin';
+      if (reference) {
+        if (
+          isList
+            ? reference.type !== 'array'
+            : definitions.some((item) => item.type !== reference.type)
+        )
+          return false;
+        if (
+          isList &&
+          definitions.some(
+            (item) =>
+              item.type !==
+              ([
+                'actor.geoIds',
+                'actor.geoStateIds',
+                'actor.geoDistrictIds',
+                'actor.geoLocalityIds',
+              ].includes(reference.path)
+                ? 'number'
+                : 'string'),
+          )
+        )
+          return false;
+      } else if (isList) {
+        if (
+          !Array.isArray(node.value) ||
+          !node.value.every((value) => definitions.every((item) => typeof value === item.type))
+        )
+          return false;
+      } else if (
+        definitions.some((item) => {
+          if (item.type === 'date')
+            return typeof node.value !== 'string' || Number.isNaN(Date.parse(node.value));
+          return typeof node.value !== item.type;
+        })
+      )
+        return false;
+    }
     return Object.keys(node).every((key) => ['attribute', 'operator', 'value'].includes(key));
   }
   const groups = Object.entries(node);
