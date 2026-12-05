@@ -18,9 +18,11 @@ import * as hierarchyService from '@/modules/organization/hierarchy/hierarchy.se
 import * as orgService from '@/modules/organization/org.service';
 import { closeQueues } from '@/queues';
 import { closeSocketEmitter } from '@/sockets/emitter';
+import { createGeoFixture, removeGeoFixture } from './fixtures/geo';
 
 const createdTenantIds: string[] = [];
 const createdUserIds: string[] = [];
+const createdGeoIds: number[] = [];
 
 async function seedTenantWithMembers(count: number) {
   const tenantId = randomUUID();
@@ -61,6 +63,7 @@ async function seedTenantWithMembers(count: number) {
 }
 
 after(async () => {
+  for (const id of createdGeoIds) await removeGeoFixture(id);
   for (const tenantId of createdTenantIds) {
     await db
       .delete(tenants)
@@ -258,9 +261,11 @@ test('Task 5.1 & 5.3: buildActorContext caching/invalidation and policy template
   );
   assert.deepEqual(ctxBefore.departmentIds, []);
 
+  const geoId = await createGeoFixture();
+  createdGeoIds.push(geoId);
   await orgService.replaceMemberScopes(tenantId, memberId, null, {
     departmentIds: [dept.id],
-    geoScopes: [{ geoLevel: 2, geoEntityId: 42, includeChildren: false }],
+    geoScopes: [{ geoLevel: 2, geoEntityId: geoId, includeChildren: false }],
   });
 
   // Version bump invalidates cached actor context
@@ -268,7 +273,7 @@ test('Task 5.1 & 5.3: buildActorContext caching/invalidation and policy template
     buildActorContextForMember({ tenantId, userId, memberId, roleKeys: ['MEMBER'] }),
   );
   assert.deepEqual(ctxAfter.departmentIds, [dept.id]);
-  assert.deepEqual(ctxAfter.geoIds, ['42']);
+  assert.deepEqual(ctxAfter.geoIds, [String(geoId)]);
 
   // Policy templates expand into valid Policy rows
   const allPolicy = await policiesService.createPolicyFromTemplate(tenantId, {

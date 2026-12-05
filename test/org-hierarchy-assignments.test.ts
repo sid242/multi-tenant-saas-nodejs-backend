@@ -20,9 +20,11 @@ import * as hierarchyService from '@/modules/organization/hierarchy/hierarchy.se
 import * as orgService from '@/modules/organization/org.service';
 import { closeQueues } from '@/queues';
 import { closeSocketEmitter } from '@/sockets/emitter';
+import { createGeoFixture, removeGeoFixture } from './fixtures/geo';
 
 const createdTenantIds: string[] = [];
 const createdUserIds: string[] = [];
+const createdGeoIds: number[] = [];
 
 async function seedTenantAndMembers(count: number) {
   const tenantId = randomUUID();
@@ -61,6 +63,7 @@ async function seedTenantAndMembers(count: number) {
 }
 
 after(async () => {
+  for (const id of createdGeoIds) await removeGeoFixture(id);
   for (const tenantId of createdTenantIds) {
     await db
       .delete(tenants)
@@ -185,10 +188,12 @@ test('Task 2.1 & 2.3: cross-tenant department denial and scope dimension checks'
   assert.ok(deptT1?.id);
   assert.ok(shiftT1?.id);
 
+  const geoId = await createGeoFixture();
+  createdGeoIds.push(geoId);
   const scopes = await orgService.replaceMemberScopes(t1.tenantId, m1, null, {
     departmentIds: [deptT1.id],
     shiftIds: [shiftT1.id],
-    geoScopes: [{ geoLevel: 2, geoEntityId: 1001, includeChildren: true }],
+    geoScopes: [{ geoLevel: 2, geoEntityId: geoId, includeChildren: true }],
   });
   assert.deepEqual(scopes.departmentIds, [deptT1.id]);
   assert.deepEqual(scopes.shiftIds, [shiftT1.id]);

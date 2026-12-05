@@ -8,6 +8,7 @@ import { users } from '@/db/schema/index';
 import * as accessService from '@/modules/access/explain/access.service';
 import * as groupsService from '@/modules/access/groups/groups.service';
 import * as rbacService from '@/modules/access/rbac/rbac.service';
+import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
 import { redactSensitiveData } from '@/modules/audit/audit.redactor';
 import * as auditService from '@/modules/audit/audit.service';
 import * as billingRepo from '@/modules/billing/billing.repository';
@@ -105,7 +106,7 @@ describe('Phase 09: Enterprise Audit Logging, Retention & Effective Access Simul
     });
 
     // 4. Add Memberships
-    await tenantsRepo.addTenantMember({
+    const adminMember = await tenantsRepo.addTenantMember({
       tenantId: enterpriseTenant.id,
       userId: adminUser.id,
       status: 'ACTIVE',
@@ -130,6 +131,10 @@ describe('Phase 09: Enterprise Audit Logging, Retention & Effective Access Simul
       description: 'Manages cloud files and audit inspection',
       permissions: ['files:read', 'files:write', 'audit:read'],
     });
+
+    // The actor must hold the permissions they grant through a group.
+    await rbacRepo.assignRoleToMember(adminMember.id, customRole.id, enterpriseTenant.id);
+    await rbacService.invalidateRbacCache(enterpriseTenant.id, adminUser.id);
 
     // 6. Create User Group and assign customRole to group
     devOpsGroup = await groupsService.createTenantGroup(enterpriseTenant.id, adminUser.id, {
