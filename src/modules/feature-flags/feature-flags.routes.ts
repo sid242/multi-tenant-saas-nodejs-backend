@@ -1,9 +1,9 @@
 import { Router } from 'express';
 
-import { optionalAuth } from '@/middleware/auth';
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
 import { resolveLimiter } from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
+import { optionalAuth } from '@/modules/access/guards/auth';
 import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 
 import * as controller from './feature-flags.controller';

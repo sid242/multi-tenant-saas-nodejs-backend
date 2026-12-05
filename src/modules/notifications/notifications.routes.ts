@@ -1,10 +1,10 @@
 import { Router } from 'express';
 
-import { requireAuth } from '@/middleware/auth';
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
 import { notificationLimiter } from '@/middleware/rate-limit';
-import { resolveTenantContext } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
+import { requireAuth } from '@/modules/access/guards/auth';
+import { resolveTenantContext } from '@/modules/access/guards/tenant';
 import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 
 import * as controller from './notifications.controller';

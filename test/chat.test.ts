@@ -26,6 +26,7 @@ import {
 } from '@/db/schema/index';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { generateOpenApiDocument } from '@/docs/openapi';
+import { SYSTEM_MODULE_DEFINITIONS } from '@/modules/access/rbac/modules.registry';
 import {
   createChannelDto,
   createDirectChannelDto,
@@ -41,7 +42,6 @@ import {
   PLATFORM_PERMISSION_CATALOGUE,
   PLATFORM_PERMISSIONS,
 } from '@/modules/platform/platform.permissions';
-import { SYSTEM_MODULE_DEFINITIONS } from '@/modules/rbac/modules.registry';
 
 describe('Chat Module — Tenant & Platform Full Chat Suite', () => {
   const createdTenantIds: string[] = [];

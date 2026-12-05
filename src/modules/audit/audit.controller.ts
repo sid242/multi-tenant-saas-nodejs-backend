@@ -3,8 +3,8 @@ import type { Request, Response } from 'express';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
+import * as accessService from '@/modules/access/explain/access.service';
 
-import * as accessService from './access.service';
 import type * as dto from './audit.dto';
 import * as auditService from './audit.service';
 

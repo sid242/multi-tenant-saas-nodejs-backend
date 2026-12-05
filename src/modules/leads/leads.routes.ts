@@ -1,11 +1,11 @@
 import { Router, type Request } from 'express';
 
 import { tenantDb } from '@/db/tenancy/context';
-import { requireAuth } from '@/middleware/auth';
-import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
+import { requireAuth } from '@/modules/access/guards/auth';
+import { requireTenant } from '@/modules/access/guards/tenant';
+import { requireResourcePolicy as requirePolicy } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { requireModule } from '@/modules/optional-modules/availability';
-import { requireResourcePolicy as requirePolicy } from '@/modules/pbac/pbac.resource-scope';
 
 import * as controller from './leads.controller';
 import * as dto from './leads.dto';

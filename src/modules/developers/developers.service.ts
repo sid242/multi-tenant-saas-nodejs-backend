@@ -5,9 +5,9 @@ import { encrypt } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
 import { mergeDefined } from '@/lib/merge-defined';
 import { assertSafeWebhookUrl } from '@/lib/ssrf';
+import { enforceProposedResource } from '@/modules/access/pbac/context/pbac.resource-scope';
+import { resolveUserPermissions } from '@/modules/access/rbac/rbac.service';
 import * as auditService from '@/modules/audit/audit.service';
-import { enforceProposedResource } from '@/modules/pbac/pbac.resource-scope';
-import { resolveUserPermissions } from '@/modules/rbac/rbac.service';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 import { webhookQueue } from '@/queues/index';
 

@@ -8,7 +8,7 @@ import {
 } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
 import { AppError } from '@/lib/errors';
-import { resourceRequest } from '@/modules/pbac/pbac.resource-scope';
+import { resourceRequest } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { conversationPolicyWhere } from './whatsapp-conversation.repository';
 

@@ -5,29 +5,29 @@ import { closeDb } from '../src/config/db';
 import { closeRedisClients } from '../src/config/redis';
 import { Policy } from '../src/db/schema/access/policies';
 import {
+  createPolicyDto,
+  getTreeStats,
+  policyConditionsSchema,
+  updatePolicyDto,
+} from '../src/modules/access/pbac/admin/policies.dto';
+import { policiesService } from '../src/modules/access/pbac/admin/policies.service';
+import {
   evaluateAttributeCondition,
   evaluateConditionTree,
   evaluatePolicies,
-} from '../src/modules/pbac/pbac.evaluator';
+} from '../src/modules/access/pbac/engine/pbac.evaluator';
+import type {
+  ActorContext,
+  PolicyConditionTree,
+  PolicyEvaluationContext,
+} from '../src/modules/access/pbac/engine/pbac.types';
+import { pbacService } from '../src/modules/access/pbac/pbac.service';
 import {
   isValidAction,
   isValidAttributePath,
   isValidResource,
   PBAC_REGISTRY,
-} from '../src/modules/pbac/pbac.registry';
-import { pbacService } from '../src/modules/pbac/pbac.service';
-import type {
-  ActorContext,
-  PolicyConditionTree,
-  PolicyEvaluationContext,
-} from '../src/modules/pbac/pbac.types';
-import {
-  createPolicyDto,
-  getTreeStats,
-  policyConditionsSchema,
-  updatePolicyDto,
-} from '../src/modules/policies/policies.dto';
-import { policiesService } from '../src/modules/policies/policies.service';
+} from '../src/modules/access/pbac/registry/pbac.registry';
 
 after(async () => {
   await Promise.allSettled([closeRedisClients(), closeDb()]);
@@ -68,7 +68,7 @@ describe('Step 05: PBAC Policy Validation & Hardening', () => {
       name: string;
       condition: {
         attribute: string;
-        operator: import('../src/modules/pbac/pbac.types').ConditionOperator;
+        operator: import('../src/modules/access/pbac/engine/pbac.types').ConditionOperator;
         value: unknown;
       };
       expected: boolean;
@@ -253,7 +253,7 @@ describe('Step 05: PBAC Policy Validation & Hardening', () => {
     for (const tc of testCases) {
       it(tc.name, () => {
         const result = evaluateAttributeCondition(
-          tc.condition as import('../src/modules/pbac/pbac.types').AttributeCondition,
+          tc.condition as import('../src/modules/access/pbac/engine/pbac.types').AttributeCondition,
           baseContext,
         );
         assert.equal(result, tc.expected);

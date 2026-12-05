@@ -4,7 +4,7 @@ import { after, test } from 'node:test';
 
 import { closeDb } from '../src/config/db';
 import { closeRedisClients } from '../src/config/redis';
-import * as invitationsDto from '../src/modules/invitations/invitations.dto';
+import * as invitationsDto from '../src/modules/identity/invitations/invitations.dto';
 
 after(async () => {
   await Promise.allSettled([closeRedisClients(), closeDb()]);

@@ -20,15 +20,15 @@ import {
 } from '../src/db/schema/index';
 import { AppError } from '../src/lib/errors';
 import { auditSupportActions, requireSupportOrUser } from '../src/middleware/support';
-import { issueSupportToken } from '../src/modules/auth/tokens';
+import { SYSTEM_ROLES } from '../src/modules/access/rbac/rbac.service';
+import { issueSupportToken } from '../src/modules/identity/sessions/tokens';
 import { PLATFORM_PERMISSIONS } from '../src/modules/platform/platform.permissions';
 import * as platformRepo from '../src/modules/platform/platform.repository';
 import * as platformService from '../src/modules/platform/platform.service';
 import {
   approveSupportAccess,
   requestSupportApproval,
-} from '../src/modules/platform/support-approvals.service';
-import { SYSTEM_ROLES } from '../src/modules/rbac/rbac.service';
+} from '../src/modules/platform/support-access/support-approvals.service';
 import * as tenantsRepo from '../src/modules/tenants/tenants.repository';
 
 let testTenantId: string;

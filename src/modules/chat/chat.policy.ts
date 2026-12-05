@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { chatChannels } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
 import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
-import { requireResourcePolicy } from '@/modules/pbac/pbac.resource-scope';
+import { requireResourcePolicy } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { createChannelDto } from './chat.dto';
 

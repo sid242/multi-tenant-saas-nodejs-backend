@@ -6,7 +6,10 @@ import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { tenantDb } from '@/db/tenancy/context';
 import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { mergeDefined } from '@/lib/merge-defined';
-import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
+import {
+  enforceProposedResource,
+  resourcePolicyWhere,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { ticketActionColumns } from './support.policy';
 

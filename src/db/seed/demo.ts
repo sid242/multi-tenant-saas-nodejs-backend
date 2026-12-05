@@ -27,11 +27,11 @@ import {
   userGroups,
   users,
 } from '@/db/schema/index';
+import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
+import { seedDefaultRbac } from '@/modules/access/rbac/rbac.service';
 import { assignInitialSubscription, seedDefaultPlans } from '@/modules/billing/billing.service';
 import * as platformRepo from '@/modules/platform/platform.repository';
 import { seedPlatformDefaults } from '@/modules/platform/platform.service';
-import { rbacRepo } from '@/modules/rbac/rbac.repository';
-import { seedDefaultRbac } from '@/modules/rbac/rbac.service';
 
 // Guard: Demo data must never run in production
 if (process.env.NODE_ENV === 'production') {

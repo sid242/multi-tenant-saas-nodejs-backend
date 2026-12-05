@@ -3,7 +3,11 @@ import test from 'node:test';
 import jwt from 'jsonwebtoken';
 
 import { env } from '@/config/env';
-import { issueSupportToken, verifyAccessToken, verifySupportToken } from '@/modules/auth/tokens';
+import {
+  issueSupportToken,
+  verifyAccessToken,
+  verifySupportToken,
+} from '@/modules/identity/sessions/tokens';
 
 test('verifyAccessToken accepts valid HS256 token and rejects algorithm none', () => {
   const validToken = jwt.sign(

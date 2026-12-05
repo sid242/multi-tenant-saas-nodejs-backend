@@ -16,10 +16,10 @@ import { globalLimiter, whatsAppWebhookLimiter } from '@/middleware/rate-limit';
 import { auditSupportActions } from '@/middleware/support';
 import publicApiRouter from '@/modules/developers/public-api.routes';
 import healthRoutes from '@/modules/health/health.routes';
+import { ssoAuthRouter } from '@/modules/identity/sso/sso.routes';
 import internalRoutes from '@/modules/internal/internal.routes';
 import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
-import { ssoAuthRouter } from '@/modules/sso/sso.routes';
-import * as whatsAppWebhookController from '@/modules/whatsapp/webhooks/whatsapp-webhook.controller';
+import whatsAppWebhookRouter from '@/modules/whatsapp/webhooks/whatsapp-webhook.routes';
 import { metricsMiddleware, metricsRouter } from '@/observability/metrics';
 import { bullBoardRouter } from '@/queues/bull-board';
 import apiRoutes from '@/routes';
@@ -48,6 +48,7 @@ export function createApp(): Express {
   app.use(requestContextMiddleware);
   app.use(httpLogger);
   app.use(metricsMiddleware);
+  app.use(cookieParser());
 
   app.use('/health', healthRoutes);
   app.use('/metrics', metricsRouter);
@@ -86,14 +87,10 @@ export function createApp(): Express {
     }),
   );
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-  app.use(cookieParser());
   app.use(auditSupportActions);
   app.use(maintenanceMiddleware);
 
   // Dedicated WhatsApp Webhook Route mounted before globalLimiter with dedicated burst limiter (W9)
-  const whatsAppWebhookRouter = express.Router();
-  whatsAppWebhookRouter.get('/whatsapp', whatsAppWebhookController.verifyWebhook);
-  whatsAppWebhookRouter.post('/whatsapp', whatsAppWebhookController.handleWebhook);
   app.use('/api/v1/webhooks', whatsAppWebhookLimiter, whatsAppWebhookRouter);
 
   app.use('/api/v1', globalLimiter, apiRoutes);

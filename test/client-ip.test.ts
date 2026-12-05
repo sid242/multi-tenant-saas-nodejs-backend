@@ -8,9 +8,9 @@ import { env } from '@/config/env';
 import { closeRedisClients } from '@/config/redis';
 import { apiKeys, tenants } from '@/db/schema';
 import { getClientIp, isIpAllowed, isValidIpRange } from '@/lib/client-ip';
-import { requireApiKey } from '@/middleware/api-key';
+import { requireApiKey } from '@/modules/access/guards/api-key';
 import { createApiKeyDto } from '@/modules/developers/developers.dto';
-import { createScimTokenDto } from '@/modules/sso/sso.dto';
+import { createScimTokenDto } from '@/modules/identity/sso/sso.dto';
 
 after(async () => {
   await Promise.allSettled([closeDb(), closeRedisClients()]);

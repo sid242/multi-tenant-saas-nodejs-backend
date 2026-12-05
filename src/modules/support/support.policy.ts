@@ -5,8 +5,11 @@ import { z } from 'zod';
 import { supportTickets } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
 import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
+import {
+  requireResourcePolicy,
+  resourceActionFlag,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 import { ONBOARDING_PERMISSIONS } from '@/modules/onboarding/onboarding.permissions';
-import { requireResourcePolicy, resourceActionFlag } from '@/modules/pbac/pbac.resource-scope';
 
 import { createTicketDto } from './support.dto';
 

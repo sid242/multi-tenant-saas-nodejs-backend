@@ -16,8 +16,11 @@ import {
 import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, tenantDb } from '@/db/tenancy/context';
 import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
+import {
+  enforceProposedResource,
+  resourcePolicyWhere,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 import { filePolicyWhere } from '@/modules/files/files.policy';
-import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import {
   reportActionColumns,

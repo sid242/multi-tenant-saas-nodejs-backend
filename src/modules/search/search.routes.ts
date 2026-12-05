@@ -1,10 +1,10 @@
 import { Router } from 'express';
 
-import { requireAuth } from '@/middleware/auth';
 import { searchLimiter } from '@/middleware/rate-limit';
-import { resolveTenantContext } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
-import { requirePolicyReadContext } from '@/modules/pbac/pbac.resource-scope';
+import { requireAuth } from '@/modules/access/guards/auth';
+import { resolveTenantContext } from '@/modules/access/guards/tenant';
+import { requirePolicyReadContext } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import * as controller from './search.controller';
 import { searchQueryDto } from './search.dto';

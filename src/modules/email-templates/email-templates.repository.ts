@@ -21,7 +21,10 @@ import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { AppError } from '@/lib/errors';
 import { mergeDefined } from '@/lib/merge-defined';
 import { escapeLike } from '@/lib/utils';
-import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
+import {
+  enforceProposedResource,
+  resourcePolicyWhere,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { suppressionActionColumns, templateActionColumns } from './email-templates.policy';
 

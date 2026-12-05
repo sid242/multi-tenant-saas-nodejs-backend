@@ -13,8 +13,8 @@ import {
   ssoLimiter,
 } from '@/middleware/rate-limit';
 import { isSupportDeniedRoute, SUPPORT_SCOPE_PRESETS } from '@/middleware/support';
-import { SYSTEM_MODULE_DEFINITIONS } from '@/modules/rbac/modules.registry';
-import { assertSsoNotEnforced } from '@/modules/sso/sso.enforcement';
+import { SYSTEM_MODULE_DEFINITIONS } from '@/modules/access/rbac/modules.registry';
+import { assertSsoNotEnforced } from '@/modules/identity/sso/sso.enforcement';
 
 let dbConnected = false;
 

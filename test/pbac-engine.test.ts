@@ -6,12 +6,12 @@ import { leads } from '../src/db/schema/crm/leads';
 import {
   compileConditionTreeToSql,
   compilePoliciesToSqlScope,
-} from '../src/modules/pbac/pbac.compiler';
+} from '../src/modules/access/pbac/engine/pbac.compiler';
 import {
   evaluateAttributeCondition,
   evaluateConditionTree,
   evaluatePolicies,
-} from '../src/modules/pbac/pbac.evaluator';
+} from '../src/modules/access/pbac/engine/pbac.evaluator';
 
 describe('PBAC Evaluator — Attribute & Tree Evaluation', () => {
   const actor = {

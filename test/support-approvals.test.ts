@@ -18,14 +18,14 @@ import {
   tenants,
   users,
 } from '@/db/schema';
-import { startSupportSession } from '@/modules/platform/platform-support.service';
+import { invalidateRbacCache } from '@/modules/access/rbac/rbac.service';
 import { startSupportSessionDto } from '@/modules/platform/platform.dto';
+import { startSupportSession } from '@/modules/platform/support-access/platform-support.service';
 import {
   approveSupportAccess,
   listTenantSupportApprovals,
   requestSupportApproval,
-} from '@/modules/platform/support-approvals.service';
-import { invalidateRbacCache } from '@/modules/rbac/rbac.service';
+} from '@/modules/platform/support-access/support-approvals.service';
 
 after(async () => {
   await Promise.allSettled([closeDb(), closeRedisClients()]);

@@ -3,8 +3,8 @@ import { and, eq, getTableColumns, ilike, isNull, or } from 'drizzle-orm';
 import { emailTemplates, files, roles, tenantMembers, userGroups, users } from '@/db/schema/index';
 import { tenantDb } from '@/db/tenancy/context';
 import { escapeLike } from '@/lib/utils';
+import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { filePolicyWhere } from '@/modules/files/files.policy';
-import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import type { SearchItem } from './search.dto';
 

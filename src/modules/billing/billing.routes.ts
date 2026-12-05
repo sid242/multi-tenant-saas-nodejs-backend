@@ -1,11 +1,11 @@
 import { Router } from 'express';
 
-import { requireAuth } from '@/middleware/auth';
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
 import { billingPublicLimiter, billingWebhookLimiter } from '@/middleware/rate-limit';
-import { requirePermission } from '@/middleware/rbac';
-import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
+import { requireAuth } from '@/modules/access/guards/auth';
+import { requirePermission } from '@/modules/access/guards/rbac';
+import { requireTenant } from '@/modules/access/guards/tenant';
 import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 
 import * as controller from './billing.controller';

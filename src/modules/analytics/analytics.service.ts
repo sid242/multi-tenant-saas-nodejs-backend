@@ -8,8 +8,8 @@ import { tenantDb } from '@/db/tenancy/context';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import { createDownloadUrl, putObject } from '@/lib/s3';
+import { resourceRequest } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
-import { resourceRequest } from '@/modules/pbac/pbac.resource-scope';
 
 import type { CreateReportDefinitionDto, RecordUsageEventDto } from './analytics.dto';
 import * as analyticsRepo from './analytics.repository';

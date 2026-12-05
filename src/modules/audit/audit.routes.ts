@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
-import { requirePermission } from '@/middleware/rbac';
 import { validate } from '@/middleware/validate';
+import { requirePermission } from '@/modules/access/guards/rbac';
 
 import * as controller from './audit.controller';
 import * as dto from './audit.dto';

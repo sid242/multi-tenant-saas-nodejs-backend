@@ -8,7 +8,7 @@ import {
   groupIdParamDto,
   listGroupMembersQueryDto,
   updateGroupDto,
-} from '@/modules/groups/groups.dto';
+} from '@/modules/access/groups/groups.dto';
 
 export const UserGroupSchema = z.object({
   id: z.string().uuid().openapi({ example: 'a1111111-2222-3333-4444-555555555555' }),

@@ -242,7 +242,8 @@ export async function processMaintenance(job: Job): Promise<{ removed: number; f
       throw new Error('rebuild-member-hierarchy requires tenantId');
     }
     const { withTenantTransaction } = await import('@/db/tenancy/rls');
-    const { rebuildTenantHierarchy } = await import('@/modules/org/hierarchy.service');
+    const { rebuildTenantHierarchy } =
+      await import('@/modules/organization/hierarchy/hierarchy.service');
     const count = await withTenantTransaction(tenantId, async (tx) =>
       rebuildTenantHierarchy(tenantId, tx),
     );

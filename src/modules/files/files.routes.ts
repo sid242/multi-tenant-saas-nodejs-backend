@@ -1,9 +1,9 @@
 import { Router } from 'express';
 
-import { requireAuth } from '@/middleware/auth';
 import { shareAccessLimiter, uploadLimiter } from '@/middleware/rate-limit';
-import { resolveTenantContext } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
+import { requireAuth } from '@/modules/access/guards/auth';
+import { resolveTenantContext } from '@/modules/access/guards/tenant';
 import * as controller from '@/modules/files/files.controller';
 import {
   createFolderDto,

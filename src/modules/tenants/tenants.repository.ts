@@ -45,11 +45,11 @@ import {
 } from '@/db/tenancy/context';
 import { attachUsers } from '@/lib/attach-users';
 import { cache } from '@/lib/cache';
-import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
-import * as rbacRepo from '@/modules/rbac/rbac.repository';
-import * as rbacService from '@/modules/rbac/rbac.service';
+import { memberActionColumns } from '@/modules/access/members/members.guard';
+import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource-scope';
+import * as rbacRepo from '@/modules/access/rbac/rbac.repository';
+import * as rbacService from '@/modules/access/rbac/rbac.service';
 
-import { memberActionColumns } from './members.policy';
 import type { ListMembersQueryDto } from './tenants.dto';
 
 /**

@@ -7,13 +7,13 @@ import { closeDb, db } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
 import { roles, tenantMemberRoles, tenantMembers, tenants, users } from '@/db/schema';
 import { withTenantTransaction } from '@/db/tenancy/rls';
+import { updateMemberRole } from '@/modules/access/members/tenants-members.service';
 import {
   countTenantOwners,
   getEffectivePermissions,
   rbacRepo,
-} from '@/modules/rbac/rbac.repository';
-import { canonicalTenantRoleKey } from '@/modules/rbac/role-keys';
-import { updateMemberRole } from '@/modules/tenants/tenants-members.service';
+} from '@/modules/access/rbac/rbac.repository';
+import { canonicalTenantRoleKey } from '@/modules/access/rbac/role-keys';
 
 after(async () => {
   await Promise.allSettled([closeDb(), closeRedisClients()]);

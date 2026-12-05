@@ -22,9 +22,9 @@ import {
   claimSsoDomain,
   normalizeSsoDomain,
   verifySsoDomain,
-} from '@/modules/sso/sso-domains.service';
-import { resolveSsoIdentity } from '@/modules/sso/sso-identities.repository';
-import { ssoRepo } from '@/modules/sso/sso.repository';
+} from '@/modules/identity/sso/sso-domains.service';
+import { resolveSsoIdentity } from '@/modules/identity/sso/sso-identities.repository';
+import { ssoRepo } from '@/modules/identity/sso/sso.repository';
 import { closeQueues } from '@/queues';
 import { closeSocketEmitter } from '@/sockets/emitter';
 

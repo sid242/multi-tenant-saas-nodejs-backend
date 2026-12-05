@@ -40,7 +40,10 @@ import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/conte
 import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { mergeDefined } from '@/lib/merge-defined';
 import { escapeLike } from '@/lib/utils';
-import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
+import {
+  enforceProposedResource,
+  resourcePolicyWhere,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import type {
   ChatChannelType,

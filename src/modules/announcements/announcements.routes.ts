@@ -1,8 +1,8 @@
 import { Router } from 'express';
 
-import { optionalAuth, requireAuth } from '@/middleware/auth';
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
 import { validate } from '@/middleware/validate';
+import { optionalAuth, requireAuth } from '@/modules/access/guards/auth';
 import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 
 import * as controller from './announcements.controller';

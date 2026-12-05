@@ -3,11 +3,15 @@ import { after, describe, it } from 'node:test';
 
 import { closeDb } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
-import * as authRepo from '@/modules/auth/auth.repository';
-import * as authService from '@/modules/auth/auth.service';
-import { assertSafeUrl, validateReturnTo } from '@/modules/sso/sso.security';
-import { ssoService } from '@/modules/sso/sso.service';
-import { consumeSsoState, createSsoState, recordSamlAssertion } from '@/modules/sso/sso.state';
+import * as authRepo from '@/modules/identity/auth/auth.repository';
+import * as authService from '@/modules/identity/auth/auth.service';
+import { assertSafeUrl, validateReturnTo } from '@/modules/identity/sso/sso.security';
+import { ssoService } from '@/modules/identity/sso/sso.service';
+import {
+  consumeSsoState,
+  createSsoState,
+  recordSamlAssertion,
+} from '@/modules/identity/sso/sso.state';
 
 after(async () => {
   await Promise.allSettled([closeRedisClients(), closeDb()]);

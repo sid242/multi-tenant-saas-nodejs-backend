@@ -7,7 +7,10 @@ import {
   type WhatsAppUsageRecord,
 } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
-import { resourcePolicyWhere, resourceRequest } from '@/modules/pbac/pbac.resource-scope';
+import {
+  resourcePolicyWhere,
+  resourceRequest,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { messageParentScope } from './whatsapp-message.repository';
 

@@ -12,7 +12,7 @@ import {
   updateModuleDto,
   updatePermissionDto,
   updateRoleDto,
-} from '@/modules/rbac/rbac.dto';
+} from '@/modules/access/rbac/rbac.dto';
 
 export const PermissionSchema = z.object({
   id: z.string().uuid(),

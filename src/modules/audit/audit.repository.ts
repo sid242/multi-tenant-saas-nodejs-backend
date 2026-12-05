@@ -31,7 +31,7 @@ import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, primaryDbHandle, tenantDb } from '@/db/tenancy/context';
 import { AppError } from '@/lib/errors';
 import { putObject } from '@/lib/s3';
-import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
+import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { computeAuditRowHash } from './audit.crypto';
 

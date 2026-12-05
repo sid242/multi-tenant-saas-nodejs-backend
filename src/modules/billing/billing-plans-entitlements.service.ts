@@ -5,8 +5,8 @@ import { env } from '@/config/env';
 import { tenants, type PlanLimits, type Subscription } from '@/db/schema';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
+import * as rbacRepo from '@/modules/access/rbac/rbac.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
-import * as rbacRepo from '@/modules/rbac/rbac.repository';
 import { tenantBrandingRepo } from '@/modules/tenants/tenant-branding.repository';
 import {
   getEffectiveUrlMode,

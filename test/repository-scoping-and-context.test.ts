@@ -15,10 +15,10 @@ import {
   users,
 } from '@/db/schema';
 import { withTenantTransaction } from '@/db/tenancy/rls';
+import * as rbacRepo from '@/modules/access/rbac/rbac.repository';
 import { addressRepo } from '@/modules/addresses/addresses.repository';
 import * as filesRepo from '@/modules/files/files.repository';
-import * as invitationsRepo from '@/modules/invitations/invitations.repository';
-import * as rbacRepo from '@/modules/rbac/rbac.repository';
+import * as invitationsRepo from '@/modules/identity/invitations/invitations.repository';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 import { closeQueues } from '@/queues';
 import { closeSocketEmitter } from '@/sockets/emitter';

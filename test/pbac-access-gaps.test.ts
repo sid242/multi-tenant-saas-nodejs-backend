@@ -7,17 +7,17 @@ import { closeDb } from '../src/config/db';
 import { closeRedisClients } from '../src/config/redis';
 import { leads } from '../src/db/schema/crm/leads';
 import { AppError } from '../src/lib/errors';
-import { leadsRepo } from '../src/modules/leads/leads.repository';
-import { leadsService } from '../src/modules/leads/leads.service';
-import { compileConditionTreeToSql } from '../src/modules/pbac/pbac.compiler';
-import { evaluateConditionTree } from '../src/modules/pbac/pbac.evaluator';
-import { requirePolicy } from '../src/modules/pbac/pbac.middleware';
-import { pbacService } from '../src/modules/pbac/pbac.service';
+import { requirePolicy } from '../src/modules/access/pbac/context/pbac.middleware';
+import { compileConditionTreeToSql } from '../src/modules/access/pbac/engine/pbac.compiler';
+import { evaluateConditionTree } from '../src/modules/access/pbac/engine/pbac.evaluator';
 import type {
   ActorContext,
   PolicyConditionTree,
   PolicyEvaluationContext,
-} from '../src/modules/pbac/pbac.types';
+} from '../src/modules/access/pbac/engine/pbac.types';
+import { pbacService } from '../src/modules/access/pbac/pbac.service';
+import { leadsRepo } from '../src/modules/leads/leads.repository';
+import { leadsService } from '../src/modules/leads/leads.service';
 
 after(async () => {
   await Promise.allSettled([closeRedisClients(), closeDb()]);

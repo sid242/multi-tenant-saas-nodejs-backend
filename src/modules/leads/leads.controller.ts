@@ -4,7 +4,7 @@ import { Request, Response } from 'express';
 import { leads } from '@/db/schema/crm/leads';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
-import { applyPolicyScope } from '@/modules/pbac/pbac.scope';
+import { applyPolicyScope } from '@/modules/access/pbac/context/pbac.scope';
 
 import { CreateLeadDto, LeadIdParamDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadsService } from './leads.service';

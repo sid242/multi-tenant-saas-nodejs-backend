@@ -4,7 +4,7 @@ import { closeDb, db } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
 import { tenants } from '@/db/schema';
 import { drainDedicatedPools, getTenantDb } from '@/db/tenancy/tenant-db';
-import { backfillScimTokens } from '@/modules/sso/scim-token-backfill';
+import { backfillScimTokens } from '@/modules/identity/sso/scim-token-backfill';
 
 if (!process.argv.includes('--writes-frozen'))
   throw new Error('Freeze SCIM token management and pass --writes-frozen; see the rollout guide');

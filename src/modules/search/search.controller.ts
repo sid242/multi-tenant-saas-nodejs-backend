@@ -2,9 +2,9 @@ import type { Request, Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
+import { pbacService } from '@/modules/access/pbac/pbac.service';
 import { isModuleAvailable } from '@/modules/optional-modules/availability';
 import { optionalModules } from '@/modules/optional-modules/registry';
-import { pbacService } from '@/modules/pbac/pbac.service';
 
 import type { SearchItem, SearchQueryDto } from './search.dto';
 import * as service from './search.service';

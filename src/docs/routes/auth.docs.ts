@@ -15,7 +15,7 @@ import {
   resetPasswordDto,
   verifyEmailDto,
   verifyTwoFactorChallengeDto,
-} from '@/modules/auth/auth.dto';
+} from '@/modules/identity/auth/auth.dto';
 
 /**
  * Registers auth docs.

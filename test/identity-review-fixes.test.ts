@@ -9,20 +9,20 @@ import { tenants, users } from '../src/db/schema/index';
 import { encrypt } from '../src/lib/crypto';
 import { isPrivateOrReservedHostResolved } from '../src/lib/mailer';
 import { blockInSupportSession } from '../src/middleware/support';
-import * as authRepo from '../src/modules/auth/auth.repository';
-import * as authService from '../src/modules/auth/auth.service';
-import * as sessionsRepo from '../src/modules/auth/sessions.repository';
+import * as authRepo from '../src/modules/identity/auth/auth.repository';
+import * as authService from '../src/modules/identity/auth/auth.service';
+import * as twoFactorService from '../src/modules/identity/mfa/two-factor.service';
+import * as sessionsRepo from '../src/modules/identity/sessions/sessions.repository';
 import {
   createMagicLinkToken,
   issueTokens,
   revokeRefreshToken,
   verifyAndConsumeMagicLinkToken,
-} from '../src/modules/auth/tokens';
-import * as twoFactorService from '../src/modules/auth/two-factor.service';
+} from '../src/modules/identity/sessions/tokens';
 import {
   createHashedVerificationToken,
   hashToken,
-} from '../src/modules/auth/verification.repository';
+} from '../src/modules/identity/verification/verification.repository';
 import { buildPlatformUrl } from '../src/modules/tenants/tenant-url.service';
 import * as tenantsRepo from '../src/modules/tenants/tenants.repository';
 

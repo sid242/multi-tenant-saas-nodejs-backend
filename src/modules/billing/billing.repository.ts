@@ -54,7 +54,7 @@ import {
 } from '@/db/schema';
 import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { resolveActorStaffId } from '@/db/tenancy/actor-staff';
-import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
+import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import type {
   ListPaymentsQueryDto,

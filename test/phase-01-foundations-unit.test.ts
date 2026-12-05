@@ -6,7 +6,11 @@ import { env } from '../src/config/env';
 import { closeRedisClients } from '../src/config/redis';
 import { outboxEvents } from '../src/db/schema/audit/outbox-events';
 import { outboxStatusEnum } from '../src/db/schema/enums';
-import { hasValidBffSecret, requireTenant, resolveTenantContext } from '../src/middleware/tenant';
+import {
+  hasValidBffSecret,
+  requireTenant,
+  resolveTenantContext,
+} from '../src/modules/access/guards/tenant';
 
 after(async () => {
   await Promise.allSettled([closeRedisClients(), closeDb()]);

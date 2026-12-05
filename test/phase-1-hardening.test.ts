@@ -12,13 +12,13 @@ import {
   platformSupportSessions,
   users,
 } from '../src/db/schema/index';
-import { requireAuth } from '../src/middleware/auth';
 import { requirePlatformAuth } from '../src/middleware/platform';
-import { resolveTenantContext } from '../src/middleware/tenant';
-import * as authRepo from '../src/modules/auth/auth.repository';
-import * as authService from '../src/modules/auth/auth.service';
-import { createMagicLinkToken, issueTokens } from '../src/modules/auth/tokens';
+import { requireAuth } from '../src/modules/access/guards/auth';
+import { resolveTenantContext } from '../src/modules/access/guards/tenant';
 import * as filesRepo from '../src/modules/files/files.repository';
+import * as authRepo from '../src/modules/identity/auth/auth.repository';
+import * as authService from '../src/modules/identity/auth/auth.service';
+import { createMagicLinkToken, issueTokens } from '../src/modules/identity/sessions/tokens';
 import * as platformService from '../src/modules/platform/platform.service';
 import { tenantsRepo } from '../src/modules/tenants/tenants.repository';
 import * as tenantsService from '../src/modules/tenants/tenants.service';

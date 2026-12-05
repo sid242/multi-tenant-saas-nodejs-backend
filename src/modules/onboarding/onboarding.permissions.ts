@@ -1,4 +1,4 @@
-import type { DomainModuleDefinition } from '@/modules/rbac/modules.types';
+import type { DomainModuleDefinition } from '@/modules/access/rbac/modules.types';
 
 export const ONBOARDING_PERMISSIONS = {
   ONBOARDING_READ: 'onboarding:read',

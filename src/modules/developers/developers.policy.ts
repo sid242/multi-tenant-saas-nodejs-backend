@@ -5,7 +5,10 @@ import { z } from 'zod';
 import { apiKeys, webhookEndpoints } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
 import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
-import { requireResourcePolicy, resourceActionFlag } from '@/modules/pbac/pbac.resource-scope';
+import {
+  requireResourcePolicy,
+  resourceActionFlag,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { createApiKeyDto, createWebhookEndpointDto } from './developers.dto';
 import { DEVELOPERS_PERMISSIONS as P } from './developers.permissions';

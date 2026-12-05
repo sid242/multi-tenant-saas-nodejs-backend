@@ -17,7 +17,7 @@ import {
   enforceProposedResource,
   requireResourcePolicy,
   resourceActionFlag,
-} from '@/modules/pbac/pbac.resource-scope';
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import * as accountRepo from './repositories/whatsapp-account.repository';
 import * as contactRepo from './repositories/whatsapp-contact.repository';

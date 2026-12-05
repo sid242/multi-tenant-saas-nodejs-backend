@@ -21,23 +21,23 @@ import {
 } from '@/db/schema';
 import { encrypt } from '@/lib/crypto';
 import { requirePlatformAuth } from '@/middleware/platform';
-import { issueSupportToken } from '@/modules/auth/tokens';
-import { consumeTotpCode } from '@/modules/auth/totp-replay';
-import { addPlatformGroupMembers } from '@/modules/groups/groups.service';
+import { addPlatformGroupMembers } from '@/modules/access/groups/groups.service';
+import { consumeTotpCode } from '@/modules/identity/mfa/totp-replay';
+import { issueSupportToken } from '@/modules/identity/sessions/tokens';
 import {
   enablePlatformTwoFactor,
   setupPlatformTwoFactor,
   verifyPlatformTwoFactorChallenge,
-} from '@/modules/platform/platform-2fa.service';
-import { assertPlatformRoleGrantable } from '@/modules/platform/platform-grants';
-import { loginStaff } from '@/modules/platform/platform-staff.service';
-import { STAFF_RESET_DELIVERY_EVENT } from '@/modules/platform/staff-password-reset-delivery';
+} from '@/modules/platform/identity/platform-2fa.service';
+import { loginStaff } from '@/modules/platform/identity/platform-staff.service';
+import { STAFF_RESET_DELIVERY_EVENT } from '@/modules/platform/identity/staff-password-reset-delivery';
 import {
   completeStaffPasswordReset,
   requestStaffPasswordReset,
-} from '@/modules/platform/staff-password-reset.service';
-import { isStaffSessionActive } from '@/modules/platform/staff-sessions.repository';
-import { issueStaffToken } from '@/modules/platform/staff-tokens';
+} from '@/modules/platform/identity/staff-password-reset.service';
+import { isStaffSessionActive } from '@/modules/platform/identity/staff-sessions.repository';
+import { issueStaffToken } from '@/modules/platform/identity/staff-tokens';
+import { assertPlatformRoleGrantable } from '@/modules/platform/platform-grants';
 import { closeQueues, emailQueue } from '@/queues';
 import { processOutboxEvents } from '@/queues/workers/outbox.worker';
 

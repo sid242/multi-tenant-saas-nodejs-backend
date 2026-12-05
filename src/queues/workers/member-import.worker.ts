@@ -2,7 +2,7 @@ import { UnrecoverableError, type Job } from 'bullmq';
 
 import { runWithTenantDb } from '@/db/tenancy/context';
 import { getTenantDb } from '@/lib/db-manager';
-import { resolveUserPermissions } from '@/modules/rbac/rbac.service';
+import { resolveUserPermissions } from '@/modules/access/rbac/rbac.service';
 import type {
   ImportOutcome,
   MemberImportJobData,

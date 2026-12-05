@@ -42,6 +42,7 @@ export const leads = pgTable(
     regionId: text('regionId'), // e.g. 'apac', 'emea', 'amer'
     departmentScopeId: uuid('departmentScopeId'), // structured scope; preserve legacy departmentId text until contract release
     shiftId: uuid('shiftId'),
+    countryGeoId: bigint('countryGeoId', { mode: 'number' }),
     stateGeoId: bigint('stateGeoId', { mode: 'number' }),
     districtGeoId: bigint('districtGeoId', { mode: 'number' }),
     localityGeoId: bigint('localityGeoId', { mode: 'number' }),
@@ -69,6 +70,7 @@ export const leads = pgTable(
     index('Lead_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),
     index('Lead_tenantId_departmentScopeId_idx').on(table.tenantId, table.departmentScopeId),
     index('Lead_tenantId_shiftId_idx').on(table.tenantId, table.shiftId),
+    index('Lead_tenantId_countryGeoId_idx').on(table.tenantId, table.countryGeoId),
     index('Lead_tenantId_stateGeoId_idx').on(table.tenantId, table.stateGeoId),
     index('Lead_tenantId_districtGeoId_idx').on(table.tenantId, table.districtGeoId),
     index('Lead_tenantId_localityGeoId_idx').on(table.tenantId, table.localityGeoId),

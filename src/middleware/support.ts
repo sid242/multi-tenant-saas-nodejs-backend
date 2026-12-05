@@ -4,11 +4,11 @@ import { ACCESS_TOKEN_COOKIE, AUTH_HEADERS } from '@/constants/index';
 import { runWithTenantDb } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { AppError } from '@/lib/errors';
+import { resolveUserPermissions, SYSTEM_ROLES } from '@/modules/access/rbac/rbac.service';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
-import { verifyAccessToken, verifySupportToken } from '@/modules/auth/tokens';
+import { verifyAccessToken, verifySupportToken } from '@/modules/identity/sessions/tokens';
 import * as platformRepo from '@/modules/platform/platform.repository';
-import { loadActiveSupportAccess } from '@/modules/platform/support-access';
-import { resolveUserPermissions, SYSTEM_ROLES } from '@/modules/rbac/rbac.service';
+import { loadActiveSupportAccess } from '@/modules/platform/support-access/support-access';
 
 export const SUPPORT_SCOPE_PRESETS = {
   READ_ONLY: [

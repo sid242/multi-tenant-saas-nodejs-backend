@@ -1,9 +1,9 @@
 import { Router } from 'express';
 
-import { requireAuth } from '@/middleware/auth';
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
 import { authLimiter } from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
+import { requireAuth } from '@/modules/access/guards/auth';
 import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 
 import * as controller from './privacy.controller';

@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { requirePlatformPermission } from '../src/middleware/platform';
-import { requirePermission } from '../src/middleware/rbac';
-import * as groupsDto from '../src/modules/groups/groups.dto';
-import { groupsModuleDefinition } from '../src/modules/groups/groups.permissions';
-import { slugify } from '../src/modules/groups/groups.service';
+import * as groupsDto from '../src/modules/access/groups/groups.dto';
+import { groupsModuleDefinition } from '../src/modules/access/groups/groups.permissions';
+import { slugify } from '../src/modules/access/groups/groups.service';
+import { requirePermission } from '../src/modules/access/guards/rbac';
+import { SYSTEM_MODULE_DEFINITIONS } from '../src/modules/access/rbac/modules.registry';
 import { PLATFORM_PERMISSIONS } from '../src/modules/platform/platform.permissions';
-import { SYSTEM_MODULE_DEFINITIONS } from '../src/modules/rbac/modules.registry';
 
 test('groupsModuleDefinition is registered in system domain module registry', () => {
   const groupModule = SYSTEM_MODULE_DEFINITIONS.find((m) => m.key === 'groups');

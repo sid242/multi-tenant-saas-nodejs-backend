@@ -1,10 +1,10 @@
 import type { RequestHandler } from 'express';
 
 import { AppError } from '@/lib/errors';
+import { findDisabledTenantModules } from '@/modules/access/rbac/rbac.repository';
 import { getTenantEntitlements } from '@/modules/billing/billing.service';
 import { findFeatureFlagByKey } from '@/modules/feature-flags/feature-flags.repository';
 import { evaluate } from '@/modules/feature-flags/feature-flags.service';
-import { findDisabledTenantModules } from '@/modules/rbac/rbac.repository';
 
 import {
   isModuleInstalled,

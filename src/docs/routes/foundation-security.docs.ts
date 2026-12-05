@@ -2,11 +2,11 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
 import { errorResponse, successResponse } from '@/docs/helpers';
-import { socketTicketDto } from '@/modules/auth/socket-tickets';
+import { socketTicketDto } from '@/modules/identity/sessions/socket-tickets';
 import {
   approvalIdParamsDto,
   requestSupportApprovalDto,
-} from '@/modules/platform/support-approvals.service';
+} from '@/modules/platform/support-access/support-approvals.service';
 
 /**
  * Registers foundation security docs.

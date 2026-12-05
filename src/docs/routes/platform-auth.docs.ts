@@ -2,7 +2,7 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
 import { errorResponse, successResponse } from '@/docs/helpers';
-import { enableTwoFactorDto } from '@/modules/auth/auth.dto';
+import { enableTwoFactorDto } from '@/modules/identity/auth/auth.dto';
 import {
   completeStaffPasswordResetDto,
   loginStaffDto,

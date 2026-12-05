@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 
-import { requireResourcePolicy } from '@/modules/pbac/pbac.resource-scope';
+import { requireResourcePolicy } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import * as auditRepo from './audit.repository';
 

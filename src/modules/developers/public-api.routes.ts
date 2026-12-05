@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
-import { requireApiKey, requireApiKeyScope } from '@/middleware/api-key';
+import { requireApiKey, requireApiKeyScope } from '@/modules/access/guards/api-key';
 
 import { listPublicApiFiles, listPublicApiMembers } from './public-api.service';
 

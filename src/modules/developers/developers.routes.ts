@@ -1,10 +1,10 @@
 import { Router } from 'express';
 
-import { requireAuth } from '@/middleware/auth';
 import { authLimiter } from '@/middleware/rate-limit';
-import { requirePermission } from '@/middleware/rbac';
-import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
+import { requireAuth } from '@/modules/access/guards/auth';
+import { requirePermission } from '@/modules/access/guards/rbac';
+import { requireTenant } from '@/modules/access/guards/tenant';
 
 import * as controller from './developers.controller';
 import * as dto from './developers.dto';

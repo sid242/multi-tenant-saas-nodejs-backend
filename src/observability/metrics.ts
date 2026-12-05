@@ -34,22 +34,30 @@ export function metricsMiddleware(req: Request, res: Response, next: NextFunctio
 const platformMetricsGuard = requirePlatformPermission(PLATFORM_PERMISSIONS.HEALTH_READ);
 
 export const metricsRouter = Router().get('/', async (req: Request, res: Response, next) => {
-  const token = extractInternalToken(req);
-  const hasTokenAuth =
-    (Boolean(env.METRICS_BEARER_TOKEN) && safeSecretEqual(token, env.METRICS_BEARER_TOKEN)) ||
-    isValidInternalSecret(token);
+  try {
+    const token = extractInternalToken(req);
+    const hasTokenAuth =
+      (Boolean(env.METRICS_BEARER_TOKEN) && safeSecretEqual(token, env.METRICS_BEARER_TOKEN)) ||
+      isValidInternalSecret(token);
 
-  if (!hasTokenAuth) {
-    return void requirePlatformAuth(req, res, (authErr?: unknown) => {
-      if (authErr) return next(authErr);
-      platformMetricsGuard(req, res, async (permErr?: unknown) => {
-        if (permErr) return next(permErr);
-        res.set('Content-Type', client.register.contentType);
-        res.end(await client.register.metrics());
+    if (!hasTokenAuth) {
+      return void requirePlatformAuth(req, res, (authErr?: unknown) => {
+        if (authErr) return next(authErr);
+        platformMetricsGuard(req, res, async (permErr?: unknown) => {
+          if (permErr) return next(permErr);
+          try {
+            res.set('Content-Type', client.register.contentType);
+            res.end(await client.register.metrics());
+          } catch (err) {
+            next(err);
+          }
+        });
       });
-    });
-  }
+    }
 
-  res.set('Content-Type', client.register.contentType);
-  res.end(await client.register.metrics());
+    res.set('Content-Type', client.register.contentType);
+    res.end(await client.register.metrics());
+  } catch (err) {
+    next(err);
+  }
 });

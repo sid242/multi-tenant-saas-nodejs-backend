@@ -5,13 +5,13 @@ import { inArray } from 'drizzle-orm';
 import { closeDb, db } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
 import { users } from '@/db/schema/index';
-import * as accessService from '@/modules/audit/access.service';
+import * as accessService from '@/modules/access/explain/access.service';
+import * as groupsService from '@/modules/access/groups/groups.service';
+import * as rbacService from '@/modules/access/rbac/rbac.service';
 import { redactSensitiveData } from '@/modules/audit/audit.redactor';
 import * as auditService from '@/modules/audit/audit.service';
-import * as authRepo from '@/modules/auth/auth.repository';
 import * as billingRepo from '@/modules/billing/billing.repository';
-import * as groupsService from '@/modules/groups/groups.service';
-import * as rbacService from '@/modules/rbac/rbac.service';
+import * as authRepo from '@/modules/identity/auth/auth.repository';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
 after(async () => {

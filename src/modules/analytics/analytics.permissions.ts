@@ -1,4 +1,4 @@
-import type { DomainModuleDefinition } from '@/modules/rbac/modules.types';
+import type { DomainModuleDefinition } from '@/modules/access/rbac/modules.types';
 
 export const analyticsModuleDefinition: DomainModuleDefinition = {
   key: 'analytics',

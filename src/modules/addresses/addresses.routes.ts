@@ -1,11 +1,11 @@
 import { Router } from 'express';
 
-import { requireAuth } from '@/middleware/auth';
 import { addressLimiter } from '@/middleware/rate-limit';
-import { requirePermission } from '@/middleware/rbac';
 import { blockInSupportSession } from '@/middleware/support';
-import { resolveTenantContext } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
+import { requireAuth } from '@/modules/access/guards/auth';
+import { requirePermission } from '@/modules/access/guards/rbac';
+import { resolveTenantContext } from '@/modules/access/guards/tenant';
 
 import * as controller from './addresses.controller';
 import {

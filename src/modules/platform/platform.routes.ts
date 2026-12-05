@@ -7,30 +7,33 @@ import {
   socketTicketLimiter,
 } from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
+import * as groupsDto from '@/modules/access/groups/groups.dto';
+import * as platformGroupsController from '@/modules/access/groups/platform-groups.controller';
+import * as policiesController from '@/modules/access/pbac/admin/policies.controller';
+import * as policiesDto from '@/modules/access/pbac/admin/policies.dto';
+import * as rbacController from '@/modules/access/rbac/rbac.controller';
+import * as rbacDto from '@/modules/access/rbac/rbac.dto';
 import {
   disableTwoFactorDto,
   enableTwoFactorDto,
   verifyTwoFactorChallengeDto,
-} from '@/modules/auth/auth.dto';
-import { createSocketTicket } from '@/modules/auth/socket-ticket.controller';
-import { socketTicketDto } from '@/modules/auth/socket-tickets';
-import * as groupsDto from '@/modules/groups/groups.dto';
-import * as platformGroupsController from '@/modules/groups/platform-groups.controller';
-import * as policiesController from '@/modules/policies/policies.controller';
-import * as policiesDto from '@/modules/policies/policies.dto';
+} from '@/modules/identity/auth/auth.dto';
+import { createSocketTicket } from '@/modules/identity/sessions/socket-ticket.controller';
+import { socketTicketDto } from '@/modules/identity/sessions/socket-tickets';
+import * as usersController from '@/modules/identity/users/users.controller';
+import * as usersDto from '@/modules/identity/users/users.dto';
+import * as approvalController from '@/modules/platform/support-access/support-approvals.controller';
+import {
+  approvalIdParamsDto,
+  requestSupportApprovalDto,
+} from '@/modules/platform/support-access/support-approvals.service';
 import * as privacyController from '@/modules/privacy/privacy.controller';
 import * as privacyDto from '@/modules/privacy/privacy.dto';
-import * as rbacController from '@/modules/rbac/rbac.controller';
-import * as rbacDto from '@/modules/rbac/rbac.dto';
 import * as tenantDto from '@/modules/tenants/tenants.dto';
-import * as usersController from '@/modules/users/users.controller';
-import * as usersDto from '@/modules/users/users.dto';
 
 import * as controller from './platform.controller';
 import * as dto from './platform.dto';
 import { PLATFORM_PERMISSIONS } from './platform.permissions';
-import * as approvalController from './support-approvals.controller';
-import { approvalIdParamsDto, requestSupportApprovalDto } from './support-approvals.service';
 
 const router: Router = Router();
 

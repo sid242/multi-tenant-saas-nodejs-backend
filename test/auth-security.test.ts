@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import bcrypt from 'bcryptjs';
 
-import { loginDto, registerDto, verifyTwoFactorChallengeDto } from '../src/modules/auth/auth.dto';
-import { hashToken } from '../src/modules/auth/verification.repository';
+import {
+  loginDto,
+  registerDto,
+  verifyTwoFactorChallengeDto,
+} from '../src/modules/identity/auth/auth.dto';
+import { hashToken } from '../src/modules/identity/verification/verification.repository';
 
 test('Sign-in trims email without applying the registration password minimum', () => {
   assert.deepEqual(loginDto.parse({ email: ' member@example.com ', password: 'short' }), {

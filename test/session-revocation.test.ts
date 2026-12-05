@@ -15,12 +15,12 @@ import {
   revokeAllUserTokens,
   revokeRefreshToken,
   verifyAccessToken,
-} from '@/modules/auth/tokens';
+} from '@/modules/identity/sessions/tokens';
 import {
   isStaffSessionActive,
   revokeStaffSessions,
-} from '@/modules/platform/staff-sessions.repository';
-import { issueStaffToken } from '@/modules/platform/staff-tokens';
+} from '@/modules/platform/identity/staff-sessions.repository';
+import { issueStaffToken } from '@/modules/platform/identity/staff-tokens';
 
 after(async () => {
   await Promise.allSettled([closeDb(), closeRedisClients()]);

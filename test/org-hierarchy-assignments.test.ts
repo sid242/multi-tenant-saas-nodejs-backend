@@ -15,9 +15,9 @@ import {
   users,
 } from '@/db/schema';
 import { withTenantTransaction } from '@/db/tenancy/rls';
-import * as assignmentsService from '@/modules/org/assignments.service';
-import * as hierarchyService from '@/modules/org/hierarchy.service';
-import * as orgService from '@/modules/org/org.service';
+import * as assignmentsService from '@/modules/organization/assignments/assignments.service';
+import * as hierarchyService from '@/modules/organization/hierarchy/hierarchy.service';
+import * as orgService from '@/modules/organization/org.service';
 import { closeQueues } from '@/queues';
 import { closeSocketEmitter } from '@/sockets/emitter';
 

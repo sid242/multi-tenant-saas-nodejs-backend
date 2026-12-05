@@ -14,8 +14,8 @@ import {
 import { localizeZodError } from '@/lib/i18n/zod-error-map';
 import { getLocale, requestContext } from '@/lib/request-context';
 import { errorHandler } from '@/middleware/error';
+import { updateMeDto } from '@/modules/identity/users/users.dto';
 import { updateTenantSettingsDto } from '@/modules/tenants/tenants.dto';
-import { updateMeDto } from '@/modules/users/users.dto';
 
 test('i18n: normalizeLocale converts locale tags to supported base language', () => {
   assert.equal(normalizeLocale('en'), 'en');

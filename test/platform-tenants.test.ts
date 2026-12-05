@@ -5,7 +5,7 @@ import { after, test } from 'node:test';
 import { closeDb, db } from '../src/config/db';
 import { closeRedisClients } from '../src/config/redis';
 import { platformStaff } from '../src/db/schema/index';
-import { createMagicLinkToken } from '../src/modules/auth/tokens';
+import { createMagicLinkToken } from '../src/modules/identity/sessions/tokens';
 import {
   listPlatformTenantsQueryDto,
   provisionTenantDto,

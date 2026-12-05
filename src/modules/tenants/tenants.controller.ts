@@ -2,11 +2,11 @@ import type { Request, Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
+import { pbacService } from '@/modules/access/pbac/pbac.service';
+import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
 import * as billingService from '@/modules/billing/billing.service';
 import { getModuleAvailability } from '@/modules/optional-modules/availability';
-import { pbacService } from '@/modules/pbac/pbac.service';
 import * as platformRepo from '@/modules/platform/platform.repository';
-import { rbacRepo } from '@/modules/rbac/rbac.repository';
 
 import * as importJobs from './member-import-jobs.service';
 import type {

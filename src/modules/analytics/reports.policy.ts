@@ -11,7 +11,7 @@ import {
   requireResourcePolicy,
   resourceActionFlag,
   resourceRequest,
-} from '@/modules/pbac/pbac.resource-scope';
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { createReportDefinitionDto } from './analytics.dto';
 import { getReportDefinitionById } from './analytics.repository';

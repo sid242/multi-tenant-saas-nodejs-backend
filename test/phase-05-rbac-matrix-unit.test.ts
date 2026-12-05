@@ -11,9 +11,9 @@ import {
   explainAccessQueryDto,
   listRolesFilterDto,
   updateRoleDto,
-} from '@/modules/rbac/rbac.dto';
-import { rbacRepo } from '@/modules/rbac/rbac.repository';
-import * as rbacService from '@/modules/rbac/rbac.service';
+} from '@/modules/access/rbac/rbac.dto';
+import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
+import * as rbacService from '@/modules/access/rbac/rbac.service';
 
 describe('Phase 05: Roles & Permissions (RBAC Matrix) Unit Tests', () => {
   describe('1. listRolesFilterDto validation', () => {

@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
 
-import { requirePermission } from '@/middleware/rbac';
-import { requireResourcePolicy } from '@/modules/pbac/pbac.resource-scope';
+import { requirePermission } from '@/modules/access/guards/rbac';
+import { requireResourcePolicy } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { addressBodyDto } from './addresses.dto';
 import { findById, type OwnerScope } from './addresses.repository';

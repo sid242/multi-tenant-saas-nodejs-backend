@@ -10,7 +10,7 @@ import {
   enforceRelatedResourceAction,
   requireResourcePolicy,
   resourceActionFlag,
-} from '@/modules/pbac/pbac.resource-scope';
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { createEmailTemplateDto, createSuppressionDto } from './email-templates.dto';
 import { findTemplateById } from './email-templates.repository';

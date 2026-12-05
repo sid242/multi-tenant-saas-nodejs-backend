@@ -376,13 +376,13 @@ test('code isolation check: tenant-scoped repositories do not import primary db 
   const tenantRepoFiles = [
     'src/modules/files/files.repository.ts',
     'src/modules/email-templates/email-templates.repository.ts',
-    'src/modules/invitations/invitations.repository.ts',
-    'src/modules/groups/groups.repository.ts',
+    'src/modules/identity/invitations/invitations.repository.ts',
+    'src/modules/access/groups/groups.repository.ts',
     'src/modules/addresses/addresses.repository.ts',
     'src/modules/audit/audit.repository.ts',
-    'src/modules/rbac/rbac.repository.ts',
+    'src/modules/access/rbac/rbac.repository.ts',
     'src/modules/tenants/tenants.repository.ts',
-    'src/modules/sso/sso.repository.ts',
+    'src/modules/identity/sso/sso.repository.ts',
   ];
 
   const violations: string[] = [];

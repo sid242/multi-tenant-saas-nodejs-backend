@@ -13,7 +13,7 @@ import {
 } from '../src/db/schema/index';
 import { AppError } from '../src/lib/errors';
 import { blockInSupportSession, requireSupportOrUser } from '../src/middleware/support';
-import { issueSupportToken, verifySupportToken } from '../src/modules/auth/tokens';
+import { issueSupportToken, verifySupportToken } from '../src/modules/identity/sessions/tokens';
 import * as platformRepo from '../src/modules/platform/platform.repository';
 
 after(async () => {

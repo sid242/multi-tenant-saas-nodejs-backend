@@ -4,14 +4,14 @@ import { after, describe, it } from 'node:test';
 import { closeDb } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
 import { Policy } from '@/db/schema/access/policies';
-import { createLeadDto, listLeadsQueryDto, updateLeadDto } from '@/modules/leads/leads.dto';
-import { evaluatePolicies } from '@/modules/pbac/pbac.evaluator';
-import { requirePolicy } from '@/modules/pbac/pbac.middleware';
 import {
   createPolicyDto,
   listPoliciesQueryDto,
   updatePolicyDto,
-} from '@/modules/policies/policies.dto';
+} from '@/modules/access/pbac/admin/policies.dto';
+import { requirePolicy } from '@/modules/access/pbac/context/pbac.middleware';
+import { evaluatePolicies } from '@/modules/access/pbac/engine/pbac.evaluator';
+import { createLeadDto, listLeadsQueryDto, updateLeadDto } from '@/modules/leads/leads.dto';
 
 describe('Phase 15: Policy-Based Authorization (PBAC) Unit Tests', () => {
   describe('1. Policies DTO Validation', () => {

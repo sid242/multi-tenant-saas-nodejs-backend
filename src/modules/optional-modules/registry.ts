@@ -1,5 +1,5 @@
 import { env } from '@/config/env';
-import type { DomainModuleDefinition } from '@/modules/rbac/modules.types';
+import type { DomainModuleDefinition } from '@/modules/access/rbac/modules.types';
 
 const leadsCatalog = {
   key: 'leads',

@@ -6,9 +6,9 @@ import { Lead, leads } from '@/db/schema/crm/leads';
 import { tenantDb } from '@/db/tenancy/context';
 import { validateOrgScope } from '@/db/tenancy/org-scope';
 import { AppError } from '@/lib/errors';
-import { enforceProposedResource } from '@/modules/pbac/pbac.resource-scope';
-import { pbacService } from '@/modules/pbac/pbac.service';
-import { ActorContext, type CompiledScope } from '@/modules/pbac/pbac.types';
+import { enforceProposedResource } from '@/modules/access/pbac/context/pbac.resource-scope';
+import { ActorContext, type CompiledScope } from '@/modules/access/pbac/engine/pbac.types';
+import { pbacService } from '@/modules/access/pbac/pbac.service';
 
 import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadCreateResource, normalizeLeadResource } from './leads.policy';

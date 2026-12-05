@@ -10,10 +10,10 @@ import {
   groupRoleParamsDto,
   listGroupMembersQueryDto,
   listGroupsQueryDto,
-} from '@/modules/groups/groups.dto';
-import { groupsRepo } from '@/modules/groups/groups.repository';
-import * as groupsService from '@/modules/groups/groups.service';
-import { rbacRepo } from '@/modules/rbac/rbac.repository';
+} from '@/modules/access/groups/groups.dto';
+import { groupsRepo } from '@/modules/access/groups/groups.repository';
+import * as groupsService from '@/modules/access/groups/groups.service';
+import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
 
 describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
   const mockTenantId = '11111111-1111-4111-8111-111111111111';
@@ -224,6 +224,8 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
     it('successfully binds a role to a tenant group and invalidates tenant cache', async () => {
       const origFindGroup = groupsRepo.findGroupById;
       const origFindRole = rbacRepo.findRoleById;
+      const origGetEffective = rbacRepo.getEffectivePermissions;
+      const origGetRolePerms = rbacRepo.getRolePermissionKeys;
       const origBind = groupsRepo.bindRoleToGroup;
       const origDelPrefix = cache.delByPrefix;
 
@@ -243,9 +245,17 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
         ({
           id: mockRoleId,
           name: 'Finance Manager',
+          code: 'FINANCE_MANAGER',
+          isSystem: false,
           scope: 'TENANT',
           tenantId: mockTenantId,
         }) as any;
+
+      rbacRepo.getEffectivePermissions = async () => ({
+        roles: ['ADMIN'],
+        permissions: ['finance:read'],
+      });
+      rbacRepo.getRolePermissionKeys = async () => ['finance:read'];
 
       groupsRepo.bindRoleToGroup = async (gId: string, rId: string) => {
         boundRoleCall = { groupId: gId, roleId: rId };
@@ -271,6 +281,8 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
       } finally {
         groupsRepo.findGroupById = origFindGroup;
         rbacRepo.findRoleById = origFindRole;
+        rbacRepo.getEffectivePermissions = origGetEffective;
+        rbacRepo.getRolePermissionKeys = origGetRolePerms;
         groupsRepo.bindRoleToGroup = origBind;
         cache.delByPrefix = origDelPrefix;
       }
@@ -279,6 +291,8 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
     it('successfully binds multiple roles to a tenant group in one call and invalidates tenant cache', async () => {
       const origFindGroup = groupsRepo.findGroupById;
       const origFindRole = rbacRepo.findRoleById;
+      const origGetEffective = rbacRepo.getEffectivePermissions;
+      const origGetRolePerms = rbacRepo.getRolePermissionKeys;
       const origBind = groupsRepo.bindRoleToGroup;
       const origDelPrefix = cache.delByPrefix;
 
@@ -300,6 +314,8 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
           return {
             id: mockRoleId,
             name: 'Sales Manager',
+            code: 'SALES_MANAGER',
+            isSystem: false,
             scope: 'TENANT',
             tenantId: mockTenantId,
           } as any;
@@ -308,12 +324,21 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
           return {
             id: mockRole2,
             name: 'Property Viewer',
+            code: 'PROPERTY_VIEWER',
+            isSystem: false,
             scope: 'TENANT',
             tenantId: mockTenantId,
           } as any;
         }
         return null;
       };
+
+      rbacRepo.getEffectivePermissions = async () => ({
+        roles: ['ADMIN'],
+        permissions: ['sales:read', 'properties:read'],
+      });
+      rbacRepo.getRolePermissionKeys = async (id: string) =>
+        id === mockRoleId ? ['sales:read'] : ['properties:read'];
 
       groupsRepo.bindRoleToGroup = async (gId: string, rId: string) => {
         boundRoleCalls.push({ groupId: gId, roleId: rId });
@@ -340,6 +365,8 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
       } finally {
         groupsRepo.findGroupById = origFindGroup;
         rbacRepo.findRoleById = origFindRole;
+        rbacRepo.getEffectivePermissions = origGetEffective;
+        rbacRepo.getRolePermissionKeys = origGetRolePerms;
         groupsRepo.bindRoleToGroup = origBind;
         cache.delByPrefix = origDelPrefix;
       }
@@ -581,6 +608,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
   describe('5. RBAC Cache Invalidation Guarantee', () => {
     it('invalidates cache when adding members to a group', async () => {
       const origFindGroup = groupsRepo.findGroupById;
+      const origListGroupRoles = groupsRepo.listGroupRoles;
       const origValidateActive = groupsRepo.validateActiveTenantMembers;
       const origFindExisting = groupsRepo.findExistingMemberIds;
       const origAdd = groupsRepo.addGroupMembers;
@@ -596,6 +624,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
           tenantId: mockTenantId,
         }) as any;
 
+      groupsRepo.listGroupRoles = async () => [];
       groupsRepo.validateActiveTenantMembers = async () => [mockUserId];
       groupsRepo.findExistingMemberIds = async () => [];
       groupsRepo.addGroupMembers = async () => [{ id: 'ugm-1', userId: mockUserId } as any];
@@ -612,6 +641,7 @@ describe('Phase 06: User Groups & Dynamic RBAC Integration Unit Tests', () => {
         assert.notEqual(await authorizationCacheKey(mockTenantId, 'regression'), priorCacheKey);
       } finally {
         groupsRepo.findGroupById = origFindGroup;
+        groupsRepo.listGroupRoles = origListGroupRoles;
         groupsRepo.validateActiveTenantMembers = origValidateActive;
         groupsRepo.findExistingMemberIds = origFindExisting;
         groupsRepo.addGroupMembers = origAdd;

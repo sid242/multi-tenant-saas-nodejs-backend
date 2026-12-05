@@ -1,8 +1,8 @@
 import type { Server, Socket } from 'socket.io';
 
 import type { TenantRoutingContext } from '@/db/tenancy/tenant-db';
-import type { AccessTokenPayload, SupportTokenPayload } from '@/modules/auth/tokens';
-import type { loadActiveSupportAccess } from '@/modules/platform/support-access';
+import type { AccessTokenPayload, SupportTokenPayload } from '@/modules/identity/sessions/tokens';
+import type { loadActiveSupportAccess } from '@/modules/platform/support-access/support-access';
 
 export type SocketActorType = 'USER' | 'STAFF' | 'SUPPORT';
 

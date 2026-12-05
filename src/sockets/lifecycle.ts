@@ -1,10 +1,10 @@
 import type { Server, Socket } from 'socket.io';
 
 import { logger } from '@/config/logger';
-import { assertAccessTokenActive } from '@/modules/auth/tokens';
+import { assertAccessTokenActive } from '@/modules/identity/sessions/tokens';
+import { isStaffSessionActive } from '@/modules/platform/identity/staff-sessions.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
-import { isStaffSessionActive } from '@/modules/platform/staff-sessions.repository';
-import { loadActiveSupportAccess } from '@/modules/platform/support-access';
+import { loadActiveSupportAccess } from '@/modules/platform/support-access/support-access';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
 import {

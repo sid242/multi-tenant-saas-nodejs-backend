@@ -15,12 +15,12 @@ import {
 } from '@/db/schema';
 import { authorizationCacheKey } from '@/lib/authorization-cache';
 import { cache } from '@/lib/cache';
-import { bindPolicyDto, groupPolicyParamsDto } from '@/modules/groups/groups.dto';
-import { groupsRepo } from '@/modules/groups/groups.repository';
-import * as groupsService from '@/modules/groups/groups.service';
-import { isValidAttributePath, PBAC_REGISTRY } from '@/modules/pbac/pbac.registry';
-import { pbacService } from '@/modules/pbac/pbac.service';
-import { policiesRepo } from '@/modules/policies/policies.repository';
+import { bindPolicyDto, groupPolicyParamsDto } from '@/modules/access/groups/groups.dto';
+import { groupsRepo } from '@/modules/access/groups/groups.repository';
+import * as groupsService from '@/modules/access/groups/groups.service';
+import { policiesRepo } from '@/modules/access/pbac/admin/policies.repository';
+import { pbacService } from '@/modules/access/pbac/pbac.service';
+import { isValidAttributePath, PBAC_REGISTRY } from '@/modules/access/pbac/registry/pbac.registry';
 
 describe('User Group Permissions & Policy Improvements', () => {
   const mockTenantId = '11111111-1111-4111-8111-111111111111';

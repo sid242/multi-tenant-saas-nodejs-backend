@@ -11,9 +11,13 @@ import { env } from '@/config/env';
 import { closeRedisClients, redis } from '@/config/redis';
 import { tenantMembers, tenants, users } from '@/db/schema';
 import { errorHandler } from '@/middleware/error';
-import authRoutes from '@/modules/auth/auth.routes';
-import { consumeSocketTicket, issueSocketTicket } from '@/modules/auth/socket-tickets';
-import { issueTokens, revokeAllUserTokens, verifyAccessToken } from '@/modules/auth/tokens';
+import authRoutes from '@/modules/identity/auth/auth.routes';
+import { consumeSocketTicket, issueSocketTicket } from '@/modules/identity/sessions/socket-tickets';
+import {
+  issueTokens,
+  revokeAllUserTokens,
+  verifyAccessToken,
+} from '@/modules/identity/sessions/tokens';
 import { authenticateSocket } from '@/sockets/auth';
 
 after(async () => {

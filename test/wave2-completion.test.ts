@@ -19,12 +19,12 @@ import {
   whatsAppConversations,
 } from '@/db/schema';
 import { withTenantTransaction } from '@/db/tenancy/rls';
-import * as sessionsRepo from '@/modules/auth/sessions.repository';
+import * as rbacRepo from '@/modules/access/rbac/rbac.repository';
+import * as sessionsRepo from '@/modules/identity/sessions/sessions.repository';
 import { createLeadDto } from '@/modules/leads/leads.dto';
 import { leadsRepo } from '@/modules/leads/leads.repository';
 import { leadsService } from '@/modules/leads/leads.service';
 import * as platformRepo from '@/modules/platform/platform.repository';
-import * as rbacRepo from '@/modules/rbac/rbac.repository';
 import * as tenantsConfigService from '@/modules/tenants/tenants-config.service';
 import * as tenantsCoreService from '@/modules/tenants/tenants-core.service';
 import { updateMemberRoleDto } from '@/modules/tenants/tenants.dto';

@@ -6,11 +6,11 @@ import { eq } from 'drizzle-orm';
 import { closeDb, db } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
 import { tenantSsoDomains, users } from '@/db/schema';
-import * as authRepo from '@/modules/auth/auth.repository';
-import { consumeRefreshTokenDetails, issueTokens } from '@/modules/auth/tokens';
 import * as billingRepo from '@/modules/billing/billing.repository';
-import { scimService } from '@/modules/scim/scim.service';
-import { ssoService } from '@/modules/sso/sso.service';
+import * as authRepo from '@/modules/identity/auth/auth.repository';
+import { scimService } from '@/modules/identity/scim/scim.service';
+import { consumeRefreshTokenDetails, issueTokens } from '@/modules/identity/sessions/tokens';
+import { ssoService } from '@/modules/identity/sso/sso.service';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
 after(async () => {

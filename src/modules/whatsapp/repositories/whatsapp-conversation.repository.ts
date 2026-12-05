@@ -19,7 +19,7 @@ import {
   resourceActionFlag,
   resourcePolicyWhere,
   resourceRequest,
-} from '@/modules/pbac/pbac.resource-scope';
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { WHATSAPP_PERMISSIONS as P } from '../whatsapp.permissions';
 import { accountPolicyWhere } from './whatsapp-account.repository';

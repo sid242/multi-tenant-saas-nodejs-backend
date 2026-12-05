@@ -8,9 +8,9 @@ import { closeDb } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
 import { asyncHandler } from '@/lib/async-handler';
 import { errorHandler } from '@/middleware/error';
-import { requirePolicy } from '@/modules/pbac/pbac.middleware';
-import { applyPolicyScope } from '@/modules/pbac/pbac.scope';
-import { pbacService } from '@/modules/pbac/pbac.service';
+import { requirePolicy } from '@/modules/access/pbac/context/pbac.middleware';
+import { applyPolicyScope } from '@/modules/access/pbac/context/pbac.scope';
+import { pbacService } from '@/modules/access/pbac/pbac.service';
 
 after(async () => {
   await Promise.allSettled([closeDb(), closeRedisClients()]);

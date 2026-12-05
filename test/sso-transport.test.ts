@@ -11,7 +11,7 @@ import {
   oidcDiscoveryUrl,
   oidcIssuer,
   parseOidcDiscovery,
-} from '@/modules/sso/sso.security';
+} from '@/modules/identity/sso/sso.security';
 
 test('OIDC requires explicit verified email and a stable subject unless trust is explicitly enabled', () => {
   const claims = { iss: 'https://idp.example.org', sub: 'stable', email: 'member@example.org' };

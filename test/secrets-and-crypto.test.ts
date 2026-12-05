@@ -4,7 +4,7 @@ import { after, describe, it } from 'node:test';
 import { closeDb } from '@/config/db';
 import { closeRedisClients } from '@/config/redis';
 import { decrypt, encrypt, getActiveKeyId, needsReencryption } from '@/lib/crypto';
-import { hasValidBffSecret } from '@/middleware/tenant';
+import { hasValidBffSecret } from '@/modules/access/guards/tenant';
 import { scrubValue } from '@/observability/sentry';
 
 after(async () => {

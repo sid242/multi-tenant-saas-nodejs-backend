@@ -10,15 +10,15 @@ import { closeRedisClients } from '../src/config/redis';
 import { platformStaff, tenantMembers, tenants, users } from '../src/db/schema/index';
 import { AppError } from '../src/lib/errors';
 import { requirePlatformAuth, requirePlatformPermission } from '../src/middleware/platform';
-import { resolveTenantContext } from '../src/middleware/tenant';
-import * as authRepo from '../src/modules/auth/auth.repository';
+import { resolveTenantContext } from '../src/modules/access/guards/tenant';
+import { rbacRepo } from '../src/modules/access/rbac/rbac.repository';
+import * as billingService from '../src/modules/billing/billing.service';
+import * as authRepo from '../src/modules/identity/auth/auth.repository';
 import {
   createMagicLinkToken,
   verifyAndConsumeTargetedInviteToken,
-} from '../src/modules/auth/tokens';
-import * as billingService from '../src/modules/billing/billing.service';
+} from '../src/modules/identity/sessions/tokens';
 import * as platformService from '../src/modules/platform/platform.service';
-import { rbacRepo } from '../src/modules/rbac/rbac.repository';
 import { tenantsRepo } from '../src/modules/tenants/tenants.repository';
 import * as tenantsService from '../src/modules/tenants/tenants.service';
 

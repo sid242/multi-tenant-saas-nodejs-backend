@@ -3,15 +3,15 @@ import type { Socket } from 'socket.io';
 import { z } from 'zod';
 
 import { env } from '@/config/env';
-import { consumeSocketTicket } from '@/modules/auth/socket-tickets';
+import { consumeSocketTicket } from '@/modules/identity/sessions/socket-tickets';
 import {
   assertAccessTokenActive,
   verifyAccessToken,
   verifySupportToken,
-} from '@/modules/auth/tokens';
+} from '@/modules/identity/sessions/tokens';
+import { isStaffSessionActive } from '@/modules/platform/identity/staff-sessions.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
-import { isStaffSessionActive } from '@/modules/platform/staff-sessions.repository';
-import { loadActiveSupportAccess } from '@/modules/platform/support-access';
+import { loadActiveSupportAccess } from '@/modules/platform/support-access/support-access';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
 import { consumeRateLimit } from './rate-limit';

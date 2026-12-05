@@ -20,6 +20,30 @@ router.use((_req, res, next) => {
   next();
 });
 
+function assertInternalAuthorized(req: Request, res: Response): boolean {
+  if (env.INTERNAL_ALLOWED_IPS) {
+    const allowed = env.INTERNAL_ALLOWED_IPS.split(',').map((ip) => ip.trim());
+    const clientIp = getClientIp(req);
+    if (allowed.length > 0 && !isIpAllowed(clientIp, allowed)) {
+      res.status(403).json({ error: 'Forbidden IP address' });
+      return false;
+    }
+  }
+
+  const secret = extractInternalToken(req);
+  if (!isValidInternalSecret(secret)) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return false;
+  }
+
+  return true;
+}
+
+router.get('/', (req: Request, res: Response) => {
+  if (!assertInternalAuthorized(req, res)) return;
+  res.json({ status: 'ok', endpoints: ['/internal/domains/allowed'] });
+});
+
 /**
  * Caddy / Reverse Proxy `ask` endpoint for dynamic TLS certificate issuance.
  * Returns 200 if the domain is verified, active, and plan-entitled to custom domains.
@@ -32,22 +56,7 @@ router.get(
       res.status(status).json({ error: message });
     };
 
-    // 1. IP Allow-list validation if configured
-    if (env.INTERNAL_ALLOWED_IPS) {
-      const allowed = env.INTERNAL_ALLOWED_IPS.split(',').map((ip) => ip.trim());
-      const clientIp = getClientIp(req);
-      if (allowed.length > 0 && !isIpAllowed(clientIp, allowed)) {
-        deny(403, 'Forbidden IP address');
-        return;
-      }
-    }
-
-    // 2. Constant-time secret comparison resistant to timing attacks
-    const secret = extractInternalToken(req);
-    if (!isValidInternalSecret(secret)) {
-      deny(401, 'Unauthorized');
-      return;
-    }
+    if (!assertInternalAuthorized(req, res)) return;
 
     const domain = (req?.query?.domain as string | undefined)?.trim?.()?.toLowerCase?.();
     if (!domain) {

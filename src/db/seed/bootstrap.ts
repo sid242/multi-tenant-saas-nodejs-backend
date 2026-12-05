@@ -4,9 +4,9 @@ import { closeDb } from '@/config/db';
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
 import { closeRedisClients } from '@/config/redis';
+import { seedDefaultRbac } from '@/modules/access/rbac/rbac.service';
 import * as platformRepo from '@/modules/platform/platform.repository';
 import { seedPlatformDefaults } from '@/modules/platform/platform.service';
-import { seedDefaultRbac } from '@/modules/rbac/rbac.service';
 
 /** Handles bootstrap. */
 export async function bootstrap(): Promise<void> {

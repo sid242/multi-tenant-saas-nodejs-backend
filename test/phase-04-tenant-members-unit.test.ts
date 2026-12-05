@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { publicTenantMember } from '@/db/schema/tenancy/tenant-members';
-import { acceptInvitationDto, createInvitationDto } from '@/modules/invitations/invitations.dto';
+import {
+  acceptInvitationDto,
+  createInvitationDto,
+} from '@/modules/identity/invitations/invitations.dto';
 import {
   addMemberDto,
   bulkInviteMembersDto,

@@ -8,10 +8,12 @@ import type {
   DisableTwoFactorDto,
   EnableTwoFactorDto,
   VerifyTwoFactorChallengeDto,
-} from '@/modules/auth/auth.dto';
+} from '@/modules/identity/auth/auth.dto';
+import * as platform2FaService from '@/modules/platform/identity/platform-2fa.service';
+import { completeStaffPasswordReset as completeReset } from '@/modules/platform/identity/staff-password-reset.service';
+import { revokeStaffSessions } from '@/modules/platform/identity/staff-sessions.repository';
 import * as tenantsService from '@/modules/tenants/tenants.service';
 
-import * as platform2FaService from './platform-2fa.service';
 import type {
   AcceptStaffInviteDto,
   ActivateTenantDto,
@@ -46,8 +48,6 @@ import type {
 } from './platform.dto';
 import * as platformRepo from './platform.repository';
 import * as service from './platform.service';
-import { completeStaffPasswordReset as completeReset } from './staff-password-reset.service';
-import { revokeStaffSessions } from './staff-sessions.repository';
 
 // ==========================================
 // 1. Staff Authentication & Handlers

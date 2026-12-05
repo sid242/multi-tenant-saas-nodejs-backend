@@ -12,7 +12,7 @@ async function prepareGitHubActions(): Promise<void> {
   const { runFleetMigrations } = await import('@/db/migrate-all');
   const { seedDefaultPlans } = await import('@/modules/billing/billing.service');
   const { seedPlatformDefaults } = await import('@/modules/platform/platform.service');
-  const { seedDefaultRbac } = await import('@/modules/rbac/rbac.service');
+  const { seedDefaultRbac } = await import('@/modules/access/rbac/rbac.service');
   const { closeQueues } = await import('@/queues/index');
 
   try {

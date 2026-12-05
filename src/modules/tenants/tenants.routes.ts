@@ -2,29 +2,12 @@ import { Router, type Request, type Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
-import { optionalAuth, requireAuth } from '@/middleware/auth';
 import { authLimiter, resolveLimiter, tenantLimiter } from '@/middleware/rate-limit';
-import { requirePermission } from '@/middleware/rbac';
 import { blockInSupportSession, requireSupportOrUser } from '@/middleware/support';
-import { requireTenant } from '@/middleware/tenant';
 import { validate } from '@/middleware/validate';
-import { tenantAnalyticsRouter } from '@/modules/analytics/analytics.routes';
-import { tenantAccessRouter, tenantAuditRouter } from '@/modules/audit/audit.routes';
-import * as billingController from '@/modules/billing/billing.controller';
-import * as billingDto from '@/modules/billing/billing.dto';
-import developersRouter from '@/modules/developers/developers.routes';
-import * as featureFlagsService from '@/modules/feature-flags/feature-flags.service';
-import * as invitationsController from '@/modules/invitations/invitations.controller';
-import * as invitationsDto from '@/modules/invitations/invitations.dto';
-import { invitationsRouter } from '@/modules/invitations/invitations.routes';
-import { onboardingRouter } from '@/modules/onboarding/onboarding.routes';
-import * as supportApprovals from '@/modules/platform/support-approvals.controller';
-import { approvalIdParamsDto } from '@/modules/platform/support-approvals.service';
-import * as privacyController from '@/modules/privacy/privacy.controller';
-import * as privacyDto from '@/modules/privacy/privacy.dto';
-import { tenantScimManagementRouter, tenantSsoRouter } from '@/modules/sso/sso.routes';
-import { tenantSupportRouter } from '@/modules/support/support.routes';
-
+import { optionalAuth, requireAuth } from '@/modules/access/guards/auth';
+import { requirePermission } from '@/modules/access/guards/rbac';
+import { requireTenant } from '@/modules/access/guards/tenant';
 import {
   requireMemberBulkCreate,
   requireMemberCreate,
@@ -34,7 +17,24 @@ import {
   requireMemberImportJobRead,
   requireMemberRead,
   requireMemberUpdate,
-} from './members.policy';
+} from '@/modules/access/members/members.guard';
+import { tenantAnalyticsRouter } from '@/modules/analytics/analytics.routes';
+import { tenantAccessRouter, tenantAuditRouter } from '@/modules/audit/audit.routes';
+import * as billingController from '@/modules/billing/billing.controller';
+import * as billingDto from '@/modules/billing/billing.dto';
+import developersRouter from '@/modules/developers/developers.routes';
+import * as featureFlagsService from '@/modules/feature-flags/feature-flags.service';
+import * as invitationsController from '@/modules/identity/invitations/invitations.controller';
+import * as invitationsDto from '@/modules/identity/invitations/invitations.dto';
+import { invitationsRouter } from '@/modules/identity/invitations/invitations.routes';
+import { tenantScimManagementRouter, tenantSsoRouter } from '@/modules/identity/sso/sso.routes';
+import { onboardingRouter } from '@/modules/onboarding/onboarding.routes';
+import * as supportApprovals from '@/modules/platform/support-access/support-approvals.controller';
+import { approvalIdParamsDto } from '@/modules/platform/support-access/support-approvals.service';
+import * as privacyController from '@/modules/privacy/privacy.controller';
+import * as privacyDto from '@/modules/privacy/privacy.dto';
+import { tenantSupportRouter } from '@/modules/support/support.routes';
+
 import * as controller from './tenants.controller';
 import * as dto from './tenants.dto';
 import {

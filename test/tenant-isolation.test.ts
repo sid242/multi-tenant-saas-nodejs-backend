@@ -8,7 +8,7 @@ import { closeRedisClients } from '../src/config/redis';
 import { withTenantTransaction } from '../src/db/rls';
 import { files, tenantMembers, tenants, users } from '../src/db/schema/index';
 import { AppError } from '../src/lib/errors';
-import { requireTenant, resolveTenantContext } from '../src/middleware/tenant';
+import { requireTenant, resolveTenantContext } from '../src/modules/access/guards/tenant';
 import { tenantsRepo } from '../src/modules/tenants/tenants.repository';
 
 let dbConnected = false;
@@ -586,7 +586,8 @@ test('Multi-Tenant Edge Case 10: RLS Pilot Enforcement in Tenant Request Pipelin
     return;
   }
 
-  const { isRlsPilotEnabled, resolveTenantContext } = await import('../src/middleware/tenant');
+  const { isRlsPilotEnabled, resolveTenantContext } =
+    await import('../src/modules/access/guards/tenant');
   const { tenantDb, currentTenantCtx } = await import('../src/db/tenancy/context');
   const { EventEmitter } = await import('node:events');
 
@@ -816,7 +817,7 @@ test('Multi-Tenant Edge Case 11: Fleet-wide strict RLS policies exist on every T
 });
 
 test('Multi-Tenant Edge Case 12: Production RLS defaults on for shared tenants and ignores pilot headers', async () => {
-  const { isRlsPilotEnabled } = await import('../src/middleware/tenant');
+  const { isRlsPilotEnabled } = await import('../src/modules/access/guards/tenant');
   const originalNodeEnv = env.NODE_ENV;
   try {
     (env as { NODE_ENV: string }).NODE_ENV = 'production';

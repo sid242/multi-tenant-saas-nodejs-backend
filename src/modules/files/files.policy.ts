@@ -7,18 +7,18 @@ import { fileFolders, files } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
 import { memberOrgDefaults } from '@/db/tenancy/org-scope';
 import { AppError } from '@/lib/errors';
-import { requirePermission } from '@/middleware/rbac';
+import { requirePermission } from '@/modules/access/guards/rbac';
 import {
   enforceProposedResource,
   requireResourcePolicy,
   resourceActionFlag,
   resourcePolicyWhere,
-} from '@/modules/pbac/pbac.resource-scope';
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { createFolderDto, requestUploadDto } from './files.dto';
 import * as repo from './files.repository';
 
-export { bindResourcePolicy as bindFilePolicy } from '@/modules/pbac/pbac.resource-scope';
+export { bindResourcePolicy as bindFilePolicy } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 type FileAction = 'read' | 'create' | 'update' | 'delete' | 'share';
 

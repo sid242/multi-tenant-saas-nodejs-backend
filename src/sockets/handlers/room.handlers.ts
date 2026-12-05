@@ -1,8 +1,8 @@
 import type { Server, Socket } from 'socket.io';
 import { z } from 'zod';
 
-import { loadActiveSupportAccess } from '@/modules/platform/support-access';
-import { resolveUserPermissions, SYSTEM_ROLES } from '@/modules/rbac/rbac.service';
+import { resolveUserPermissions, SYSTEM_ROLES } from '@/modules/access/rbac/rbac.service';
+import { loadActiveSupportAccess } from '@/modules/platform/support-access/support-access';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
 import { getSocketAuthState } from '../types';

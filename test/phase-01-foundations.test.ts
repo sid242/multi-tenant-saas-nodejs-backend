@@ -6,7 +6,7 @@ import { closeDb, db } from '../src/config/db';
 import { env } from '../src/config/env';
 import { closeRedisClients } from '../src/config/redis';
 import { outboxEvents, tenantMembers, users } from '../src/db/schema/index';
-import { resolveTenantContext } from '../src/middleware/tenant';
+import { resolveTenantContext } from '../src/modules/access/guards/tenant';
 import * as outboxRepo from '../src/modules/audit/outbox.repository';
 import { tenantsRepo } from '../src/modules/tenants/tenants.repository';
 

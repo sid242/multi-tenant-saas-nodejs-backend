@@ -23,7 +23,7 @@ import {
 } from '@/db/schema';
 import { errorHandler } from '@/middleware/error';
 import addressRoutes from '@/modules/addresses/addresses.routes';
-import { issueTokens } from '@/modules/auth/tokens';
+import { issueTokens } from '@/modules/identity/sessions/tokens';
 
 after(async () => {
   await Promise.allSettled([closeDb(), closeRedisClients()]);

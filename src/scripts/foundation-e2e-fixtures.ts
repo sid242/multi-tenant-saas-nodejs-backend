@@ -48,7 +48,7 @@ const {
   rolePolicies,
 } = await import('@/db/schema/index');
 const { encrypt } = await import('@/lib/crypto');
-const { rbacRepo } = await import('@/modules/rbac/rbac.repository');
+const { rbacRepo } = await import('@/modules/access/rbac/rbac.repository');
 
 try {
   const existingTables = await db.execute(sql`

@@ -8,8 +8,8 @@ import { closeRedisClients } from '@/config/redis';
 import { tenants, tenantScimTokens } from '@/db/schema';
 import { runWithTenantDb } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
-import { backfillScimTokens } from '@/modules/sso/scim-token-backfill';
-import { ssoRepo } from '@/modules/sso/sso.repository';
+import { backfillScimTokens } from '@/modules/identity/sso/scim-token-backfill';
+import { ssoRepo } from '@/modules/identity/sso/sso.repository';
 
 after(async () => {
   await Promise.allSettled([closeDb(), closeRedisClients()]);

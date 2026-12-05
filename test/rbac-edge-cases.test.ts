@@ -5,8 +5,8 @@ import { after, test } from 'node:test';
 import { closeDb, db } from '../src/config/db';
 import { closeRedisClients } from '../src/config/redis';
 import { users } from '../src/db/schema/index';
-import { rbacRepo } from '../src/modules/rbac/rbac.repository';
-import * as rbacService from '../src/modules/rbac/rbac.service';
+import { rbacRepo } from '../src/modules/access/rbac/rbac.repository';
+import * as rbacService from '../src/modules/access/rbac/rbac.service';
 import { tenantsRepo } from '../src/modules/tenants/tenants.repository';
 import * as tenantsService from '../src/modules/tenants/tenants.service';
 
@@ -216,10 +216,11 @@ test('createCustomTenantRole and updateCustomTenantRole reject unknown permissio
   // 1. Rejects unknown permission in createCustomTenantRole
   await assert.rejects(
     async () => {
-      await rbacService.createCustomTenantRole(tenantId, 'Role1', 'desc', [
-        'files:read',
-        'invalid:unknown:perm',
-      ]);
+      await rbacService.createCustomTenantRole(tenantId, {
+        name: 'Role1',
+        description: 'desc',
+        permissions: ['files:read', 'invalid:unknown:perm'],
+      });
     },
     (err: any) => {
       assert.equal(err.status, 400);

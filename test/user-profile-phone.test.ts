@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { updateMeDto } from '@/modules/users/users.dto';
+import { updateMeDto } from '@/modules/identity/users/users.dto';
 
 test('updateMeDto accepts valid international and Indian phone numbers', () => {
   // Valid Indian mobile (+91)

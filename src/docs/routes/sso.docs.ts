@@ -2,7 +2,7 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
-import { ssoDomainDto, ssoDomainParamDto } from '@/modules/sso/sso.dto';
+import { ssoDomainDto, ssoDomainParamDto } from '@/modules/identity/sso/sso.dto';
 
 /**
  * Registers sso docs.

@@ -19,7 +19,7 @@ import {
   enforceProposedResource,
   resourcePolicyWhere,
   resourceRequest,
-} from '@/modules/pbac/pbac.resource-scope';
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { apiKeyActionColumns, webhookActionColumns } from './developers.policy';
 

@@ -11,7 +11,7 @@ import {
 import {
   enqueueStaffPasswordResetDelivery,
   STAFF_RESET_DELIVERY_EVENT,
-} from '@/modules/platform/staff-password-reset-delivery';
+} from '@/modules/platform/identity/staff-password-reset-delivery';
 import { emitToRoom, emitToUser, emitToWorkspaceUser } from '@/sockets/emitter';
 
 async function dispatchOutboxEvent(event: {

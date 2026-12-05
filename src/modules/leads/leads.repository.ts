@@ -5,7 +5,7 @@ import { Lead, leads } from '@/db/schema/crm/leads';
 import { tenantMembers } from '@/db/schema/tenancy/tenant-members';
 import { tenantDb } from '@/db/tenancy/context';
 import { escapeLike } from '@/lib/utils';
-import { resourceActionFlag } from '@/modules/pbac/pbac.resource-scope';
+import { resourceActionFlag } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadCreateResource } from './leads.policy';

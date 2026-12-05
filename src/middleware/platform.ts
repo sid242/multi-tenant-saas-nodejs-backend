@@ -4,8 +4,8 @@ import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { env } from '@/config/env';
 import { AUTH_HEADERS, PLATFORM_STAFF_TOKEN_COOKIE } from '@/constants/index';
 import { AppError } from '@/lib/errors';
+import { isStaffSessionActive } from '@/modules/platform/identity/staff-sessions.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
-import { isStaffSessionActive } from '@/modules/platform/staff-sessions.repository';
 
 export { PLATFORM_STAFF_TOKEN_COOKIE };
 

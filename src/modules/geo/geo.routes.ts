@@ -1,8 +1,8 @@
 import { Router } from 'express';
 
-import { requireAuth } from '@/middleware/auth';
 import { geoLimiter } from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
+import { requireAuth } from '@/modules/access/guards/auth';
 
 import * as controller from './geo.controller';
 import { getChildrenQueryDto, lookupQueryDto, pinParamDto } from './geo.dto';

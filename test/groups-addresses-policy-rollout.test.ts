@@ -44,9 +44,15 @@ import {
   whatsAppUsageRecords,
 } from '@/db/schema';
 import { invalidateAuthorizationCache } from '@/lib/authorization-cache';
-import { requireAuth } from '@/middleware/auth';
 import { errorHandler } from '@/middleware/error';
-import { requireTenant } from '@/middleware/tenant';
+import groupsRouter from '@/modules/access/groups/groups.routes';
+import { requireAuth } from '@/modules/access/guards/auth';
+import { requireTenant } from '@/modules/access/guards/tenant';
+import { getMyCapabilities } from '@/modules/access/pbac/capabilities.service';
+import {
+  requirePolicyReadContext,
+  requireResourcePolicy,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 import addressesRouter from '@/modules/addresses/addresses.routes';
 import { listReportFileRows } from '@/modules/analytics/analytics.repository';
 import { tenantAnalyticsRouter } from '@/modules/analytics/analytics.routes';
@@ -54,14 +60,8 @@ import {
   reportAuthorizationVersion,
   requireReportExport,
 } from '@/modules/analytics/reports.policy';
-import { issueTokens } from '@/modules/auth/tokens';
 import emailTemplatesRouter from '@/modules/email-templates/email-templates.routes';
-import groupsRouter from '@/modules/groups/groups.routes';
-import { getMyCapabilities } from '@/modules/pbac/capabilities.service';
-import {
-  requirePolicyReadContext,
-  requireResourcePolicy,
-} from '@/modules/pbac/pbac.resource-scope';
+import { issueTokens } from '@/modules/identity/sessions/tokens';
 import searchRouter from '@/modules/search/search.routes';
 import * as waAccountRepo from '@/modules/whatsapp/repositories/whatsapp-account.repository';
 import * as campaignRepo from '@/modules/whatsapp/repositories/whatsapp-campaign.repository';
