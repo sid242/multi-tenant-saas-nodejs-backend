@@ -8,11 +8,13 @@ import * as schema from '@/db/schema';
 import { files, platformSupportSessions, subscriptions } from '@/db/schema';
 import { deleteObject } from '@/lib/s3';
 import { forEachConcurrent } from '@/lib/utils';
+import { publishDuePosts } from '@/modules/blog/blog.repository';
 
 /**
  * Processes maintenance.
  */
 export async function processMaintenance(job: Job): Promise<{ removed: number; failed: number }> {
+  if (job.name === 'publish-scheduled-blog') return { removed: await publishDuePosts(), failed: 0 };
   if (job.name === 'cleanup-pending-files') {
     // Uploads that were requested but never confirmed within 24h.
     const cutoff = new Date(Date.now() - 24 * 3600 * 1000);
