@@ -10,23 +10,33 @@ import {
 } from '@/db/schema';
 import { primaryDbHandle } from '@/db/tenancy/context';
 
+/** Lists feature flags. */
 export async function listFeatureFlags(): Promise<FeatureFlag[]> {
   const db = primaryDbHandle();
   return db.select().from(featureFlags).orderBy(desc(featureFlags.createdAt));
 }
 
+/**
+ * Finds feature flag by id.
+ */
 export async function findFeatureFlagById(id: string): Promise<FeatureFlag | null> {
   const db = primaryDbHandle();
   const [row] = await db.select().from(featureFlags).where(eq(featureFlags.id, id)).limit(1);
   return row ?? null;
 }
 
+/**
+ * Finds feature flag by key.
+ */
 export async function findFeatureFlagByKey(key: string): Promise<FeatureFlag | null> {
   const db = primaryDbHandle();
   const [row] = await db.select().from(featureFlags).where(eq(featureFlags.key, key)).limit(1);
   return row ?? null;
 }
 
+/**
+ * Creates feature flag.
+ */
 export async function createFeatureFlag(data: NewFeatureFlag): Promise<FeatureFlag> {
   const db = primaryDbHandle();
   const [row] = await db.insert(featureFlags).values(data).returning();
@@ -34,6 +44,9 @@ export async function createFeatureFlag(data: NewFeatureFlag): Promise<FeatureFl
   return row;
 }
 
+/**
+ * Updates feature flag.
+ */
 export async function updateFeatureFlag(
   id: string,
   data: Partial<NewFeatureFlag>,
@@ -47,6 +60,9 @@ export async function updateFeatureFlag(
   return row ?? null;
 }
 
+/**
+ * Deletes feature flag.
+ */
 export async function deleteFeatureFlag(id: string): Promise<boolean> {
   const db = primaryDbHandle();
   const result = await db
@@ -56,6 +72,9 @@ export async function deleteFeatureFlag(id: string): Promise<boolean> {
   return result.length > 0;
 }
 
+/**
+ * Handles touch feature flag.
+ */
 export async function touchFeatureFlag(id: string): Promise<void> {
   const db = primaryDbHandle();
   await db.update(featureFlags).set({ lastEvaluatedAt: new Date() }).where(eq(featureFlags.id, id));
@@ -63,6 +82,9 @@ export async function touchFeatureFlag(id: string): Promise<void> {
 
 // ─── Rules Repository ────────────────────────────────────────────────────────
 
+/**
+ * Lists rules by flag id.
+ */
 export async function listRulesByFlagId(flagId: string): Promise<FeatureFlagRule[]> {
   const db = primaryDbHandle();
   return db
@@ -72,6 +94,9 @@ export async function listRulesByFlagId(flagId: string): Promise<FeatureFlagRule
     .orderBy(asc(featureFlagRules.priority));
 }
 
+/**
+ * Lists rules by flag key.
+ */
 export async function listRulesByFlagKey(flagKey: string): Promise<FeatureFlagRule[]> {
   const db = primaryDbHandle();
   return db
@@ -81,6 +106,9 @@ export async function listRulesByFlagKey(flagKey: string): Promise<FeatureFlagRu
     .orderBy(asc(featureFlagRules.priority));
 }
 
+/**
+ * Creates rule.
+ */
 export async function createRule(data: NewFeatureFlagRule): Promise<FeatureFlagRule> {
   const db = primaryDbHandle();
   const [row] = await db.insert(featureFlagRules).values(data).returning();
@@ -88,6 +116,9 @@ export async function createRule(data: NewFeatureFlagRule): Promise<FeatureFlagR
   return row;
 }
 
+/**
+ * Updates rule.
+ */
 export async function updateRule(
   id: string,
   data: Partial<NewFeatureFlagRule>,
@@ -101,6 +132,9 @@ export async function updateRule(
   return row ?? null;
 }
 
+/**
+ * Deletes rule.
+ */
 export async function deleteRule(id: string): Promise<boolean> {
   const db = primaryDbHandle();
   const result = await db

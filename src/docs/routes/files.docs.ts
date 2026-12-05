@@ -13,6 +13,9 @@ import {
   updateFolderDto,
 } from '@/modules/files/files.dto';
 
+/**
+ * Registers files docs.
+ */
 export function registerFilesDocs(registry: OpenAPIRegistry): void {
   const FileSchema = registry.register(
     'File',

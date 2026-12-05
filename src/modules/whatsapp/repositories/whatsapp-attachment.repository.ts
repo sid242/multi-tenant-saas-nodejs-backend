@@ -40,6 +40,9 @@ export async function createAttachment(
   return created!;
 }
 
+/**
+ * Lists attachments for message.
+ */
 export async function listAttachmentsForMessage(
   tenantId: string,
   messageId: string,
@@ -68,6 +71,9 @@ export async function listAttachmentsForMessage(
   return rows.map((r) => r.attachment);
 }
 
+/**
+ * Lists attachments for messages.
+ */
 export async function listAttachmentsForMessages(
   tenantId: string,
   messageIds: string[],
@@ -105,6 +111,9 @@ export async function listAttachmentsForMessages(
   return map;
 }
 
+/**
+ * Finds attachment by id.
+ */
 export async function findAttachmentById(
   tenantId: string,
   messageId: string,

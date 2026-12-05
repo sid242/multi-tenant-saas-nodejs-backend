@@ -15,6 +15,9 @@ export interface CampaignJobData {
   campaignId: string;
 }
 
+/**
+ * Processes WhatsApp campaign job.
+ */
 export async function processWhatsAppCampaignJob(job: Job<CampaignJobData>): Promise<void> {
   const { tenantId, campaignId } = job.data;
   const db = await getTenantDb(tenantId);

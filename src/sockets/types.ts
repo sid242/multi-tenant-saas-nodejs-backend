@@ -30,6 +30,9 @@ export interface SocketAuthState {
   supportClaims?: SupportTokenPayload;
 }
 
+/**
+ * Retrieves socket auth state.
+ */
 export function getSocketAuthState(socket: Socket): SocketAuthState {
   return socket.data as SocketAuthState;
 }

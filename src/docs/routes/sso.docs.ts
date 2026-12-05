@@ -4,6 +4,9 @@ import { z } from 'zod';
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
 import { ssoDomainDto, ssoDomainParamDto } from '@/modules/sso/sso.dto';
 
+/**
+ * Registers sso docs.
+ */
 export function registerSsoDocs(registry: OpenAPIRegistry): void {
   const domain = z.object({
     id: z.string().uuid(),

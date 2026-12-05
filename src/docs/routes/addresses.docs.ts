@@ -4,6 +4,9 @@ import { z } from 'zod';
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
 import { ADDRESS_TYPES } from '@/modules/addresses/addresses.dto';
 
+/**
+ * Registers addresses docs.
+ */
 export function registerAddressesDocs(registry: OpenAPIRegistry): void {
   const AddressSchema = registry.register(
     'Address',

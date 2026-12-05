@@ -8,6 +8,9 @@ import { AppError } from '@/lib/errors';
 
 type DbExec = Database | DatabaseTransaction;
 
+/**
+ * Assigns entity.
+ */
 export async function assignEntity(
   tenantId: string,
   entityType: string,
@@ -65,6 +68,9 @@ export async function assignEntity(
   return existing ?? null;
 }
 
+/**
+ * Handles unassign entity.
+ */
 export async function unassignEntity(
   tenantId: string,
   entityType: string,
@@ -90,6 +96,9 @@ export async function unassignEntity(
   return !!updated;
 }
 
+/**
+ * Lists entity assignees.
+ */
 export async function listEntityAssignees(
   tenantId: string,
   entityType: string,
@@ -110,6 +119,9 @@ export async function listEntityAssignees(
     );
 }
 
+/**
+ * Lists member assigned entity ids.
+ */
 export async function listMemberAssignedEntityIds(
   tenantId: string,
   memberId: string,
@@ -133,6 +145,9 @@ export async function listMemberAssignedEntityIds(
   return rows.map((r) => r.entityId);
 }
 
+/**
+ * Handles reassign all entities.
+ */
 export async function reassignAllEntities(
   tenantId: string,
   fromMemberId: string,

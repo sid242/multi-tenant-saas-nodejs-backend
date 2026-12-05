@@ -40,7 +40,10 @@ export const getResourceTypeById = asyncHandler(async (req: Request, res: Respon
 
 export const listUsers = asyncHandler(async (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/scim+json; charset=utf-8');
-  const result = await scimService.listUsers(req.tenantId!, req.query as any);
+  const result = await scimService.listUsers(
+    req.tenantId!,
+    req.query as unknown as Parameters<typeof scimService.listUsers>[1],
+  );
   res.status(200).json(result);
 });
 
@@ -92,7 +95,10 @@ export const deleteUser = asyncHandler(async (req: Request, res: Response) => {
 
 export const listGroups = asyncHandler(async (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/scim+json; charset=utf-8');
-  const result = await scimService.listGroups(req.tenantId!, req.query as any);
+  const result = await scimService.listGroups(
+    req.tenantId!,
+    req.query as unknown as Parameters<typeof scimService.listGroups>[1],
+  );
   res.status(200).json(result);
 });
 
@@ -106,7 +112,12 @@ export const getGroup = asyncHandler(async (req: Request, res: Response) => {
 /**
  * Custom Error Handler for SCIM sub-router ensuring RFC 7644 JSON error envelope
  */
-export function handleScimErrors(err: any, _req: Request, res: Response, next: NextFunction): void {
+export function handleScimErrors(
+  err: unknown,
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
   if (res.headersSent) {
     return next(err);
   }
@@ -135,6 +146,6 @@ export function handleScimErrors(err: any, _req: Request, res: Response, next: N
   res.status(500).json({
     schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
     status: '500',
-    detail: err?.message || 'An internal server error occurred',
+    detail: err instanceof Error ? err.message : 'An internal server error occurred',
   });
 }

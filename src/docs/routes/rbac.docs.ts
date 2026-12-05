@@ -78,6 +78,9 @@ export const AccessExplanationSchema = z.object({
   ),
 });
 
+/**
+ * Registers rbac docs.
+ */
 export function registerRbacDocs(registry: OpenAPIRegistry): void {
   registry.register('Permission', PermissionSchema);
   registry.register('Module', ModuleSchema);

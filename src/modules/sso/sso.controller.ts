@@ -4,7 +4,7 @@ import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 
 import * as domains from './sso-domains.service';
-import { ssoDomainDto } from './sso.dto';
+import { ssoDomainDto, type OidcCallbackQueryDto, type SsoInitiateQueryDto } from './sso.dto';
 import { ssoService } from './sso.service';
 
 export const getTenantSsoConfig = asyncHandler(async (req: Request, res: Response) => {
@@ -65,7 +65,8 @@ export const lookupSso = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const initiateSso = asyncHandler(async (req: Request, res: Response) => {
-  const result = await ssoService.initiateSso(req.query as any, req.headers.host);
+  const query = (req.valid?.query ?? req.query) as SsoInitiateQueryDto;
+  const result = await ssoService.initiateSso(query, req.headers.host);
   AppResponse.ok(result, 'SSO initiated').send(res);
 });
 
@@ -80,7 +81,8 @@ export const handleSamlAcs = asyncHandler(async (req: Request, res: Response) =>
 
 export const handleOidcCallback = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.params.tenantId as string | undefined;
-  const result = await ssoService.handleOidcCallback(req.query as any, tenantId);
+  const query = (req.valid?.query ?? req.query) as OidcCallbackQueryDto;
+  const result = await ssoService.handleOidcCallback(query, tenantId);
 
   // OIDC standard flow: redirect browser to tenant canonical handoff URL
   res.redirect(302, result.redirectUrl);

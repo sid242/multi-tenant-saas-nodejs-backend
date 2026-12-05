@@ -17,6 +17,9 @@ import {
   verifyTwoFactorChallengeDto,
 } from '@/modules/auth/auth.dto';
 
+/**
+ * Registers auth docs.
+ */
 export function registerAuthDocs(registry: OpenAPIRegistry): void {
   const RegisterInput = registry.register('RegisterInput', registerDto);
   const LoginInput = registry.register('LoginInput', loginDto);

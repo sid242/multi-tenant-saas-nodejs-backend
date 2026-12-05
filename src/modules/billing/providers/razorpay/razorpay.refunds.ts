@@ -24,6 +24,9 @@ export interface RazorpayRefundResult {
   speed_requested: string;
 }
 
+/**
+ * Creates razorpay refund.
+ */
 export async function createRazorpayRefund(
   params: CreateRefundParams,
 ): Promise<RazorpayRefundResult> {
@@ -56,6 +59,9 @@ export async function createRazorpayRefund(
   );
 }
 
+/**
+ * Fetches razorpay refund.
+ */
 export async function fetchRazorpayRefund(
   paymentId: string,
   refundId: string,

@@ -13,7 +13,6 @@ import {
   platformAuditLogs,
   platformRolePolicies,
   platformRoles,
-  platformStaff,
   platformSupportSessions,
   policies,
   rolePolicies,
@@ -397,6 +396,7 @@ export const DEMO_CREDENTIALS = {
   ],
 };
 
+/** Seeds demo. */
 export async function seedDemo({ reset = true } = {}): Promise<void> {
   logger.info('====================================================');
   logger.info('       Starting Clean SaaS Foundation Demo Seeder   ');

@@ -10,6 +10,9 @@ import { requireResourcePolicy, resourceActionFlag } from '@/modules/pbac/pbac.r
 import { createApiKeyDto, createWebhookEndpointDto } from './developers.dto';
 import { DEVELOPERS_PERMISSIONS as P } from './developers.permissions';
 
+/**
+ * Handles api key action columns.
+ */
 export async function apiKeyActionColumns(tenantId: string) {
   const columns = getTableColumns(apiKeys);
   return {
@@ -18,6 +21,9 @@ export async function apiKeyActionColumns(tenantId: string) {
   };
 }
 
+/**
+ * Handles webhook action columns.
+ */
 export async function webhookActionColumns(tenantId: string) {
   const columns = getTableColumns(webhookEndpoints);
   return {

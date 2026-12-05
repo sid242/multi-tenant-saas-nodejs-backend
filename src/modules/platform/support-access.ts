@@ -3,6 +3,9 @@ import type { SupportTokenPayload } from '@/modules/auth/tokens';
 import * as platformRepo from '@/modules/platform/platform.repository';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
+/**
+ * Handles load active support access.
+ */
 export async function loadActiveSupportAccess(claims: SupportTokenPayload) {
   const session = await platformRepo.findSupportSessionById(claims.sess);
   if (!session || session.staffId !== claims.staffId || session.tenantId !== claims.tenantId) {
@@ -24,15 +27,17 @@ export async function loadActiveSupportAccess(claims: SupportTokenPayload) {
       : null,
   ]);
 
-  if (
-    staff?.status !== 'ACTIVE' ||
-    !tenant ||
-    tenant.deletedAt ||
-    tenant.allowSupportAccess === false ||
-    !['ACTIVE', 'TRIALING'].includes(tenant.status) ||
-    (session.mode === 'AS_MEMBER' &&
-      (!member || member.id !== session.targetMemberId || member.status !== 'ACTIVE'))
-  ) {
+  const isStaffActive = staff?.status === 'ACTIVE';
+  const isTenantAccessible =
+    Boolean(tenant) &&
+    !tenant?.deletedAt &&
+    tenant?.allowSupportAccess !== false &&
+    ['ACTIVE', 'TRIALING'].includes(tenant?.status ?? '');
+  const isMemberValid =
+    session.mode !== 'AS_MEMBER' ||
+    (Boolean(member) && member?.id === session.targetMemberId && member?.status === 'ACTIVE');
+
+  if (!isStaffActive || !isTenantAccessible || !isMemberValid || !tenant) {
     throw AppError.unauthorized('Support session no longer has workspace access');
   }
 

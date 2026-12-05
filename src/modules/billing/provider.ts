@@ -30,19 +30,25 @@ export interface BillingProvider {
   parseWebhook(req: Request): Promise<WebhookResult>;
 }
 
+/**
+ * Fallback manual billing provider for workspaces managed via offline invoicing or platform staff.
+ */
 export class ManualBillingProvider implements BillingProvider {
   public readonly name = 'manual';
 
+  /** Creates checkout. */
   public async createCheckout(_tenant: Tenant, _planKey: string): Promise<CheckoutResult> {
     throw AppError.badRequest(
       'Automated checkout is not supported by manual billing provider. Please contact sales or platform staff.',
     );
   }
 
+  /** Cancels the target value. */
   public async cancel(_subscription: Subscription): Promise<void> {
     // No-op for manual billing provider
   }
 
+  /** Parses webhook. */
   public async parseWebhook(_req: Request): Promise<WebhookResult> {
     throw AppError.badRequest('Webhooks are not supported by manual billing provider');
   }
@@ -50,6 +56,9 @@ export class ManualBillingProvider implements BillingProvider {
 
 export const manualBillingProvider = new ManualBillingProvider();
 
+/**
+ * Retrieves billing provider.
+ */
 export function getBillingProvider(providerName = 'manual'): BillingProvider {
   const normalized = providerName.toLowerCase();
   if (normalized === 'manual') {

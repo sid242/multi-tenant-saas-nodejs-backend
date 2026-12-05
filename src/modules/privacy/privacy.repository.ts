@@ -32,6 +32,9 @@ import { AppError } from '@/lib/errors';
 import { deleteObject } from '@/lib/s3';
 import { forEachConcurrent } from '@/lib/utils';
 
+/**
+ * Creates data export request.
+ */
 export async function createDataExportRequest(data: {
   userId: string;
   tenantId?: string | null;
@@ -50,6 +53,9 @@ export async function createDataExportRequest(data: {
   return created;
 }
 
+/**
+ * Retrieves data export by id.
+ */
 export async function getDataExportById(id: string) {
   const [found] = await platformDb()
     .select()
@@ -59,6 +65,9 @@ export async function getDataExportById(id: string) {
   return found ?? null;
 }
 
+/**
+ * Retrieves recent user data export.
+ */
 export async function getRecentUserDataExport(userId: string, hoursAgo = 24) {
   const cutoff = new Date(Date.now() - hoursAgo * 3600 * 1000);
   const [found] = await platformDb()
@@ -76,6 +85,9 @@ export async function getRecentUserDataExport(userId: string, hoursAgo = 24) {
   return found ?? null;
 }
 
+/**
+ * Lists user data exports.
+ */
 export async function listUserDataExports(userId: string) {
   return platformDb()
     .select()
@@ -85,6 +97,9 @@ export async function listUserDataExports(userId: string) {
     .limit(20);
 }
 
+/**
+ * Lists tenant data exports.
+ */
 export async function listTenantDataExports(tenantId: string) {
   return platformDb()
     .select()
@@ -94,6 +109,9 @@ export async function listTenantDataExports(tenantId: string) {
     .limit(20);
 }
 
+/**
+ * Updates data export request.
+ */
 export async function updateDataExportRequest(
   id: string,
   data: Partial<typeof dataExportRequests.$inferInsert>,
@@ -107,6 +125,9 @@ export async function updateDataExportRequest(
 }
 
 // Account Deletion Requests
+/**
+ * Creates account deletion request.
+ */
 export async function createAccountDeletionRequest(data: {
   userId: string;
   reason?: string;
@@ -126,6 +147,9 @@ export async function createAccountDeletionRequest(data: {
   return created;
 }
 
+/**
+ * Retrieves active account deletion request.
+ */
 export async function getActiveAccountDeletionRequest(userId: string) {
   const [found] = await platformDb()
     .select()
@@ -141,6 +165,9 @@ export async function getActiveAccountDeletionRequest(userId: string) {
   return found ?? null;
 }
 
+/**
+ * Cancels account deletion request.
+ */
 export async function cancelAccountDeletionRequest(id: string) {
   const [updated] = await platformDb()
     .update(accountDeletionRequests)
@@ -153,6 +180,7 @@ export async function cancelAccountDeletionRequest(id: string) {
   return updated;
 }
 
+/** Retrieves expired cooling period requests. */
 export async function getExpiredCoolingPeriodRequests() {
   const now = new Date();
   return platformDb()
@@ -166,6 +194,9 @@ export async function getExpiredCoolingPeriodRequests() {
     );
 }
 
+/**
+ * Handles mark account deletion anonymized.
+ */
 export async function markAccountDeletionAnonymized(id: string) {
   const [updated] = await platformDb()
     .update(accountDeletionRequests)
@@ -179,6 +210,9 @@ export async function markAccountDeletionAnonymized(id: string) {
 }
 
 // Check sole ownership across active tenants
+/**
+ * Retrieves user sole owner tenants.
+ */
 export async function getUserSoleOwnerTenants(userId: string) {
   const ownerMemberships = await platformDb()
     .select({
@@ -246,6 +280,9 @@ export async function acquireTenantPrivacyLock(executor: DbExecutor, tenantId: s
   await executor.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
 }
 
+/**
+ * Retrieves user membership tenant ids.
+ */
 export async function getUserMembershipTenantIds(userId: string): Promise<string[]> {
   const rows = await platformDb()
     .select({ tenantId: schema.tenantMembers.tenantId })
@@ -254,6 +291,9 @@ export async function getUserMembershipTenantIds(userId: string): Promise<string
   return [...new Set(rows.map((r) => r.tenantId))].sort();
 }
 
+/**
+ * Retrieves user dedicated tenants.
+ */
 export async function getUserDedicatedTenants(userId: string) {
   const rows = await platformDb()
     .select({
@@ -334,6 +374,9 @@ async function scrubUserRecord(executor: DbExecutor, userId: string, now: Date) 
 }
 
 // Anonymize user profile & purge personal credentials across primary and dedicated fleet DBs
+/**
+ * Handles anonymize user.
+ */
 export async function anonymizeUser(userId: string) {
   const now = new Date();
 
@@ -377,6 +420,9 @@ export async function anonymizeUser(userId: string) {
 }
 
 // Tenant Closures & Tombstones
+/**
+ * Sets tenant closed.
+ */
 export async function setTenantClosed(
   tenantId: string,
   data: { closedAt: Date; purgeScheduledAt: Date; status: 'DEACTIVATED' | 'SUSPENDED' },
@@ -393,6 +439,9 @@ export async function setTenantClosed(
   return updated;
 }
 
+/**
+ * Cancels tenant closed.
+ */
 export async function cancelTenantClosed(tenantId: string) {
   const [updated] = await platformDb()
     .update(tenants)
@@ -406,6 +455,7 @@ export async function cancelTenantClosed(tenantId: string) {
   return updated;
 }
 
+/** Retrieves tenants due for purge. */
 export async function getTenantsDueForPurge() {
   const now = new Date();
   return platformDb()
@@ -414,6 +464,9 @@ export async function getTenantsDueForPurge() {
     .where(and(lte(tenants.purgeScheduledAt, now), isNull(tenants.deletedAt)));
 }
 
+/**
+ * Creates tenant tombstone.
+ */
 export async function createTenantTombstone(data: {
   tenantId: string;
   slug: string;
@@ -429,7 +482,8 @@ export async function createTenantTombstone(data: {
       tenantId: data.tenantId,
       slug: data.slug,
       name: data.name,
-      reason: (data.reason as any) || 'REQUESTED_BY_OWNER',
+      reason:
+        (data.reason as (typeof tenantTombstones.$inferInsert)['reason']) || 'REQUESTED_BY_OWNER',
       closedAt: data.closedAt,
       purgedAt: data.purgedAt ?? new Date(),
       closedByUserId: data.closedByUserId,
@@ -439,6 +493,9 @@ export async function createTenantTombstone(data: {
 }
 
 // Legal Holds
+/**
+ * Handles place legal hold.
+ */
 export async function placeLegalHold(data: {
   tenantId: string;
   reason: string;
@@ -455,6 +512,9 @@ export async function placeLegalHold(data: {
   return created;
 }
 
+/**
+ * Handles release legal hold.
+ */
 export async function releaseLegalHold(data: {
   id: string;
   releasedByStaffId: string;
@@ -472,6 +532,9 @@ export async function releaseLegalHold(data: {
   return updated;
 }
 
+/**
+ * Retrieves active legal hold.
+ */
 export async function getActiveLegalHold(tenantId: string) {
   const [found] = await platformDb()
     .select()
@@ -481,6 +544,9 @@ export async function getActiveLegalHold(tenantId: string) {
   return found ?? null;
 }
 
+/**
+ * Lists legal holds.
+ */
 export async function listLegalHolds(tenantId?: string) {
   if (tenantId) {
     return platformDb()
@@ -496,11 +562,17 @@ export async function listLegalHolds(tenantId?: string) {
     .limit(100);
 }
 
+/**
+ * Checks whether tenant under legal hold.
+ */
 export async function isTenantUnderLegalHold(tenantId: string): Promise<boolean> {
   const hold = await getActiveLegalHold(tenantId);
   return hold !== null;
 }
 
+/**
+ * Handles does user belong to legal hold tenant.
+ */
 export async function doesUserBelongToLegalHoldTenant(userId: string): Promise<boolean> {
   const userMemberships = await platformDb()
     .select({ tenantId: schema.tenantMembers.tenantId })
@@ -516,6 +588,9 @@ export async function doesUserBelongToLegalHoldTenant(userId: string): Promise<b
 }
 
 // Consent Records & Legal Documents
+/**
+ * Records consent.
+ */
 export async function recordConsent(data: {
   userId: string;
   tenantId?: string | null;
@@ -551,6 +626,9 @@ export async function recordConsent(data: {
   return record;
 }
 
+/**
+ * Retrieves user consent records.
+ */
 export async function getUserConsentRecords(userId: string) {
   return platformDb()
     .select()
@@ -559,6 +637,7 @@ export async function getUserConsentRecords(userId: string) {
     .orderBy(desc(consentRecords.acceptedAt));
 }
 
+/** Lists active legal documents. */
 export async function listActiveLegalDocuments() {
   return platformDb()
     .select()
@@ -567,6 +646,9 @@ export async function listActiveLegalDocuments() {
     .orderBy(desc(legalDocuments.effectiveAt));
 }
 
+/**
+ * Upserts legal document.
+ */
 export async function upsertLegalDocument(data: {
   type: 'TERMS' | 'PRIVACY' | 'MARKETING' | 'COOKIES';
   version: string;
@@ -604,6 +686,9 @@ export interface PurgeTenantOptions {
   deleteObjectKeys?: (keys: string[]) => Promise<void>;
 }
 
+/**
+ * Handles collect tenant object keys.
+ */
 export async function collectTenantObjectKeys(
   executor: DbExecutor,
   tenantId: string,
@@ -686,6 +771,9 @@ async function deleteTenantRowsInExecutor(executor: DbExecutor, tenantId: string
 }
 
 // Purge Tenant Rows & stored objects/versions across shared or dedicated DBs
+/**
+ * Purges tenant data.
+ */
 export async function purgeTenantData(tenantId: string, options?: PurgeTenantOptions) {
   const [tenant] = await platformDb()
     .select({
@@ -765,6 +853,7 @@ export async function purgeTenantData(tenantId: string, options?: PurgeTenantOpt
     .where(eq(tenants.id, tenantId));
 }
 
+/** Lists active dedicated tenants. */
 export async function listActiveDedicatedTenants() {
   return platformDb()
     .select({
@@ -778,6 +867,9 @@ export async function listActiveDedicatedTenants() {
     .where(and(eq(tenants.databaseMode, 'dedicated'), isNull(tenants.deletedAt)));
 }
 
+/**
+ * Retrieves pending export objects for erasure.
+ */
 export async function getPendingExportObjectsForErasure(
   exportCutoff: Date,
   holdTenantIds: Set<string>,
@@ -810,6 +902,9 @@ export async function getPendingExportObjectsForErasure(
     .limit(limit);
 }
 
+/**
+ * Clears export object key.
+ */
 export async function clearExportObjectKey(id: string) {
   await platformDb()
     .update(dataExportRequests)

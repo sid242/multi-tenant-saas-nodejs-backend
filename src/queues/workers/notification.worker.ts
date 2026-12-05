@@ -49,6 +49,9 @@ const defaultSendPushDeps: SendPushDeps = {
   markFailed: (id) => repo.markPushDeviceFailed(id, 5),
 };
 
+/**
+ * Handles send push job.
+ */
 export async function handleSendPushJob(
   data: SendPushJobData,
   deps: SendPushDeps = defaultSendPushDeps,
@@ -143,6 +146,9 @@ export async function handleSendPushJob(
   return { sent, gone, failed, retry };
 }
 
+/**
+ * Processes notification.
+ */
 export async function processNotification(job: Job): Promise<void> {
   switch (job.name) {
     case 'send-email': {

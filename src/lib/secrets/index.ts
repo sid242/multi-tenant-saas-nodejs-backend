@@ -10,6 +10,7 @@ export * from './aws-secrets.store';
 
 let secretStoreInstance: SecretStore | null = null;
 
+/** Retrieves secret store. */
 export function getSecretStore(): SecretStore {
   if (secretStoreInstance) {
     return secretStoreInstance;

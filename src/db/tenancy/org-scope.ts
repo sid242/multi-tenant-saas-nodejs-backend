@@ -4,6 +4,9 @@ import type { DbExecutor } from '@/config/db';
 import { departments, shifts, tenantMembers } from '@/db/schema';
 import { AppError } from '@/lib/errors';
 
+/**
+ * Handles member org defaults.
+ */
 export async function memberOrgDefaults(
   tenantId: string,
   userId: string | undefined,
@@ -18,6 +21,9 @@ export async function memberOrgDefaults(
   return member ?? { departmentId: null, shiftId: null };
 }
 
+/**
+ * Validates org scope.
+ */
 export async function validateOrgScope(
   tenantId: string,
   scope: { departmentId?: string | null; shiftId?: string | null },

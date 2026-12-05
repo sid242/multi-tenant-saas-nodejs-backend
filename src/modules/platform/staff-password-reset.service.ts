@@ -64,6 +64,9 @@ async function verifyResetAuthorization(actorStaffId: string, staffId: string, c
   return staff;
 }
 
+/**
+ * Requests staff password reset.
+ */
 export async function requestStaffPasswordReset(
   actorStaffId: string,
   staffId: string,
@@ -132,6 +135,9 @@ async function persistStaffPasswordReset(
   });
 }
 
+/**
+ * Handles complete staff password reset.
+ */
 export async function completeStaffPasswordReset(
   input: CompleteStaffPasswordResetDto,
   requestId?: string,

@@ -1,28 +1,13 @@
 import crypto from 'node:crypto';
-import {
-  and,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  lte,
-  notInArray,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 
 import { logger } from '@/config/logger';
 import * as schema from '@/db/schema';
 import {
-  accountDeletionRequests,
   auditLogs,
-  consentRecords,
   dataExportRequests,
   emailMessages,
   files,
-  legalDocuments,
   notifications,
   tenantLegalHolds,
   tenants,
@@ -44,6 +29,9 @@ import * as privacyRepo from './privacy.repository';
 // User Data Export (DSAR)
 // -----------------------------------------------------------------------------
 
+/**
+ * Requests user data export.
+ */
 export async function requestUserDataExport(userId: string, ip?: string, userAgent?: string) {
   const recent = await privacyRepo.getRecentUserDataExport(userId, 24);
   if (recent) {
@@ -98,6 +86,9 @@ export async function requestUserDataExport(userId: string, ip?: string, userAge
   return request;
 }
 
+/**
+ * Processes user data export.
+ */
 export async function processUserDataExport(requestId: string, userId: string) {
   logger.info({ requestId, userId }, 'Processing user data export');
 
@@ -275,16 +266,19 @@ export async function processUserDataExport(requestId: string, userId: string) {
     });
 
     logger.info({ requestId, userId, fileSizeBytes }, 'User data export completed successfully');
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, requestId, userId }, 'Failed to process user data export');
     await privacyRepo.updateDataExportRequest(requestId, {
       status: 'FAILED',
-      errorMessage: err?.message || 'Data export processing failed',
+      errorMessage: err instanceof Error ? err.message : 'Data export processing failed',
       completedAt: new Date(),
     });
   }
 }
 
+/**
+ * Retrieves user data exports.
+ */
 export async function getUserDataExports(userId: string) {
   return privacyRepo.listUserDataExports(userId);
 }
@@ -293,6 +287,9 @@ export async function getUserDataExports(userId: string) {
 // Tenant Data Export
 // -----------------------------------------------------------------------------
 
+/**
+ * Requests tenant data export.
+ */
 export async function requestTenantDataExport(
   tenantId: string,
   actorUserId: string,
@@ -351,6 +348,9 @@ export async function requestTenantDataExport(
   return request;
 }
 
+/**
+ * Processes tenant data export.
+ */
 export async function processTenantDataExport(requestId: string, tenantId: string) {
   logger.info({ requestId, tenantId }, 'Processing tenant data export');
 
@@ -490,16 +490,19 @@ export async function processTenantDataExport(requestId: string, tenantId: strin
       { requestId, tenantId, fileSizeBytes },
       'Tenant data export completed successfully',
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, requestId, tenantId }, 'Failed to process tenant data export');
     await privacyRepo.updateDataExportRequest(requestId, {
       status: 'FAILED',
-      errorMessage: err?.message || 'Tenant data export failed',
+      errorMessage: err instanceof Error ? err.message : 'Tenant data export failed',
       completedAt: new Date(),
     });
   }
 }
 
+/**
+ * Retrieves tenant data exports.
+ */
 export async function getTenantDataExports(tenantId: string) {
   return privacyRepo.listTenantDataExports(tenantId);
 }
@@ -508,6 +511,9 @@ export async function getTenantDataExports(tenantId: string) {
 // Account Deletion Workflow (14-day cooling period)
 // -----------------------------------------------------------------------------
 
+/**
+ * Requests account deletion.
+ */
 export async function requestAccountDeletion(
   userId: string,
   options: { password?: string; reason?: string },
@@ -581,6 +587,9 @@ export async function requestAccountDeletion(
   };
 }
 
+/**
+ * Cancels account deletion.
+ */
 export async function cancelAccountDeletion(userId: string, ip?: string, userAgent?: string) {
   const existing = await privacyRepo.getActiveAccountDeletionRequest(userId);
   if (!existing) {
@@ -606,6 +615,9 @@ export async function cancelAccountDeletion(userId: string, ip?: string, userAge
   };
 }
 
+/**
+ * Retrieves account deletion status.
+ */
 export async function getAccountDeletionStatus(userId: string) {
   const request = await privacyRepo.getActiveAccountDeletionRequest(userId);
   if (!request) return null;
@@ -618,6 +630,7 @@ export async function getAccountDeletionStatus(userId: string) {
   };
 }
 
+/** Processes account deletions. */
 export async function processAccountDeletions() {
   const expired = await withPlatformTransaction(() =>
     privacyRepo.getExpiredCoolingPeriodRequests(),
@@ -675,6 +688,9 @@ export async function processAccountDeletions() {
 // Tenant Closure & Purge (30-day grace)
 // -----------------------------------------------------------------------------
 
+/**
+ * Requests tenant closure.
+ */
 export async function requestTenantClosure(
   tenantId: string,
   actorUserId: string,
@@ -745,6 +761,9 @@ export async function requestTenantClosure(
   };
 }
 
+/**
+ * Cancels tenant closure.
+ */
 export async function cancelTenantClosure(
   tenantId: string,
   actorUserId: string,
@@ -788,6 +807,9 @@ export async function cancelTenantClosure(
   };
 }
 
+/**
+ * Retrieves tenant closure status.
+ */
 export async function getTenantClosureStatus(tenantId: string) {
   const [tenant] = await platformDb()
     .select()
@@ -804,6 +826,9 @@ export async function getTenantClosureStatus(tenantId: string) {
   };
 }
 
+/**
+ * Processes tenant purges.
+ */
 export async function processTenantPurges(options?: privacyRepo.PurgeTenantOptions) {
   const dueTenants = await withPlatformTransaction(() => privacyRepo.getTenantsDueForPurge());
   let purged = 0;
@@ -870,6 +895,9 @@ export async function processTenantPurges(options?: privacyRepo.PurgeTenantOptio
 // Legal Holds
 // -----------------------------------------------------------------------------
 
+/**
+ * Handles place tenant legal hold.
+ */
 export async function placeTenantLegalHold(
   tenantId: string,
   staffId: string,
@@ -923,6 +951,9 @@ export async function placeTenantLegalHold(
   return hold;
 }
 
+/**
+ * Handles release tenant legal hold.
+ */
 export async function releaseTenantLegalHold(
   tenantId: string,
   staffId: string,
@@ -960,10 +991,16 @@ export async function releaseTenantLegalHold(
   return updated;
 }
 
+/**
+ * Retrieves tenant legal hold.
+ */
 export async function getTenantLegalHold(tenantId: string) {
   return privacyRepo.getActiveLegalHold(tenantId);
 }
 
+/**
+ * Lists all legal holds.
+ */
 export async function listAllLegalHolds(tenantId?: string) {
   return privacyRepo.listLegalHolds(tenantId);
 }
@@ -972,6 +1009,9 @@ export async function listAllLegalHolds(tenantId?: string) {
 // Consent & Legal Documents
 // -----------------------------------------------------------------------------
 
+/**
+ * Records user consent.
+ */
 export async function recordUserConsent(
   userId: string,
   data: {
@@ -1011,6 +1051,9 @@ export async function recordUserConsent(
   return record;
 }
 
+/**
+ * Retrieves user consent status.
+ */
 export async function getUserConsentStatus(userId: string) {
   const activeDocs = await privacyRepo.listActiveLegalDocuments();
   const userConsents = await privacyRepo.getUserConsentRecords(userId);
@@ -1048,6 +1091,9 @@ export async function getUserConsentStatus(userId: string) {
   };
 }
 
+/**
+ * Upserts legal doc.
+ */
 export async function upsertLegalDoc(
   data: {
     type: 'TERMS' | 'PRIVACY' | 'MARKETING' | 'COOKIES';
@@ -1285,6 +1331,9 @@ async function sweepRetentionRows(options?: { dryRun?: boolean }) {
   return results;
 }
 
+/**
+ * Handles erase expired export objects.
+ */
 export async function eraseExpiredExportObjects(options?: {
   dryRun?: boolean;
   deleteObjectKey?: (key: string) => Promise<void>;
@@ -1356,6 +1405,9 @@ export async function eraseExpiredExportObjects(options?: {
   return { erased, skippedUnderHold, failed };
 }
 
+/**
+ * Executes retention sweep.
+ */
 export async function executeRetentionSweep(options?: {
   dryRun?: boolean;
   eraseObjects?: boolean;

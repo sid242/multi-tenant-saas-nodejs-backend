@@ -25,10 +25,16 @@ export interface UpdateTemplateDto {
   components?: TemplateComponentDefinition[];
 }
 
+/**
+ * Lists templates.
+ */
 export async function listTemplates(filters: templateRepo.ListTemplatesFilters) {
   return templateRepo.listTemplates(filters);
 }
 
+/**
+ * Retrieves template by id.
+ */
 export async function getTemplateById(tenantId: string, id: string) {
   const template = await templateRepo.findTemplateById(tenantId, id);
   if (!template) {
@@ -39,6 +45,9 @@ export async function getTemplateById(tenantId: string, id: string) {
   return template;
 }
 
+/**
+ * Creates draft template.
+ */
 export async function createDraftTemplate(
   tenantId: string,
   userId: string,
@@ -89,6 +98,9 @@ export async function createDraftTemplate(
   return created;
 }
 
+/**
+ * Updates template.
+ */
 export async function updateTemplate(
   tenantId: string,
   userId: string,
@@ -123,6 +135,9 @@ export async function updateTemplate(
   return updated;
 }
 
+/**
+ * Handles submit template to meta.
+ */
 export async function submitTemplateToMeta(tenantId: string, userId: string, id: string) {
   const template = await getTemplateById(tenantId, id);
   const { account, accessToken } = await getDecryptedAccountToken(
@@ -165,6 +180,9 @@ export async function submitTemplateToMeta(tenantId: string, userId: string, id:
   return updated;
 }
 
+/**
+ * Synchronizes templates.
+ */
 export async function syncTemplates(tenantId: string, userId: string) {
   const { account, accessToken } = await getDecryptedAccountToken(tenantId);
   const remoteTemplates = await metaWhatsAppProvider.getTemplates({
@@ -221,6 +239,9 @@ export async function syncTemplates(tenantId: string, userId: string) {
   return { success: true, count: syncedCount };
 }
 
+/**
+ * Deletes template.
+ */
 export async function deleteTemplate(tenantId: string, userId: string, id: string) {
   const template = await getTemplateById(tenantId, id);
   const { account, accessToken } = await getDecryptedAccountToken(

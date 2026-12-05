@@ -22,6 +22,9 @@ export function requireAppliedPolicyScope(
   };
 }
 
+/**
+ * Applies policy scope.
+ */
 export async function applyPolicyScope(input: {
   req: Request;
   resource: string;

@@ -12,14 +12,19 @@ export interface RequestContextStore {
 
 export const requestContext = new AsyncLocalStorage<RequestContextStore>();
 
+/** Retrieves client host. */
 export function getClientHost(): string | undefined {
   return requestContext.getStore()?.clientHost;
 }
 
+/** Retrieves locale. */
 export function getLocale(): Locale {
   return requestContext.getStore()?.locale ?? DEFAULT_LOCALE;
 }
 
+/**
+ * Sets request locale.
+ */
 export function setRequestLocale(locale: Locale): void {
   const store = requestContext.getStore();
   if (store) {
@@ -30,6 +35,9 @@ export function setRequestLocale(locale: Locale): void {
   }
 }
 
+/**
+ * Requests context middleware.
+ */
 export function requestContextMiddleware(req: Request, res: Response, next: NextFunction): void {
   const rawClientHost =
     (req.headers['x-client-host'] as string | undefined) ||

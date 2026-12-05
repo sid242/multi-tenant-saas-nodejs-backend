@@ -116,10 +116,16 @@ export interface RawReaction {
 
 const PRESENCE_TTL_SECONDS = 90;
 
+/**
+ * Handles presence key.
+ */
 export function presenceKey(scope: ChatScope, scopeId: string, actorId: string): string {
   return `chat:presence:${scope}:${scopeId}:${actorId}`;
 }
 
+/**
+ * Sets actor presence.
+ */
 export async function setActorPresence(
   scope: ChatScope,
   scopeId: string,
@@ -138,6 +144,9 @@ export async function setActorPresence(
   }
 }
 
+/**
+ * Retrieves online actor set.
+ */
 export async function getOnlineActorSet(
   scope: ChatScope,
   scopeId: string,
@@ -307,6 +316,9 @@ function mapPlatformReaction(row: typeof platformChatMessageReactions.$inferSele
   };
 }
 
+/**
+ * Handles hydrate profiles.
+ */
 export async function hydrateProfiles(
   scope: ChatScope,
   tenantId: string | null,
@@ -376,6 +388,9 @@ export async function hydrateProfiles(
   return map;
 }
 
+/**
+ * Lists active contacts.
+ */
 export async function listActiveContacts(
   ctx: ChatContext,
   q?: string,
@@ -472,6 +487,9 @@ export async function listActiveContacts(
   }));
 }
 
+/**
+ * Verifies active actors.
+ */
 export async function verifyActiveActors(ctx: ChatContext, actorIds: string[]): Promise<string[]> {
   const uniqueIds = Array.from(new Set(actorIds));
   if (uniqueIds.length === 0) return [];
@@ -500,6 +518,9 @@ export async function verifyActiveActors(ctx: ChatContext, actorIds: string[]): 
   return rows.map((r) => r.id);
 }
 
+/**
+ * Finds channel by id.
+ */
 export async function findChannelById(
   ctx: ChatContext,
   channelId: string,
@@ -527,6 +548,9 @@ export async function findChannelById(
   return row ? mapPlatformChannel(row) : null;
 }
 
+/**
+ * Finds channel by slug.
+ */
 export async function findChannelBySlug(
   ctx: ChatContext,
   slug: string,
@@ -548,6 +572,9 @@ export async function findChannelBySlug(
   return row ? mapPlatformChannel(row) : null;
 }
 
+/**
+ * Finds direct channel by key.
+ */
 export async function findDirectChannelByKey(
   ctx: ChatContext,
   directKey: string,
@@ -569,6 +596,9 @@ export async function findDirectChannelByKey(
   return row ? mapPlatformChannel(row) : null;
 }
 
+/**
+ * Finds member.
+ */
 export async function findMember(
   ctx: ChatContext,
   channelId: string,
@@ -604,6 +634,9 @@ export async function findMember(
   return row ? mapPlatformMember(row) : null;
 }
 
+/**
+ * Handles filter active channel members.
+ */
 export async function filterActiveChannelMembers(
   ctx: ChatContext,
   channelId: string,
@@ -641,6 +674,9 @@ export async function filterActiveChannelMembers(
   return rows.map((r) => r.actorId);
 }
 
+/**
+ * Lists channel members.
+ */
 export async function listChannelMembers(
   ctx: ChatContext,
   channelId: string,
@@ -673,6 +709,9 @@ export async function listChannelMembers(
   return rows.map(mapPlatformMember);
 }
 
+/**
+ * Lists visible channels.
+ */
 export async function listVisibleChannels(
   ctx: ChatContext,
   opts: { includeArchived: boolean; type?: ChatChannelType; q?: string },
@@ -858,6 +897,9 @@ export async function listVisibleChannels(
   return { channels, myMemberships, memberCounts, directMembersMap };
 }
 
+/**
+ * Creates channel with members.
+ */
 export async function createChannelWithMembers(
   ctx: ChatContext,
   data: {
@@ -952,6 +994,9 @@ export async function createChannelWithMembers(
   });
 }
 
+/**
+ * Updates channel.
+ */
 export async function updateChannel(
   ctx: ChatContext,
   channelId: string,
@@ -1017,6 +1062,9 @@ export async function updateChannel(
   return updated ? mapPlatformChannel(updated) : null;
 }
 
+/**
+ * Adds members.
+ */
 export async function addMembers(
   ctx: ChatContext,
   channelId: string,
@@ -1080,6 +1128,9 @@ export async function addMembers(
   });
 }
 
+/**
+ * Removes member.
+ */
 export async function removeMember(
   ctx: ChatContext,
   channelId: string,
@@ -1113,6 +1164,9 @@ export async function removeMember(
     );
 }
 
+/**
+ * Updates member role.
+ */
 export async function updateMemberRole(
   ctx: ChatContext,
   channelId: string,
@@ -1150,6 +1204,9 @@ export async function updateMemberRole(
   return updated ? mapPlatformMember(updated) : null;
 }
 
+/**
+ * Updates member preferences.
+ */
 export async function updateMemberPreferences(
   ctx: ChatContext,
   channelId: string,
@@ -1187,6 +1244,9 @@ export async function updateMemberPreferences(
   return updated ? mapPlatformMember(updated) : null;
 }
 
+/**
+ * Finds message by id.
+ */
 export async function findMessageById(
   ctx: ChatContext,
   channelId: string,
@@ -1217,6 +1277,9 @@ export async function findMessageById(
   return row ? mapPlatformMessage(row) : null;
 }
 
+/**
+ * Lists messages.
+ */
 export async function listMessages(
   ctx: ChatContext,
   channelId: string,
@@ -1348,6 +1411,9 @@ export async function listMessages(
   return { messages: mapped, hasMore };
 }
 
+/**
+ * Finds messages by ids.
+ */
 export async function findMessagesByIds(
   ctx: ChatContext,
   channelId: string,
@@ -1383,6 +1449,9 @@ export async function findMessagesByIds(
   return rows.map(mapPlatformMessage);
 }
 
+/**
+ * Lists reactions for messages.
+ */
 export async function listReactionsForMessages(
   ctx: ChatContext,
   channelId: string,
@@ -1420,6 +1489,9 @@ export async function listReactionsForMessages(
   return rows.map(mapPlatformReaction);
 }
 
+/**
+ * Handles group reactions.
+ */
 export function groupReactions(
   reactions: RawReaction[],
   currentActorId: string,
@@ -1452,6 +1524,9 @@ export function groupReactions(
   return result;
 }
 
+/**
+ * Lists attachments for messages.
+ */
 export async function listAttachmentsForMessages(
   ctx: ChatContext,
   channelId: string,
@@ -1514,6 +1589,9 @@ export async function listAttachmentsForMessages(
   return map;
 }
 
+/**
+ * Lists mentions for messages.
+ */
 export async function listMentionsForMessages(
   ctx: ChatContext,
   channelId: string,
@@ -1574,6 +1652,9 @@ export interface ChannelAttachmentLookup {
   deletedAt: Date | null;
 }
 
+/**
+ * Finds channel attachment.
+ */
 export async function findChannelAttachment(
   ctx: ChatContext,
   channelId: string,
@@ -1635,6 +1716,9 @@ export async function findChannelAttachment(
   return row ?? null;
 }
 
+/**
+ * Checks whether attachment message deleted.
+ */
 export async function isAttachmentMessageDeleted(
   ctx: ChatContext,
   channelId: string,
@@ -1644,6 +1728,9 @@ export async function isAttachmentMessageDeleted(
   return Boolean(found?.deletedAt);
 }
 
+/**
+ * Creates message.
+ */
 export async function createMessage(
   ctx: ChatContext,
   data: {
@@ -1858,6 +1945,9 @@ export async function createMessage(
   });
 }
 
+/**
+ * Updates message body.
+ */
 export async function updateMessageBody(
   ctx: ChatContext,
   channelId: string,
@@ -1949,6 +2039,9 @@ export async function updateMessageBody(
   });
 }
 
+/**
+ * Handles soft delete message.
+ */
 export async function softDeleteMessage(
   ctx: ChatContext,
   channelId: string,
@@ -2001,6 +2094,9 @@ export async function softDeleteMessage(
   return updated ? mapPlatformMessage(updated) : null;
 }
 
+/**
+ * Sets message pin.
+ */
 export async function setMessagePin(
   ctx: ChatContext,
   channelId: string,
@@ -2050,6 +2146,9 @@ export async function setMessagePin(
   return updated ? mapPlatformMessage(updated) : null;
 }
 
+/**
+ * Toggles reaction.
+ */
 export async function toggleReaction(
   ctx: ChatContext,
   channelId: string,
@@ -2138,6 +2237,9 @@ export async function toggleReaction(
   });
 }
 
+/**
+ * Handles mark channel read.
+ */
 export async function markChannelRead(
   ctx: ChatContext,
   channelId: string,

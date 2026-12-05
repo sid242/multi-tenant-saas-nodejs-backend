@@ -4,12 +4,25 @@ import { pinoHttp } from 'pino-http';
 
 import { logger } from '@/config/logger';
 
-export function getLogCustomProps(req: any): Record<string, unknown> {
+type LoggableRequest = IncomingMessage & {
+  id?: string | number | object;
+  user?: { id?: string };
+  tenant?: { id?: string };
+  staff?: { id?: string };
+  supportSession?: { staffId?: string };
+  isSupportSession?: boolean;
+};
+
+/**
+ * Retrieves log custom props.
+ */
+export function getLogCustomProps(req: IncomingMessage): Record<string, unknown> {
+  const typedReq = req as LoggableRequest;
   return {
-    userId: req.user?.id,
-    tenantId: req.tenant?.id,
-    staffId: req.staff?.id ?? req.supportSession?.staffId,
-    isSupportSession: Boolean(req.isSupportSession),
+    userId: typedReq.user?.id,
+    tenantId: typedReq.tenant?.id,
+    staffId: typedReq.staff?.id ?? typedReq.supportSession?.staffId,
+    isSupportSession: Boolean(typedReq.isSupportSession),
   };
 }
 
@@ -30,8 +43,8 @@ export const httpLogger = pinoHttp({
   customLogLevel: (_req: IncomingMessage, res: ServerResponse, err?: Error) =>
     err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
   serializers: {
-    req: (req: any) => ({ id: req.id, method: req.method, url: req.url }),
-    res: (res: any) => ({ statusCode: res.statusCode }),
+    req: (req: LoggableRequest) => ({ id: req.id, method: req.method, url: req.url }),
+    res: (res: ServerResponse) => ({ statusCode: res.statusCode }),
   },
   customProps: getLogCustomProps,
 });

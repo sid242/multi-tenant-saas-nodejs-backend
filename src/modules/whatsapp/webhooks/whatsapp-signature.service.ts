@@ -4,6 +4,9 @@ import { env } from '@/config/env';
 import { logger } from '@/config/logger';
 import { AppError } from '@/lib/errors';
 
+/**
+ * Verifies meta signature.
+ */
 export function verifyMetaSignature(
   signatureHeader?: string | string[],
   rawBody?: Buffer,
@@ -41,6 +44,9 @@ export function verifyMetaSignature(
   }
 }
 
+/**
+ * Asserts valid meta signature.
+ */
 export function assertValidMetaSignature(
   signatureHeader?: string | string[],
   rawBody?: Buffer,

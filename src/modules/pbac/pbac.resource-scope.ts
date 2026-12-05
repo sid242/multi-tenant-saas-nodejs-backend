@@ -13,6 +13,7 @@ import { pbacService } from './pbac.service';
 
 const storage = new AsyncLocalStorage<{ req: Request; resource: string; action: string }>();
 
+/** Handles resource request. */
 export function resourceRequest(): Request | undefined {
   return storage.getStore()?.req;
 }
@@ -99,6 +100,9 @@ export async function resourceActionFlag(
     : sql<boolean>`true`;
 }
 
+/**
+ * Enforces proposed resource.
+ */
 export async function enforceProposedResource(
   resource: string,
   record: Record<string, unknown>,
@@ -124,6 +128,9 @@ export async function enforceProposedResource(
   if (!decision.allowed) throw AppError.forbidden('Proposed change violates workspace policy');
 }
 
+/**
+ * Handles bind resource policy.
+ */
 export function bindResourcePolicy<T extends unknown[], R>(
   fn: (...args: T) => R,
 ): (...args: T) => R {

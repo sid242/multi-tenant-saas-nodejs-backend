@@ -107,6 +107,9 @@ export interface CreateDownloadUrlOptions {
   clientHost?: string;
 }
 
+/**
+ * Creates download url.
+ */
 export const createDownloadUrl = (
   key: string,
   expiresIn = 300,
@@ -146,12 +149,21 @@ export async function readUploadBytes(key: string): Promise<Uint8Array> {
   return bytes;
 }
 
+/**
+ * Handles head object.
+ */
 export const headObject = (key: string): Promise<HeadObjectCommandOutput> =>
   s3.send(new HeadObjectCommand({ Bucket, Key: key }));
 
+/**
+ * Deletes object.
+ */
 export const deleteObject = (key: string): Promise<DeleteObjectCommandOutput> =>
   s3.send(new DeleteObjectCommand({ Bucket, Key: key }));
 
+/**
+ * Handles put object.
+ */
 export const putObject = (
   key: string,
   body: Buffer | Uint8Array | string,
@@ -205,6 +217,9 @@ export async function ensurePublicBucketPolicies(): Promise<void> {
   }
 }
 
+/**
+ * Builds s3 public url.
+ */
 export function buildS3PublicUrl(key: string): string {
   if (env.S3_ENDPOINT) {
     const base = env.S3_ENDPOINT.replace(/\/$/, '');

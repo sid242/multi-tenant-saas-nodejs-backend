@@ -17,4 +17,5 @@ export type Database = typeof db;
 export type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type DbExecutor = Database | DatabaseTransaction;
 
+/** Closes db. */
 export const closeDb = (): Promise<void> => client.end({ timeout: 5 });

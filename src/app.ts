@@ -37,6 +37,7 @@ function shouldCaptureRawBody(req: express.Request): boolean {
   );
 }
 
+/** Creates app. */
 export function createApp(): Express {
   const app = express();
 

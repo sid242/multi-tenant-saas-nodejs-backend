@@ -26,7 +26,7 @@ export interface AuthenticatedTenant {
   status: 'ACTIVE' | 'SUSPENDED' | 'TRIALING' | 'DEACTIVATED';
   plan: string;
   databaseMode?: 'shared' | 'dedicated';
-  metadata?: any;
+  metadata?: Record<string, unknown> | null;
 }
 
 export interface TenantMembershipContext {
@@ -61,9 +61,9 @@ export interface ImpersonatorContext {
 }
 
 export interface ValidatedRequestData {
-  body?: any;
-  query?: any;
-  params?: any;
+  body?: unknown;
+  query?: unknown;
+  params?: unknown;
 }
 
 export interface AuthenticatedApiKey {

@@ -31,10 +31,16 @@ import {
 } from './platform.dto';
 import * as platformRepo from './platform.repository';
 
+/**
+ * Lists tenants.
+ */
 export async function listTenants(filters: ListPlatformTenantsQueryDto) {
   return platformRepo.findTenantsPaginated(filters);
 }
 
+/**
+ * Retrieves tenant by id.
+ */
 export async function getTenantById(id: string) {
   const tenant = await platformRepo.findTenantDetailById(id);
   if (!tenant) throw AppError.notFound('Tenant organization not found');
@@ -66,6 +72,9 @@ export async function getTenantById(id: string) {
   return tenant;
 }
 
+/**
+ * Provisions tenant.
+ */
 export async function provisionTenant(
   actorStaffId: string,
   rawInput: ProvisionTenantInput,
@@ -339,6 +348,9 @@ export async function provisionTenant(
   };
 }
 
+/**
+ * Handles retry tenant provisioning.
+ */
 export async function retryTenantProvisioning(
   actorStaffId: string,
   tenantId: string,
@@ -502,6 +514,9 @@ export async function retryTenantProvisioning(
   };
 }
 
+/**
+ * Closes tenant.
+ */
 export async function closeTenant(
   actorStaffId: string,
   tenantId: string,
@@ -541,6 +556,9 @@ export async function closeTenant(
   return updated;
 }
 
+/**
+ * Updates tenant.
+ */
 export async function updateTenant(
   actorStaffId: string,
   id: string,
@@ -630,6 +648,9 @@ export async function updateTenant(
   return updated;
 }
 
+/**
+ * Handles suspend tenant.
+ */
 export async function suspendTenant(
   actorStaffId: string,
   id: string,
@@ -660,6 +681,9 @@ export async function suspendTenant(
   return updated;
 }
 
+/**
+ * Handles activate tenant.
+ */
 export async function activateTenant(
   actorStaffId: string,
   id: string,
@@ -690,12 +714,18 @@ export async function activateTenant(
   return updated;
 }
 
+/**
+ * Retrieves tenant subscription.
+ */
 export async function getTenantSubscription(tenantId: string) {
   const subscription = await platformRepo.findSubscriptionByTenantId(tenantId);
   if (!subscription) throw AppError.notFound('No subscription record found for this tenant');
   return subscription;
 }
 
+/**
+ * Updates tenant subscription.
+ */
 export async function updateTenantSubscription(
   actorStaffId: string,
   tenantId: string,

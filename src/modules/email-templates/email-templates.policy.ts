@@ -15,6 +15,9 @@ import {
 import { createEmailTemplateDto, createSuppressionDto } from './email-templates.dto';
 import { findTemplateById } from './email-templates.repository';
 
+/**
+ * Handles template action columns.
+ */
 export async function templateActionColumns(tenantId: string) {
   const columns = getTableColumns(emailTemplates);
   return {
@@ -42,6 +45,9 @@ export async function templateActionColumns(tenantId: string) {
   };
 }
 
+/**
+ * Handles suppression action columns.
+ */
 export async function suppressionActionColumns(tenantId: string) {
   const columns = getTableColumns(emailSuppressions);
   return {
@@ -55,6 +61,9 @@ export async function suppressionActionColumns(tenantId: string) {
   };
 }
 
+/**
+ * Express middleware requiring email template policy.
+ */
 export const requireEmailTemplatePolicy: RequestHandler = (req, res, next) => {
   const parts = req.path.split('/').filter(Boolean);
   if (parts[0] === 'delivery-logs') {
@@ -156,15 +165,11 @@ export const requireEmailTemplatePolicy: RequestHandler = (req, res, next) => {
 
   const id = parts[0];
   const record = z.string().uuid().safeParse(id).success;
-  const action = ['GET', 'HEAD'].includes(req.method)
-    ? 'read'
-    : req.method === 'DELETE'
-      ? 'delete'
-      : parts[1] === 'test-send'
-        ? 'send'
-        : record
-          ? 'update'
-          : 'create';
+  let action: 'read' | 'delete' | 'send' | 'update' | 'create' = 'create';
+  if (['GET', 'HEAD'].includes(req.method)) action = 'read';
+  else if (req.method === 'DELETE') action = 'delete';
+  else if (parts[1] === 'test-send') action = 'send';
+  else if (record) action = 'update';
   return requireResourcePolicy({
     resource: 'email-templates',
     action,

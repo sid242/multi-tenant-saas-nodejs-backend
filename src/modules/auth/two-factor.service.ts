@@ -370,6 +370,9 @@ export interface TwoFactorStatus {
   recoveryCodesRemaining: number;
 }
 
+/**
+ * Retrieves two factor status.
+ */
 export async function getTwoFactorStatus(userId: string): Promise<TwoFactorStatus> {
   const user = await authRepo.findById(userId);
   if (!user || user.deletedAt) throw AppError.notFound('User not found');

@@ -12,6 +12,9 @@ import * as supportRepo from './support.repository';
 
 // ─── Tenant Tickets ──────────────────────────────────────────────────────────
 
+/**
+ * Creates ticket.
+ */
 export async function createTicket(
   tenantId: string,
   userId: string,
@@ -60,6 +63,9 @@ export async function createTicket(
   return ticket;
 }
 
+/**
+ * Retrieves ticket details.
+ */
 export async function getTicketDetails(tenantId: string, ticketId: string) {
   const ticket = await supportRepo.getTicketById(tenantId, ticketId);
   if (!ticket) {
@@ -70,10 +76,16 @@ export async function getTicketDetails(tenantId: string, ticketId: string) {
   return { ticket, messages };
 }
 
+/**
+ * Lists tenant tickets.
+ */
 export async function listTenantTickets(tenantId: string, status?: string) {
   return supportRepo.listTenantTickets(tenantId, status);
 }
 
+/**
+ * Adds ticket message.
+ */
 export async function addTicketMessage(
   tenantId: string,
   ticketId: string,
@@ -107,6 +119,9 @@ export async function addTicketMessage(
   return message;
 }
 
+/**
+ * Updates ticket.
+ */
 export async function updateTicket(
   tenantId: string,
   ticketId: string,
@@ -123,12 +138,18 @@ export async function updateTicket(
 
 // ─── Platform Support Queue ──────────────────────────────────────────────────
 
+/**
+ * Lists all platform tickets.
+ */
 export async function listAllPlatformTickets(status?: string) {
   return supportRepo.listAllPlatformTickets(status);
 }
 
 // ─── Feedback ────────────────────────────────────────────────────────────────
 
+/**
+ * Handles submit feedback.
+ */
 export async function submitFeedback(
   data: CreateFeedbackDto,
   context?: { tenantId?: string; userId?: string },
@@ -144,6 +165,9 @@ export async function submitFeedback(
   });
 }
 
+/**
+ * Lists feedback.
+ */
 export async function listFeedback(limit?: number) {
   return supportRepo.listFeedbackItems(limit);
 }

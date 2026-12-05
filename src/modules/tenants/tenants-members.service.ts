@@ -46,6 +46,9 @@ import {
 } from './tenants.dto';
 import { tenantsRepo } from './tenants.repository';
 
+/**
+ * Lists members.
+ */
 export async function listMembers(tenantId: string, filters?: ListMembersQueryDto) {
   if (filters && Object.keys(filters).length > 0) {
     return tenantsRepo.findTenantMembersPaginated(tenantId, filters);
@@ -53,6 +56,9 @@ export async function listMembers(tenantId: string, filters?: ListMembersQueryDt
   return tenantsRepo.findTenantMembers(tenantId);
 }
 
+/**
+ * Exports members.
+ */
 export async function exportMembers(
   tenantId: string,
   options?: ExportMembersQueryDto,
@@ -130,12 +136,18 @@ export async function exportMembers(
   return { format: 'csv' as const, data: csvContent, filename };
 }
 
+/**
+ * Retrieves member detail.
+ */
 export async function getMemberDetail(tenantId: string, memberId: string) {
   const member = await tenantsRepo.findTenantMemberDetail(tenantId, memberId);
   if (!member) throw AppError.notFound('Tenant member not found');
   return member;
 }
 
+/**
+ * Updates member details.
+ */
 export async function updateMemberDetails(
   tenantId: string,
   memberId: string,
@@ -200,6 +212,9 @@ export async function updateMemberDetails(
   return updated;
 }
 
+/**
+ * Adds member to tenant.
+ */
 export async function addMemberToTenant(
   tenantId: string,
   operatorUserId: string,
@@ -424,6 +439,9 @@ export async function addMemberToTenant(
   };
 }
 
+/**
+ * Accepts tenant invitation.
+ */
 export async function acceptTenantInvitation(
   token: string,
   expectedTenantId?: string,
@@ -494,6 +512,9 @@ export async function acceptTenantInvitation(
   return { user: finalUser, ...tokens, activeTenantId };
 }
 
+/**
+ * Removes member from tenant.
+ */
 export async function removeMemberFromTenant(
   tenantId: string,
   operatorUserId: string,
@@ -547,6 +568,9 @@ export async function removeMemberFromTenant(
   });
 }
 
+/**
+ * Updates member role.
+ */
 export async function updateMemberRole(
   tenantId: string,
   operatorUserId: string,
@@ -657,6 +681,9 @@ export async function updateMemberRole(
   };
 }
 
+/**
+ * Updates tenant member status.
+ */
 export async function updateTenantMemberStatus(
   tenantId: string,
   operatorUserId: string,
@@ -709,6 +736,9 @@ export async function updateTenantMemberStatus(
   };
 }
 
+/**
+ * Handles offboard tenant member.
+ */
 export async function offboardTenantMember(
   tenantId: string,
   operatorUserId: string,
@@ -817,6 +847,9 @@ export async function offboardTenantMember(
   };
 }
 
+/**
+ * Handles bulk invite members.
+ */
 export async function bulkInviteMembers(
   tenantId: string,
   operatorUserId: string,
@@ -857,6 +890,9 @@ export async function bulkInviteMembers(
   return { successful, failed };
 }
 
+/**
+ * Handles transfer tenant ownership.
+ */
 export async function transferTenantOwnership(
   tenantId: string,
   operatorUserId: string,
@@ -965,6 +1001,9 @@ export interface OrgChartNode {
   directReports: OrgChartNode[];
 }
 
+/**
+ * Retrieves tenant org chart.
+ */
 export async function getTenantOrgChart(tenantId: string): Promise<{
   roots: OrgChartNode[];
   totalMembers: number;
@@ -1019,6 +1058,9 @@ export async function getTenantOrgChart(tenantId: string): Promise<{
   };
 }
 
+/**
+ * Validates member import.
+ */
 export async function validateMemberImport(
   tenantId: string,
   rows: Array<{
@@ -1103,6 +1145,9 @@ export async function validateMemberImport(
   };
 }
 
+/**
+ * Executes member import.
+ */
 export async function executeMemberImport(
   tenantId: string,
   operatorUserId: string,

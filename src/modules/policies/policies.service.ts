@@ -66,16 +66,13 @@ function buildTemplateConditionTree(
   resource: string,
 ): PolicyConditionTree {
   const entityType = resource === 'leads' ? 'Lead' : resource;
-  const ownAttr =
-    resource === 'activity'
-      ? 'resource.actorMemberId'
-      : resource === 'members'
-        ? 'resource.id'
-        : resource === 'invitations'
-          ? 'resource.invitedByMemberId'
-          : resource === 'onboarding'
-            ? 'resource.updatedByMemberId'
-            : 'resource.createdByMemberId';
+  const ownAttrByResource: Record<string, string> = {
+    activity: 'resource.actorMemberId',
+    members: 'resource.id',
+    invitations: 'resource.invitedByMemberId',
+    onboarding: 'resource.updatedByMemberId',
+  };
+  const ownAttr = ownAttrByResource[resource] ?? 'resource.createdByMemberId';
   const ownCond = {
     attribute: ownAttr,
     operator: '$eq' as const,
@@ -182,7 +179,13 @@ function buildTemplateConditionTree(
   }
 }
 
+/**
+ * Service managing PBAC policy CRUD, validation, attachments, and cache invalidation.
+ */
 export class PoliciesService {
+  /**
+   * Lists policies.
+   */
   async listPolicies(
     tenantId: string,
     filters: ListPoliciesQueryDto,
@@ -190,6 +193,9 @@ export class PoliciesService {
     return policiesRepo.listPolicies(tenantId, filters);
   }
 
+  /**
+   * Retrieves policy by id.
+   */
   async getPolicyById(tenantId: string, policyId: string): Promise<Policy> {
     const policy = await policiesRepo.findPolicyById(tenantId, policyId);
     if (!policy) {
@@ -198,6 +204,9 @@ export class PoliciesService {
     return policy;
   }
 
+  /**
+   * Creates policy.
+   */
   async createPolicy(tenantId: string, data: CreatePolicyDto, userId?: string): Promise<Policy> {
     validatePolicy(data.resource, data.action, data.conditions);
     const existing = await policiesRepo.findPolicyByName(tenantId, data.name);
@@ -218,6 +227,9 @@ export class PoliciesService {
     return created;
   }
 
+  /**
+   * Creates policy from template.
+   */
   async createPolicyFromTemplate(
     tenantId: string,
     data: CreatePolicyFromTemplateDto,
@@ -247,6 +259,9 @@ export class PoliciesService {
     return created;
   }
 
+  /**
+   * Updates policy.
+   */
   async updatePolicy(
     tenantId: string,
     policyId: string,
@@ -286,6 +301,9 @@ export class PoliciesService {
     return updated;
   }
 
+  /**
+   * Deletes policy.
+   */
   async deletePolicy(tenantId: string, policyId: string, userId?: string): Promise<void> {
     const before = await this.getPolicyById(tenantId, policyId);
 
@@ -306,6 +324,9 @@ export class PoliciesService {
     });
   }
 
+  /**
+   * Attaches policy to role.
+   */
   async attachPolicyToRole(
     tenantId: string,
     policyId: string,
@@ -336,6 +357,9 @@ export class PoliciesService {
     return { message: `Policy '${policy.name}' attached to role '${role.name}' successfully` };
   }
 
+  /**
+   * Detaches policy from role.
+   */
   async detachPolicyFromRole(
     tenantId: string,
     policyId: string,
@@ -362,6 +386,9 @@ export class PoliciesService {
     return { message: `Policy '${policy.name}' detached from role '${role.name}' successfully` };
   }
 
+  /**
+   * Retrieves policies for role.
+   */
   async getPoliciesForRole(tenantId: string, roleId: string): Promise<Policy[]> {
     const role = await rbacRepo.findRoleById(roleId);
     if (!role) {
@@ -439,12 +466,18 @@ export class PoliciesService {
   // Platform Policies
   // ==========================================
 
+  /**
+   * Lists platform policies.
+   */
   async listPlatformPolicies(
     filters: ListPoliciesQueryDto,
   ): Promise<{ items: Policy[]; total: number; page: number; limit: number }> {
     return policiesRepo.listPlatformPolicies(filters);
   }
 
+  /**
+   * Retrieves platform policy by id.
+   */
   async getPlatformPolicyById(policyId: string): Promise<Policy> {
     const policy = await policiesRepo.findPlatformPolicyById(policyId);
     if (!policy) {
@@ -453,6 +486,9 @@ export class PoliciesService {
     return policy;
   }
 
+  /**
+   * Creates platform policy.
+   */
   async createPlatformPolicy(data: CreatePolicyDto, staffId?: string): Promise<Policy> {
     validatePolicy(data.resource, data.action, data.conditions);
     const existing = await policiesRepo.findPlatformPolicyByName(data.name);
@@ -463,6 +499,9 @@ export class PoliciesService {
     return policiesRepo.createPlatformPolicy(data, staffId);
   }
 
+  /**
+   * Updates platform policy.
+   */
   async updatePlatformPolicy(
     policyId: string,
     data: UpdatePolicyDto,
@@ -491,6 +530,9 @@ export class PoliciesService {
     return updated;
   }
 
+  /**
+   * Deletes platform policy.
+   */
   async deletePlatformPolicy(policyId: string): Promise<void> {
     await this.getPlatformPolicyById(policyId);
 
@@ -501,6 +543,9 @@ export class PoliciesService {
     await invalidateAuthorizationCache();
   }
 
+  /**
+   * Attaches policy to platform role.
+   */
   async attachPolicyToPlatformRole(policyId: string, roleId: string): Promise<{ message: string }> {
     const policy = await this.getPlatformPolicyById(policyId);
     await policiesRepo.attachPolicyToPlatformRole(roleId, policy.id);
@@ -508,6 +553,9 @@ export class PoliciesService {
     return { message: `Policy '${policy.name}' attached to platform role successfully` };
   }
 
+  /**
+   * Detaches policy from platform role.
+   */
   async detachPolicyFromPlatformRole(
     policyId: string,
     roleId: string,
@@ -518,6 +566,9 @@ export class PoliciesService {
     return { message: `Policy '${policy.name}' detached from platform role successfully` };
   }
 
+  /**
+   * Retrieves policies for platform role.
+   */
   async getPoliciesForPlatformRole(roleId: string): Promise<Policy[]> {
     return policiesRepo.getPoliciesByPlatformRoleId(roleId);
   }

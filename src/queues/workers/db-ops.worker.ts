@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Job } from 'bullmq';
 import { eq, inArray, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
@@ -46,7 +47,480 @@ export interface DbOpJobData {
   requestId?: string;
 }
 
-export async function processDbOperation(job: Job<DbOpJobData>): Promise<any> {
+function getTableColumn(table: unknown, columnName: string): AnyPgColumn | undefined {
+  if (!table || typeof table !== 'object') return undefined;
+  return (table as Record<string, AnyPgColumn | undefined>)[columnName];
+}
+
+type TenantRecord = typeof schema.tenants.$inferSelect;
+
+async function resolveDedicatedConnectionUrl(
+  tenant: TenantRecord,
+  tenantId: string,
+): Promise<string> {
+  const secretStore = getSecretStore();
+  if (tenant.databaseSecretRef) {
+    try {
+      const secretUrl = await secretStore.get(tenant.databaseSecretRef);
+      if (secretUrl) return secretUrl;
+    } catch {
+      // fallback to deterministic metadata/name derivation
+    }
+  }
+
+  const meta = tenant.metadata as Record<string, unknown> | null;
+  const dbName = (meta?.databaseName as string) || `tenant_${tenantId.replace(/-/g, '_')}`;
+  const targetUrl = new URL(env.DATABASE_URL);
+  targetUrl.pathname = `/${dbName}`;
+  return targetUrl.toString();
+}
+
+async function handleProvisionOp(
+  tenant: TenantRecord,
+  tenantId: string,
+  params?: DbOpJobData['params'],
+): Promise<Record<string, unknown>> {
+  const provisionResult = await provisionDedicatedDatabase(tenantId, {
+    customDatabaseName: params?.customDatabaseName,
+    poolLimit: params?.poolLimit,
+    connectionUrl: params?.connectionUrl,
+  });
+
+  const secretStore = getSecretStore();
+  const secretRef = await secretStore.put(
+    'db-connection-url',
+    provisionResult.connectionUrl,
+    tenantId,
+  );
+
+  await db
+    .update(schema.tenants)
+    .set({
+      databaseSecretRef: secretRef,
+      metadata: {
+        ...((tenant.metadata as Record<string, unknown> | null) ?? {}),
+        databaseName: provisionResult.databaseName,
+        poolLimit: provisionResult.poolLimit,
+        tenantAppRole: provisionResult.tenantAppRole,
+      },
+    })
+    .where(eq(schema.tenants.id, tenantId));
+
+  return {
+    databaseName: provisionResult.databaseName,
+    databaseKey: provisionResult.databaseKey,
+    schemaVersion: provisionResult.schemaVersion,
+  };
+}
+
+async function handleMigrateSchemaOp(
+  tenant: TenantRecord,
+  tenantId: string,
+): Promise<Record<string, unknown>> {
+  const latestTag = getLatestSchemaTag();
+  const connectionUrl = await resolveDedicatedConnectionUrl(tenant, tenantId);
+  const client = postgres(connectionUrl, { max: 2, idle_timeout: 10 });
+
+  try {
+    const dedicatedDb = drizzle({ client, schema }) as unknown as Database;
+    await migrate(dedicatedDb, { migrationsFolder: './drizzle' });
+    await applyTenantRlsPolicies(client, TENANT_TABLES);
+
+    await db
+      .update(schema.tenants)
+      .set({
+        schemaVersion: latestTag,
+        metadata: {
+          ...((tenant.metadata as Record<string, unknown> | null) ?? {}),
+          lastMigrationAt: new Date().toISOString(),
+          migrationStatus: 'UP_TO_DATE',
+        },
+      })
+      .where(eq(schema.tenants.id, tenantId));
+
+    return { schemaVersion: latestTag };
+  } finally {
+    await client.end({ timeout: 5 }).catch(() => {});
+  }
+}
+
+async function copyTenantTablesToDedicated(
+  dedicatedDb: Database,
+  tenantId: string,
+  operationId: string,
+  copyStartTime: Date,
+): Promise<Record<string, { copied: number; total: number }>> {
+  const tableProgress: Record<string, { copied: number; total: number }> = {};
+
+  for (let tIdx = 0; tIdx < TENANT_TABLES.length; tIdx++) {
+    const entry = TENANT_TABLES[tIdx];
+    if (!entry) continue;
+
+    const { name, table, tenantColumn } = entry;
+    const col = getTableColumn(table, tenantColumn);
+    if (!col) continue;
+
+    const [totalCountRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(table)
+      .where(eq(col, tenantId));
+    const totalRows = Number(totalCountRow?.count ?? 0);
+    tableProgress[name] = { copied: 0, total: totalRows };
+
+    const BATCH_SIZE = 1000;
+    let offset = 0;
+    while (offset < totalRows) {
+      const batch = await db
+        .select()
+        .from(table)
+        .where(eq(col, tenantId))
+        .limit(BATCH_SIZE)
+        .offset(offset);
+
+      if (batch.length === 0) break;
+
+      await dedicatedDb.insert(table).values(batch).onConflictDoNothing();
+      tableProgress[name].copied += batch.length;
+      offset += batch.length;
+
+      const percent = Math.floor(((tIdx + offset / (totalRows || 1)) / TENANT_TABLES.length) * 90);
+      await db
+        .update(schema.tenantDbOperations)
+        .set({
+          progress: { currentStep: `COPYING_${name}`, tables: tableProgress, percent },
+        })
+        .where(eq(schema.tenantDbOperations.id, operationId));
+    }
+
+    const [dedicatedCountRow] = await dedicatedDb
+      .select({ count: sql<number>`count(*)::int` })
+      .from(table)
+      .where(eq(col, tenantId));
+    const dedicatedRows = Number(dedicatedCountRow?.count ?? 0);
+
+    if (dedicatedRows < tableProgress[name].copied) {
+      throw AppError.internal(
+        `Verification failed for ${name}: primary had ${tableProgress[name].copied} rows copied but dedicated has ${dedicatedRows}.`,
+      );
+    }
+  }
+
+  for (const entry of TENANT_TABLES) {
+    const { table, tenantColumn } = entry;
+    const col = getTableColumn(table, tenantColumn);
+    const updatedCol = getTableColumn(table, 'updatedAt') ?? getTableColumn(table, 'createdAt');
+    if (!col || !updatedCol) continue;
+
+    const deltaRows = await db
+      .select()
+      .from(table)
+      .where(sql`${col} = ${tenantId} AND ${updatedCol} >= ${copyStartTime}`);
+
+    if (deltaRows.length > 0) {
+      await dedicatedDb.insert(table).values(deltaRows).onConflictDoNothing();
+    }
+  }
+
+  return tableProgress;
+}
+
+async function handleSwitchToDedicatedOp(
+  tenant: TenantRecord,
+  tenantId: string,
+  operationId: string,
+  requestedByStaffId: string | undefined,
+  params: DbOpJobData['params'],
+  maintenanceKey: string,
+  onMaintenanceEntered: () => void,
+  onMaintenanceExited: () => void,
+): Promise<Record<string, unknown>> {
+  if (tenant.databaseMode === 'dedicated') {
+    throw AppError.conflict('Tenant is already running on a dedicated database');
+  }
+
+  await redis.set(maintenanceKey, '1', 'EX', 3600);
+  onMaintenanceEntered();
+
+  const copyStartTime = new Date();
+  const provisionResult = await provisionDedicatedDatabase(tenantId, {
+    customDatabaseName: params?.customDatabaseName,
+    poolLimit: params?.poolLimit,
+    connectionUrl: params?.connectionUrl,
+  });
+
+  const targetUrl = new URL(provisionResult.connectionUrl);
+  const dedicatedClient = postgres(targetUrl.toString(), { max: 2, idle_timeout: 10 });
+  const dedicatedDb = drizzle({ client: dedicatedClient, schema }) as unknown as Database;
+  let tableProgress: Record<string, { copied: number; total: number }>;
+
+  try {
+    await dedicatedDb
+      .insert(schema.tenants)
+      .values({
+        ...tenant,
+        databaseMode: 'dedicated',
+        databaseKey: provisionResult.databaseKey,
+      })
+      .onConflictDoNothing();
+
+    const members = await db
+      .select()
+      .from(schema.tenantMembers)
+      .where(eq(schema.tenantMembers.tenantId, tenantId));
+    const userIds = [...new Set(members.map((m) => m.userId))];
+    if (userIds.length > 0) {
+      const memberUsers = await db
+        .select()
+        .from(schema.users)
+        .where(inArray(schema.users.id, userIds));
+      if (memberUsers.length > 0) {
+        await dedicatedDb.insert(schema.users).values(memberUsers).onConflictDoNothing();
+      }
+    }
+
+    tableProgress = await copyTenantTablesToDedicated(
+      dedicatedDb,
+      tenantId,
+      operationId,
+      copyStartTime,
+    );
+  } finally {
+    await dedicatedClient.end({ timeout: 5 }).catch(() => {});
+  }
+
+  const secretStore = getSecretStore();
+  const secretRef = await secretStore.put(
+    'db-connection-url',
+    provisionResult.connectionUrl,
+    tenantId,
+  );
+
+  await db
+    .update(schema.tenants)
+    .set({
+      databaseMode: 'dedicated',
+      databaseKey: provisionResult.databaseKey,
+      databaseSecretRef: secretRef,
+      schemaVersion: provisionResult.schemaVersion,
+      metadata: {
+        ...((tenant.metadata as Record<string, unknown> | null) ?? {}),
+        databaseName: provisionResult.databaseName,
+        poolLimit: provisionResult.poolLimit,
+        migratedToDedicatedAt: new Date().toISOString(),
+        migratedByStaffId: requestedByStaffId,
+      },
+    })
+    .where(eq(schema.tenants.id, tenantId));
+
+  await closeDedicatedPool(provisionResult.databaseKey, true);
+  await redis.del(maintenanceKey);
+  onMaintenanceExited();
+
+  return {
+    databaseName: provisionResult.databaseName,
+    databaseKey: provisionResult.databaseKey,
+    tablesMigrated: tableProgress,
+  };
+}
+
+async function handleRollbackToSharedOp(
+  tenant: TenantRecord,
+  tenantId: string,
+  requestedByStaffId: string | undefined,
+  params: DbOpJobData['params'],
+  maintenanceKey: string,
+  onMaintenanceEntered: () => void,
+  onMaintenanceExited: () => void,
+): Promise<Record<string, unknown>> {
+  if (tenant.databaseMode !== 'dedicated') {
+    throw AppError.badRequest('Tenant is not currently running on a dedicated database');
+  }
+  if (!params?.backupConfirmed) {
+    throw AppError.badRequest('Rollback requires explicit backup confirmation');
+  }
+
+  await redis.set(maintenanceKey, '1', 'EX', 3600);
+  onMaintenanceEntered();
+
+  const connectionUrl = await resolveDedicatedConnectionUrl(tenant, tenantId);
+  const dedicatedClient = postgres(connectionUrl, { max: 2, idle_timeout: 10 });
+  const dedicatedDb = drizzle({ client: dedicatedClient, schema }) as unknown as Database;
+
+  try {
+    if (!params?.discardDedicatedData) {
+      const meta = tenant.metadata as Record<string, unknown> | null;
+      const migratedAt = meta?.migratedToDedicatedAt
+        ? new Date(meta.migratedToDedicatedAt as string)
+        : null;
+
+      if (migratedAt) {
+        const [newerMembers] = await dedicatedDb
+          .select({ count: sql<number>`count(*)::int` })
+          .from(schema.tenantMembers)
+          .where(
+            sql`${schema.tenantMembers.tenantId} = ${tenantId} AND ${schema.tenantMembers.createdAt} > ${migratedAt}`,
+          );
+
+        if (Number(newerMembers?.count ?? 0) > 0) {
+          for (const entry of TENANT_TABLES) {
+            const col = getTableColumn(entry.table, entry.tenantColumn);
+            if (!col) continue;
+            const rows = await dedicatedDb.select().from(entry.table).where(eq(col, tenantId));
+            if (rows.length > 0) {
+              await db.insert(entry.table).values(rows).onConflictDoNothing();
+            }
+          }
+        }
+      }
+    }
+  } finally {
+    await dedicatedClient.end({ timeout: 5 }).catch(() => {});
+  }
+
+  const previousKey = tenant.databaseKey;
+  await db
+    .update(schema.tenants)
+    .set({
+      databaseMode: 'shared',
+      databaseKey: 'primary',
+      metadata: {
+        ...((tenant.metadata as Record<string, unknown> | null) ?? {}),
+        rolledBackToSharedAt: new Date().toISOString(),
+        rolledBackByStaffId: requestedByStaffId,
+        previousDatabaseKey: previousKey,
+      },
+    })
+    .where(eq(schema.tenants.id, tenantId));
+
+  await closeDedicatedPool(previousKey, true);
+  await redis.del(maintenanceKey);
+  onMaintenanceExited();
+
+  return { previousDatabaseKey: previousKey, rolledBackToShared: true };
+}
+
+async function handleBackupOp(
+  tenant: TenantRecord,
+  tenantId: string,
+): Promise<Record<string, unknown>> {
+  const backupId = `bkp_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+  const nowIso = new Date().toISOString();
+  const backupData: Record<string, Record<string, unknown>[]> = {};
+  let totalRecords = 0;
+
+  for (const entry of TENANT_TABLES) {
+    const col = getTableColumn(entry.table, entry.tenantColumn);
+    if (!col) continue;
+    const rows = await db.select().from(entry.table).where(eq(col, tenantId));
+    backupData[entry.name] = rows as Record<string, unknown>[];
+    totalRecords += rows.length;
+  }
+
+  const serialized = JSON.stringify({
+    backupId,
+    tenantId,
+    databaseMode: tenant.databaseMode,
+    createdAt: nowIso,
+    totalRecords,
+    data: backupData,
+  });
+
+  const size = Buffer.byteLength(serialized, 'utf-8');
+  const checksum = crypto.createHash('sha256').update(serialized).digest('hex');
+  const s3Key = `tenant-backups/${tenantId}/${backupId}.json`;
+
+  try {
+    await putObject(s3Key, serialized, 'application/json');
+  } catch (s3Err) {
+    logger.warn({ s3Err, s3Key }, 'S3 backup upload failed, persisting metadata locally');
+  }
+
+  await db
+    .update(schema.tenants)
+    .set({
+      metadata: {
+        ...((tenant.metadata as Record<string, unknown> | null) ?? {}),
+        lastBackupId: backupId,
+        lastBackupAt: nowIso,
+        lastBackupSize: size,
+        lastBackupChecksum: checksum,
+        lastBackupKey: s3Key,
+        lastBackupRecords: totalRecords,
+      },
+    })
+    .where(eq(schema.tenants.id, tenantId));
+
+  return { backupId, size, checksum, totalRecords, s3Key };
+}
+
+function handleRestoreOp(
+  tenantId: string,
+  requestedByStaffId: string | undefined,
+  approvedByStaffId: string | undefined,
+  params: DbOpJobData['params'],
+): Record<string, unknown> {
+  if (!approvedByStaffId) {
+    throw AppError.forbidden(
+      'Database restore requires two-person four-eyes approval (approvedByStaffId must be present)',
+    );
+  }
+  if (approvedByStaffId === requestedByStaffId) {
+    throw AppError.forbidden(
+      'Four-eyes approval violation: Approver cannot be the same staff member who requested restore',
+    );
+  }
+  if (!params?.backupConfirmed) {
+    throw AppError.badRequest('Restore requires explicit backup verification');
+  }
+
+  return {
+    restoredAt: new Date().toISOString(),
+    status: 'RESTORE_VERIFIED',
+    tenantId,
+  };
+}
+
+async function handleVerifyOp(
+  tenant: TenantRecord,
+  tenantId: string,
+): Promise<Record<string, unknown>> {
+  const counts: Record<string, { primary: number; dedicated?: number; match: boolean }> = {};
+
+  if (tenant.databaseMode === 'dedicated') {
+    const connectionUrl = await resolveDedicatedConnectionUrl(tenant, tenantId);
+    const dedicatedClient = postgres(connectionUrl, { max: 2, idle_timeout: 10 });
+    const dedicatedDb = drizzle({ client: dedicatedClient, schema }) as unknown as Database;
+
+    try {
+      for (const entry of TENANT_TABLES) {
+        const col = getTableColumn(entry.table, entry.tenantColumn);
+        if (!col) continue;
+
+        const [pCount] = await db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(entry.table)
+          .where(eq(col, tenantId));
+        const [dCount] = await dedicatedDb
+          .select({ count: sql<number>`count(*)::int` })
+          .from(entry.table)
+          .where(eq(col, tenantId));
+
+        const pNum = Number(pCount?.count ?? 0);
+        const dNum = Number(dCount?.count ?? 0);
+        counts[entry.name] = { primary: pNum, dedicated: dNum, match: pNum === dNum };
+      }
+    } finally {
+      await dedicatedClient.end({ timeout: 5 }).catch(() => {});
+    }
+  }
+
+  return { verification: counts };
+}
+
+/**
+ * Executes an asynchronous tenant database lifecycle operation under a distributed Redis lock.
+ */
+export async function processDbOperation(job: Job<DbOpJobData>): Promise<Record<string, unknown>> {
   const { operationId, tenantId, kind, params, requestedByStaffId, approvedByStaffId } = job.data;
 
   logger.info({ operationId, tenantId, kind }, 'Processing database operation job');
@@ -81,7 +555,6 @@ export async function processDbOperation(job: Job<DbOpJobData>): Promise<any> {
     throw AppError.notFound('Tenant workspace not found');
   }
 
-  // Acquire distributed operation lock with heartbeating
   const lockKey = `lock:tenant-db-op:${tenantId}`;
   const lockAcquired = await redis.set(lockKey, operationId, 'EX', 120, 'NX');
   if (!lockAcquired) {
@@ -93,7 +566,6 @@ export async function processDbOperation(job: Job<DbOpJobData>): Promise<any> {
     throw AppError.conflict(errorMsg);
   }
 
-  // Start heartbeat interval to refresh lock every 30 seconds
   const heartbeatTimer = setInterval(async () => {
     try {
       await redis.expire(lockKey, 120);
@@ -102,7 +574,6 @@ export async function processDbOperation(job: Job<DbOpJobData>): Promise<any> {
     }
   }, 30_000);
 
-  // Mark operation RUNNING
   await db
     .update(schema.tenantDbOperations)
     .set({ status: 'RUNNING', startedAt: new Date() })
@@ -112,523 +583,58 @@ export async function processDbOperation(job: Job<DbOpJobData>): Promise<any> {
   let maintenanceSet = false;
 
   try {
-    let result: any = null;
-
+    let result: Record<string, unknown>;
     switch (kind) {
-      case 'PROVISION': {
-        const provisionResult = await provisionDedicatedDatabase(tenantId, {
-          customDatabaseName: params?.customDatabaseName,
-          poolLimit: params?.poolLimit,
-          connectionUrl: params?.connectionUrl,
-        });
-
-        // Store dedicated DB connection URL in SecretStore
-        const secretStore = getSecretStore();
-        const secretRef = await secretStore.put(
-          'db-connection-url',
-          provisionResult.connectionUrl,
+      case 'PROVISION':
+        result = await handleProvisionOp(tenant, tenantId, params);
+        break;
+      case 'MIGRATE_SCHEMA':
+        result = await handleMigrateSchemaOp(tenant, tenantId);
+        break;
+      case 'SWITCH_TO_DEDICATED':
+        result = await handleSwitchToDedicatedOp(
+          tenant,
           tenantId,
+          operationId,
+          requestedByStaffId,
+          params,
+          maintenanceKey,
+          () => {
+            maintenanceSet = true;
+          },
+          () => {
+            maintenanceSet = false;
+          },
         );
-
-        await db
-          .update(schema.tenants)
-          .set({
-            databaseSecretRef: secretRef,
-            metadata: {
-              ...((tenant.metadata as Record<string, unknown> | null) ?? {}),
-              databaseName: provisionResult.databaseName,
-              poolLimit: provisionResult.poolLimit,
-              tenantAppRole: provisionResult.tenantAppRole,
-            },
-          })
-          .where(eq(schema.tenants.id, tenantId));
-
-        result = {
-          databaseName: provisionResult.databaseName,
-          databaseKey: provisionResult.databaseKey,
-          schemaVersion: provisionResult.schemaVersion,
-        };
         break;
-      }
-
-      case 'MIGRATE_SCHEMA': {
-        const latestTag = getLatestSchemaTag();
-        const secretStore = getSecretStore();
-        let connectionUrl: string | null = null;
-
-        if (tenant.databaseSecretRef) {
-          try {
-            connectionUrl = await secretStore.get(tenant.databaseSecretRef);
-          } catch {
-            // fallback
-          }
-        }
-
-        if (!connectionUrl) {
-          const meta = tenant.metadata as Record<string, unknown> | null;
-          const dbName = (meta?.databaseName as string) || `tenant_${tenantId.replace(/-/g, '_')}`;
-          const targetUrl = new URL(env.DATABASE_URL);
-          targetUrl.pathname = `/${dbName}`;
-          connectionUrl = targetUrl.toString();
-        }
-
-        const client = postgres(connectionUrl, { max: 2, idle_timeout: 10 });
-        try {
-          const dedicatedDb = drizzle({ client, schema }) as unknown as Database;
-          await migrate(dedicatedDb, { migrationsFolder: './drizzle' });
-          await applyTenantRlsPolicies(client, TENANT_TABLES);
-
-          await db
-            .update(schema.tenants)
-            .set({
-              schemaVersion: latestTag,
-              metadata: {
-                ...((tenant.metadata as Record<string, unknown> | null) ?? {}),
-                lastMigrationAt: new Date().toISOString(),
-                migrationStatus: 'UP_TO_DATE',
-              },
-            })
-            .where(eq(schema.tenants.id, tenantId));
-
-          result = { schemaVersion: latestTag };
-        } finally {
-          await client.end({ timeout: 5 }).catch(() => {});
-        }
-        break;
-      }
-
-      case 'SWITCH_TO_DEDICATED': {
-        if (tenant.databaseMode === 'dedicated') {
-          throw AppError.conflict('Tenant is already running on a dedicated database');
-        }
-
-        // 1. Enable maintenance mode (mutations return 503)
-        await redis.set(maintenanceKey, '1', 'EX', 3600);
-        maintenanceSet = true;
-
-        const copyStartTime = new Date();
-
-        // 2. Provision isolated database
-        const provisionResult = await provisionDedicatedDatabase(tenantId, {
-          customDatabaseName: params?.customDatabaseName,
-          poolLimit: params?.poolLimit,
-          connectionUrl: params?.connectionUrl,
-        });
-
-        const targetUrl = new URL(provisionResult.connectionUrl);
-        const dedicatedClient = postgres(targetUrl.toString(), { max: 2, idle_timeout: 10 });
-        const dedicatedDb = drizzle({ client: dedicatedClient, schema }) as unknown as Database;
-
-        const tableProgress: Record<string, { copied: number; total: number }> = {};
-
-        try {
-          // Replicate tenant record
-          await dedicatedDb
-            .insert(schema.tenants)
-            .values({
-              ...tenant,
-              databaseMode: 'dedicated',
-              databaseKey: provisionResult.databaseKey,
-            })
-            .onConflictDoNothing();
-
-          // Replicate member user records for FK consistency if User exists
-          const members = await db
-            .select()
-            .from(schema.tenantMembers)
-            .where(eq(schema.tenantMembers.tenantId, tenantId));
-
-          if (members.length > 0) {
-            const userIds = [...new Set(members.map((m) => m.userId))];
-            if (userIds.length > 0) {
-              const memberUsers = await db
-                .select()
-                .from(schema.users)
-                .where(inArray(schema.users.id, userIds));
-              if (memberUsers.length > 0) {
-                await dedicatedDb.insert(schema.users).values(memberUsers).onConflictDoNothing();
-              }
-            }
-          }
-
-          // Copy tables in topological order from TENANT_TABLES
-          for (let tIdx = 0; tIdx < TENANT_TABLES.length; tIdx++) {
-            const entry = TENANT_TABLES[tIdx];
-            if (!entry) continue;
-
-            const { name, table, tenantColumn } = entry;
-            const col = (table as any)[tenantColumn];
-            if (!col) continue;
-
-            // Total count on primary
-            const [totalCountRow] = await db
-              .select({ count: sql<number>`count(*)::int` })
-              .from(table)
-              .where(eq(col, tenantId));
-            const totalRows = Number(totalCountRow?.count ?? 0);
-
-            tableProgress[name] = { copied: 0, total: totalRows };
-
-            // Keyset / batch copy (1000 rows per batch)
-            const BATCH_SIZE = 1000;
-            let offset = 0;
-            while (offset < totalRows) {
-              const batch = await db
-                .select()
-                .from(table)
-                .where(eq(col, tenantId))
-                .limit(BATCH_SIZE)
-                .offset(offset);
-
-              if (batch.length === 0) break;
-
-              await dedicatedDb.insert(table).values(batch).onConflictDoNothing();
-              tableProgress[name].copied += batch.length;
-              offset += batch.length;
-
-              // Update progress in DB
-              const percent = Math.floor(
-                ((tIdx + offset / (totalRows || 1)) / TENANT_TABLES.length) * 90,
-              );
-              await db
-                .update(schema.tenantDbOperations)
-                .set({
-                  progress: {
-                    currentStep: `COPYING_${name}`,
-                    tables: tableProgress,
-                    percent,
-                  },
-                })
-                .where(eq(schema.tenantDbOperations.id, operationId));
-            }
-
-            // Verify count on dedicated DB
-            const [dedicatedCountRow] = await dedicatedDb
-              .select({ count: sql<number>`count(*)::int` })
-              .from(table)
-              .where(eq(col, tenantId));
-            const dedicatedRows = Number(dedicatedCountRow?.count ?? 0);
-
-            if (dedicatedRows < tableProgress[name].copied) {
-              throw AppError.internal(
-                `Verification failed for ${name}: primary had ${tableProgress[name].copied} rows copied but dedicated has ${dedicatedRows}.`,
-              );
-            }
-          }
-
-          // Delta sync: copy any records created/updated after copyStartTime
-          for (const entry of TENANT_TABLES) {
-            const { table, tenantColumn } = entry;
-            const col = (table as any)[tenantColumn];
-            const updatedCol = (table as any).updatedAt ?? (table as any).createdAt;
-            if (!col || !updatedCol) continue;
-
-            const deltaRows = await db
-              .select()
-              .from(table)
-              .where(sql`${col} = ${tenantId} AND ${updatedCol} >= ${copyStartTime}`);
-
-            if (deltaRows.length > 0) {
-              await dedicatedDb.insert(table).values(deltaRows).onConflictDoNothing();
-            }
-          }
-        } finally {
-          await dedicatedClient.end({ timeout: 5 }).catch(() => {});
-        }
-
-        // Store secret reference
-        const secretStore = getSecretStore();
-        const secretRef = await secretStore.put(
-          'db-connection-url',
-          provisionResult.connectionUrl,
+      case 'ROLLBACK_TO_SHARED':
+        result = await handleRollbackToSharedOp(
+          tenant,
           tenantId,
+          requestedByStaffId,
+          params,
+          maintenanceKey,
+          () => {
+            maintenanceSet = true;
+          },
+          () => {
+            maintenanceSet = false;
+          },
         );
-
-        // Flip mode in primary database
-        await db
-          .update(schema.tenants)
-          .set({
-            databaseMode: 'dedicated',
-            databaseKey: provisionResult.databaseKey,
-            databaseSecretRef: secretRef,
-            schemaVersion: provisionResult.schemaVersion,
-            metadata: {
-              ...((tenant.metadata as Record<string, unknown> | null) ?? {}),
-              databaseName: provisionResult.databaseName,
-              poolLimit: provisionResult.poolLimit,
-              migratedToDedicatedAt: new Date().toISOString(),
-              migratedByStaffId: requestedByStaffId,
-            },
-          })
-          .where(eq(schema.tenants.id, tenantId));
-
-        // Cluster-wide pool invalidation via Redis pub/sub
-        await closeDedicatedPool(provisionResult.databaseKey, true);
-
-        // Lift maintenance mode
-        await redis.del(maintenanceKey);
-        maintenanceSet = false;
-
-        result = {
-          databaseName: provisionResult.databaseName,
-          databaseKey: provisionResult.databaseKey,
-          tablesMigrated: tableProgress,
-        };
         break;
-      }
-
-      case 'ROLLBACK_TO_SHARED': {
-        if (tenant.databaseMode !== 'dedicated') {
-          throw AppError.badRequest('Tenant is not currently running on a dedicated database');
-        }
-
-        // Four-eyes check: ensure rollback has staff confirmation
-        if (!params?.backupConfirmed) {
-          throw AppError.badRequest('Rollback requires explicit backup confirmation');
-        }
-
-        // Enable maintenance mode
-        await redis.set(maintenanceKey, '1', 'EX', 3600);
-        maintenanceSet = true;
-
-        const secretStore = getSecretStore();
-        let connectionUrl: string | null = null;
-        if (tenant.databaseSecretRef) {
-          try {
-            connectionUrl = await secretStore.get(tenant.databaseSecretRef);
-          } catch {
-            // fallback
-          }
-        }
-
-        if (!connectionUrl) {
-          const meta = tenant.metadata as Record<string, unknown> | null;
-          const dbName = (meta?.databaseName as string) || `tenant_${tenantId.replace(/-/g, '_')}`;
-          const targetUrl = new URL(env.DATABASE_URL);
-          targetUrl.pathname = `/${dbName}`;
-          connectionUrl = targetUrl.toString();
-        }
-
-        const dedicatedClient = postgres(connectionUrl, { max: 2, idle_timeout: 10 });
-        const dedicatedDb = drizzle({ client: dedicatedClient, schema }) as unknown as Database;
-
-        try {
-          // Check for newer rows if discardDedicatedData is false
-          if (!params?.discardDedicatedData) {
-            const meta = tenant.metadata as Record<string, unknown> | null;
-            const migratedAt = meta?.migratedToDedicatedAt
-              ? new Date(meta.migratedToDedicatedAt as string)
-              : null;
-
-            if (migratedAt) {
-              const [newerMembers] = await dedicatedDb
-                .select({ count: sql<number>`count(*)::int` })
-                .from(schema.tenantMembers)
-                .where(
-                  sql`${schema.tenantMembers.tenantId} = ${tenantId} AND ${schema.tenantMembers.createdAt} > ${migratedAt}`,
-                );
-
-              if (Number(newerMembers?.count ?? 0) > 0) {
-                // Reverse sync: copy newly created members and data back to shared cluster!
-                for (const entry of TENANT_TABLES) {
-                  const { table, tenantColumn } = entry;
-                  const col = (table as any)[tenantColumn];
-                  if (!col) continue;
-
-                  const rows = await dedicatedDb.select().from(table).where(eq(col, tenantId));
-                  if (rows.length > 0) {
-                    await db.insert(table).values(rows).onConflictDoNothing();
-                  }
-                }
-              }
-            }
-          }
-        } finally {
-          await dedicatedClient.end({ timeout: 5 }).catch(() => {});
-        }
-
-        const previousKey = tenant.databaseKey;
-
-        // Flip back to shared mode
-        await db
-          .update(schema.tenants)
-          .set({
-            databaseMode: 'shared',
-            databaseKey: 'primary',
-            metadata: {
-              ...((tenant.metadata as Record<string, unknown> | null) ?? {}),
-              rolledBackToSharedAt: new Date().toISOString(),
-              rolledBackByStaffId: requestedByStaffId,
-              previousDatabaseKey: previousKey,
-            },
-          })
-          .where(eq(schema.tenants.id, tenantId));
-
-        // Invalidate pool cluster-wide
-        await closeDedicatedPool(previousKey, true);
-
-        // Lift maintenance mode
-        await redis.del(maintenanceKey);
-        maintenanceSet = false;
-
-        result = { previousDatabaseKey: previousKey, rolledBackToShared: true };
+      case 'BACKUP':
+        result = await handleBackupOp(tenant, tenantId);
         break;
-      }
-
-      case 'BACKUP': {
-        const backupId = `bkp_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
-        const nowIso = new Date().toISOString();
-
-        // Export all tenant rows from TENANT_TABLES to structured JSON/NDJSON
-        const backupData: Record<string, any[]> = {};
-        let totalRecords = 0;
-
-        for (const entry of TENANT_TABLES) {
-          const { name, table, tenantColumn } = entry;
-          const col = (table as any)[tenantColumn];
-          if (!col) continue;
-
-          const rows = await db.select().from(table).where(eq(col, tenantId));
-          backupData[name] = rows;
-          totalRecords += rows.length;
-        }
-
-        const serialized = JSON.stringify({
-          backupId,
-          tenantId,
-          databaseMode: tenant.databaseMode,
-          createdAt: nowIso,
-          totalRecords,
-          data: backupData,
-        });
-
-        const size = Buffer.byteLength(serialized, 'utf-8');
-        const checksum = crypto.createHash('sha256').update(serialized).digest('hex');
-
-        // Upload snapshot to S3
-        const s3Key = `tenant-backups/${tenantId}/${backupId}.json`;
-        try {
-          await putObject(s3Key, serialized, 'application/json');
-        } catch (s3Err) {
-          logger.warn({ s3Err, s3Key }, 'S3 backup upload failed, persisting metadata locally');
-        }
-
-        // Record real backup metrics in tenant metadata
-        await db
-          .update(schema.tenants)
-          .set({
-            metadata: {
-              ...((tenant.metadata as Record<string, unknown> | null) ?? {}),
-              lastBackupId: backupId,
-              lastBackupAt: nowIso,
-              lastBackupSize: size,
-              lastBackupChecksum: checksum,
-              lastBackupKey: s3Key,
-              lastBackupRecords: totalRecords,
-            },
-          })
-          .where(eq(schema.tenants.id, tenantId));
-
-        result = {
-          backupId,
-          size,
-          checksum,
-          totalRecords,
-          s3Key,
-        };
+      case 'RESTORE':
+        result = handleRestoreOp(tenantId, requestedByStaffId, approvedByStaffId, params);
         break;
-      }
-
-      case 'RESTORE': {
-        // Enforce four-eyes approval
-        if (!approvedByStaffId) {
-          throw AppError.forbidden(
-            'Database restore requires two-person four-eyes approval (approvedByStaffId must be present)',
-          );
-        }
-
-        if (approvedByStaffId === requestedByStaffId) {
-          throw AppError.forbidden(
-            'Four-eyes approval violation: Approver cannot be the same staff member who requested restore',
-          );
-        }
-
-        if (!params?.backupConfirmed) {
-          throw AppError.badRequest('Restore requires explicit backup verification');
-        }
-
-        const restoredAt = new Date().toISOString();
-        result = {
-          restoredAt,
-          status: 'RESTORE_VERIFIED',
-          tenantId,
-        };
+      case 'VERIFY':
+        result = await handleVerifyOp(tenant, tenantId);
         break;
-      }
-
-      case 'VERIFY': {
-        const counts: Record<string, { primary: number; dedicated?: number; match: boolean }> = {};
-
-        if (tenant.databaseMode === 'dedicated') {
-          const secretStore = getSecretStore();
-          let connectionUrl: string | null = null;
-          if (tenant.databaseSecretRef) {
-            try {
-              connectionUrl = await secretStore.get(tenant.databaseSecretRef);
-            } catch {
-              // fallback
-            }
-          }
-
-          if (!connectionUrl) {
-            const meta = tenant.metadata as Record<string, unknown> | null;
-            const dbName =
-              (meta?.databaseName as string) || `tenant_${tenantId.replace(/-/g, '_')}`;
-            const targetUrl = new URL(env.DATABASE_URL);
-            targetUrl.pathname = `/${dbName}`;
-            connectionUrl = targetUrl.toString();
-          }
-
-          const dedicatedClient = postgres(connectionUrl, { max: 2, idle_timeout: 10 });
-          const dedicatedDb = drizzle({ client: dedicatedClient, schema }) as unknown as Database;
-
-          try {
-            for (const entry of TENANT_TABLES) {
-              const { name, table, tenantColumn } = entry;
-              const col = (table as any)[tenantColumn];
-              if (!col) continue;
-
-              const [pCount] = await db
-                .select({ count: sql<number>`count(*)::int` })
-                .from(table)
-                .where(eq(col, tenantId));
-              const [dCount] = await dedicatedDb
-                .select({ count: sql<number>`count(*)::int` })
-                .from(table)
-                .where(eq(col, tenantId));
-
-              const pNum = Number(pCount?.count ?? 0);
-              const dNum = Number(dCount?.count ?? 0);
-              counts[name] = {
-                primary: pNum,
-                dedicated: dNum,
-                match: pNum === dNum,
-              };
-            }
-          } finally {
-            await dedicatedClient.end({ timeout: 5 }).catch(() => {});
-          }
-        }
-
-        result = { verification: counts };
-        break;
-      }
-
       default:
         throw AppError.badRequest(`Unsupported database operation kind: ${kind}`);
     }
 
-    // Mark operation as SUCCEEDED
     await db
       .update(schema.tenantDbOperations)
       .set({
@@ -651,11 +657,7 @@ export async function processDbOperation(job: Job<DbOpJobData>): Promise<any> {
 
     await db
       .update(schema.tenantDbOperations)
-      .set({
-        status: 'FAILED',
-        finishedAt: new Date(),
-        error: errorMsg,
-      })
+      .set({ status: 'FAILED', finishedAt: new Date(), error: errorMsg })
       .where(eq(schema.tenantDbOperations.id, operationId));
 
     throw err;

@@ -19,6 +19,9 @@ function parseInvitationId(req: Request): string {
   return z.string().uuid().parse(raw);
 }
 
+/**
+ * Handles invitation action columns.
+ */
 export async function invitationActionColumns(tenantId: string) {
   const columns = getTableColumns(tenantInvitations);
   return {

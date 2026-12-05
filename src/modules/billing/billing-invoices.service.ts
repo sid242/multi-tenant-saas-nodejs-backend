@@ -13,10 +13,16 @@ import { billingRepo } from './billing.repository';
 // 6. Invoices Management
 // ==========================================
 
+/**
+ * Retrieves tenant invoices.
+ */
 export async function getTenantInvoices(tenantId: string, query?: ListInvoicesQueryDto) {
   return billingRepo.findInvoicesByTenantId(tenantId, query);
 }
 
+/**
+ * Retrieves tenant invoice by id.
+ */
 export async function getTenantInvoiceById(tenantId: string, invoiceId: string) {
   const invoice = await billingRepo.findInvoiceById(invoiceId);
   if (!invoice || invoice.tenantId !== tenantId) {
@@ -25,6 +31,9 @@ export async function getTenantInvoiceById(tenantId: string, invoiceId: string) 
   return invoice;
 }
 
+/**
+ * Downloads tenant invoice.
+ */
 export async function downloadTenantInvoice(tenantId: string, invoiceId: string) {
   const invoice = await getTenantInvoiceById(tenantId, invoiceId);
 
@@ -43,16 +52,25 @@ export async function downloadTenantInvoice(tenantId: string, invoiceId: string)
   };
 }
 
+/**
+ * Lists platform invoices.
+ */
 export async function listPlatformInvoices(query?: ListPlatformInvoicesQueryDto) {
   return billingRepo.listInvoicesForPlatform(query);
 }
 
+/**
+ * Retrieves platform invoice by id.
+ */
 export async function getPlatformInvoiceById(invoiceId: string) {
   const invoice = await billingRepo.findInvoiceById(invoiceId);
   if (!invoice) throw AppError.notFound('Invoice not found');
   return invoice;
 }
 
+/**
+ * Creates platform invoice.
+ */
 export async function createPlatformInvoice(
   actorStaffId: string,
   dto: CreateInvoiceDto,
@@ -89,6 +107,9 @@ export async function createPlatformInvoice(
   return created;
 }
 
+/**
+ * Updates invoice status.
+ */
 export async function updateInvoiceStatus(
   actorStaffId: string,
   invoiceId: string,

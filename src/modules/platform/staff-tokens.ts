@@ -4,6 +4,9 @@ import { env } from '@/config/env';
 
 import { createStaffSession } from './staff-sessions.repository';
 
+/**
+ * Issues staff token.
+ */
 export async function issueStaffToken(
   staff: { id: string; email: string; roleId: string },
   roleKey: string,

@@ -36,6 +36,9 @@ export async function incrementFixedWindow(
  * - wrap() has stampede protection (one caller rebuilds, others wait briefly).
  */
 export const cache = {
+  /**
+   * Retrieves the target value.
+   */
   async get<T = unknown>(key: string): Promise<T | null> {
     try {
       const raw = await cacheRedis.get(PREFIX + key);
@@ -46,6 +49,9 @@ export const cache = {
     }
   },
 
+  /**
+   * Sets the target value.
+   */
   async set(key: string, value: unknown, ttlSeconds = 60): Promise<void> {
     try {
       await cacheRedis.set(PREFIX + key, JSON.stringify(value), 'EX', ttlSeconds);
@@ -54,6 +60,9 @@ export const cache = {
     }
   },
 
+  /**
+   * Handles del.
+   */
   async del(...keys: string[]): Promise<void> {
     if (!keys.length) return;
     try {
@@ -75,6 +84,9 @@ export const cache = {
     }
   },
 
+  /**
+   * Handles wrap.
+   */
   async wrap<T>(key: string, ttlSeconds: number, loader: () => Promise<T>): Promise<T> {
     const hit = await this.get<T>(key);
     if (hit !== null) return hit;

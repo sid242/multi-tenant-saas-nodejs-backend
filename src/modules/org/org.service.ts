@@ -23,6 +23,9 @@ function isUniqueViolation(err: unknown): boolean {
   return code === '23505';
 }
 
+/**
+ * Lists departments.
+ */
 export async function listDepartments(tenantId: string) {
   const policyWhere = await resourcePolicyWhere(tenantId, 'org', getTableColumns(departments));
   return tenantDb()
@@ -32,6 +35,9 @@ export async function listDepartments(tenantId: string) {
     .orderBy(asc(departments.name));
 }
 
+/**
+ * Creates department.
+ */
 export async function createDepartment(tenantId: string, dto: CreateDepartmentDto) {
   if (dto.parentId) {
     const [parent] = await tenantDb()
@@ -69,6 +75,9 @@ export async function createDepartment(tenantId: string, dto: CreateDepartmentDt
   }
 }
 
+/**
+ * Updates department.
+ */
 export async function updateDepartment(
   tenantId: string,
   departmentId: string,
@@ -144,6 +153,9 @@ export async function updateDepartment(
   }
 }
 
+/**
+ * Deletes department.
+ */
 export async function deleteDepartment(tenantId: string, departmentId: string) {
   const deleted = await withTenantTransaction(tenantId, async (tx) => {
     const [existing] = await tx
@@ -190,6 +202,9 @@ export async function deleteDepartment(tenantId: string, departmentId: string) {
   return deleted;
 }
 
+/**
+ * Lists shifts.
+ */
 export async function listShifts(tenantId: string) {
   const policyWhere = await resourcePolicyWhere(tenantId, 'org', getTableColumns(shifts));
   return tenantDb()
@@ -199,6 +214,9 @@ export async function listShifts(tenantId: string) {
     .orderBy(asc(shifts.name));
 }
 
+/**
+ * Creates shift.
+ */
 export async function createShift(tenantId: string, dto: CreateShiftDto) {
   try {
     const [created] = await tenantDb()
@@ -220,6 +238,9 @@ export async function createShift(tenantId: string, dto: CreateShiftDto) {
   }
 }
 
+/**
+ * Updates shift.
+ */
 export async function updateShift(tenantId: string, shiftId: string, dto: UpdateShiftDto) {
   const [existing] = await tenantDb()
     .select({ id: shifts.id })
@@ -252,6 +273,9 @@ export async function updateShift(tenantId: string, shiftId: string, dto: Update
   }
 }
 
+/**
+ * Deletes shift.
+ */
 export async function deleteShift(tenantId: string, shiftId: string) {
   const [deleted] = await tenantDb()
     .delete(shifts)
@@ -266,6 +290,9 @@ export async function deleteShift(tenantId: string, shiftId: string) {
   return deleted;
 }
 
+/**
+ * Retrieves member scopes.
+ */
 export async function getMemberScopes(tenantId: string, memberId: string) {
   const [member] = await tenantDb()
     .select({
@@ -310,6 +337,9 @@ export async function getMemberScopes(tenantId: string, memberId: string) {
   };
 }
 
+/**
+ * Handles replace member scopes.
+ */
 export async function replaceMemberScopes(
   tenantId: string,
   memberId: string,
@@ -446,6 +476,9 @@ export async function replaceMemberScopes(
   return getMemberScopes(tenantId, memberId);
 }
 
+/**
+ * Retrieves tenant geo access.
+ */
 export async function getTenantGeoAccess(tenantId: string) {
   return tenantDb()
     .select()
@@ -454,6 +487,9 @@ export async function getTenantGeoAccess(tenantId: string) {
     .orderBy(asc(tenantGeoAccess.geoLevel), asc(tenantGeoAccess.geoEntityId));
 }
 
+/**
+ * Handles replace tenant geo access.
+ */
 export async function replaceTenantGeoAccess(tenantId: string, items: GeoScopeItemDto[]) {
   const deduped = new Map<string, GeoScopeItemDto>();
   for (const item of items) {
@@ -479,6 +515,9 @@ export async function replaceTenantGeoAccess(tenantId: string, items: GeoScopeIt
   return getTenantGeoAccess(tenantId);
 }
 
+/**
+ * Validates department belongs to tenant.
+ */
 export async function validateDepartmentBelongsToTenant(
   tenantId: string,
   departmentId: string,
@@ -499,6 +538,9 @@ export async function validateDepartmentBelongsToTenant(
   }
 }
 
+/**
+ * Validates shift belongs to tenant.
+ */
 export async function validateShiftBelongsToTenant(
   tenantId: string,
   shiftId: string,
@@ -513,6 +555,9 @@ export async function validateShiftBelongsToTenant(
   }
 }
 
+/**
+ * Finds operator member id.
+ */
 export async function findOperatorMemberId(
   tenantId: string,
   userId: string,

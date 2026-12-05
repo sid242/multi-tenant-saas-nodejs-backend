@@ -30,12 +30,278 @@ import type {
 import { billingRepo } from './billing.repository';
 import { calculateGstBreakdown } from './billing.tax';
 import { DEFAULT_PLAN_KEY } from './plans.defaults';
-import { razorpayGateway } from './providers/razorpay';
+import { razorpayGateway, type RazorpayWebhookPayload } from './providers/razorpay';
 
 // ==========================================
 // 5. Webhooks & Idempotent Processing
 // ==========================================
 
+type RazorpayInnerPayload = NonNullable<RazorpayWebhookPayload['payload']>;
+type RazorpayPaymentEntity = NonNullable<RazorpayInnerPayload['payment']>['entity'];
+type RazorpayOrderEntity = NonNullable<RazorpayInnerPayload['order']>['entity'];
+type RazorpaySubscriptionEntity = NonNullable<RazorpayInnerPayload['subscription']>['entity'];
+
+async function findLocalPaymentForWebhook(
+  pEntity?: RazorpayPaymentEntity,
+  oEntity?: RazorpayOrderEntity,
+): Promise<Payment | null> {
+  const orderId = pEntity?.order_id ?? oEntity?.id;
+  const paymentId = pEntity?.id;
+  if (orderId) return billingRepo.findPaymentByOrderId(orderId);
+  if (paymentId) return billingRepo.findPaymentByPaymentId(paymentId);
+  return null;
+}
+
+async function handleRazorpayPaymentCaptured(
+  pEntity?: RazorpayPaymentEntity,
+  oEntity?: RazorpayOrderEntity,
+): Promise<void> {
+  const localPayment = await findLocalPaymentForWebhook(pEntity, oEntity);
+  if (!localPayment) return;
+
+  const orderId = pEntity?.order_id ?? oEntity?.id;
+  const notesTenantId = pEntity?.notes?.tenantId ?? oEntity?.notes?.tenantId;
+  if (notesTenantId && notesTenantId !== localPayment.tenantId) {
+    logger.warn(
+      { notesTenantId, localTenantId: localPayment.tenantId, orderId },
+      'Razorpay webhook tenant mismatch on payment',
+    );
+    throw AppError.badRequest('Webhook tenant identity mismatch');
+  }
+
+  const eventAmount = Number(pEntity?.amount ?? oEntity?.amount ?? 0);
+  const rawCurrency =
+    pEntity?.currency ??
+    (oEntity && 'currency' in oEntity ? (oEntity as { currency?: string }).currency : undefined) ??
+    '';
+  const eventCurrency = String(rawCurrency).toUpperCase();
+  const hasAmountMismatch = eventAmount > 0 && eventAmount !== localPayment.amountMinor;
+  const hasCurrencyMismatch =
+    Boolean(eventCurrency) && eventCurrency !== localPayment.currency.toUpperCase();
+
+  if (hasAmountMismatch || hasCurrencyMismatch) {
+    logger.warn(
+      {
+        localPaymentId: localPayment.id,
+        expectedAmount: localPayment.amountMinor,
+        expectedCurrency: localPayment.currency,
+        eventAmount,
+        eventCurrency,
+      },
+      'Payment amount or currency mismatch on webhook',
+    );
+    await billingRepo.updatePayment(localPayment.id, {
+      status: 'FAILED',
+      failureCode: 'AMOUNT_MISMATCH',
+      failureDescription: `Amount or currency mismatch: received ${eventAmount} ${eventCurrency}, expected ${localPayment.amountMinor} ${localPayment.currency}`,
+    });
+    return;
+  }
+
+  await activatePaidOrder({
+    paymentId: localPayment.id,
+    providerPaymentId: pEntity?.id,
+    paymentMethod: pEntity?.method,
+  });
+}
+
+async function handleRazorpaySubscriptionActive(
+  sEntity?: RazorpaySubscriptionEntity,
+): Promise<void> {
+  const rzpSubId = sEntity?.id;
+  const notes = sEntity?.notes ?? {};
+  const planKey = notes.planKey;
+  const existingSub = rzpSubId ? await billingRepo.findSubscriptionByProviderId(rzpSubId) : null;
+  const tenantId = existingSub?.tenantId ?? notes.tenantId;
+
+  if (existingSub && notes.tenantId && existingSub.tenantId !== notes.tenantId) {
+    logger.warn(
+      { notesTenantId: notes.tenantId, existingTenantId: existingSub.tenantId, rzpSubId },
+      'Razorpay webhook tenant mismatch on subscription',
+    );
+    throw AppError.badRequest('Webhook tenant identity mismatch on subscription');
+  }
+
+  if (!rzpSubId || !tenantId) return;
+
+  const sub = existingSub ?? (await billingRepo.findTenantSubscription(tenantId));
+  const plan = planKey ? await billingRepo.findPlanByKey(planKey) : null;
+  const currentPeriodStart = sEntity?.current_start
+    ? new Date(sEntity.current_start * 1000)
+    : new Date();
+  const currentPeriodEnd = sEntity?.current_end
+    ? new Date(sEntity.current_end * 1000)
+    : new Date(Date.now() + 30 * 86400000);
+  const fromPlanId = sub?.planId;
+
+  if (sub) {
+    await billingRepo.updateSubscription(sub.id, {
+      status: 'ACTIVE',
+      provider: 'razorpay',
+      providerSubscriptionId: rzpSubId,
+      currentPeriodStart,
+      currentPeriodEnd,
+      planId: plan?.id ?? sub.planId,
+    });
+  } else if (plan) {
+    await billingRepo.createSubscription({
+      tenantId,
+      planId: plan.id,
+      status: 'ACTIVE',
+      provider: 'razorpay',
+      providerSubscriptionId: rzpSubId,
+      currentPeriodStart,
+      currentPeriodEnd,
+    });
+  }
+
+  if (plan) {
+    const oldPlan = fromPlanId ? await billingRepo.findPlanById(fromPlanId) : null;
+    const oldPlanKey = oldPlan?.key ?? null;
+    if (oldPlanKey !== plan.key) {
+      await onPlanChanged(tenantId, oldPlanKey, plan.key);
+      return;
+    }
+  }
+  await invalidateTenantBillingCache(tenantId);
+}
+
+async function handleRazorpaySubscriptionTransition(
+  eventType: string,
+  status: 'PAST_DUE' | 'CANCELED',
+  sEntity?: RazorpaySubscriptionEntity,
+): Promise<void> {
+  const rzpSubId = sEntity?.id;
+  const notes = sEntity?.notes ?? {};
+  const sub = rzpSubId ? await billingRepo.findSubscriptionByProviderId(rzpSubId) : null;
+  const tenantId = sub?.tenantId ?? notes.tenantId;
+  if (!tenantId) return;
+
+  if (status === 'PAST_DUE') {
+    logger.warn(
+      { tenantId, rzpSubId, eventType },
+      'Subscription halted or pending payment; dunning alert recorded',
+    );
+  }
+  const activeSub = sub ?? (await billingRepo.findTenantSubscription(tenantId));
+  if (activeSub) {
+    await billingRepo.updateSubscription(activeSub.id, { status });
+    await invalidateTenantBillingCache(tenantId);
+  }
+}
+
+async function handleRazorpayRefundFailed(refundId: string): Promise<void> {
+  const localRefund = await billingRepo.findRefundByProviderRefundId(refundId);
+  if (!localRefund) return;
+
+  await billingRepo.updateRefund(localRefund.id, { status: 'FAILED' });
+  const allRefunds = await billingRepo.findRefundsByPaymentId(localRefund.paymentId);
+  const validRefundedSum = allRefunds
+    .filter((r) => r.id !== localRefund.id && ['INITIATED', 'PROCESSED'].includes(r.status))
+    .reduce((sum, r) => sum + r.amountMinor, 0);
+
+  const payment = await billingRepo.findPaymentById(localRefund.paymentId);
+  if (!payment) return;
+
+  const newStatus: 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED' =
+    validRefundedSum >= payment.amountMinor
+      ? 'REFUNDED'
+      : validRefundedSum > 0
+        ? 'PARTIALLY_REFUNDED'
+        : 'PAID';
+  await billingRepo.updatePayment(payment.id, { status: newStatus });
+}
+
+async function dispatchRazorpayWebhookEvent(eventType: string, payload: unknown): Promise<void> {
+  const razorpayData = (payload as Partial<RazorpayWebhookPayload> | undefined)?.payload;
+  const pEntity = razorpayData?.payment?.entity;
+  const oEntity = razorpayData?.order?.entity;
+  const sEntity = razorpayData?.subscription?.entity;
+  const rEntity = razorpayData?.refund?.entity;
+
+  switch (eventType) {
+    case 'payment.captured':
+    case 'order.paid':
+      await handleRazorpayPaymentCaptured(pEntity, oEntity);
+      break;
+    case 'payment.authorized': {
+      const localPayment = await findLocalPaymentForWebhook(pEntity, oEntity);
+      if (localPayment && localPayment.status === 'CREATED') {
+        await billingRepo.updatePayment(localPayment.id, {
+          status: 'AUTHORIZED',
+          providerPaymentId: pEntity?.id ?? localPayment.providerPaymentId,
+          paymentMethod: pEntity?.method ?? localPayment.paymentMethod,
+        });
+      }
+      break;
+    }
+    case 'payment.failed': {
+      const localPayment = await findLocalPaymentForWebhook(pEntity, oEntity);
+      if (localPayment) {
+        await billingRepo.updatePayment(localPayment.id, {
+          status: 'FAILED',
+          failureCode: pEntity?.error_code ?? 'PAYMENT_FAILED',
+          failureDescription: pEntity?.error_description ?? 'Payment attempt failed',
+        });
+      }
+      break;
+    }
+    case 'subscription.authenticated':
+    case 'subscription.activated':
+    case 'subscription.charged':
+      await handleRazorpaySubscriptionActive(sEntity);
+      break;
+    case 'subscription.halted':
+    case 'subscription.pending':
+      await handleRazorpaySubscriptionTransition(eventType, 'PAST_DUE', sEntity);
+      break;
+    case 'subscription.cancelled':
+    case 'subscription.completed':
+      await handleRazorpaySubscriptionTransition(eventType, 'CANCELED', sEntity);
+      break;
+    case 'refund.created': {
+      const refundId = rEntity?.id;
+      const paymentId = rEntity?.payment_id;
+      if (!refundId) break;
+      const localRefund = await billingRepo.findRefundByProviderRefundId(refundId);
+      if (!localRefund && paymentId) {
+        const payment = await billingRepo.findPaymentByPaymentId(paymentId);
+        if (payment) {
+          await billingRepo.createRefund({
+            tenantId: payment.tenantId,
+            paymentId: payment.id,
+            provider: 'razorpay',
+            providerRefundId: refundId,
+            amountMinor: Number(rEntity?.amount ?? 0),
+            currency: rEntity?.currency ?? payment.currency,
+            status: 'INITIATED',
+            requestedBy: 'razorpay_webhook',
+          });
+        }
+      }
+      break;
+    }
+    case 'refund.processed': {
+      const refundId = rEntity?.id;
+      if (!refundId) break;
+      const localRefund = await billingRepo.findRefundByProviderRefundId(refundId);
+      if (localRefund) {
+        await billingRepo.updateRefund(localRefund.id, {
+          status: 'PROCESSED',
+          processedAt: new Date(),
+        });
+      }
+      break;
+    }
+    case 'refund.failed':
+      if (rEntity?.id) await handleRazorpayRefundFailed(rEntity.id);
+      break;
+  }
+}
+
+/**
+ * Verifies, deduplicates, and dispatches incoming payment gateway webhook events idempotently.
+ */
 export async function processBillingWebhook(dto: BillingWebhookDto) {
   const { provider, eventId, eventType, payload } = dto;
 
@@ -77,263 +343,7 @@ export async function processBillingWebhook(dto: BillingWebhookDto) {
   try {
     // Only handle authenticated razorpay provider events
     if (provider === 'razorpay') {
-      const pEntity = (payload as any)?.payload?.payment?.entity;
-      const oEntity = (payload as any)?.payload?.order?.entity;
-      const sEntity = (payload as any)?.payload?.subscription?.entity;
-      const rEntity = (payload as any)?.payload?.refund?.entity;
-
-      // Handle payment.captured / order.paid
-      if (eventType === 'payment.captured' || eventType === 'order.paid') {
-        const orderId = pEntity?.order_id ?? oEntity?.id;
-        const paymentId = pEntity?.id;
-
-        // Resolve payment and tenant from DB, not from untrusted payload notes alone
-        const localPayment = orderId
-          ? await billingRepo.findPaymentByOrderId(orderId)
-          : paymentId
-            ? await billingRepo.findPaymentByPaymentId(paymentId)
-            : null;
-
-        if (localPayment) {
-          // If notes are present, verify tenant matches
-          const notesTenantId = pEntity?.notes?.tenantId ?? oEntity?.notes?.tenantId;
-          if (notesTenantId && notesTenantId !== localPayment.tenantId) {
-            logger.warn(
-              { notesTenantId, localTenantId: localPayment.tenantId, orderId },
-              'Razorpay webhook tenant mismatch on payment',
-            );
-            throw AppError.badRequest('Webhook tenant identity mismatch');
-          }
-
-          // Validate amount and currency against expected local payment record
-          const eventAmount = Number(pEntity?.amount ?? oEntity?.amount ?? 0);
-          const eventCurrency = (pEntity?.currency ?? oEntity?.currency ?? '').toUpperCase();
-          if (
-            (eventAmount > 0 && eventAmount !== localPayment.amountMinor) ||
-            (eventCurrency && eventCurrency !== localPayment.currency.toUpperCase())
-          ) {
-            logger.warn(
-              {
-                localPaymentId: localPayment.id,
-                expectedAmount: localPayment.amountMinor,
-                expectedCurrency: localPayment.currency,
-                eventAmount,
-                eventCurrency,
-              },
-              'Payment amount or currency mismatch on webhook',
-            );
-            await billingRepo.updatePayment(localPayment.id, {
-              status: 'FAILED',
-              failureCode: 'AMOUNT_MISMATCH',
-              failureDescription: `Amount or currency mismatch: received ${eventAmount} ${eventCurrency}, expected ${localPayment.amountMinor} ${localPayment.currency}`,
-            });
-          } else {
-            // Share unified activation function
-            await activatePaidOrder({
-              paymentId: localPayment.id,
-              providerPaymentId: paymentId,
-              paymentMethod: pEntity?.method,
-            });
-          }
-        }
-      } else if (eventType === 'payment.authorized') {
-        const orderId = pEntity?.order_id ?? oEntity?.id;
-        const paymentId = pEntity?.id;
-        const localPayment = orderId
-          ? await billingRepo.findPaymentByOrderId(orderId)
-          : paymentId
-            ? await billingRepo.findPaymentByPaymentId(paymentId)
-            : null;
-
-        if (localPayment && localPayment.status === 'CREATED') {
-          await billingRepo.updatePayment(localPayment.id, {
-            status: 'AUTHORIZED',
-            providerPaymentId: paymentId ?? localPayment.providerPaymentId,
-            paymentMethod: pEntity?.method ?? localPayment.paymentMethod,
-          });
-        }
-      } else if (eventType === 'payment.failed') {
-        const orderId = pEntity?.order_id ?? oEntity?.id;
-        const paymentId = pEntity?.id;
-        const localPayment = orderId
-          ? await billingRepo.findPaymentByOrderId(orderId)
-          : paymentId
-            ? await billingRepo.findPaymentByPaymentId(paymentId)
-            : null;
-
-        if (localPayment) {
-          await billingRepo.updatePayment(localPayment.id, {
-            status: 'FAILED',
-            failureCode: pEntity?.error_code ?? 'PAYMENT_FAILED',
-            failureDescription: pEntity?.error_description ?? 'Payment attempt failed',
-          });
-        }
-      } else if (
-        eventType === 'subscription.authenticated' ||
-        eventType === 'subscription.activated' ||
-        eventType === 'subscription.charged'
-      ) {
-        const rzpSubId = sEntity?.id;
-        const notes = sEntity?.notes ?? {};
-        const planKey = notes.planKey;
-
-        // Resolve subscription from DB first by providerSubscriptionId
-        const existingSub = rzpSubId
-          ? await billingRepo.findSubscriptionByProviderId(rzpSubId)
-          : null;
-        const tenantId = existingSub?.tenantId ?? notes.tenantId;
-
-        if (existingSub && notes.tenantId && existingSub.tenantId !== notes.tenantId) {
-          logger.warn(
-            { notesTenantId: notes.tenantId, existingTenantId: existingSub.tenantId, rzpSubId },
-            'Razorpay webhook tenant mismatch on subscription',
-          );
-          throw AppError.badRequest('Webhook tenant identity mismatch on subscription');
-        }
-
-        if (rzpSubId && tenantId) {
-          const sub = existingSub ?? (await billingRepo.findTenantSubscription(tenantId));
-          const plan = planKey ? await billingRepo.findPlanByKey(planKey) : null;
-
-          const currentPeriodStart = sEntity?.current_start
-            ? new Date(sEntity.current_start * 1000)
-            : new Date();
-          const currentPeriodEnd = sEntity?.current_end
-            ? new Date(sEntity.current_end * 1000)
-            : new Date(Date.now() + 30 * 86400000);
-
-          const fromPlanId = sub?.planId;
-
-          if (sub) {
-            await billingRepo.updateSubscription(sub.id, {
-              status: 'ACTIVE',
-              provider: 'razorpay',
-              providerSubscriptionId: rzpSubId,
-              currentPeriodStart,
-              currentPeriodEnd,
-              planId: plan?.id ?? sub.planId,
-            });
-          } else if (plan) {
-            await billingRepo.createSubscription({
-              tenantId,
-              planId: plan.id,
-              status: 'ACTIVE',
-              provider: 'razorpay',
-              providerSubscriptionId: rzpSubId,
-              currentPeriodStart,
-              currentPeriodEnd,
-            });
-          }
-
-          if (plan) {
-            const oldPlan = fromPlanId ? await billingRepo.findPlanById(fromPlanId) : null;
-            const oldPlanKey = oldPlan?.key ?? null;
-            if (oldPlanKey !== plan.key) {
-              await onPlanChanged(tenantId, oldPlanKey, plan.key);
-            } else {
-              await invalidateTenantBillingCache(tenantId);
-            }
-          } else {
-            await invalidateTenantBillingCache(tenantId);
-          }
-        }
-      } else if (eventType === 'subscription.halted' || eventType === 'subscription.pending') {
-        const rzpSubId = sEntity?.id;
-        const notes = sEntity?.notes ?? {};
-        const sub = rzpSubId ? await billingRepo.findSubscriptionByProviderId(rzpSubId) : null;
-        const tenantId = sub?.tenantId ?? notes.tenantId;
-
-        if (tenantId) {
-          logger.warn(
-            { tenantId, rzpSubId, eventType },
-            'Subscription halted or pending payment; dunning alert recorded',
-          );
-          const activeSub = sub ?? (await billingRepo.findTenantSubscription(tenantId));
-          if (activeSub) {
-            await billingRepo.updateSubscription(activeSub.id, {
-              status: 'PAST_DUE',
-            });
-            await invalidateTenantBillingCache(tenantId);
-          }
-        }
-      } else if (eventType === 'subscription.cancelled' || eventType === 'subscription.completed') {
-        const rzpSubId = sEntity?.id;
-        const notes = sEntity?.notes ?? {};
-        const sub = rzpSubId ? await billingRepo.findSubscriptionByProviderId(rzpSubId) : null;
-        const tenantId = sub?.tenantId ?? notes.tenantId;
-
-        if (tenantId) {
-          const activeSub = sub ?? (await billingRepo.findTenantSubscription(tenantId));
-          if (activeSub) {
-            await billingRepo.updateSubscription(activeSub.id, {
-              status: 'CANCELED',
-            });
-            await invalidateTenantBillingCache(tenantId);
-          }
-        }
-      } else if (eventType === 'refund.created') {
-        const refundId = rEntity?.id;
-        const paymentId = rEntity?.payment_id;
-        if (refundId) {
-          const localRefund = await billingRepo.findRefundByProviderRefundId(refundId);
-          if (!localRefund && paymentId) {
-            const payment = await billingRepo.findPaymentByPaymentId(paymentId);
-            if (payment) {
-              await billingRepo.createRefund({
-                tenantId: payment.tenantId,
-                paymentId: payment.id,
-                provider: 'razorpay',
-                providerRefundId: refundId,
-                amountMinor: Number(rEntity?.amount ?? 0),
-                currency: rEntity?.currency ?? payment.currency,
-                status: 'INITIATED',
-                requestedBy: 'razorpay_webhook',
-              });
-            }
-          }
-        }
-      } else if (eventType === 'refund.processed') {
-        const refundId = rEntity?.id;
-        if (refundId) {
-          const localRefund = await billingRepo.findRefundByProviderRefundId(refundId);
-          if (localRefund) {
-            await billingRepo.updateRefund(localRefund.id, {
-              status: 'PROCESSED',
-              processedAt: new Date(),
-            });
-          }
-        }
-      } else if (eventType === 'refund.failed') {
-        const refundId = rEntity?.id;
-        if (refundId) {
-          const localRefund = await billingRepo.findRefundByProviderRefundId(refundId);
-          if (localRefund) {
-            await billingRepo.updateRefund(localRefund.id, {
-              status: 'FAILED',
-            });
-            // Recalculate parent payment status based on remaining valid refunds
-            const allRefunds = await billingRepo.findRefundsByPaymentId(localRefund.paymentId);
-            const validRefundedSum = allRefunds
-              .filter(
-                (r) => r.id !== localRefund.id && ['INITIATED', 'PROCESSED'].includes(r.status),
-              )
-              .reduce((sum, r) => sum + r.amountMinor, 0);
-
-            const payment = await billingRepo.findPaymentById(localRefund.paymentId);
-            if (payment) {
-              let newStatus: 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED' = 'PAID';
-              if (validRefundedSum >= payment.amountMinor) {
-                newStatus = 'REFUNDED';
-              } else if (validRefundedSum > 0) {
-                newStatus = 'PARTIALLY_REFUNDED';
-              }
-              await billingRepo.updatePayment(payment.id, {
-                status: newStatus,
-              });
-            }
-          }
-        }
-      }
+      await dispatchRazorpayWebhookEvent(eventType, payload);
     }
 
     if (webhookRecordId && billingRepo.updateBillingWebhookStatus) {
@@ -347,12 +357,12 @@ export async function processBillingWebhook(dto: BillingWebhookDto) {
       eventType,
       record: activeRecord ?? { id: webhookRecordId, eventId, provider, eventType },
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (webhookRecordId) {
       await billingRepo.updateBillingWebhookStatus(
         webhookRecordId,
         'FAILED',
-        err?.message || 'Webhook processing failed',
+        err instanceof Error ? err.message : 'Webhook processing failed',
       );
     }
     logger.error({ err, eventId, eventType }, 'Billing webhook processing failed');
@@ -423,7 +433,7 @@ export async function activatePaidOrder(
       throw AppError.notFound('Payment record not found');
     }
 
-    const meta = (payment.metadata ?? {}) as Record<string, any>;
+    const meta = (payment.metadata ?? {}) as Record<string, string | undefined>;
     const targetPlanKey = (meta.planKey ?? 'PRO').toUpperCase();
     const plan =
       (await billingRepo.findPlanByKey(targetPlanKey, tx)) ??
@@ -661,6 +671,9 @@ export async function activatePaidOrder(
   return result;
 }
 
+/**
+ * Creates tenant order checkout.
+ */
 export async function createTenantOrderCheckout(tenantId: string, dto: CheckoutOrderDto) {
   const tenant = await tenantsRepo.findTenantById(tenantId);
   if (!tenant) throw AppError.notFound('Tenant not found');
@@ -743,6 +756,9 @@ export async function createTenantOrderCheckout(tenantId: string, dto: CheckoutO
   };
 }
 
+/**
+ * Verifies tenant order payment.
+ */
 export async function verifyTenantOrderPayment(
   tenantId: string,
   actorUserId: string,
@@ -815,6 +831,9 @@ export async function verifyTenantOrderPayment(
   };
 }
 
+/**
+ * Creates tenant subscription checkout.
+ */
 export async function createTenantSubscriptionCheckout(
   tenantId: string,
   dto: CheckoutSubscriptionDto,
@@ -892,6 +911,9 @@ export async function createTenantSubscriptionCheckout(
   };
 }
 
+/**
+ * Verifies tenant subscription payment.
+ */
 export async function verifyTenantSubscriptionPayment(
   tenantId: string,
   actorUserId: string,
@@ -1129,14 +1151,23 @@ export async function verifyTenantSubscriptionPayment(
   };
 }
 
+/**
+ * Lists tenant payments.
+ */
 export async function listTenantPayments(tenantId: string, query?: ListPaymentsQueryDto) {
   return billingRepo.findPaymentsByTenantId(tenantId, query);
 }
 
+/**
+ * Lists platform payments.
+ */
 export async function listPlatformPayments(query?: ListPlatformPaymentsQueryDto) {
   return billingRepo.listPaymentsForPlatform(query);
 }
 
+/**
+ * Retrieves payment by id.
+ */
 export async function getPaymentById(id: string, tenantId?: string) {
   const payment = await billingRepo.findPaymentById(id);
   if (!payment) throw AppError.notFound('Payment not found');
@@ -1146,6 +1177,9 @@ export async function getPaymentById(id: string, tenantId?: string) {
   return payment;
 }
 
+/**
+ * Issues payment refund.
+ */
 export async function issuePaymentRefund(
   actorStaffId: string,
   paymentId: string,

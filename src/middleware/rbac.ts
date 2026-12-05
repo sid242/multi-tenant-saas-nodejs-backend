@@ -2,6 +2,9 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 import { AppError } from '@/lib/errors';
 
+/**
+ * Express middleware requiring permission.
+ */
 export function requirePermission(permission: string): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.permissions) {
@@ -19,6 +22,9 @@ export function requirePermission(permission: string): RequestHandler {
   };
 }
 
+/**
+ * Express middleware requiring permissions.
+ */
 export function requirePermissions(permissionsList: string[]): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.permissions) {
@@ -37,6 +43,9 @@ export function requirePermissions(permissionsList: string[]): RequestHandler {
   };
 }
 
+/**
+ * Express middleware requiring any permission.
+ */
 export function requireAnyPermission(permissionsList: string[]): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.permissions) {

@@ -31,6 +31,9 @@ export interface WhatsAppAccountResponse {
   createdAt: Date;
 }
 
+/**
+ * Retrieves account.
+ */
 export async function getAccount(tenantId: string): Promise<WhatsAppAccountResponse | null> {
   const account = await accountRepo.findAccountByTenantId(tenantId);
   if (!account) return null;
@@ -60,6 +63,9 @@ export async function getAccount(tenantId: string): Promise<WhatsAppAccountRespo
   };
 }
 
+/**
+ * Checks and flag expiring WhatsApp tokens.
+ */
 export async function checkAndFlagExpiringWhatsAppTokens(
   tenantId: string,
 ): Promise<{ expiringSoon: number; restricted: number }> {
@@ -120,10 +126,16 @@ export async function checkAndFlagExpiringWhatsAppTokens(
   });
 }
 
+/**
+ * Retrieves phone numbers.
+ */
 export async function getPhoneNumbers(tenantId: string, readOnly = false) {
   return accountRepo.listPhoneNumbers(tenantId, undefined, readOnly);
 }
 
+/**
+ * Sets default phone number.
+ */
 export async function setDefaultPhoneNumber(
   tenantId: string,
   userId: string,
@@ -148,6 +160,9 @@ export async function setDefaultPhoneNumber(
   });
 }
 
+/**
+ * Sets phone number enabled.
+ */
 export async function setPhoneNumberEnabled(
   tenantId: string,
   userId: string,
@@ -173,6 +188,9 @@ export async function setPhoneNumberEnabled(
   return updated;
 }
 
+/**
+ * Disconnects account.
+ */
 export async function disconnectAccount(tenantId: string, userId: string, accountId: string) {
   if (!(await accountRepo.assertDisconnectAllowed(tenantId, accountId)))
     throw AppError.notFound('WhatsApp account not found');
@@ -205,6 +223,9 @@ export async function disconnectAccount(tenantId: string, userId: string, accoun
   return { success: true };
 }
 
+/**
+ * Handles refresh account status.
+ */
 export async function refreshAccountStatus(tenantId: string, userId: string) {
   const { account, accessToken } = await getDecryptedAccountToken(tenantId);
   const remoteNumbers = await metaWhatsAppProvider.getPhoneNumbers(account.wabaId, accessToken);

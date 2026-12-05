@@ -11,6 +11,7 @@ import {
 } from '@/db/schema';
 import { primaryDbHandle } from '@/db/tenancy/context';
 
+/** Finds active announcements. */
 export async function findActiveAnnouncements(): Promise<Announcement[]> {
   const db = primaryDbHandle();
   const now = new Date();
@@ -28,6 +29,9 @@ export async function findActiveAnnouncements(): Promise<Announcement[]> {
     .orderBy(desc(announcements.startsAt));
 }
 
+/**
+ * Retrieves user dismissals.
+ */
 export async function getUserDismissals(userId: string): Promise<string[]> {
   const db = primaryDbHandle();
   const rows = await db
@@ -37,22 +41,32 @@ export async function getUserDismissals(userId: string): Promise<string[]> {
   return rows.map((r) => r.announcementId);
 }
 
+/**
+ * Handles dismiss announcement.
+ */
 export async function dismissAnnouncement(announcementId: string, userId: string): Promise<void> {
   const db = primaryDbHandle();
   await db.insert(announcementDismissals).values({ announcementId, userId }).onConflictDoNothing();
 }
 
+/** Lists all announcements. */
 export async function listAllAnnouncements(): Promise<Announcement[]> {
   const db = primaryDbHandle();
   return db.select().from(announcements).orderBy(desc(announcements.createdAt));
 }
 
+/**
+ * Finds announcement by id.
+ */
 export async function findAnnouncementById(id: string): Promise<Announcement | null> {
   const db = primaryDbHandle();
   const [row] = await db.select().from(announcements).where(eq(announcements.id, id)).limit(1);
   return row ?? null;
 }
 
+/**
+ * Creates announcement.
+ */
 export async function createAnnouncement(data: NewAnnouncement): Promise<Announcement> {
   const db = primaryDbHandle();
   const [row] = await db.insert(announcements).values(data).returning();
@@ -60,6 +74,9 @@ export async function createAnnouncement(data: NewAnnouncement): Promise<Announc
   return row;
 }
 
+/**
+ * Updates announcement.
+ */
 export async function updateAnnouncement(
   id: string,
   data: Partial<NewAnnouncement>,
@@ -73,6 +90,9 @@ export async function updateAnnouncement(
   return row ?? null;
 }
 
+/**
+ * Deletes announcement.
+ */
 export async function deleteAnnouncement(id: string): Promise<boolean> {
   const db = primaryDbHandle();
   const result = await db
@@ -84,6 +104,9 @@ export async function deleteAnnouncement(id: string): Promise<boolean> {
 
 // ─── Changelog Repository ────────────────────────────────────────────────────
 
+/**
+ * Lists changelog.
+ */
 export async function listChangelog(
   limit = 20,
   offset = 0,
@@ -102,6 +125,9 @@ export async function listChangelog(
   return { items, total: countResult?.count ?? 0 };
 }
 
+/**
+ * Creates changelog.
+ */
 export async function createChangelog(data: NewChangelogEntry): Promise<ChangelogEntry> {
   const db = primaryDbHandle();
   const [row] = await db.insert(changelogEntries).values(data).returning();
@@ -109,6 +135,9 @@ export async function createChangelog(data: NewChangelogEntry): Promise<Changelo
   return row;
 }
 
+/**
+ * Updates changelog.
+ */
 export async function updateChangelog(
   id: string,
   data: Partial<NewChangelogEntry>,
@@ -122,6 +151,9 @@ export async function updateChangelog(
   return row ?? null;
 }
 
+/**
+ * Deletes changelog.
+ */
 export async function deleteChangelog(id: string): Promise<boolean> {
   const db = primaryDbHandle();
   const result = await db

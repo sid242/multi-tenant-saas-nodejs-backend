@@ -8,18 +8,23 @@ const GEO_TTL_SECONDS = 86400; // 24 hours
 const GEO_SEARCH_TTL_SECONDS = 120; // 2 minutes for >=3-char filtered queries
 const GEO_SEARCH_LIMIT = 200;
 
+/** Retrieves countries. */
 export async function getCountries() {
   return cache.wrap('geo:countries', GEO_TTL_SECONDS, async () => {
     return geoRepo.listCountries();
   });
 }
 
+/** Retrieves states. */
 export async function getStates() {
   return cache.wrap('geo:states', GEO_TTL_SECONDS, async () => {
     return geoRepo.listStates();
   });
 }
 
+/**
+ * Retrieves children.
+ */
 export async function getChildren(parentId: number, levelId: number, q?: string) {
   const normalizedQ = q?.trim().toLowerCase() ?? '';
   if (!normalizedQ) {
@@ -40,6 +45,9 @@ export async function getChildren(parentId: number, levelId: number, q?: string)
   });
 }
 
+/**
+ * Retrieves pin details.
+ */
 export async function getPinDetails(pin: string) {
   const cacheKey = `geo:pin:${pin}`;
   return cache.wrap(cacheKey, GEO_TTL_SECONDS, async () => {
@@ -70,6 +78,9 @@ export async function getPinDetails(pin: string) {
   });
 }
 
+/**
+ * Handles lookup coordinates.
+ */
 export async function lookupCoordinates(lat: number, lng: number) {
   // Round to ~11 meters for cache locality
   const cacheKey = `geo:lookup:${lat.toFixed(4)}:${lng.toFixed(4)}`;

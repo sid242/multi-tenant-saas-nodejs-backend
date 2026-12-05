@@ -67,12 +67,12 @@ function shutdown(exitCode = 0) {
     console.warn('[supervisor] Force-terminating remaining processes (SIGKILL)...');
     try {
       server.kill('SIGKILL');
-    } catch (_err) {
+    } catch {
       /* ignore */
     }
     try {
       worker.kill('SIGKILL');
-    } catch (_err) {
+    } catch {
       /* ignore */
     }
     process.exit(exitCode);

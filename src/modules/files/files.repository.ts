@@ -36,6 +36,9 @@ import { fileActionColumns, filePolicyWhere } from './files.policy';
 // Files
 // ---------------------------------------------------------------------------
 
+/**
+ * Finds by id.
+ */
 export async function findById(
   id: string,
   tenantId?: string,
@@ -59,6 +62,9 @@ export async function findById(
   return file ?? null;
 }
 
+/**
+ * Creates file.
+ */
 export async function createFile(
   data: NewFileRecord,
   executor: DbExecutor = tenantDb(),
@@ -79,6 +85,9 @@ export interface UpdateStatusAndSizeOptions {
   etag?: string | null;
 }
 
+/**
+ * Updates status and size.
+ */
 export async function updateStatusAndSize(
   id: string,
   { status, size, checksumSha256, etag }: UpdateStatusAndSizeOptions,
@@ -119,6 +128,9 @@ export interface UpdateFileOptions {
   checksumSha256?: string | null;
 }
 
+/**
+ * Updates file.
+ */
 export async function updateFile(
   id: string,
   data: UpdateFileOptions,
@@ -139,6 +151,9 @@ export async function updateFile(
   return updated ?? null;
 }
 
+/**
+ * Handles retry failed file scan.
+ */
 export async function retryFailedFileScan(file: FileRecord): Promise<FileRecord | null> {
   if (!file.tenantId) return null;
   assertTenantScope(file.tenantId);
@@ -159,6 +174,9 @@ export async function retryFailedFileScan(file: FileRecord): Promise<FileRecord 
   return updated ?? null;
 }
 
+/**
+ * Handles complete file scan.
+ */
 export async function completeFileScan(
   file: FileRecord,
   scanStatus: 'CLEAN' | 'INFECTED' | 'FAILED',
@@ -185,6 +203,9 @@ export async function completeFileScan(
   return Boolean(updated);
 }
 
+/**
+ * Handles increment download count.
+ */
 export async function incrementDownloadCount(
   id: string,
   tenantId?: string,
@@ -215,6 +236,9 @@ export interface ListFilesOptions {
   offset?: number;
 }
 
+/**
+ * Finds files.
+ */
 export async function findFiles(
   {
     tenantId,
@@ -272,6 +296,9 @@ export async function findFiles(
   return { items, total };
 }
 
+/**
+ * Finds by owner id.
+ */
 export async function findByOwnerId(
   ownerId: string,
   limit = 100,
@@ -285,6 +312,9 @@ export async function findByOwnerId(
     .limit(limit);
 }
 
+/**
+ * Finds all.
+ */
 export async function findAll(
   tenantId: string,
   limit = 100,
@@ -301,6 +331,9 @@ export async function findAll(
     .limit(limit);
 }
 
+/**
+ * Finds by tenant id.
+ */
 export async function findByTenantId(
   tenantId: string,
   limit = 100,
@@ -317,6 +350,9 @@ export async function findByTenantId(
     .limit(limit);
 }
 
+/**
+ * Handles soft delete file.
+ */
 export async function softDeleteFile(
   id: string,
   tenantId: string,
@@ -344,6 +380,9 @@ export async function softDeleteFile(
   return !!updated;
 }
 
+/**
+ * Handles restore file.
+ */
 export async function restoreFile(
   id: string,
   tenantId: string,
@@ -370,6 +409,9 @@ export async function restoreFile(
   return restored ?? null;
 }
 
+/**
+ * Deletes by id.
+ */
 export async function deleteById(
   id: string,
   tenantId?: string,
@@ -384,6 +426,9 @@ export async function deleteById(
   await executor.delete(files).where(and(...conditions));
 }
 
+/**
+ * Handles reassign owner files.
+ */
 export async function reassignOwnerFiles(
   tenantId: string,
   oldOwnerId: string,
@@ -406,6 +451,9 @@ export async function reassignOwnerFiles(
 // Folders
 // ---------------------------------------------------------------------------
 
+/**
+ * Creates folder.
+ */
 export async function createFolder(
   data: NewFileFolderRecord,
   executor: DbExecutor = tenantDb(),
@@ -419,6 +467,9 @@ export async function createFolder(
   return folder as FileFolderRecord;
 }
 
+/**
+ * Finds folders by tenant id.
+ */
 export async function findFoldersByTenantId(
   tenantId: string,
   parentId?: string | null,
@@ -441,6 +492,9 @@ export async function findFoldersByTenantId(
     .orderBy(fileFolders.name);
 }
 
+/**
+ * Finds folder by id.
+ */
 export async function findFolderById(
   id: string,
   tenantId: string,
@@ -461,6 +515,9 @@ export async function findFolderById(
   return folder ?? null;
 }
 
+/**
+ * Updates folder.
+ */
 export async function updateFolder(
   id: string,
   tenantId: string,
@@ -488,6 +545,9 @@ export async function updateFolder(
   return updated ?? null;
 }
 
+/**
+ * Deletes folder.
+ */
 export async function deleteFolder(
   id: string,
   tenantId: string,
@@ -509,6 +569,9 @@ export async function deleteFolder(
 // Shares
 // ---------------------------------------------------------------------------
 
+/**
+ * Creates share.
+ */
 export async function createShare(
   data: NewFileShareRecord,
   executor: DbExecutor = tenantDb(),
@@ -522,6 +585,9 @@ export async function createShare(
   return share as FileShareRecord;
 }
 
+/**
+ * Handles folder has children.
+ */
 export async function folderHasChildren(tenantId: string, id: string): Promise<boolean> {
   const executor = tenantDb();
   const [childFolder] = await executor
@@ -537,6 +603,9 @@ export async function folderHasChildren(tenantId: string, id: string): Promise<b
   return Boolean(childFolder || childFile);
 }
 
+/**
+ * Finds share by token hash.
+ */
 export async function findShareByTokenHash(
   tokenHash: string,
   executor: DbExecutor = tenantDb(),
@@ -555,6 +624,9 @@ export async function findShareByTokenHash(
   return { ...row.share, file: row.file };
 }
 
+/**
+ * Finds shares by file id.
+ */
 export async function findSharesByFileId(
   fileId: string,
   tenantId: string,
@@ -568,6 +640,9 @@ export async function findSharesByFileId(
     .orderBy(desc(fileShares.createdAt));
 }
 
+/**
+ * Deletes share.
+ */
 export async function deleteShare(
   id: string,
   tenantId: string,
@@ -579,6 +654,9 @@ export async function deleteShare(
     .where(and(eq(fileShares.id, id), eq(fileShares.tenantId, tenantId)));
 }
 
+/**
+ * Handles increment share download count.
+ */
 export async function incrementShareDownloadCount(
   id: string,
   tenantId?: string,
@@ -595,6 +673,9 @@ export async function incrementShareDownloadCount(
     .where(and(...conditions));
 }
 
+/**
+ * Handles consume share download slot.
+ */
 export async function consumeShareDownloadSlot(
   id: string,
   tenantId: string,
@@ -620,6 +701,9 @@ export async function consumeShareDownloadSlot(
 // Versions
 // ---------------------------------------------------------------------------
 
+/**
+ * Creates version.
+ */
 export async function createVersion(
   data: NewFileVersionRecord,
   executor: DbExecutor = tenantDb(),
@@ -633,6 +717,9 @@ export async function createVersion(
   return ver as FileVersionRecord;
 }
 
+/**
+ * Finds versions by file id.
+ */
 export async function findVersionsByFileId(
   fileId: string,
   tenantId: string,
@@ -646,6 +733,9 @@ export async function findVersionsByFileId(
     .orderBy(desc(fileVersions.versionNumber));
 }
 
+/**
+ * Finds version.
+ */
 export async function findVersion(
   fileId: string,
   versionNumber: number,
@@ -682,6 +772,9 @@ export interface TenantStorageStats {
   }[];
 }
 
+/**
+ * Retrieves tenant storage stats.
+ */
 export async function getTenantStorageStats(
   tenantId: string,
   executor: DbExecutor = tenantDb(),

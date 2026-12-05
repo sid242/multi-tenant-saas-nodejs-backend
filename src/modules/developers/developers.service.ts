@@ -58,6 +58,9 @@ async function assertGrantableApiKeyScopes(
 
 // ─── API Keys Services ──────────────────────────────────────────────────────
 
+/**
+ * Creates api key.
+ */
 export async function createApiKey(
   tenantId: string,
   actorMemberId: string | undefined,
@@ -105,6 +108,9 @@ export async function createApiKey(
   };
 }
 
+/**
+ * Lists api keys.
+ */
 export async function listApiKeys(tenantId: string, query: ListApiKeysQueryDto) {
   return repo.listApiKeys(tenantId, {
     status: query?.status,
@@ -113,12 +119,18 @@ export async function listApiKeys(tenantId: string, query: ListApiKeysQueryDto) 
   });
 }
 
+/**
+ * Retrieves api key.
+ */
 export async function getApiKey(tenantId: string, keyId: string) {
   const key = await repo.findApiKeyById(tenantId, keyId);
   if (!key) throw AppError.notFound('API key not found');
   return key;
 }
 
+/**
+ * Revokes api key.
+ */
 export async function revokeApiKey(tenantId: string, keyId: string, actorMemberId?: string) {
   const revoked = await repo.revokeApiKey(tenantId, keyId);
   if (revoked?.keyHash) {
@@ -138,6 +150,9 @@ export async function revokeApiKey(tenantId: string, keyId: string, actorMemberI
   return revoked;
 }
 
+/**
+ * Rotates api key.
+ */
 export async function rotateApiKey(tenantId: string, keyId: string, actorMemberId?: string) {
   const oldKey = await repo.findApiKeyById(tenantId, keyId);
   if (!oldKey) throw AppError.notFound('API key not found');
@@ -185,6 +200,9 @@ export async function rotateApiKey(tenantId: string, keyId: string, actorMemberI
 
 // ─── Outbound Webhook Services ──────────────────────────────────────────────
 
+/**
+ * Creates webhook endpoint.
+ */
 export async function createWebhookEndpoint(
   tenantId: string,
   actorMemberId: string | undefined,
@@ -227,16 +245,25 @@ export async function createWebhookEndpoint(
   };
 }
 
+/**
+ * Lists webhook endpoints.
+ */
 export async function listWebhookEndpoints(tenantId: string) {
   return repo.listWebhookEndpoints(tenantId);
 }
 
+/**
+ * Retrieves webhook endpoint.
+ */
 export async function getWebhookEndpoint(tenantId: string, endpointId: string) {
   const ep = await repo.findWebhookEndpointById(tenantId, endpointId);
   if (!ep) throw AppError.notFound('Webhook endpoint not found');
   return ep;
 }
 
+/**
+ * Updates webhook endpoint.
+ */
 export async function updateWebhookEndpoint(
   tenantId: string,
   endpointId: string,
@@ -275,6 +302,9 @@ export async function updateWebhookEndpoint(
   return updated;
 }
 
+/**
+ * Deletes webhook endpoint.
+ */
 export async function deleteWebhookEndpoint(
   tenantId: string,
   endpointId: string,
@@ -294,6 +324,9 @@ export async function deleteWebhookEndpoint(
   return { success: true, message: 'Webhook endpoint deleted successfully' };
 }
 
+/**
+ * Rotates webhook secret.
+ */
 export async function rotateWebhookSecret(
   tenantId: string,
   endpointId: string,
@@ -323,6 +356,9 @@ export async function rotateWebhookSecret(
   };
 }
 
+/**
+ * Lists webhook deliveries.
+ */
 export async function listWebhookDeliveries(
   tenantId: string,
   endpointId: string,
@@ -336,6 +372,9 @@ export async function listWebhookDeliveries(
   });
 }
 
+/**
+ * Handles redeliver webhook.
+ */
 export async function redeliverWebhook(tenantId: string, endpointId: string, deliveryId: string) {
   const ep = await getWebhookEndpoint(tenantId, endpointId);
   const delivery = await repo.findWebhookDeliveryById(tenantId, endpointId, deliveryId);
@@ -361,6 +400,9 @@ export async function redeliverWebhook(tenantId: string, endpointId: string, del
   return { success: true, message: 'Webhook redelivery dispatched to queue' };
 }
 
+/**
+ * Sends test event.
+ */
 export async function sendTestEvent(tenantId: string, endpointId: string) {
   const ep = await getWebhookEndpoint(tenantId, endpointId);
 
@@ -404,6 +446,9 @@ export async function sendTestEvent(tenantId: string, endpointId: string) {
   };
 }
 
+/**
+ * Dispatches webhook event.
+ */
 export async function dispatchWebhookEvent(
   tenantId: string,
   eventType: string,

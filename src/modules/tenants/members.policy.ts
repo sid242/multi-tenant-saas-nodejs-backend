@@ -13,6 +13,9 @@ function parseMemberId(req: Request): string {
   return z.string().uuid().parse(req.params?.memberId);
 }
 
+/**
+ * Handles member action columns.
+ */
 export async function memberActionColumns(tenantId: string) {
   const columns = getTableColumns(tenantMembers);
   return {

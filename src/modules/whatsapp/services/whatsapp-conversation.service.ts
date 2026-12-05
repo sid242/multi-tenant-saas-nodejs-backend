@@ -6,6 +6,9 @@ import * as convRepo from '../repositories/whatsapp-conversation.repository';
 import * as messageRepo from '../repositories/whatsapp-message.repository';
 import { sendTextMessage } from './whatsapp-message.service';
 
+/**
+ * Lists conversations.
+ */
 export async function listConversations(tenantId: string, status?: string, limit = 50, offset = 0) {
   const conversations = await convRepo.listConversations(tenantId, status, limit, offset);
 
@@ -29,6 +32,9 @@ export async function listConversations(tenantId: string, status?: string, limit
   return enriched;
 }
 
+/**
+ * Retrieves conversation messages.
+ */
 export async function getConversationMessages(
   tenantId: string,
   conversationId: string,
@@ -50,6 +56,9 @@ export async function getConversationMessages(
   return messages;
 }
 
+/**
+ * Handles reply to conversation.
+ */
 export async function replyToConversation(
   tenantId: string,
   userId: string,
@@ -73,6 +82,9 @@ export async function replyToConversation(
   });
 }
 
+/**
+ * Assigns conversation.
+ */
 export async function assignConversation(
   tenantId: string,
   userId: string,

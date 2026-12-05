@@ -143,13 +143,16 @@ const STATIC_ACTIONS: SearchItem[] = [
   },
 ];
 
+/**
+ * Handles global search.
+ */
 export async function globalSearch(
   query: SearchQueryDto,
   tenantId?: string | null,
   userPermissions: string[] = [],
   extraPages: SearchItem[] = [],
 ): Promise<SearchResult> {
-  const q = query.q.trim().toLowerCase();
+  const normalizedQuery = query.q.trim().toLowerCase();
   const limit = query.limit ?? 20;
   const types = query.types;
 
@@ -183,7 +186,8 @@ export async function globalSearch(
       const permission = pagePermissions[p.id];
       return (
         (!permission || can(permission)) &&
-        (p.title.toLowerCase().includes(q) || p.subtitle?.toLowerCase().includes(q))
+        (p.title.toLowerCase().includes(normalizedQuery) ||
+          p.subtitle?.toLowerCase().includes(normalizedQuery))
       );
     });
     results.push(...matchingPages);
@@ -195,7 +199,8 @@ export async function globalSearch(
       const permission = actionPermissions[a.id];
       return (
         Boolean(permission && can(permission)) &&
-        (a.title.toLowerCase().includes(q) || a.subtitle?.toLowerCase().includes(q))
+        (a.title.toLowerCase().includes(normalizedQuery) ||
+          a.subtitle?.toLowerCase().includes(normalizedQuery))
       );
     });
     results.push(...matchingActions);
@@ -209,27 +214,31 @@ export async function globalSearch(
 
     // Members search
     if (can('members:read') && (!types || types.includes('members'))) {
-      promises.push(repo.searchMembers(tenantId, q, perCategoryLimit).catch(() => []));
+      promises.push(
+        repo.searchMembers(tenantId, normalizedQuery, perCategoryLimit).catch(() => []),
+      );
     }
 
     // Files search
     if (can('files:read') && (!types || types.includes('files'))) {
-      promises.push(repo.searchFiles(tenantId, q, perCategoryLimit).catch(() => []));
+      promises.push(repo.searchFiles(tenantId, normalizedQuery, perCategoryLimit).catch(() => []));
     }
 
     // Roles search
     if (can('roles:read') && (!types || types.includes('roles'))) {
-      promises.push(repo.searchRoles(tenantId, q, perCategoryLimit).catch(() => []));
+      promises.push(repo.searchRoles(tenantId, normalizedQuery, perCategoryLimit).catch(() => []));
     }
 
     // Groups search
     if (can('groups:read') && (!types || types.includes('groups'))) {
-      promises.push(repo.searchGroups(tenantId, q, perCategoryLimit).catch(() => []));
+      promises.push(repo.searchGroups(tenantId, normalizedQuery, perCategoryLimit).catch(() => []));
     }
 
     // Templates search
     if (can('email-templates:read') && (!types || types.includes('templates'))) {
-      promises.push(repo.searchEmailTemplates(tenantId, q, perCategoryLimit).catch(() => []));
+      promises.push(
+        repo.searchEmailTemplates(tenantId, normalizedQuery, perCategoryLimit).catch(() => []),
+      );
     }
 
     const dynamicResults = await Promise.all(promises);

@@ -1,3 +1,7 @@
+/**
+ * Domain error carrying an HTTP status code, machine-readable error code,
+ * optional structured details, and i18n interpolation parameters.
+ */
 export class AppError extends Error {
   public readonly status: number;
   public readonly code: string;
@@ -19,6 +23,9 @@ export class AppError extends Error {
     this.params = params;
   }
 
+  /**
+   * Handles bad request.
+   */
   static badRequest(
     msg = 'Bad request',
     details?: unknown,
@@ -27,6 +34,9 @@ export class AppError extends Error {
     return new AppError(400, msg, 'BAD_REQUEST', details, params);
   }
 
+  /**
+   * Handles unauthorized.
+   */
   static unauthorized(
     msg = 'Unauthorized',
     details?: unknown,
@@ -35,6 +45,9 @@ export class AppError extends Error {
     return new AppError(401, msg, 'UNAUTHORIZED', details, params);
   }
 
+  /**
+   * Handles forbidden.
+   */
   static forbidden(
     msg = 'Forbidden',
     details?: unknown,
@@ -43,6 +56,9 @@ export class AppError extends Error {
     return new AppError(403, msg, 'FORBIDDEN', details, params);
   }
 
+  /**
+   * Handles not found.
+   */
   static notFound(
     msg = 'Not found',
     details?: unknown,
@@ -51,10 +67,16 @@ export class AppError extends Error {
     return new AppError(404, msg, 'NOT_FOUND', details, params);
   }
 
+  /**
+   * Handles conflict.
+   */
   static conflict(msg = 'Conflict', details?: unknown, params?: Record<string, unknown>): AppError {
     return new AppError(409, msg, 'CONFLICT', details, params);
   }
 
+  /**
+   * Handles too many requests.
+   */
   static tooManyRequests(
     msg = 'Too many requests',
     details?: unknown,
@@ -63,6 +85,9 @@ export class AppError extends Error {
     return new AppError(429, msg, 'TOO_MANY_REQUESTS', details, params);
   }
 
+  /**
+   * Handles internal.
+   */
   static internal(
     msg = 'Internal server error',
     details?: unknown,
@@ -71,6 +96,9 @@ export class AppError extends Error {
     return new AppError(500, msg, 'INTERNAL_SERVER_ERROR', details, params);
   }
 
+  /**
+   * Handles service unavailable.
+   */
   static serviceUnavailable(
     msg = 'Service unavailable',
     details?: unknown,

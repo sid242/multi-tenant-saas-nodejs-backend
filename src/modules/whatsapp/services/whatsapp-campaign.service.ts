@@ -23,6 +23,9 @@ export interface CreateCampaignDto {
   }>;
 }
 
+/**
+ * Checks whether recipient consent suppressed.
+ */
 export function isRecipientConsentSuppressed(
   category: string,
   consent?: WhatsAppContactConsentRecord,
@@ -33,6 +36,9 @@ export function isRecipientConsentSuppressed(
   return consent?.status === 'OPTED_OUT';
 }
 
+/**
+ * Creates campaign.
+ */
 export async function createCampaign(tenantId: string, userId: string, dto: CreateCampaignDto) {
   const recipients = new Map<string, CreateCampaignDto['recipients'][number]>();
   for (const recipient of dto.recipients) {
@@ -144,6 +150,9 @@ async function findDefaultSendingNumber(tenantId: string, businessAccountId: str
   return enabled.find((phone) => phone.isDefault) ?? enabled[0];
 }
 
+/**
+ * Handles schedule campaign.
+ */
 export async function scheduleCampaign(
   tenantId: string,
   userId: string,
@@ -201,6 +210,9 @@ export async function scheduleCampaign(
   return updated;
 }
 
+/**
+ * Cancels campaign.
+ */
 export async function cancelCampaign(tenantId: string, userId: string, campaignId: string) {
   const campaign = await campaignRepo.findCampaignById(tenantId, campaignId);
   if (!campaign) {
@@ -222,10 +234,16 @@ export async function cancelCampaign(tenantId: string, userId: string, campaignI
   return updated;
 }
 
+/**
+ * Lists campaigns.
+ */
 export async function listCampaigns(tenantId: string) {
   return campaignRepo.listCampaigns(tenantId);
 }
 
+/**
+ * Retrieves campaign.
+ */
 export async function getCampaign(tenantId: string, id: string) {
   const campaign = await campaignRepo.findCampaignById(tenantId, id);
   if (!campaign) throw AppError.notFound('Campaign not found');

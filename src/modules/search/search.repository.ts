@@ -8,6 +8,9 @@ import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import type { SearchItem } from './search.dto';
 
+/**
+ * Searches members.
+ */
 export async function searchMembers(
   tenantId: string,
   query: string,
@@ -57,6 +60,9 @@ export async function searchMembers(
   }));
 }
 
+/**
+ * Searches files.
+ */
 export async function searchFiles(
   tenantId: string,
   query: string,
@@ -97,6 +103,9 @@ export async function searchFiles(
   }));
 }
 
+/**
+ * Searches roles.
+ */
 export async function searchRoles(
   tenantId: string,
   query: string,
@@ -134,6 +143,9 @@ export async function searchRoles(
   }));
 }
 
+/**
+ * Searches groups.
+ */
 export async function searchGroups(
   tenantId: string,
   query: string,
@@ -171,6 +183,9 @@ export async function searchGroups(
   }));
 }
 
+/**
+ * Searches email templates.
+ */
 export async function searchEmailTemplates(
   tenantId: string,
   query: string,

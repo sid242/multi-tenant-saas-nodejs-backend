@@ -26,6 +26,9 @@ export interface ListTemplatesFilters {
   offset?: number;
 }
 
+/**
+ * Lists templates.
+ */
 export async function listTemplates(
   filters: ListTemplatesFilters,
 ): Promise<{ items: WhatsAppTemplateRecord[]; total: number }> {
@@ -69,6 +72,9 @@ export async function listTemplates(
   return { items, total: total?.count ?? 0 };
 }
 
+/**
+ * Finds template by id.
+ */
 export async function findTemplateById(
   tenantId: string,
   id: string,
@@ -91,6 +97,9 @@ export async function findTemplateById(
   return template;
 }
 
+/**
+ * Finds template by name.
+ */
 export async function findTemplateByName(
   tenantId: string,
   name: string,
@@ -115,6 +124,9 @@ export async function findTemplateByName(
   return template;
 }
 
+/**
+ * Creates template.
+ */
 export async function createTemplate(
   data: NewWhatsAppTemplateRecord,
 ): Promise<WhatsAppTemplateRecord> {
@@ -133,6 +145,9 @@ export async function createTemplate(
   return created!;
 }
 
+/**
+ * Updates template.
+ */
 export async function updateTemplate(
   tenantId: string,
   id: string,
@@ -182,6 +197,9 @@ export async function updateTemplate(
   return updated;
 }
 
+/**
+ * Deletes template.
+ */
 export async function deleteTemplate(tenantId: string, id: string): Promise<boolean> {
   const [deleted] = await tenantDb()
     .delete(whatsAppTemplates)

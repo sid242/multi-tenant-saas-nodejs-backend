@@ -84,6 +84,9 @@ export interface EffectiveAccessResult {
   permissionsProvenance: PermissionProvenance[];
 }
 
+/**
+ * Retrieves effective access.
+ */
 export async function getEffectiveAccess(
   tenantId: string,
   targetUserId: string,

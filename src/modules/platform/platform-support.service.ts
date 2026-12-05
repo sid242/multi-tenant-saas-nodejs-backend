@@ -20,6 +20,9 @@ import * as platformRepo from './platform.repository';
 import { consumeSupportApproval } from './support-approvals.service';
 import { requiresSupportWriteAccess } from './support-scope';
 
+/**
+ * Starts support session.
+ */
 export async function startSupportSession(
   actor: string | StaffActorContext,
   tenantId: string,
@@ -218,6 +221,9 @@ export async function startSupportSession(
   };
 }
 
+/**
+ * Handles enter support session.
+ */
 export async function enterSupportSession(
   actorStaffId: string,
   sessionId: string,
@@ -283,10 +289,16 @@ export async function enterSupportSession(
   };
 }
 
+/**
+ * Lists tenant members.
+ */
 export async function listTenantMembers(tenantId: string) {
   return platformRepo.findTenantMembers(tenantId);
 }
 
+/**
+ * Handles end support session.
+ */
 export async function endSupportSession(
   actor: string | StaffActorContext,
   sessionId: string,
@@ -325,6 +337,9 @@ export async function endSupportSession(
   return terminated;
 }
 
+/**
+ * Lists support sessions.
+ */
 export async function listSupportSessions(filters?: ListSupportSessionsQueryDto) {
   return platformRepo.listSupportSessionsPaginated(filters);
 }
@@ -333,6 +348,9 @@ export async function listSupportSessions(filters?: ListSupportSessionsQueryDto)
 // 4. Audit Trail Queries
 // ==========================================
 
+/**
+ * Handles query audit logs.
+ */
 export async function queryAuditLogs(filters: QueryPlatformAuditLogsDto) {
   return platformRepo.queryPlatformAuditLogs(filters);
 }

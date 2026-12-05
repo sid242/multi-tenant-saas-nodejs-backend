@@ -28,6 +28,9 @@ export const TenantMemberSchema = z.object({
   joinedAt: z.string().datetime(),
 });
 
+/**
+ * Registers tenants docs.
+ */
 export function registerTenantsDocs(registry: OpenAPIRegistry): void {
   registry.register('Tenant', TenantSchema);
   registry.register('TenantMember', TenantMemberSchema);

@@ -4,6 +4,11 @@ import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 import * as authRepo from '@/modules/auth/auth.repository';
 
+import type {
+  AcceptInvitationDto,
+  CreateInvitationDto,
+  PreviewInvitationQueryDto,
+} from './invitations.dto';
 import * as invitationsService from './invitations.service';
 
 function getTenantId(req: Request): string {
@@ -29,7 +34,7 @@ export const createInvitation = asyncHandler(async (req: Request, res: Response)
   const result = await invitationsService.createTenantInvitation(
     tenantId,
     { userId: req.user?.id, staffId: req.staff?.id },
-    req.valid?.body ?? req.body,
+    (req.valid?.body ?? req.body) as CreateInvitationDto,
   );
   return AppResponse.created(result, result.message).send(res);
 });
@@ -55,7 +60,10 @@ export const resendInvitation = asyncHandler(async (req: Request, res: Response)
 });
 
 export const previewInvitation = asyncHandler(async (req: Request, res: Response) => {
-  const token = (req.query?.token as string) ?? (req.valid?.query?.token as string) ?? '';
+  const token =
+    (req.query?.token as string) ??
+    (req.valid?.query as Partial<PreviewInvitationQueryDto> | undefined)?.token ??
+    '';
   const preview = await invitationsService.previewInvitation(token);
   return AppResponse.ok(preview).send(res);
 });
@@ -81,7 +89,7 @@ export const acceptInvitation = asyncHandler(async (req: Request, res: Response)
   }
 
   const result = await invitationsService.acceptTenantInvitation(
-    req.valid?.body ?? req.body,
+    (req.valid?.body ?? req.body) as AcceptInvitationDto,
     clientUser,
   );
   return AppResponse.ok(result, result.message).send(res);

@@ -29,6 +29,9 @@ export interface ListMessagesFilters {
   offset?: number;
 }
 
+/**
+ * Lists messages.
+ */
 export async function listMessages(filters: ListMessagesFilters): Promise<WhatsAppMessageRecord[]> {
   const conditions = [eq(whatsAppMessages.tenantId, filters.tenantId)];
 
@@ -51,6 +54,9 @@ export async function listMessages(filters: ListMessagesFilters): Promise<WhatsA
     .offset(filters.offset ?? 0);
 }
 
+/**
+ * Finds message by id.
+ */
 export async function findMessageById(
   tenantId: string,
   id: string,
@@ -69,6 +75,9 @@ export async function findMessageById(
   return message;
 }
 
+/**
+ * Finds message by provider id.
+ */
 export async function findMessageByProviderId(
   tenantId: string,
   providerMessageId: string,
@@ -87,6 +96,9 @@ export async function findMessageByProviderId(
   return message;
 }
 
+/**
+ * Finds message by idempotency key.
+ */
 export async function findMessageByIdempotencyKey(
   tenantId: string,
   idempotencyKey: string,
@@ -105,6 +117,9 @@ export async function findMessageByIdempotencyKey(
   return message;
 }
 
+/**
+ * Creates message.
+ */
 export async function createMessage(
   data: NewWhatsAppMessageRecord,
 ): Promise<WhatsAppMessageRecord> {
@@ -146,6 +161,9 @@ export async function createMessage(
   }
 }
 
+/**
+ * Updates message status.
+ */
 export async function updateMessageStatus(
   tenantId: string,
   messageId: string,

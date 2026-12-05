@@ -15,6 +15,9 @@ const EXEMPT_PATHS = [
   '/api/v1/webhooks',
 ];
 
+/**
+ * Handles maintenance middleware.
+ */
 export async function maintenanceMiddleware(
   req: Request,
   res: Response,
@@ -60,7 +63,7 @@ export async function maintenanceMiddleware(
     return next();
   }
 
-  const requestId = (req as any).id || (req.headers['x-request-id'] as string) || '';
+  const requestId = req.id || (req.headers['x-request-id'] as string) || '';
 
   if (activeState.readOnly) {
     res.setHeader('Retry-After', '60');

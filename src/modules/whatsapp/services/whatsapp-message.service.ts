@@ -57,6 +57,9 @@ export interface SendMediaMessageDto {
   idempotencyKey?: string;
 }
 
+/**
+ * Asserts message consent.
+ */
 export function assertMessageConsent(
   category: string,
   consent?: WhatsAppContactConsentRecord,
@@ -101,6 +104,9 @@ function substituteTemplateVariables(
   });
 }
 
+/**
+ * Builds rendered template snapshot.
+ */
 export function buildRenderedTemplateSnapshot(
   templateName: string,
   language: string,
@@ -154,6 +160,9 @@ export function buildRenderedTemplateSnapshot(
   };
 }
 
+/**
+ * Sends template message.
+ */
 export async function sendTemplateMessage(
   tenantId: string,
   userId: string,
@@ -351,6 +360,9 @@ export async function sendTemplateMessage(
   }
 }
 
+/**
+ * Sends text message.
+ */
 export async function sendTextMessage(tenantId: string, userId: string, dto: SendTextMessageDto) {
   // 1. Idempotency Check
   if (dto.idempotencyKey) {
@@ -462,6 +474,9 @@ export async function sendTextMessage(tenantId: string, userId: string, dto: Sen
   }
 }
 
+/**
+ * Sends media message.
+ */
 export async function sendMediaMessage(tenantId: string, userId: string, dto: SendMediaMessageDto) {
   // 1. Idempotency Check
   if (dto.idempotencyKey) {

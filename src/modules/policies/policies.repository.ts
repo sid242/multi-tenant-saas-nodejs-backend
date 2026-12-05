@@ -10,7 +10,13 @@ import { resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
 import { CreatePolicyDto, ListPoliciesQueryDto, UpdatePolicyDto } from './policies.dto';
 
+/**
+ * Drizzle repository for PBAC policies and role/platform-role policy attachments.
+ */
 export class PoliciesRepository {
+  /**
+   * Finds policy by id.
+   */
   async findPolicyById(tenantId: string, policyId: string): Promise<Policy | null> {
     const [record] = await db
       .select()
@@ -21,6 +27,9 @@ export class PoliciesRepository {
     return record ?? null;
   }
 
+  /**
+   * Finds policy by name.
+   */
   async findPolicyByName(tenantId: string, name: string): Promise<Policy | null> {
     const [record] = await db
       .select()
@@ -31,6 +40,9 @@ export class PoliciesRepository {
     return record ?? null;
   }
 
+  /**
+   * Lists policies.
+   */
   async listPolicies(
     tenantId: string,
     filters: ListPoliciesQueryDto,
@@ -84,6 +96,9 @@ export class PoliciesRepository {
     };
   }
 
+  /**
+   * Creates policy.
+   */
   async createPolicy(
     tenantId: string,
     data: CreatePolicyDto,
@@ -119,6 +134,9 @@ export class PoliciesRepository {
     return created;
   }
 
+  /**
+   * Updates policy.
+   */
   async updatePolicy(
     tenantId: string,
     policyId: string,
@@ -155,6 +173,9 @@ export class PoliciesRepository {
     return updated ?? null;
   }
 
+  /**
+   * Deletes policy.
+   */
   async deletePolicy(tenantId: string, policyId: string): Promise<boolean> {
     const [deleted] = await db
       .delete(policies)
@@ -164,6 +185,9 @@ export class PoliciesRepository {
     return !!deleted;
   }
 
+  /**
+   * Attaches policy to role.
+   */
   async attachPolicyToRole(tenantId: string, roleId: string, policyId: string): Promise<void> {
     await db
       .insert(rolePolicies)
@@ -175,6 +199,9 @@ export class PoliciesRepository {
       .onConflictDoNothing();
   }
 
+  /**
+   * Detaches policy from role.
+   */
   async detachPolicyFromRole(tenantId: string, roleId: string, policyId: string): Promise<boolean> {
     const [deleted] = await db
       .delete(rolePolicies)
@@ -190,6 +217,9 @@ export class PoliciesRepository {
     return !!deleted;
   }
 
+  /**
+   * Retrieves policies by role id.
+   */
   async getPoliciesByRoleId(tenantId: string, roleId: string): Promise<Policy[]> {
     const rows = await db
       .select({ policy: policies })
@@ -201,6 +231,9 @@ export class PoliciesRepository {
     return rows?.map((r) => r.policy) ?? [];
   }
 
+  /**
+   * Retrieves roles by policy id.
+   */
   async getRolesByPolicyId(
     tenantId: string,
     policyId: string,
@@ -222,6 +255,9 @@ export class PoliciesRepository {
   // Platform-Scoped Policies
   // ==========================================
 
+  /**
+   * Finds platform policy by id.
+   */
   async findPlatformPolicyById(policyId: string): Promise<Policy | null> {
     const [record] = await db
       .select()
@@ -232,6 +268,9 @@ export class PoliciesRepository {
     return record ?? null;
   }
 
+  /**
+   * Finds platform policy by name.
+   */
   async findPlatformPolicyByName(name: string): Promise<Policy | null> {
     const [record] = await db
       .select()
@@ -242,6 +281,9 @@ export class PoliciesRepository {
     return record ?? null;
   }
 
+  /**
+   * Lists platform policies.
+   */
   async listPlatformPolicies(
     filters: ListPoliciesQueryDto,
   ): Promise<{ items: Policy[]; total: number; page: number; limit: number }> {
@@ -292,6 +334,9 @@ export class PoliciesRepository {
     };
   }
 
+  /**
+   * Creates platform policy.
+   */
   async createPlatformPolicy(
     data: CreatePolicyDto,
     createdByStaffId?: string,
@@ -316,6 +361,9 @@ export class PoliciesRepository {
     return created!;
   }
 
+  /**
+   * Updates platform policy.
+   */
   async updatePlatformPolicy(policyId: string, data: UpdatePolicyDto): Promise<Policy | null> {
     const updateValues: Partial<typeof policies.$inferInsert> = {
       updatedAt: new Date(),
@@ -339,6 +387,9 @@ export class PoliciesRepository {
     return updated ?? null;
   }
 
+  /**
+   * Deletes platform policy.
+   */
   async deletePlatformPolicy(policyId: string): Promise<boolean> {
     const [deleted] = await db
       .delete(policies)
@@ -348,6 +399,9 @@ export class PoliciesRepository {
     return !!deleted;
   }
 
+  /**
+   * Attaches policy to platform role.
+   */
   async attachPolicyToPlatformRole(roleId: string, policyId: string): Promise<void> {
     await db
       .insert(platformRolePolicies)
@@ -358,6 +412,9 @@ export class PoliciesRepository {
       .onConflictDoNothing();
   }
 
+  /**
+   * Detaches policy from platform role.
+   */
   async detachPolicyFromPlatformRole(roleId: string, policyId: string): Promise<boolean> {
     const [deleted] = await db
       .delete(platformRolePolicies)
@@ -369,6 +426,9 @@ export class PoliciesRepository {
     return !!deleted;
   }
 
+  /**
+   * Retrieves policies by platform role id.
+   */
   async getPoliciesByPlatformRoleId(roleId: string): Promise<Policy[]> {
     const rows = await db
       .select({ policy: policies })
@@ -380,6 +440,9 @@ export class PoliciesRepository {
     return rows?.map((r) => r.policy) ?? [];
   }
 
+  /**
+   * Retrieves platform roles by policy id.
+   */
   async getPlatformRolesByPolicyId(
     policyId: string,
   ): Promise<Array<{ id: string; name: string; key: string }>> {

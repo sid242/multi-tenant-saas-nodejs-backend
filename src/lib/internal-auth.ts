@@ -7,6 +7,9 @@ function digest(value: string): Buffer {
   return createHash('sha256').update(value).digest();
 }
 
+/**
+ * Handles safe secret equal.
+ */
 export function safeSecretEqual(candidate: string, expected?: string): boolean {
   if (!expected) return false;
   return timingSafeEqual(digest(candidate), digest(expected));

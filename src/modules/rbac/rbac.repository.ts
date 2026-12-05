@@ -13,9 +13,9 @@ import {
   notInArray,
   or,
   sql,
+  type SQL,
 } from 'drizzle-orm';
 
-import type { DbExecutor } from '@/config/db';
 import {
   appModules,
   permissions,
@@ -51,6 +51,7 @@ export interface ModuleWithPermissions extends AppModule {
   permissions: Permission[];
 }
 
+/** Finds all modules with permissions. */
 export async function findAllModulesWithPermissions(): Promise<ModuleWithPermissions[]> {
   const primaryDb = primaryDbHandle();
   const modulesList = await primaryDb.select().from(appModules).orderBy(asc(appModules.sortOrder));
@@ -69,6 +70,9 @@ export async function findAllModulesWithPermissions(): Promise<ModuleWithPermiss
   }));
 }
 
+/**
+ * Finds module by id.
+ */
 export async function findModuleById(id: string): Promise<AppModule | null> {
   const [record] = await primaryDbHandle()
     .select()
@@ -78,6 +82,9 @@ export async function findModuleById(id: string): Promise<AppModule | null> {
   return record ?? null;
 }
 
+/**
+ * Finds module by key.
+ */
 export async function findModuleByKey(key: string): Promise<AppModule | null> {
   const [record] = await primaryDbHandle()
     .select()
@@ -87,11 +94,17 @@ export async function findModuleByKey(key: string): Promise<AppModule | null> {
   return record ?? null;
 }
 
+/**
+ * Creates module.
+ */
 export async function createModule(data: NewAppModule): Promise<AppModule> {
   const [record] = await primaryDbHandle().insert(appModules).values(data).returning();
   return record!;
 }
 
+/**
+ * Updates module.
+ */
 export async function updateModule(
   id: string,
   data: Partial<NewAppModule>,
@@ -104,6 +117,9 @@ export async function updateModule(
   return record ?? null;
 }
 
+/**
+ * Deletes module.
+ */
 export async function deleteModule(id: string): Promise<boolean> {
   const [deleted] = await primaryDbHandle()
     .delete(appModules)
@@ -112,6 +128,9 @@ export async function deleteModule(id: string): Promise<boolean> {
   return !!deleted;
 }
 
+/**
+ * Synchronizes system modules.
+ */
 export async function syncSystemModules(definitions: DomainModuleDefinition[]): Promise<void> {
   const primaryDb = primaryDbHandle();
   for (const def of definitions) {
@@ -184,10 +203,14 @@ export async function syncSystemModules(definitions: DomainModuleDefinition[]): 
   }
 }
 
+/** Finds all permissions. */
 export async function findAllPermissions(): Promise<Permission[]> {
   return primaryDbHandle().select().from(permissions).orderBy(asc(permissions.name));
 }
 
+/**
+ * Finds permission by key.
+ */
 export async function findPermissionByKey(key: string): Promise<Permission | null> {
   const [record] = await primaryDbHandle()
     .select()
@@ -197,6 +220,9 @@ export async function findPermissionByKey(key: string): Promise<Permission | nul
   return record ?? null;
 }
 
+/**
+ * Finds permission by id.
+ */
 export async function findPermissionById(id: string): Promise<Permission | null> {
   const [record] = await primaryDbHandle()
     .select()
@@ -206,6 +232,9 @@ export async function findPermissionById(id: string): Promise<Permission | null>
   return record ?? null;
 }
 
+/**
+ * Finds permissions by module id.
+ */
 export async function findPermissionsByModuleId(moduleId: string): Promise<Permission[]> {
   return primaryDbHandle()
     .select()
@@ -214,16 +243,25 @@ export async function findPermissionsByModuleId(moduleId: string): Promise<Permi
     .orderBy(asc(permissions.name));
 }
 
+/**
+ * Creates permission.
+ */
 export async function createPermission(data: NewPermission): Promise<Permission> {
   const [record] = await primaryDbHandle().insert(permissions).values(data).returning();
   return record!;
 }
 
+/**
+ * Creates permissions batch.
+ */
 export async function createPermissionsBatch(data: NewPermission[]): Promise<Permission[]> {
   if (data.length === 0) return [];
   return primaryDbHandle().insert(permissions).values(data).returning();
 }
 
+/**
+ * Updates permission.
+ */
 export async function updatePermission(
   id: string,
   data: Partial<NewPermission>,
@@ -236,6 +274,9 @@ export async function updatePermission(
   return record ?? null;
 }
 
+/**
+ * Deletes permission.
+ */
 export async function deletePermission(id: string): Promise<boolean> {
   const [deleted] = await primaryDbHandle()
     .delete(permissions)
@@ -244,6 +285,9 @@ export async function deletePermission(id: string): Promise<boolean> {
   return !!deleted;
 }
 
+/**
+ * Finds roles by tenant.
+ */
 export async function findRolesByTenant(tenantId?: string | null): Promise<RoleRecord[]> {
   if (tenantId) {
     assertTenantScope(tenantId);
@@ -256,6 +300,9 @@ export async function findRolesByTenant(tenantId?: string | null): Promise<RoleR
   return primaryDbHandle().select().from(roles).where(isNull(roles.tenantId));
 }
 
+/**
+ * Finds role by id.
+ */
 export async function findRoleById(id: string): Promise<RoleRecord | null> {
   const ctx = currentTenantCtx();
   if (ctx?.tenantId) {
@@ -266,6 +313,9 @@ export async function findRoleById(id: string): Promise<RoleRecord | null> {
   return record ?? null;
 }
 
+/**
+ * Finds role by code.
+ */
 export async function findRoleByCode(
   code: string,
   tenantId?: string | null,
@@ -287,12 +337,18 @@ export async function findRoleByCode(
   return record ?? null;
 }
 
+/**
+ * Creates role.
+ */
 export async function createRole(data: NewRoleRecord): Promise<RoleRecord> {
   const target = data.tenantId ? (assertTenantScope(data.tenantId), tenantDb()) : primaryDbHandle();
   const [record] = await target.insert(roles).values(data).returning();
   return record!;
 }
 
+/**
+ * Updates role.
+ */
 export async function updateRole(
   id: string,
   data: { name?: string; description?: string; isActive?: boolean },
@@ -316,6 +372,9 @@ export async function updateRole(
   return null;
 }
 
+/**
+ * Deletes role.
+ */
 export async function deleteRole(id: string, tenantId?: string | null): Promise<boolean> {
   const ctx = currentTenantCtx();
   const resolvedTenantId = tenantId ?? ctx?.tenantId ?? null;
@@ -332,6 +391,9 @@ export async function deleteRole(id: string, tenantId?: string | null): Promise<
   return !!deleted;
 }
 
+/**
+ * Retrieves role permission keys.
+ */
 export async function getRolePermissionKeys(roleId: string): Promise<string[]> {
   const ctx = currentTenantCtx();
   const target = ctx?.tenantId ? tenantDb() : primaryDbHandle();
@@ -353,6 +415,9 @@ export async function getRolePermissionKeys(roleId: string): Promise<string[]> {
   return rows.map((r) => r.key);
 }
 
+/**
+ * Sets role permissions.
+ */
 export async function setRolePermissions(roleId: string, permissionIds: string[]): Promise<void> {
   const ctx = currentTenantCtx();
   const target = ctx?.tenantId ? tenantDb() : primaryDbHandle();
@@ -369,6 +434,7 @@ export async function setRolePermissions(roleId: string, permissionIds: string[]
   });
 }
 
+/** Handles active member role grants condition. */
 export function activeMemberRoleGrantsCondition() {
   const now = sql`now()`;
   return and(
@@ -377,6 +443,9 @@ export function activeMemberRoleGrantsCondition() {
   );
 }
 
+/**
+ * Assigns role to member.
+ */
 export async function assignRoleToMember(
   memberId: string,
   roleId: string,
@@ -422,6 +491,9 @@ export async function assignRoleToMember(
     });
 }
 
+/**
+ * Removes role from member.
+ */
 export async function removeRoleFromMember(
   memberId: string,
   roleId: string,
@@ -441,6 +513,9 @@ export async function removeRoleFromMember(
     .where(and(...conditions));
 }
 
+/**
+ * Retrieves member roles.
+ */
 export async function getMemberRoles(memberId: string): Promise<RoleRecord[]> {
   return tenantDb()
     .select({
@@ -505,6 +580,9 @@ export interface ListRolesResult {
   totalPages: number;
 }
 
+/**
+ * Lists roles with filters.
+ */
 export async function listRolesWithFilters(
   tenantId: string | null,
   filters: {
@@ -529,7 +607,7 @@ export async function listRolesWithFilters(
   }
   const exec = tenantId ? tenantDb() : primaryDbHandle();
 
-  const conditions: any[] = [];
+  const conditions: (SQL | undefined)[] = [];
 
   // Tenant scoping: for tenant callers, include their tenant's roles and global system roles
   if (tenantId) {
@@ -562,8 +640,14 @@ export async function listRolesWithFilters(
   }
 
   if (filters?.search && filters.search.trim()) {
-    const q = `%${filters.search.trim()}%`;
-    conditions.push(or(ilike(roles.name, q), ilike(roles.code, q), ilike(roles.description, q)));
+    const searchPattern = `%${filters.search.trim()}%`;
+    conditions.push(
+      or(
+        ilike(roles.name, searchPattern),
+        ilike(roles.code, searchPattern),
+        ilike(roles.description, searchPattern),
+      ),
+    );
   }
 
   if (filters?.module && filters.module.trim()) {
@@ -597,14 +681,15 @@ export async function listRolesWithFilters(
   const total = countResult?.count ?? 0;
 
   // Sorting
+  const roleSortColumns = {
+    name: roles.name,
+    code: roles.code,
+    updatedAt: roles.updatedAt,
+  } as const;
   const sortCol =
-    filters?.sortBy === 'name'
-      ? roles.name
-      : filters?.sortBy === 'code'
-        ? roles.code
-        : filters?.sortBy === 'updatedAt'
-          ? roles.updatedAt
-          : roles.createdAt;
+    (filters?.sortBy && filters.sortBy in roleSortColumns
+      ? roleSortColumns[filters.sortBy as keyof typeof roleSortColumns]
+      : undefined) ?? roles.createdAt;
   const orderFn = filters?.sortOrder === 'asc' ? asc : desc;
 
   // Select roles with counts
@@ -839,6 +924,9 @@ export async function getEffectivePermissions(
   };
 }
 
+/**
+ * Sets tenant module enabled.
+ */
 export async function setTenantModuleEnabled(
   tenantId: string,
   moduleId: string,
@@ -854,6 +942,9 @@ export async function setTenantModuleEnabled(
     });
 }
 
+/**
+ * Retrieves tenant modules.
+ */
 export async function getTenantModules(tenantId: string): Promise<
   Array<{
     id: string;
@@ -888,6 +979,9 @@ export async function getTenantModules(tenantId: string): Promise<
   }));
 }
 
+/**
+ * Finds disabled tenant modules.
+ */
 export async function findDisabledTenantModules(
   tenantId: string,
 ): Promise<Array<{ id: string; key: string }>> {

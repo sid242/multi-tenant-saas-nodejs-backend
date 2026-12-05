@@ -1,5 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import { and, desc, eq, ilike } from 'drizzle-orm';
+import { and, eq, ilike } from 'drizzle-orm';
 import sanitizeHtml from 'sanitize-html';
 
 import { env } from '@/config/env';
@@ -7,7 +7,6 @@ import { logger } from '@/config/logger';
 import { redis } from '@/config/redis';
 import {
   emailMessages,
-  emailTemplates,
   tenantMembers,
   users,
   type EmailMessage,
@@ -28,7 +27,6 @@ import {
   createEmailTemplateDto,
   sesFeedbackDto,
   type BounceWebhookDto,
-  type CreateEmailTemplateDto,
   type CreateEmailTemplateInput,
   type CreateSuppressionDto,
   type ListDeliveryLogsQueryDto,
@@ -58,6 +56,9 @@ export const SYSTEM_TEMPLATE_REQUIRED_VARS: Record<string, string[]> = {
 // HTML Sanitisation & Variable Rendering
 // ---------------------------------------------------------------------------
 
+/**
+ * Handles escape html.
+ */
 export function escapeHtml(value: string): string {
   return String(value)
     .replace(/&/g, '&amp;')
@@ -111,6 +112,9 @@ function isSafeEmailUrl(url: string): boolean {
   );
 }
 
+/**
+ * Handles sanitize html content.
+ */
 export function sanitizeHtmlContent(html: string): string {
   if (!html) return '';
 
@@ -150,6 +154,9 @@ export function sanitizeHtmlContent(html: string): string {
   });
 }
 
+/**
+ * Extracts variables.
+ */
 export function extractVariables(html: string, subject = ''): string[] {
   const combined = `${html} ${subject}`;
   const matches = combined.match(/\{\{\{?([a-zA-Z0-9_.]+)\}?\}\}/g) || [];
@@ -158,23 +165,31 @@ export function extractVariables(html: string, subject = ''): string[] {
   );
 }
 
-function resolveNestedValue(obj: Record<string, any>, path: string): any {
-  return path.split('.').reduce((acc, part) => (acc ? acc[part] : undefined), obj);
+function resolveNestedValue(obj: Record<string, unknown>, path: string): unknown {
+  return path.split('.').reduce<unknown>((acc, part) => {
+    if (acc && typeof acc === 'object' && part in acc) {
+      return (acc as Record<string, unknown>)[part];
+    }
+    return undefined;
+  }, obj);
 }
 
-export function renderVariables(template: string, variables: Record<string, any>): string {
+/**
+ * Renders variables.
+ */
+export function renderVariables(template: string, variables: Record<string, unknown>): string {
   if (!template) return '';
 
   // 1. First replace raw/unescaped triple braces {{{key}}}
   let result = template.replace(/\{\{\{([a-zA-Z0-9_.]+)\}\}\}/g, (match, key) => {
     const val = resolveNestedValue(variables, key);
-    return val !== undefined && val !== null ? String(val) : match;
+    return val != null ? String(val) : match;
   });
 
   // 2. Then replace HTML-escaped double braces {{key}}
   result = result.replace(/\{\{([a-zA-Z0-9_.]+)\}\}/g, (match, key) => {
     const val = resolveNestedValue(variables, key);
-    return val !== undefined && val !== null ? escapeHtml(String(val)) : match;
+    return val != null ? escapeHtml(String(val)) : match;
   });
 
   return result;
@@ -200,6 +215,9 @@ function validateSystemTemplateVariables(slug: string, html: string, subject = '
 // Template CRUD
 // ---------------------------------------------------------------------------
 
+/**
+ * Lists templates.
+ */
 export async function listTemplates(
   tenantId: string,
   options: Partial<ListEmailTemplatesQueryDto> = {},
@@ -207,6 +225,9 @@ export async function listTemplates(
   return repo.findTemplatesByTenant(tenantId, options);
 }
 
+/**
+ * Retrieves template.
+ */
 export async function getTemplate(id: string, tenantId: string): Promise<EmailTemplate> {
   const template = await repo.findTemplateById(id, tenantId);
   if (!template) {
@@ -215,6 +236,9 @@ export async function getTemplate(id: string, tenantId: string): Promise<EmailTe
   return template;
 }
 
+/**
+ * Creates template.
+ */
 export async function createTemplate(
   tenantId: string,
   userId: string,
@@ -262,6 +286,9 @@ export async function createTemplate(
   });
 }
 
+/**
+ * Updates template.
+ */
 export async function updateTemplate(
   id: string,
   tenantId: string,
@@ -320,6 +347,9 @@ export async function updateTemplate(
   });
 }
 
+/**
+ * Deletes template.
+ */
 export async function deleteTemplate(id: string, tenantId: string): Promise<{ success: boolean }> {
   const existing = await getTemplate(id, tenantId);
   if (existing.isSystemOverride) {
@@ -337,6 +367,9 @@ export async function deleteTemplate(id: string, tenantId: string): Promise<{ su
 // Template Versions & Rollback
 // ---------------------------------------------------------------------------
 
+/**
+ * Lists template versions.
+ */
 export async function listTemplateVersions(
   templateId: string,
   tenantId: string,
@@ -345,6 +378,9 @@ export async function listTemplateVersions(
   return repo.findTemplateVersions(templateId, tenantId);
 }
 
+/**
+ * Handles rollback template version.
+ */
 export async function rollbackTemplateVersion(
   templateId: string,
   versionNumber: number,
@@ -404,6 +440,9 @@ export const rollbackVersion = rollbackTemplateVersion;
 // Test Send with Abuse Prevention & Member Restriction
 // ---------------------------------------------------------------------------
 
+/**
+ * Handles test send template.
+ */
 export async function testSendTemplate(
   id: string,
   tenantId: string,
@@ -509,6 +548,9 @@ export async function testSendTemplate(
 // Delivery Logs & Messages
 // ---------------------------------------------------------------------------
 
+/**
+ * Lists delivery logs.
+ */
 export async function listDeliveryLogs(
   tenantId: string,
   options: Partial<ListDeliveryLogsQueryDto> = {},
@@ -516,6 +558,9 @@ export async function listDeliveryLogs(
   return repo.findEmailMessagesByTenant(tenantId, options);
 }
 
+/**
+ * Retrieves delivery log by id.
+ */
 export async function getDeliveryLogById(id: string, tenantId: string): Promise<EmailMessage> {
   const message = await repo.findEmailMessageById(id, tenantId);
   if (!message) {
@@ -528,6 +573,9 @@ export async function getDeliveryLogById(id: string, tenantId: string): Promise<
 // Email Suppressions
 // ---------------------------------------------------------------------------
 
+/**
+ * Lists suppressions.
+ */
 export async function listSuppressions(
   tenantId: string,
   options: Partial<ListSuppressionsQueryDto> = {},
@@ -535,6 +583,9 @@ export async function listSuppressions(
   return repo.findSuppressionsByTenant(tenantId, options);
 }
 
+/**
+ * Creates suppression.
+ */
 export async function createSuppression(
   tenantId: string,
   data: CreateSuppressionDto,
@@ -554,6 +605,9 @@ export async function createSuppression(
   );
 }
 
+/**
+ * Deletes suppression.
+ */
 export async function deleteSuppression(
   id: string,
   tenantId: string,
@@ -569,6 +623,9 @@ export async function deleteSuppression(
 // Bounce & Complaint Webhooks (AWS SES / SMTP Provider)
 // ---------------------------------------------------------------------------
 
+/**
+ * Verifies bounce webhook auth.
+ */
 export async function verifyBounceWebhookAuth(
   payload: BounceWebhookDto,
   headers?: IncomingHttpHeaders,
@@ -598,6 +655,9 @@ export async function verifyBounceWebhookAuth(
   return replayKey;
 }
 
+/**
+ * Handles bounce webhook.
+ */
 export async function handleBounceWebhook(
   payload: BounceWebhookDto,
   headers?: IncomingHttpHeaders,

@@ -13,10 +13,16 @@ type DbExec = Database | DatabaseTransaction;
 
 const ACTOR_CONTEXT_VERSION_TTL_SECONDS = 30 * 24 * 3600;
 
+/**
+ * Handles actor context version key.
+ */
 export function actorContextVersionKey(tenantId: string): string {
   return `pbac:actor_ver:${tenantId}`;
 }
 
+/**
+ * Handles bump tenant actor context version.
+ */
 export async function bumpTenantActorContextVersion(tenantId: string): Promise<void> {
   try {
     const key = actorContextVersionKey(tenantId);
@@ -27,6 +33,9 @@ export async function bumpTenantActorContextVersion(tenantId: string): Promise<v
   }
 }
 
+/**
+ * Sets manager.
+ */
 export async function setManager(
   tenantId: string,
   memberId: string,
@@ -203,6 +212,9 @@ export async function reparentDirectReportsOnOffboard(
   return reparented.length;
 }
 
+/**
+ * Handles rebuild tenant hierarchy.
+ */
 export async function rebuildTenantHierarchy(tenantId: string, db?: DbExec): Promise<number> {
   const run = async (tx: DbExec): Promise<number> => {
     await tx.delete(memberHierarchy).where(eq(memberHierarchy.tenantId, tenantId));
@@ -273,6 +285,9 @@ export async function rebuildTenantHierarchy(tenantId: string, db?: DbExec): Pro
   return total;
 }
 
+/**
+ * Enqueues hierarchy rebuild.
+ */
 export async function enqueueHierarchyRebuild(tenantId: string): Promise<{ jobId: string | null }> {
   const job = await maintenanceQueue.add(
     'rebuild-member-hierarchy',
@@ -282,6 +297,9 @@ export async function enqueueHierarchyRebuild(tenantId: string): Promise<{ jobId
   return { jobId: job.id ?? null };
 }
 
+/**
+ * Retrieves subtree member ids.
+ */
 export async function getSubtreeMemberIds(
   tenantId: string,
   managerMemberId: string,
@@ -306,6 +324,9 @@ export async function getSubtreeMemberIds(
   return rows.map((r) => r.descendantId);
 }
 
+/**
+ * Retrieves reporting chain.
+ */
 export async function getReportingChain(tenantId: string, memberId: string) {
   const rows = await tenantDb()
     .select({
@@ -332,6 +353,9 @@ export async function getReportingChain(tenantId: string, memberId: string) {
   return rows;
 }
 
+/**
+ * Retrieves hierarchy nodes.
+ */
 export async function getHierarchyNodes(tenantId: string) {
   return tenantDb()
     .select({

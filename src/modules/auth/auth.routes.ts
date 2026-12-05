@@ -73,8 +73,8 @@ async function requireCallerAuth(req: Request, _res: Response, next: NextFunctio
     const decoded = jwt.verify(token, env.JWT_PLATFORM_SECRET, {
       audience: 'platform-api',
       algorithms: ['HS256'],
-    }) as any;
-    if (decoded?.typ === 'STAFF') {
+    }) as { typ?: string } | string;
+    if (typeof decoded === 'object' && decoded?.typ === 'STAFF') {
       return requirePlatformAuth(req, _res, next);
     }
   } catch {

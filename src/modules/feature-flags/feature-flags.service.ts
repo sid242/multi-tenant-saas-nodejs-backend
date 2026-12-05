@@ -2,10 +2,8 @@ import crypto from 'node:crypto';
 
 import { env } from '@/config/env';
 import { redis } from '@/config/redis';
-import type { NewFeatureFlag, NewFeatureFlagRule } from '@/db/schema';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
-import { logSecurityEvent } from '@/modules/audit/audit.service';
 
 import type {
   CreateFeatureFlagDto,
@@ -28,11 +26,14 @@ export interface EvaluateOptions {
   publicOnly?: boolean;
 }
 
+/**
+ * Evaluates the target value.
+ */
 export async function evaluate(
   flagKey: string,
   context: EvaluationContextDto = {},
   options: EvaluateOptions = {},
-): Promise<any> {
+): Promise<unknown> {
   const scopeTag = options.publicOnly ? 'public' : 'auth';
   const cacheKey = `${CACHE_PREFIX}${scopeTag}:${flagKey}:${context.tenantId ?? '_'}:${context.userId ?? '_'}:${context.plan ?? '_'}`;
 
@@ -73,39 +74,55 @@ export async function evaluate(
   for (const rule of rules) {
     const target = rule.target;
     const criteria = rule.matchCriteria;
+    let matched = false;
 
-    if (target === 'TENANT' && context.tenantId && Array.isArray(criteria)) {
-      if (criteria.includes(context.tenantId)) {
-        resolvedValue = rule.value;
+    switch (target) {
+      case 'TENANT':
+        if (context.tenantId && Array.isArray(criteria) && criteria.includes(context.tenantId)) {
+          resolvedValue = rule.value;
+          matched = true;
+        }
         break;
-      }
-    } else if (target === 'PLAN' && context.plan && Array.isArray(criteria)) {
-      if (
-        criteria.includes(context.plan.toLowerCase()) ||
-        criteria.includes(context.plan.toUpperCase())
-      ) {
-        resolvedValue = rule.value;
+      case 'PLAN':
+        if (
+          context.plan &&
+          Array.isArray(criteria) &&
+          (criteria.includes(context.plan.toLowerCase()) ||
+            criteria.includes(context.plan.toUpperCase()))
+        ) {
+          resolvedValue = rule.value;
+          matched = true;
+        }
         break;
-      }
-    } else if (target === 'USER' && context.userId && Array.isArray(criteria)) {
-      if (criteria.includes(context.userId)) {
-        resolvedValue = rule.value;
+      case 'USER':
+        if (context.userId && Array.isArray(criteria) && criteria.includes(context.userId)) {
+          resolvedValue = rule.value;
+          matched = true;
+        }
         break;
-      }
-    } else if (target === 'ENV' && Array.isArray(criteria)) {
-      if (criteria.includes(env.NODE_ENV)) {
-        resolvedValue = rule.value;
+      case 'ENV':
+        if (Array.isArray(criteria) && criteria.includes(env.NODE_ENV)) {
+          resolvedValue = rule.value;
+          matched = true;
+        }
         break;
-      }
-    } else if (target === 'PERCENT') {
-      const percentage =
-        typeof criteria === 'number' ? criteria : ((criteria as any)?.percentage ?? 0);
-      const seed = context.tenantId || context.userId || '';
-      if (seed && getStickyPercentage(flagKey, seed) < percentage) {
-        resolvedValue = rule.value;
+      case 'PERCENT': {
+        const percentage =
+          typeof criteria === 'number'
+            ? criteria
+            : typeof criteria === 'object' && criteria !== null && 'percentage' in criteria
+              ? Number((criteria as { percentage?: unknown }).percentage ?? 0)
+              : 0;
+        const seed = context.tenantId || context.userId || '';
+        if (seed && getStickyPercentage(flagKey, seed) < percentage) {
+          resolvedValue = rule.value;
+          matched = true;
+        }
         break;
       }
     }
+
+    if (matched) break;
   }
 
   try {
@@ -120,15 +137,18 @@ export async function evaluate(
   return resolvedValue;
 }
 
+/**
+ * Evaluates all.
+ */
 export async function evaluateAll(
   context: EvaluationContextDto = {},
   options: EvaluateOptions = {},
-): Promise<Record<string, any>> {
+): Promise<Record<string, unknown>> {
   const flags = await repo.listFeatureFlags();
   const eligibleFlags = options.publicOnly
     ? flags.filter((flag) => flag.tags?.includes('public'))
     : flags;
-  const results: Record<string, any> = {};
+  const results: Record<string, unknown> = {};
 
   await Promise.all(
     eligibleFlags.map(async (flag) => {
@@ -141,10 +161,14 @@ export async function evaluateAll(
 
 // ─── Platform CRUD Services ──────────────────────────────────────────────────
 
+/** Lists flags. */
 export async function listFlags() {
   return repo.listFeatureFlags();
 }
 
+/**
+ * Retrieves flag details.
+ */
 export async function getFlagDetails(id: string) {
   const flag = await repo.findFeatureFlagById(id);
   if (!flag) throw AppError.notFound('Feature flag not found');
@@ -152,6 +176,9 @@ export async function getFlagDetails(id: string) {
   return { ...flag, rules };
 }
 
+/**
+ * Creates flag.
+ */
 export async function createFlag(dto: CreateFeatureFlagDto, staffId?: string) {
   const existing = await repo.findFeatureFlagByKey(dto.key);
   if (existing) {
@@ -173,7 +200,10 @@ export async function createFlag(dto: CreateFeatureFlagDto, staffId?: string) {
   return flag;
 }
 
-export async function updateFlag(id: string, dto: UpdateFeatureFlagDto, staffId?: string) {
+/**
+ * Updates flag.
+ */
+export async function updateFlag(id: string, dto: UpdateFeatureFlagDto, _staffId?: string) {
   const existing = await repo.findFeatureFlagById(id);
   if (!existing) throw AppError.notFound('Feature flag not found');
 
@@ -189,7 +219,10 @@ export async function updateFlag(id: string, dto: UpdateFeatureFlagDto, staffId?
   return updated;
 }
 
-export async function deleteFlag(id: string, staffId?: string) {
+/**
+ * Deletes flag.
+ */
+export async function deleteFlag(id: string, _staffId?: string) {
   const existing = await repo.findFeatureFlagById(id);
   if (!existing) throw AppError.notFound('Feature flag not found');
 
@@ -198,6 +231,9 @@ export async function deleteFlag(id: string, staffId?: string) {
   return { success: true };
 }
 
+/**
+ * Creates rule.
+ */
 export async function createRule(flagId: string, dto: CreateFeatureFlagRuleDto) {
   const flag = await repo.findFeatureFlagById(flagId);
   if (!flag) throw AppError.notFound('Feature flag not found');
@@ -215,6 +251,9 @@ export async function createRule(flagId: string, dto: CreateFeatureFlagRuleDto) 
   return rule;
 }
 
+/**
+ * Updates rule.
+ */
 export async function updateRule(ruleId: string, dto: UpdateFeatureFlagRuleDto) {
   const updated = await repo.updateRule(ruleId, {
     priority: dto.priority,
@@ -228,6 +267,9 @@ export async function updateRule(ruleId: string, dto: UpdateFeatureFlagRuleDto) 
   return updated;
 }
 
+/**
+ * Deletes rule.
+ */
 export async function deleteRule(ruleId: string) {
   const deleted = await repo.deleteRule(ruleId);
   if (!deleted) throw AppError.notFound('Rule not found');

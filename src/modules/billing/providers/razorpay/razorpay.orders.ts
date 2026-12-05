@@ -49,6 +49,9 @@ export interface RazorpayPaymentResult {
   created_at: number;
 }
 
+/**
+ * Creates razorpay order.
+ */
 export async function createRazorpayOrder(params: CreateOrderParams): Promise<RazorpayOrderResult> {
   return executeGatewayCall(
     async () => {
@@ -65,6 +68,9 @@ export async function createRazorpayOrder(params: CreateOrderParams): Promise<Ra
   );
 }
 
+/**
+ * Fetches razorpay order.
+ */
 export async function fetchRazorpayOrder(orderId: string): Promise<RazorpayOrderResult> {
   return executeGatewayCall(
     async () => {
@@ -76,6 +82,9 @@ export async function fetchRazorpayOrder(orderId: string): Promise<RazorpayOrder
   );
 }
 
+/**
+ * Fetches razorpay payment.
+ */
 export async function fetchRazorpayPayment(paymentId: string): Promise<RazorpayPaymentResult> {
   return executeGatewayCall(
     async () => {

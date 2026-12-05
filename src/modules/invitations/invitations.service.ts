@@ -51,6 +51,9 @@ export interface AcceptInvitationDto {
 // 1. Invitation Lifecycle Services
 // ==========================================
 
+/**
+ * Creates tenant invitation.
+ */
 export async function createTenantInvitation(
   tenantId: string,
   actor: { userId?: string; staffId?: string },
@@ -192,10 +195,16 @@ export async function createTenantInvitation(
   };
 }
 
+/**
+ * Lists tenant invitations.
+ */
 export async function listTenantInvitations(tenantId: string) {
   return invitationsRepo.listInvitations(tenantId);
 }
 
+/**
+ * Revokes tenant invitation.
+ */
 export async function revokeTenantInvitation(
   tenantId: string,
   invitationId: string,
@@ -221,6 +230,9 @@ export async function revokeTenantInvitation(
   return revoked;
 }
 
+/**
+ * Handles resend tenant invitation.
+ */
 export async function resendTenantInvitation(tenantId: string, invitationId: string) {
   const invitation = await invitationsRepo.findInvitationById(tenantId, invitationId);
   if (!invitation) throw AppError.notFound('Invitation not found');
@@ -267,6 +279,9 @@ export async function resendTenantInvitation(tenantId: string, invitationId: str
 // 2. Acceptance & Preview Services (Public)
 // ==========================================
 
+/**
+ * Handles preview invitation.
+ */
 export async function previewInvitation(token: string) {
   if (!token) throw AppError.badRequest('Token parameter is required');
 
@@ -356,6 +371,9 @@ export async function previewInvitation(token: string) {
   throw AppError.badRequest('Invalid or expired invitation token');
 }
 
+/**
+ * Accepts tenant invitation.
+ */
 export async function acceptTenantInvitation(
   dto: AcceptInvitationDto,
   clientUser?: PublicUser | null,

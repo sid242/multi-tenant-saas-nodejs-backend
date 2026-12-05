@@ -22,14 +22,23 @@ export class AppResponse<T = unknown> {
     this.meta = meta;
   }
 
+  /**
+   * Handles ok.
+   */
   static ok<T>(data: T, message = 'OK', meta?: Record<string, unknown>): AppResponse<T> {
     return new AppResponse(200, data, message, meta);
   }
 
+  /**
+   * Handles created.
+   */
   static created<T>(data: T, message = 'Created', meta?: Record<string, unknown>): AppResponse<T> {
     return new AppResponse(201, data, message, meta);
   }
 
+  /**
+   * Converts to json.
+   */
   toJSON(requestId?: string): SuccessEnvelope<T> {
     const body: SuccessEnvelope<T> = { success: true, message: this.message, data: this.data };
     if (this.meta !== undefined) body.meta = this.meta;
@@ -37,6 +46,9 @@ export class AppResponse<T = unknown> {
     return body;
   }
 
+  /**
+   * Sends the target value.
+   */
   send(res: Response): Response {
     return res.status(this.status).json(this.toJSON((res?.req as { id?: string } | undefined)?.id));
   }

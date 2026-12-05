@@ -9,6 +9,9 @@ import { files, platformSupportSessions, subscriptions } from '@/db/schema';
 import { deleteObject } from '@/lib/s3';
 import { forEachConcurrent } from '@/lib/utils';
 
+/**
+ * Processes maintenance.
+ */
 export async function processMaintenance(job: Job): Promise<{ removed: number; failed: number }> {
   if (job.name === 'cleanup-pending-files') {
     // Uploads that were requested but never confirmed within 24h.

@@ -6,7 +6,7 @@ import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 import { applyPolicyScope } from '@/modules/pbac/pbac.scope';
 
-import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
+import { CreateLeadDto, LeadIdParamDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadsService } from './leads.service';
 
 export const listLeads = asyncHandler(async (req: Request, res: Response) => {
@@ -45,8 +45,9 @@ export const listLeads = asyncHandler(async (req: Request, res: Response) => {
 
 export const getLead = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const leadId = (req.valid?.params?.leadId ?? req.params.leadId) as string;
-  const lead = await leadsService.getLeadById(tenantId, leadId, req.db);
+  const leadId =
+    (req.valid?.params as Partial<LeadIdParamDto> | undefined)?.leadId ?? req.params.leadId;
+  const lead = await leadsService.getLeadById(tenantId, String(leadId), req.db);
 
   res.json(AppResponse.ok(lead));
 });
@@ -61,7 +62,9 @@ export const createLead = asyncHandler(async (req: Request, res: Response) => {
 
 export const updateLead = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const leadId = (req.valid?.params?.leadId ?? req.params.leadId) as string;
+  const leadId = String(
+    (req.valid?.params as Partial<LeadIdParamDto> | undefined)?.leadId ?? req.params.leadId,
+  );
   const body = (req.valid?.body ?? req.body) as UpdateLeadDto;
   const isOwnerOrSupport = !!req.membership?.roles?.includes('OWNER') || !!req.isSupportSession;
 
@@ -81,7 +84,9 @@ export const updateLead = asyncHandler(async (req: Request, res: Response) => {
 
 export const deleteLead = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const leadId = (req.valid?.params?.leadId ?? req.params.leadId) as string;
+  const leadId = String(
+    (req.valid?.params as Partial<LeadIdParamDto> | undefined)?.leadId ?? req.params.leadId,
+  );
   await leadsService.deleteLead(tenantId, leadId, req.db);
 
   res.json(AppResponse.ok(null, 'Lead deleted successfully'));

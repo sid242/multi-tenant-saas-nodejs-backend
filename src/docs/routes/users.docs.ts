@@ -19,6 +19,9 @@ export const UserSchema = z.object({
   updatedAt: z.string().datetime().openapi({ example: '2026-01-15T08:30:00.000Z' }),
 });
 
+/**
+ * Registers users docs.
+ */
 export function registerUsersDocs(registry: OpenAPIRegistry): { UserSchema: typeof UserSchema } {
   registry.register('User', UserSchema);
 

@@ -41,6 +41,9 @@ export const scimQueryDto = z.object({
   count: z.coerce.number().int().min(1).max(200).default(50),
 });
 
+/**
+ * RFC 7644 SCIM error carrying an HTTP status, optional scimType, and detail message.
+ */
 export class ScimError extends Error {
   public status: number;
   public scimType?: string;
@@ -54,6 +57,7 @@ export class ScimError extends Error {
     this.detail = detail;
   }
 
+  /** Converts to response. */
   toResponse() {
     return {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],

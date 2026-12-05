@@ -10,6 +10,9 @@ import type {
 import { findTenantById, findTenantMember } from '@/modules/tenants/tenants.repository';
 import { executeMemberImport } from '@/modules/tenants/tenants.service';
 
+/**
+ * Processes member import.
+ */
 export async function processMemberImport(job: Job<MemberImportJobData>): Promise<ImportOutcome> {
   const { tenantId, operatorId, input } = job.data;
   const [tenant, member] = await Promise.all([

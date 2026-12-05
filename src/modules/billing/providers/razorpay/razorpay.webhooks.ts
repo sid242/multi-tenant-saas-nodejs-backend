@@ -25,7 +25,7 @@ export interface RazorpayWebhookPayload {
         error_code?: string | null;
         error_description?: string | null;
         notes?: Record<string, string>;
-        [key: string]: any;
+        [key: string]: unknown;
       };
     };
     order?: {
@@ -37,7 +37,7 @@ export interface RazorpayWebhookPayload {
         status: string;
         receipt: string;
         notes?: Record<string, string>;
-        [key: string]: any;
+        [key: string]: unknown;
       };
     };
     subscription?: {
@@ -50,7 +50,7 @@ export interface RazorpayWebhookPayload {
         current_end: number | null;
         ended_at: number | null;
         notes?: Record<string, string>;
-        [key: string]: any;
+        [key: string]: unknown;
       };
     };
     refund?: {
@@ -62,7 +62,7 @@ export interface RazorpayWebhookPayload {
         payment_id: string;
         status: string;
         notes?: Record<string, string>;
-        [key: string]: any;
+        [key: string]: unknown;
       };
     };
   };

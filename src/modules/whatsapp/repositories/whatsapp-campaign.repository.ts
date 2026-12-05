@@ -28,6 +28,9 @@ async function recipientPolicy(tenantId: string) {
     : undefined;
 }
 
+/**
+ * Lists campaigns.
+ */
 export async function listCampaigns(
   tenantId: string,
   limit = 50,
@@ -51,6 +54,9 @@ export async function listCampaigns(
     .offset(offset);
 }
 
+/**
+ * Finds campaign by id.
+ */
 export async function findCampaignById(
   tenantId: string,
   id: string,
@@ -73,6 +79,9 @@ export async function findCampaignById(
   return campaign;
 }
 
+/**
+ * Creates campaign.
+ */
 export async function createCampaign(
   data: NewWhatsAppCampaignRecord,
 ): Promise<WhatsAppCampaignRecord> {
@@ -87,6 +96,9 @@ export async function createCampaign(
   return created!;
 }
 
+/**
+ * Updates campaign.
+ */
 export async function updateCampaign(
   tenantId: string,
   id: string,
@@ -130,6 +142,9 @@ export async function updateCampaign(
   return updated;
 }
 
+/**
+ * Adds campaign recipients.
+ */
 export async function addCampaignRecipients(
   recipients: NewWhatsAppCampaignRecipientRecord[],
 ): Promise<void> {
@@ -143,6 +158,9 @@ export async function addCampaignRecipients(
   await tenantDb().insert(whatsAppCampaignRecipients).values(recipients);
 }
 
+/**
+ * Lists campaign recipients.
+ */
 export async function listCampaignRecipients(
   tenantId: string,
   campaignId: string,
@@ -162,6 +180,9 @@ export async function listCampaignRecipients(
     .offset(offset);
 }
 
+/**
+ * Lists pending campaign recipients.
+ */
 export async function listPendingCampaignRecipients(
   tenantId: string,
   campaignId: string,
@@ -180,6 +201,9 @@ export async function listPendingCampaignRecipients(
     .limit(limit);
 }
 
+/**
+ * Updates campaign recipient.
+ */
 export async function updateCampaignRecipient(
   tenantId: string,
   recipientId: string,
@@ -201,6 +225,9 @@ export async function updateCampaignRecipient(
   return updated;
 }
 
+/**
+ * Retrieves campaign recipient summary.
+ */
 export async function getCampaignRecipientSummary(
   tenantId: string,
   campaignId: string,
@@ -236,6 +263,9 @@ export async function getCampaignRecipientSummary(
   return summary;
 }
 
+/**
+ * Handles increment campaign counters.
+ */
 export async function incrementCampaignCounters(
   tenantId: string,
   campaignId: string,

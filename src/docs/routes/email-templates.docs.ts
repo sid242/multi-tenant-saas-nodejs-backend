@@ -12,6 +12,9 @@ import {
   updateEmailTemplateDto,
 } from '@/modules/email-templates/email-templates.dto';
 
+/**
+ * Registers email templates docs.
+ */
 export function registerEmailTemplatesDocs(registry: OpenAPIRegistry): void {
   const EmailTemplateSchema = registry.register(
     'EmailTemplate',

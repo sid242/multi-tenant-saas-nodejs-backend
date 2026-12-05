@@ -47,6 +47,7 @@ export const logger = pino({
   level: env.LOG_LEVEL,
   base: { service: env.APP_NAME, env: env.NODE_ENV },
   timestamp: pino.stdTimeFunctions.isoTime,
+  /** Handles mixin. */
   mixin() {
     const caller = getCallerLocation();
     return caller ? { caller } : {};

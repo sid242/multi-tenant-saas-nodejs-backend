@@ -63,6 +63,9 @@ async function resolveSupportTargetMember(
   );
 }
 
+/**
+ * Requests support approval.
+ */
 export async function requestSupportApproval(
   staffId: string,
   tenantId: string,
@@ -115,6 +118,9 @@ export async function requestSupportApproval(
   });
 }
 
+/**
+ * Lists staff support approvals.
+ */
 export async function listStaffSupportApprovals(staffId: string) {
   const staff = await requireStaffPermission(staffId, [
     PLATFORM_PERMISSIONS.SUPPORT_START,
@@ -168,6 +174,9 @@ async function requireOwner(tenantId: string, userId: string) {
   );
 }
 
+/**
+ * Lists tenant support approvals.
+ */
 export async function listTenantSupportApprovals(tenantId: string, userId: string) {
   await requireOwner(tenantId, userId);
   return db
@@ -213,6 +222,9 @@ async function resolveApprovalActor(
   return { approvedByStaffId, approvedByMemberId };
 }
 
+/**
+ * Approves support access.
+ */
 export async function approveSupportAccess(
   approvalId: string,
   actor: ApprovalActor,
@@ -256,6 +268,9 @@ export async function approveSupportAccess(
   });
 }
 
+/**
+ * Handles consume support approval.
+ */
 export async function consumeSupportApproval(
   tx: DbExecutor,
   approvalId: string | undefined,

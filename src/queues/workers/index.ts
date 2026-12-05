@@ -57,6 +57,7 @@ function createWorker(
   return worker;
 }
 
+/** Starts workers. */
 export function startWorkers(): Worker[] {
   return [
     createWorker(QUEUES.EMAIL, processEmail, {

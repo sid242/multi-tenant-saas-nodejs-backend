@@ -43,6 +43,9 @@ async function resolveJobBranding(
 }
 
 // Throwing => BullMQ retries with the backoff defined on the queue.
+/**
+ * Processes email.
+ */
 export async function processEmail(job: Job): Promise<void> {
   const executeWork = async () => {
     const branding = await resolveJobBranding(job?.data?.tenantId, job?.data?.branding);

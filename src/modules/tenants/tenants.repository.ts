@@ -52,6 +52,9 @@ import * as rbacService from '@/modules/rbac/rbac.service';
 import { memberActionColumns } from './members.policy';
 import type { ListMembersQueryDto } from './tenants.dto';
 
+/**
+ * Creates tenant.
+ */
 export async function createTenant(data: NewTenant, executor?: DbExecutor): Promise<Tenant> {
   const exec = executor ?? primaryDbHandle();
   const [record] = await exec.insert(tenants).values(data).returning();
@@ -60,6 +63,9 @@ export async function createTenant(data: NewTenant, executor?: DbExecutor): Prom
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/**
+ * Finds tenant by id.
+ */
 export async function findTenantById(id: string): Promise<Tenant | null> {
   if (!id || !UUID_REGEX.test(id)) return null;
   const [record] = await primaryDbHandle()
@@ -70,6 +76,9 @@ export async function findTenantById(id: string): Promise<Tenant | null> {
   return record ?? null;
 }
 
+/**
+ * Finds tenant by slug.
+ */
 export async function findTenantBySlug(slug: string): Promise<Tenant | null> {
   const [record] = await primaryDbHandle()
     .select()
@@ -79,6 +88,9 @@ export async function findTenantBySlug(slug: string): Promise<Tenant | null> {
   return record ?? null;
 }
 
+/**
+ * Updates tenant.
+ */
 export async function updateTenant(
   id: string,
   data: Partial<NewTenant>,
@@ -94,6 +106,9 @@ export async function updateTenant(
   return record ?? null;
 }
 
+/**
+ * Finds user tenants.
+ */
 export async function findUserTenants(userId: string): Promise<PublicTenant[]> {
   const rows = await primaryDbHandle()
     .select({
@@ -111,6 +126,7 @@ export async function findUserTenants(userId: string): Promise<PublicTenant[]> {
 
   return rows as PublicTenant[];
 }
+/** Finds all active tenants. */
 export async function findAllActiveTenants(): Promise<PublicTenant[]> {
   const rows = await primaryDbHandle()
     .select({
@@ -128,6 +144,9 @@ export async function findAllActiveTenants(): Promise<PublicTenant[]> {
   return rows as PublicTenant[];
 }
 
+/**
+ * Adds tenant member.
+ */
 export async function addTenantMember(
   data: {
     tenantId: string;
@@ -163,6 +182,9 @@ export async function addTenantMember(
   return record!;
 }
 
+/**
+ * Finds tenant member.
+ */
 export async function findTenantMember(
   tenantId: string,
   userId: string,
@@ -176,6 +198,9 @@ export async function findTenantMember(
   return record ?? null;
 }
 
+/**
+ * Finds tenant member by id.
+ */
 export async function findTenantMemberById(memberId: string): Promise<TenantMember | null> {
   const exec = currentTenantCtx()?.tenantId ? tenantDb() : primaryDbHandle();
   const [record] = await exec
@@ -186,6 +211,9 @@ export async function findTenantMemberById(memberId: string): Promise<TenantMemb
   return record ?? null;
 }
 
+/**
+ * Finds tenant members paginated.
+ */
 export async function findTenantMembersPaginated(tenantId: string, filters: ListMembersQueryDto) {
   assertTenantScope(tenantId);
   const exec = tenantDb();
@@ -374,6 +402,9 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
   };
 }
 
+/**
+ * Finds tenant member detail.
+ */
 export async function findTenantMemberDetail(tenantId: string, memberId: string) {
   assertTenantScope(tenantId);
   const exec = tenantDb();
@@ -491,6 +522,9 @@ export async function findTenantMemberDetail(tenantId: string, memberId: string)
   };
 }
 
+/**
+ * Updates tenant member metadata.
+ */
 export async function updateTenantMemberMetadata(
   tenantId: string,
   memberId: string,
@@ -513,6 +547,9 @@ export async function updateTenantMemberMetadata(
   return updated ?? null;
 }
 
+/**
+ * Handles soft delete tenant member.
+ */
 export async function softDeleteTenantMember(tenantId: string, memberId: string): Promise<boolean> {
   assertTenantScope(tenantId);
   const policyWhere = await resourcePolicyWhere(
@@ -532,6 +569,9 @@ export async function softDeleteTenantMember(tenantId: string, memberId: string)
   return !!updated;
 }
 
+/**
+ * Finds tenant members.
+ */
 export async function findTenantMembers(tenantId: string): Promise<
   Array<{
     id: string;
@@ -647,6 +687,9 @@ export async function findTenantMembers(tenantId: string): Promise<
   }));
 }
 
+/**
+ * Removes tenant member.
+ */
 export async function removeTenantMember(tenantId: string, memberId: string): Promise<boolean> {
   assertTenantScope(tenantId);
   const policyWhere = await resourcePolicyWhere(
@@ -661,6 +704,9 @@ export async function removeTenantMember(tenantId: string, memberId: string): Pr
   return !!deleted;
 }
 
+/**
+ * Updates tenant member status.
+ */
 export async function updateTenantMemberStatus(
   tenantId: string,
   memberId: string,
@@ -680,10 +726,16 @@ export async function updateTenantMemberStatus(
   return record ?? null;
 }
 
+/**
+ * Finds memberships by user id.
+ */
 export async function findMembershipsByUserId(userId: string): Promise<TenantMember[]> {
   return primaryDbHandle().select().from(tenantMembers).where(eq(tenantMembers.userId, userId));
 }
 
+/**
+ * Finds member by email.
+ */
 export async function findMemberByEmail(
   tenantId: string,
   email: string,
@@ -719,6 +771,9 @@ export async function findMemberByEmail(
   return (record as TenantMember) ?? null;
 }
 
+/**
+ * Provisions tenant transaction.
+ */
 export async function provisionTenantTransaction(data: {
   creatorUserId: string;
   name: string;
@@ -845,6 +900,9 @@ export async function provisionTenantTransaction(data: {
   });
 }
 
+/**
+ * Updates tenant url style.
+ */
 export async function updateTenantUrlStyle(
   id: string,
   urlStyle: 'path' | 'subdomain' | 'customDomain',
@@ -864,6 +922,9 @@ export async function updateTenantUrlStyle(
   return record ?? null;
 }
 
+/**
+ * Finds active slug redirect.
+ */
 export async function findActiveSlugRedirect(
   oldSlug: string,
 ): Promise<TenantSlugHistoryRecord | null> {
@@ -880,6 +941,9 @@ export async function findActiveSlugRedirect(
   return record ?? null;
 }
 
+/**
+ * Records slug change.
+ */
 export async function recordSlugChange(
   tenantId: string,
   oldSlug: string,

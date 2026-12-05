@@ -41,7 +41,13 @@ async function resolveActorMemberId(
 
 export type LeadWithValueMinor = Lead & { valueMinor: number };
 
+/**
+ * Tenant-scoped Drizzle repository for CRM leads and active member validation.
+ */
 export class LeadsRepository {
+  /**
+   * Checks whether active member.
+   */
   async isActiveMember(
     tenantId: string,
     memberId: string,
@@ -61,6 +67,9 @@ export class LeadsRepository {
     return Boolean(member);
   }
 
+  /**
+   * Finds lead by id.
+   */
   async findLeadById(
     tenantId: string,
     leadId: string,
@@ -79,6 +88,9 @@ export class LeadsRepository {
     return record ?? null;
   }
 
+  /**
+   * Lists leads.
+   */
   async listLeads(
     tenantId: string,
     filters: ListLeadsQueryDto,
@@ -149,6 +161,9 @@ export class LeadsRepository {
     };
   }
 
+  /**
+   * Creates lead.
+   */
   async createLead(
     tenantId: string,
     data: CreateLeadDto,
@@ -193,6 +208,9 @@ export class LeadsRepository {
     return { ...created, valueMinor: created.value };
   }
 
+  /**
+   * Updates lead.
+   */
   async updateLead(
     tenantId: string,
     leadId: string,
@@ -243,6 +261,9 @@ export class LeadsRepository {
     return updated ? { ...updated, valueMinor: updated.value } : null;
   }
 
+  /**
+   * Deletes lead.
+   */
   async deleteLead(
     tenantId: string,
     leadId: string,

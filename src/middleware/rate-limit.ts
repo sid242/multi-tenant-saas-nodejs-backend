@@ -1,6 +1,6 @@
 import type { Request, RequestHandler, Response } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
-import { RedisStore } from 'rate-limit-redis';
+import { RedisStore, type RedisReply } from 'rate-limit-redis';
 
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
@@ -27,6 +27,9 @@ export interface RateLimiterOptions {
  */
 const getClientIpKey = (req: Request): string => ipKeyGenerator(getClientIp(req) ?? '0.0.0.0');
 
+const sendRedisCommand = (...args: string[]): Promise<RedisReply> =>
+  redis.call(...(args as [string, ...string[]])) as Promise<RedisReply>;
+
 const make = ({
   name,
   windowMs = env.RATE_LIMIT_WINDOW_MS,
@@ -47,15 +50,10 @@ const make = ({
       if (byStaff && req.staff?.id) return `staff:${req.staff.id}`;
       // 1. Composite Auth: IP + normalized email to prevent office NAT lockout and targeted account attacks
       if (compositeAuth) {
-        const rawEmail =
-          typeof req.body?.email === 'string'
-            ? req.body.email
-            : typeof req.query?.email === 'string'
-              ? req.query.email
-              : typeof req.body?.identifier === 'string'
-                ? req.body.identifier
-                : '';
-        const email = rawEmail.trim().toLowerCase();
+        const emailCandidate = [req.body?.email, req.query?.email, req.body?.identifier].find(
+          (v): v is string => typeof v === 'string',
+        );
+        const email = (emailCandidate ?? '').trim().toLowerCase();
         const ip = getClientIpKey(req);
         return email ? `${ip}:${email}` : ip;
       }
@@ -82,7 +80,7 @@ const make = ({
       return getClientIpKey(req);
     },
     store: new RedisStore({
-      sendCommand: (...args: string[]) => (redis as any).call(...args),
+      sendCommand: sendRedisCommand,
       prefix: `rl:${name}:`,
     }),
     handler: (req: Request, res: Response) => {
@@ -294,7 +292,7 @@ export const scimLimiter = rateLimit({
   legacyHeaders: false,
   passOnStoreError: true,
   store: new RedisStore({
-    sendCommand: ((...args: string[]) => (redis as any).call(...args)) as any,
+    sendCommand: sendRedisCommand,
     prefix: 'rl:scim:',
   }),
   keyGenerator: (req: Request) => {

@@ -136,7 +136,7 @@ export async function cancelRazorpaySubscription(
       const rec = error as Record<string, unknown>;
       msg = String(rec.message ?? '');
       if (rec.error && typeof rec.error === 'object') {
-        msg += ' ' + String((rec.error as Record<string, unknown>).description ?? '');
+        msg = `${msg} ${String((rec.error as Record<string, unknown>).description ?? '')}`;
       }
     }
     const lowerMsg = msg.toLowerCase();

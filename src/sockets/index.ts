@@ -12,6 +12,9 @@ import type { SocketManager } from './types';
 
 export type { SocketActorType, SocketManager, SocketUser } from './types';
 
+/**
+ * Initializes socket.
+ */
 export function initSocket(httpServer: HttpServer): SocketManager {
   const pub = createRedis('sio-pub', { url: env.SOCKET_REDIS_URL });
   // Create separately so readiness/error logging applies to both adapter clients.
@@ -33,6 +36,7 @@ export function initSocket(httpServer: HttpServer): SocketManager {
 
   return {
     io,
+    /** Closes the target value. */
     async close(): Promise<void> {
       await new Promise<void>((resolve) => io.close(() => resolve()));
       await Promise.allSettled([pub.quit(), sub.quit()]);

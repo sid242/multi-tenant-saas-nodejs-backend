@@ -36,6 +36,9 @@ export interface CompleteOnboardingInput {
   displayName?: string;
 }
 
+/**
+ * Creates onboarding session.
+ */
 export async function createOnboardingSession(
   tenantId: string,
   userId: string,
@@ -59,6 +62,9 @@ export async function createOnboardingSession(
   };
 }
 
+/**
+ * Handles complete onboarding.
+ */
 export async function completeOnboarding(
   tenantId: string,
   userId: string,
@@ -195,6 +201,9 @@ export async function completeOnboarding(
   };
 }
 
+/**
+ * Retrieves decrypted account token.
+ */
 export async function getDecryptedAccountToken(
   tenantId: string,
   wabaId?: string,

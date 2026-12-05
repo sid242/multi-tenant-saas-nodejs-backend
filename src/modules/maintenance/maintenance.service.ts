@@ -17,6 +17,7 @@ export interface MaintenanceState {
 const REDIS_GLOBAL_KEY = 'maintenance:global';
 const REDIS_TENANT_PREFIX = 'maintenance:tenant:';
 
+/** Retrieves global maintenance. */
 export async function getGlobalMaintenance(): Promise<MaintenanceState> {
   try {
     const cached = await redis.get(REDIS_GLOBAL_KEY);
@@ -52,6 +53,9 @@ export async function getGlobalMaintenance(): Promise<MaintenanceState> {
   return state;
 }
 
+/**
+ * Retrieves tenant maintenance.
+ */
 export async function getTenantMaintenance(tenantId: string): Promise<MaintenanceState | null> {
   const redisKey = `${REDIS_TENANT_PREFIX}${tenantId}`;
   try {
@@ -92,6 +96,9 @@ export async function getTenantMaintenance(tenantId: string): Promise<Maintenanc
   return state;
 }
 
+/**
+ * Sets global maintenance.
+ */
 export async function setGlobalMaintenance(
   dto: {
     enabled: boolean;
@@ -164,6 +171,9 @@ export async function setGlobalMaintenance(
   return state;
 }
 
+/**
+ * Sets tenant maintenance.
+ */
 export async function setTenantMaintenance(
   tenantId: string,
   dto: {

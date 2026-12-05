@@ -13,9 +13,15 @@ export async function withPublicApiTenant<T>(
   const database = await getTenantDb(tenantId);
   return withTenantTransaction(tenantId, query, database);
 }
+/**
+ * Lists public api members.
+ */
 export async function listPublicApiMembers(tenantId: string) {
   return withPublicApiTenant(tenantId, () => findPublicApiMembers(tenantId));
 }
+/**
+ * Lists public api files.
+ */
 export async function listPublicApiFiles(tenantId: string, page: number, limit: number) {
   return withPublicApiTenant(tenantId, () =>
     fileRepo.findFiles({ tenantId, limit, offset: (page - 1) * limit }),

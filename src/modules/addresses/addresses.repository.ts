@@ -59,6 +59,9 @@ function resolveAddressExecutor(
   return primaryDbHandle();
 }
 
+/**
+ * Finds many by owner.
+ */
 export async function findManyByOwner(
   scope: OwnerScope,
   executor?: DbExecutor,
@@ -87,6 +90,9 @@ export async function findManyByOwner(
     .orderBy(desc(addresses.isDefault), desc(addresses.createdAt));
 }
 
+/**
+ * Finds by id.
+ */
 export async function findById(
   id: string,
   scope: OwnerScope,
@@ -119,6 +125,9 @@ export async function findById(
   return record ?? null;
 }
 
+/**
+ * Creates address.
+ */
 export async function createAddress(
   data: NewAddress,
   executor?: DbExecutor,
@@ -142,6 +151,9 @@ export async function createAddress(
   return created;
 }
 
+/**
+ * Updates address.
+ */
 export async function updateAddress(
   id: string,
   scope: OwnerScope,
@@ -192,16 +204,19 @@ export async function updateAddress(
   return updated ?? null;
 }
 
+/**
+ * Clears default for owner and type.
+ */
 export async function clearDefaultForOwnerAndType(
   scope: OwnerScope,
-  type: string,
+  type: (typeof addresses.$inferSelect)['type'],
   executor?: DbExecutor,
 ): Promise<void> {
   const exec = resolveAddressExecutor(scope, undefined, executor);
   const conditions = [
     eq(addresses.ownerType, scope.ownerType),
     eq(addresses.ownerId, scope.ownerId),
-    eq(addresses.type, type as any),
+    eq(addresses.type, type),
     eq(addresses.isDefault, true),
     isNull(addresses.deletedAt),
   ];
@@ -231,6 +246,9 @@ export async function clearDefaultForOwnerAndType(
     throw AppError.forbidden('Default address is outside the allowed workspace policy');
 }
 
+/**
+ * Handles soft delete address.
+ */
 export async function softDeleteAddress(
   id: string,
   scope: OwnerScope,

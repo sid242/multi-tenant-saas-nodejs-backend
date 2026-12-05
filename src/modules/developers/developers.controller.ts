@@ -3,6 +3,13 @@ import type { Request, Response } from 'express';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 
+import type {
+  CreateApiKeyDto,
+  CreateWebhookEndpointDto,
+  ListApiKeysQueryDto,
+  ListDeliveriesQueryDto,
+  UpdateWebhookEndpointDto,
+} from './developers.dto';
 import * as service from './developers.service';
 
 function getTenantId(req: Request): string {
@@ -17,13 +24,20 @@ function getTenantId(req: Request): string {
 
 export const createApiKey = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = getTenantId(req);
-  const result = await service.createApiKey(tenantId, req.user?.id, req.valid?.body ?? req.body);
+  const result = await service.createApiKey(
+    tenantId,
+    req.user?.id,
+    (req.valid?.body ?? req.body) as CreateApiKeyDto,
+  );
   return AppResponse.created(result, result.message).send(res);
 });
 
 export const listApiKeys = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = getTenantId(req);
-  const result = await service.listApiKeys(tenantId, req.valid?.query ?? req.query);
+  const result = await service.listApiKeys(
+    tenantId,
+    (req.valid?.query ?? req.query) as ListApiKeysQueryDto,
+  );
   return AppResponse.ok(result.items, undefined, {
     total: result.total,
     page: result.page,
@@ -59,7 +73,7 @@ export const createWebhookEndpoint = asyncHandler(async (req: Request, res: Resp
   const result = await service.createWebhookEndpoint(
     tenantId,
     req.user?.id,
-    req.valid?.body ?? req.body,
+    (req.valid?.body ?? req.body) as CreateWebhookEndpointDto,
   );
   return AppResponse.created(result, result.message).send(res);
 });
@@ -83,7 +97,7 @@ export const updateWebhookEndpoint = asyncHandler(async (req: Request, res: Resp
   const updated = await service.updateWebhookEndpoint(
     tenantId,
     endpointId,
-    req.valid?.body ?? req.body,
+    (req.valid?.body ?? req.body) as UpdateWebhookEndpointDto,
     req.user?.id,
   );
   return AppResponse.ok(updated, 'Webhook endpoint updated successfully').send(res);
@@ -109,7 +123,7 @@ export const listWebhookDeliveries = asyncHandler(async (req: Request, res: Resp
   const result = await service.listWebhookDeliveries(
     tenantId,
     endpointId,
-    req.valid?.query ?? req.query,
+    (req.valid?.query ?? req.query) as ListDeliveriesQueryDto,
   );
   return AppResponse.ok(result.items, undefined, {
     total: result.total,

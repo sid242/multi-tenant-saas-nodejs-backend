@@ -120,8 +120,8 @@ export async function verifySmtpConnection(
 
     await transporter.verify();
     return { success: true, message: 'SMTP connection verified successfully' };
-  } catch (err: any) {
-    const message = err?.message ?? 'Failed to connect to SMTP server';
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to connect to SMTP server';
     logger.warn({ err, host: options?.host, port: options?.port }, 'SMTP verification failed');
     return { success: false, message };
   }
@@ -135,6 +135,218 @@ export async function invalidateTenantEmailCache(tenantId: string): Promise<void
   await cache.del(`tenant-email:${tenantId}`);
 }
 
+function formatMailFrom(fromName: string | undefined, fromEmail: string): string {
+  return fromName ? `"${fromName}" <${fromEmail}>` : fromEmail;
+}
+
+async function recordDeliveryAttempt(
+  options: SendEmailOptions,
+  normalizedTo: string,
+  delivery: {
+    status: 'SENT' | 'FAILED';
+    provider?: string;
+    providerMessageId?: string | null;
+    lastError?: string;
+  },
+): Promise<void> {
+  if (!options.tenantId) return;
+  await emailRepo.recordEmailMessage({
+    tenantId: options.tenantId,
+    templateId: options.templateId ?? null,
+    templateSlug: options.templateSlug ?? null,
+    createdByMemberId: options.createdByMemberId ?? null,
+    departmentId: options.departmentId ?? null,
+    shiftId: options.shiftId ?? null,
+    to: normalizedTo,
+    subject: options.subject,
+    status: delivery.status,
+    ...(delivery.provider ? { provider: delivery.provider } : {}),
+    ...(delivery.providerMessageId ? { providerMessageId: delivery.providerMessageId } : {}),
+    ...(delivery.status === 'SENT' ? { sentAt: new Date() } : {}),
+    ...(delivery.lastError ? { lastError: delivery.lastError } : {}),
+    attempts: 1,
+    relatedEntityType: options.relatedEntityType ?? null,
+    relatedEntityId: options.relatedEntityId ?? null,
+  });
+}
+
+async function checkEmailSuppressed(
+  options: SendEmailOptions,
+  normalizedTo: string,
+): Promise<boolean> {
+  if (!options.tenantId) return false;
+  try {
+    const isSuppressed = await emailRepo.isEmailSuppressed(options.tenantId, normalizedTo);
+    if (!isSuppressed) return false;
+
+    logger.warn(
+      { to: normalizedTo, tenantId: options.tenantId, subject: options.subject },
+      '[mailer] recipient is in suppression list, skipping delivery',
+    );
+    await recordDeliveryAttempt(options, normalizedTo, {
+      status: 'FAILED',
+      lastError: 'Recipient address is suppressed (bounced or complained)',
+    });
+    return true;
+  } catch (suppErr) {
+    logger.warn(
+      { err: suppErr, to: normalizedTo, tenantId: options.tenantId },
+      'Failed checking suppression list',
+    );
+    return false;
+  }
+}
+
+async function trySendViaTenantSmtp(
+  options: SendEmailOptions,
+  normalizedTo: string,
+): Promise<{ success: boolean; messageId?: string } | null> {
+  const { tenantId, subject, html, text, fromName, fromEmail, replyTo } = options;
+  if (!tenantId) return null;
+
+  try {
+    const tenantConfig = await cache.wrap(`tenant-email:${tenantId}`, 300, async () =>
+      tenantEmailRepo.findTenantEmailConfig(tenantId),
+    );
+
+    if (
+      !tenantConfig?.isEnabled ||
+      !tenantConfig?.host ||
+      !tenantConfig?.user ||
+      !tenantConfig?.passwordEncrypted
+    ) {
+      return null;
+    }
+
+    let decryptedPass = '';
+    try {
+      decryptedPass = decrypt(tenantConfig.passwordEncrypted);
+    } catch (decErr) {
+      logger.error({ err: decErr, tenantId }, 'Failed to decrypt tenant SMTP password');
+      return null;
+    }
+    if (!decryptedPass) return null;
+
+    const tenantTransporter = nodemailer.createTransport({
+      host: tenantConfig.host,
+      port: tenantConfig.port ?? 587,
+      secure: tenantConfig.secure ?? false,
+      auth: { user: tenantConfig.user, pass: decryptedPass },
+    });
+
+    const effectiveFromName = fromName || tenantConfig.fromName || undefined;
+    const effectiveFromEmail = fromEmail || tenantConfig.fromEmail;
+    const effectiveReplyTo = replyTo || tenantConfig.replyTo || undefined;
+
+    const info = await tenantTransporter.sendMail({
+      from: formatMailFrom(effectiveFromName, effectiveFromEmail),
+      to: normalizedTo,
+      subject,
+      html,
+      text,
+      replyTo: effectiveReplyTo,
+    });
+
+    const providerMessageId = info?.messageId || null;
+    logger.info(
+      { to: normalizedTo, subject, tenantId, host: tenantConfig.host, providerMessageId },
+      '[mailer] sent via tenant SMTP',
+    );
+    await recordDeliveryAttempt(options, normalizedTo, {
+      status: 'SENT',
+      provider: 'tenant-smtp',
+      providerMessageId,
+    });
+    return { success: true, messageId: providerMessageId ?? undefined };
+  } catch (err: unknown) {
+    logger.error(
+      { err, tenantId, to: normalizedTo, subject },
+      'Tenant SMTP delivery failed, falling back to system default',
+    );
+    return null;
+  }
+}
+
+async function sendViaSystemSmtp(
+  options: SendEmailOptions,
+  normalizedTo: string,
+): Promise<{ success: boolean; messageId?: string }> {
+  const { subject, html, text, fromName, fromEmail, replyTo } = options;
+  try {
+    const systemTransporter = nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT ?? 587,
+      secure: env.SMTP_SECURE ?? false,
+      auth: { user: env.SMTP_USER!, pass: env.SMTP_PASS! },
+    });
+
+    const effectiveFromName = fromName || env.SMTP_FROM_NAME || undefined;
+    const effectiveFromEmail = fromEmail || env.SMTP_FROM_EMAIL || env.SMTP_USER!;
+    const info = await systemTransporter.sendMail({
+      from: formatMailFrom(effectiveFromName, effectiveFromEmail),
+      to: normalizedTo,
+      subject,
+      html,
+      text,
+      replyTo: replyTo || undefined,
+    });
+
+    const providerMessageId = info?.messageId || null;
+    logger.info(
+      { to: normalizedTo, subject, host: env.SMTP_HOST, providerMessageId },
+      '[mailer] sent via system SMTP',
+    );
+    await recordDeliveryAttempt(options, normalizedTo, {
+      status: 'SENT',
+      provider: 'system-smtp',
+      providerMessageId,
+    });
+    return { success: true, messageId: providerMessageId ?? undefined };
+  } catch (sysErr: unknown) {
+    logger.error({ err: sysErr, to: normalizedTo, subject }, 'System SMTP delivery failed');
+    await recordDeliveryAttempt(options, normalizedTo, {
+      status: 'FAILED',
+      provider: 'system-smtp',
+      lastError: sysErr instanceof Error ? sysErr.message : 'System SMTP delivery failed',
+    });
+    throw sysErr;
+  }
+}
+
+async function sendViaAwsSes(
+  options: SendEmailOptions,
+  normalizedTo: string,
+): Promise<{ success: boolean; messageId?: string }> {
+  const { subject, html, fromName, fromEmail, replyTo } = options;
+  try {
+    const sesEmail = fromEmail || env.SES_FROM_EMAIL!;
+    const sesRes = await ses.send(
+      new SendEmailCommand({
+        FromEmailAddress: formatMailFrom(fromName, sesEmail),
+        Destination: { ToAddresses: [normalizedTo] },
+        ReplyToAddresses: replyTo ? [replyTo] : undefined,
+        Content: { Simple: { Subject: { Data: subject }, Body: { Html: { Data: html } } } },
+      }),
+    );
+    const providerMessageId = sesRes.MessageId || null;
+    logger.info({ to: normalizedTo, subject, providerMessageId }, '[mailer] sent via AWS SES v2');
+    await recordDeliveryAttempt(options, normalizedTo, {
+      status: 'SENT',
+      provider: 'aws-ses',
+      providerMessageId,
+    });
+    return { success: true, messageId: providerMessageId ?? undefined };
+  } catch (sesErr: unknown) {
+    logger.error({ err: sesErr, to: normalizedTo, subject }, 'AWS SES delivery failed');
+    await recordDeliveryAttempt(options, normalizedTo, {
+      status: 'FAILED',
+      provider: 'aws-ses',
+      lastError: sesErr instanceof Error ? sesErr.message : 'AWS SES delivery failed',
+    });
+    throw sesErr;
+  }
+}
+
 /**
  * Sends an email using:
  * 1. Tenant-specific SMTP configuration if `tenantId` is supplied and configured.
@@ -144,310 +356,49 @@ export async function invalidateTenantEmailCache(tenantId: string): Promise<void
  *
  * Verifies recipient against tenant suppression list and records delivery attempt in email_messages.
  */
-export async function sendEmail({
-  to,
-  subject,
-  html,
-  text,
-  tenantId,
-  templateId,
-  templateSlug,
-  createdByMemberId,
-  departmentId,
-  shiftId,
-  fromName,
-  fromEmail,
-  replyTo,
-  relatedEntityType,
-  relatedEntityId,
-}: SendEmailOptions): Promise<{
+export async function sendEmail(options: SendEmailOptions): Promise<{
   success: boolean;
   messageId?: string;
   skippedSuppressed?: boolean;
 }> {
-  const normalizedTo = to.toLowerCase().trim();
+  const normalizedTo = options.to.toLowerCase().trim();
 
-  // Check suppression list if tenant-scoped
-  if (tenantId) {
-    try {
-      const isSuppressed = await emailRepo.isEmailSuppressed(tenantId, normalizedTo);
-      if (isSuppressed) {
-        logger.warn(
-          { to: normalizedTo, tenantId, subject },
-          '[mailer] recipient is in suppression list, skipping delivery',
-        );
-        await emailRepo.recordEmailMessage({
-          tenantId,
-          templateId: templateId ?? null,
-          templateSlug: templateSlug ?? null,
-          to: normalizedTo,
-          subject,
-          status: 'FAILED',
-          attempts: 1,
-          lastError: 'Recipient address is suppressed (bounced or complained)',
-          relatedEntityType: relatedEntityType ?? null,
-          relatedEntityId: relatedEntityId ?? null,
-        });
-        return { success: false, skippedSuppressed: true };
-      }
-    } catch (suppErr) {
-      logger.warn({ err: suppErr, to: normalizedTo, tenantId }, 'Failed checking suppression list');
-    }
+  if (await checkEmailSuppressed(options, normalizedTo)) {
+    return { success: false, skippedSuppressed: true };
   }
 
-  // 1. Check for Tenant-specific custom SMTP configuration
-  if (tenantId) {
-    try {
-      const tenantConfig = await cache.wrap(`tenant-email:${tenantId}`, 300, async () =>
-        tenantEmailRepo.findTenantEmailConfig(tenantId),
-      );
-
-      if (
-        tenantConfig?.isEnabled &&
-        tenantConfig?.host &&
-        tenantConfig?.user &&
-        tenantConfig?.passwordEncrypted
-      ) {
-        let decryptedPass = '';
-        try {
-          decryptedPass = decrypt(tenantConfig.passwordEncrypted);
-        } catch (decErr) {
-          logger.error({ err: decErr, tenantId }, 'Failed to decrypt tenant SMTP password');
-        }
-
-        if (decryptedPass) {
-          const tenantTransporter = nodemailer.createTransport({
-            host: tenantConfig.host,
-            port: tenantConfig.port ?? 587,
-            secure: tenantConfig.secure ?? false,
-            auth: {
-              user: tenantConfig.user,
-              pass: decryptedPass,
-            },
-          });
-
-          const effectiveFromName = fromName || tenantConfig.fromName;
-          const effectiveFromEmail = fromEmail || tenantConfig.fromEmail;
-          const effectiveReplyTo = replyTo || tenantConfig?.replyTo || undefined;
-
-          const from = effectiveFromName
-            ? `"${effectiveFromName}" <${effectiveFromEmail}>`
-            : effectiveFromEmail;
-
-          const info = await tenantTransporter.sendMail({
-            from,
-            to: normalizedTo,
-            subject,
-            html,
-            text,
-            replyTo: effectiveReplyTo,
-          });
-
-          const providerMessageId = info?.messageId || null;
-          logger.info(
-            { to: normalizedTo, subject, tenantId, host: tenantConfig.host, providerMessageId },
-            '[mailer] sent via tenant SMTP',
-          );
-
-          await emailRepo.recordEmailMessage({
-            tenantId,
-            templateId: templateId ?? null,
-            templateSlug: templateSlug ?? null,
-            createdByMemberId: createdByMemberId ?? null,
-            departmentId: departmentId ?? null,
-            shiftId: shiftId ?? null,
-            to: normalizedTo,
-            subject,
-            status: 'SENT',
-            provider: 'tenant-smtp',
-            providerMessageId: providerMessageId ?? undefined,
-            sentAt: new Date(),
-            attempts: 1,
-            relatedEntityType: relatedEntityType ?? null,
-            relatedEntityId: relatedEntityId ?? null,
-          });
-
-          return { success: true, messageId: providerMessageId ?? undefined };
-        }
-      }
-    } catch (err: any) {
-      logger.error(
-        { err, tenantId, to: normalizedTo, subject },
-        'Tenant SMTP delivery failed, falling back to system default',
-      );
-    }
+  const tenantResult = await trySendViaTenantSmtp(options, normalizedTo);
+  if (tenantResult) {
+    return tenantResult;
   }
 
-  // 2. System Default: SMTP Provider
-  if (env.EMAIL_PROVIDER === 'smtp' || (env.SMTP_HOST && !env.SES_FROM_EMAIL)) {
-    if (env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS) {
-      try {
-        const systemTransporter = nodemailer.createTransport({
-          host: env.SMTP_HOST,
-          port: env.SMTP_PORT ?? 587,
-          secure: env.SMTP_SECURE ?? false,
-          auth: {
-            user: env.SMTP_USER,
-            pass: env.SMTP_PASS,
-          },
-        });
-
-        const effectiveFromName = fromName || env.SMTP_FROM_NAME;
-        const effectiveFromEmail = fromEmail || env.SMTP_FROM_EMAIL || env.SMTP_USER;
-        const effectiveReplyTo = replyTo || undefined;
-
-        const from = effectiveFromName
-          ? `"${effectiveFromName}" <${effectiveFromEmail}>`
-          : effectiveFromEmail;
-
-        const info = await systemTransporter.sendMail({
-          from,
-          to: normalizedTo,
-          subject,
-          html,
-          text,
-          replyTo: effectiveReplyTo,
-        });
-
-        const providerMessageId = info?.messageId || null;
-        logger.info(
-          { to: normalizedTo, subject, host: env.SMTP_HOST, providerMessageId },
-          '[mailer] sent via system SMTP',
-        );
-
-        if (tenantId) {
-          await emailRepo.recordEmailMessage({
-            tenantId,
-            templateId: templateId ?? null,
-            templateSlug: templateSlug ?? null,
-            createdByMemberId: createdByMemberId ?? null,
-            departmentId: departmentId ?? null,
-            shiftId: shiftId ?? null,
-            to: normalizedTo,
-            subject,
-            status: 'SENT',
-            provider: 'system-smtp',
-            providerMessageId: providerMessageId ?? undefined,
-            sentAt: new Date(),
-            attempts: 1,
-            relatedEntityType: relatedEntityType ?? null,
-            relatedEntityId: relatedEntityId ?? null,
-          });
-        }
-
-        return { success: true, messageId: providerMessageId ?? undefined };
-      } catch (sysErr: any) {
-        logger.error({ err: sysErr, to: normalizedTo, subject }, 'System SMTP delivery failed');
-        if (tenantId) {
-          await emailRepo.recordEmailMessage({
-            tenantId,
-            templateId: templateId ?? null,
-            templateSlug: templateSlug ?? null,
-            createdByMemberId: createdByMemberId ?? null,
-            departmentId: departmentId ?? null,
-            shiftId: shiftId ?? null,
-            to: normalizedTo,
-            subject,
-            status: 'FAILED',
-            provider: 'system-smtp',
-            lastError: sysErr?.message ?? 'System SMTP delivery failed',
-            attempts: 1,
-            relatedEntityType: relatedEntityType ?? null,
-            relatedEntityId: relatedEntityId ?? null,
-          });
-        }
-        throw sysErr;
-      }
-    }
+  const useSystemSmtp =
+    (env.EMAIL_PROVIDER === 'smtp' || (env.SMTP_HOST && !env.SES_FROM_EMAIL)) &&
+    Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
+  if (useSystemSmtp) {
+    return sendViaSystemSmtp(options, normalizedTo);
   }
 
-  // 3. System Default: AWS SES v2
-  if (isProd && (fromEmail || env.SES_FROM_EMAIL)) {
-    try {
-      const sesSender = fromName
-        ? `"${fromName}" <${fromEmail || env.SES_FROM_EMAIL}>`
-        : fromEmail || env.SES_FROM_EMAIL;
-
-      const sesRes = await ses.send(
-        new SendEmailCommand({
-          FromEmailAddress: sesSender,
-          Destination: { ToAddresses: [normalizedTo] },
-          ReplyToAddresses: replyTo ? [replyTo] : undefined,
-          Content: { Simple: { Subject: { Data: subject }, Body: { Html: { Data: html } } } },
-        }),
-      );
-      const providerMessageId = sesRes.MessageId || null;
-      logger.info({ to: normalizedTo, subject, providerMessageId }, '[mailer] sent via AWS SES v2');
-
-      if (tenantId) {
-        await emailRepo.recordEmailMessage({
-          tenantId,
-          templateId: templateId ?? null,
-          templateSlug: templateSlug ?? null,
-          createdByMemberId: createdByMemberId ?? null,
-          departmentId: departmentId ?? null,
-          shiftId: shiftId ?? null,
-          to: normalizedTo,
-          subject,
-          status: 'SENT',
-          provider: 'aws-ses',
-          providerMessageId: providerMessageId ?? undefined,
-          sentAt: new Date(),
-          attempts: 1,
-          relatedEntityType: relatedEntityType ?? null,
-          relatedEntityId: relatedEntityId ?? null,
-        });
-      }
-
-      return { success: true, messageId: providerMessageId ?? undefined };
-    } catch (sesErr: any) {
-      logger.error({ err: sesErr, to: normalizedTo, subject }, 'AWS SES delivery failed');
-      if (tenantId) {
-        await emailRepo.recordEmailMessage({
-          tenantId,
-          templateId: templateId ?? null,
-          templateSlug: templateSlug ?? null,
-          createdByMemberId: createdByMemberId ?? null,
-          departmentId: departmentId ?? null,
-          shiftId: shiftId ?? null,
-          to: normalizedTo,
-          subject,
-          status: 'FAILED',
-          provider: 'aws-ses',
-          lastError: sesErr?.message ?? 'AWS SES delivery failed',
-          attempts: 1,
-          relatedEntityType: relatedEntityType ?? null,
-          relatedEntityId: relatedEntityId ?? null,
-        });
-      }
-      throw sesErr;
-    }
+  if (isProd && (options.fromEmail || env.SES_FROM_EMAIL)) {
+    return sendViaAwsSes(options, normalizedTo);
   }
 
-  // 4. Development Fallback Logger
   logger.info(
-    { to: normalizedTo, subject, tenantId, fromName, fromEmail, replyTo },
+    {
+      to: normalizedTo,
+      subject: options.subject,
+      tenantId: options.tenantId,
+      fromName: options.fromName,
+      fromEmail: options.fromEmail,
+      replyTo: options.replyTo,
+    },
     '[mailer] (not sent: non-prod or no live email provider configured)',
   );
 
-  if (tenantId) {
-    await emailRepo.recordEmailMessage({
-      tenantId,
-      templateId: templateId ?? null,
-      templateSlug: templateSlug ?? null,
-      createdByMemberId: createdByMemberId ?? null,
-      departmentId: departmentId ?? null,
-      shiftId: shiftId ?? null,
-      to: normalizedTo,
-      subject,
-      status: 'SENT',
-      provider: 'dev-console',
-      sentAt: new Date(),
-      attempts: 1,
-      relatedEntityType: relatedEntityType ?? null,
-      relatedEntityId: relatedEntityId ?? null,
-    });
-  }
+  await recordDeliveryAttempt(options, normalizedTo, {
+    status: 'SENT',
+    provider: 'dev-console',
+  });
 
   return { success: true, messageId: `dev-${Date.now()}` };
 }

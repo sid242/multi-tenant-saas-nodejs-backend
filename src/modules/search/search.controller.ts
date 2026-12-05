@@ -10,7 +10,7 @@ import type { SearchItem, SearchQueryDto } from './search.dto';
 import * as service from './search.service';
 
 export const handleGlobalSearch = asyncHandler(async (req: Request, res: Response) => {
-  const query = req.valid?.query ?? (req.query as unknown as SearchQueryDto);
+  const query = (req.valid?.query ?? req.query) as SearchQueryDto;
   const permissions = req.permissions ?? [];
   const extraPages: SearchItem[] = [];
   if (

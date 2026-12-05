@@ -4,6 +4,9 @@ import ipaddr from 'ipaddr.js';
 
 import { hasValidBffSecret } from './bff-secret';
 
+/**
+ * Normalizes ip.
+ */
 export function normalizeIp(value?: string): string | undefined {
   if (!value || !isIP(value.trim())) return undefined;
   try {
@@ -23,6 +26,9 @@ export function getClientIp(req: Request): string | undefined {
   return normalizeIp(req.ip);
 }
 
+/**
+ * Checks whether valid ip range.
+ */
 export function isValidIpRange(value: string): boolean {
   const [address, prefix, extra] = value.trim().split('/');
   if (!address || extra !== undefined || !isIP(address)) return false;
@@ -30,6 +36,9 @@ export function isValidIpRange(value: string): boolean {
   return /^\d+$/.test(prefix) && Number(prefix) <= (isIP(address) === 4 ? 32 : 128);
 }
 
+/**
+ * Checks whether ip allowed.
+ */
 export function isIpAllowed(
   clientIp: string | undefined,
   allowedRanges: readonly string[],

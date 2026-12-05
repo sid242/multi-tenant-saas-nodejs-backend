@@ -7,6 +7,9 @@ import { REDIS_PREFIXES } from '@/constants/index';
 import { verificationTokens, type VerificationToken } from '@/db/schema/index';
 import { AppError } from '@/lib/errors';
 
+/**
+ * Handles hash token.
+ */
 export function hashToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
@@ -24,6 +27,7 @@ export interface CreateTokenParams {
   ttlSeconds: number;
 }
 
+/** Creates hashed verification token. */
 export async function createHashedVerificationToken({
   userId,
   type,
@@ -58,6 +62,9 @@ export async function createHashedVerificationToken({
   return { rawToken, tokenRecord };
 }
 
+/**
+ * Verifies and consume hashed token.
+ */
 export async function verifyAndConsumeHashedToken(
   rawToken: string,
   type:
@@ -159,6 +166,9 @@ export async function incrementVerificationAttempt(
   return updated;
 }
 
+/**
+ * Handles consume verification token by id.
+ */
 export async function consumeVerificationTokenById(id: string): Promise<void> {
   const [updated] = await db
     .update(verificationTokens)

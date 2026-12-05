@@ -9,11 +9,17 @@ import { createRedis } from '@/config/redis';
 const emitterClient = createRedis('sio-emitter', { url: env.SOCKET_REDIS_URL });
 const emitter = new Emitter(emitterClient);
 
+/**
+ * Emits to user.
+ */
 export const emitToUser = (userId: string, event: string, payload: unknown): void => {
   emitter?.to?.(`user:${userId}`)?.emit?.(event, payload);
   void emitterClient?.publish?.(`sse:user:${userId}`, JSON.stringify({ event, payload }));
 };
 
+/**
+ * Emits to workspace user.
+ */
 export function emitToWorkspaceUser(
   tenantId: string,
   userId: string,
@@ -25,14 +31,23 @@ export function emitToWorkspaceUser(
   void emitterClient.publish(`sse:${room}`, JSON.stringify({ event, payload }));
 }
 
+/**
+ * Emits to room.
+ */
 export const emitToRoom = (room: string, event: string, payload: unknown): void => {
   emitter.to(`room:${room}`).emit(event, payload);
 };
 
+/**
+ * Emits to staff.
+ */
 export const emitToStaff = (staffId: string, event: string, payload: unknown): void => {
   emitter?.to?.(`staff:${staffId}`)?.emit?.(event, payload);
 };
 
+/**
+ * Emits to chat channel.
+ */
 export const emitToChatChannel = (
   scope: 'tenant' | 'platform',
   scopeId: string,
@@ -43,6 +58,9 @@ export const emitToChatChannel = (
   emitter?.to?.(`chat:${scope}:${scopeId}:${channelId}`)?.emit?.(event, payload);
 };
 
+/**
+ * Emits to chat scope.
+ */
 export const emitToChatScope = (
   scope: 'tenant' | 'platform',
   scopeId: string,
@@ -53,6 +71,9 @@ export const emitToChatScope = (
   emitter?.to?.(room)?.emit?.(event, payload);
 };
 
+/**
+ * Emits to chat actor.
+ */
 export const emitToChatActor = (
   scope: 'tenant' | 'platform',
   scopeId: string,
@@ -67,8 +88,12 @@ export const emitToChatActor = (
   }
 };
 
+/** Closes socket emitter. */
 export const closeSocketEmitter = (): Promise<string> => emitterClient.quit();
 
+/**
+ * Disconnects workspace member.
+ */
 export function disconnectWorkspaceMember(tenantId: string, userId: string): void {
   const room = `workspace-user:${tenantId}:${userId}`;
   emitter.in(room).disconnectSockets(true);
@@ -77,6 +102,9 @@ export function disconnectWorkspaceMember(tenantId: string, userId: string): voi
     .catch((err: unknown) => logger.error({ err, tenantId }, 'Could not end workspace stream'));
 }
 
+/**
+ * Disconnects support session.
+ */
 export function disconnectSupportSession(sessionId: string): void {
   emitter.in(`session:${sessionId}`).disconnectSockets(true);
 }

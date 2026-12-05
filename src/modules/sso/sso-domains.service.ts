@@ -28,6 +28,9 @@ const personalDomains = new Set([
   'zoho.com',
 ]);
 
+/**
+ * Normalizes sso domain.
+ */
 export function normalizeSsoDomain(input: string): string {
   const domain = domainToASCII(input.trim().toLowerCase());
   if (
@@ -43,11 +46,17 @@ export function normalizeSsoDomain(input: string): string {
   return domain;
 }
 
+/**
+ * Lists sso domains.
+ */
 export async function listSsoDomains(tenantId: string) {
   assertTenantScope(tenantId);
   return ssoDomainRepo.list(tenantId);
 }
 
+/**
+ * Handles claim sso domain.
+ */
 export async function claimSsoDomain(tenantId: string, input: string, userId: string) {
   assertTenantScope(tenantId);
   const domain = normalizeSsoDomain(input);
@@ -65,6 +74,9 @@ export async function claimSsoDomain(tenantId: string, input: string, userId: st
   return result;
 }
 
+/**
+ * Verifies sso domain.
+ */
 export async function verifySsoDomain(tenantId: string, id: string, userId: string) {
   assertTenantScope(tenantId);
   const record = await ssoDomainRepo.find(tenantId, id);
@@ -95,6 +107,9 @@ export async function verifySsoDomain(tenantId: string, id: string, userId: stri
   return verified;
 }
 
+/**
+ * Removes sso domain.
+ */
 export async function removeSsoDomain(tenantId: string, id: string, userId: string) {
   assertTenantScope(tenantId);
   const record = await ssoDomainRepo.remove(tenantId, id);
@@ -108,6 +123,9 @@ export async function removeSsoDomain(tenantId: string, id: string, userId: stri
   return { removed: true };
 }
 
+/**
+ * Asserts verified sso domain.
+ */
 export async function assertVerifiedSsoDomain(tenantId: string, domain: string): Promise<void> {
   const record = await ssoDomainRepo.verifiedOwner(domain);
   if (!record || record.tenantId !== tenantId)

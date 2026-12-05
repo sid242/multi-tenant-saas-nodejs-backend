@@ -9,7 +9,13 @@ export interface ScimListMembersOptions {
   externalId?: string;
 }
 
+/**
+ * Drizzle repository for SCIM 2.0 user and group provisioning queries within a tenant.
+ */
 export class ScimRepository {
+  /**
+   * Finds member by user id.
+   */
   async findMemberByUserId(tenantId: string, userId: string) {
     assertTenantScope(tenantId);
     const [member] = await tenantDb()
@@ -27,6 +33,9 @@ export class ScimRepository {
     return member ?? null;
   }
 
+  /**
+   * Finds member by external id.
+   */
   async findMemberByExternalId(tenantId: string, externalId: string) {
     assertTenantScope(tenantId);
     const [member] = await tenantDb()
@@ -44,6 +53,9 @@ export class ScimRepository {
     return member ?? null;
   }
 
+  /**
+   * Lists members.
+   */
   async listMembers(tenantId: string, options: ScimListMembersOptions) {
     assertTenantScope(tenantId);
 
@@ -75,6 +87,9 @@ export class ScimRepository {
     };
   }
 
+  /**
+   * Creates member.
+   */
   async createMember(data: {
     tenantId: string;
     userId: string;
@@ -96,6 +111,9 @@ export class ScimRepository {
     return member!;
   }
 
+  /**
+   * Updates member.
+   */
   async updateMember(
     tenantId: string,
     memberId: string,
@@ -135,6 +153,9 @@ export class ScimRepository {
     return updated ?? null;
   }
 
+  /**
+   * Removes member.
+   */
   async removeMember(tenantId: string, memberId: string) {
     assertTenantScope(tenantId);
     const [deleted] = await tenantDb()
@@ -153,6 +174,9 @@ export class ScimRepository {
   }
 
   // Primary Database Identity Lookups (Primary DB Handle)
+  /**
+   * Finds user by id.
+   */
   async findUserById(userId: string) {
     const [user] = await primaryDbHandle()
       .select()
@@ -163,6 +187,9 @@ export class ScimRepository {
     return user ?? null;
   }
 
+  /**
+   * Finds user by email.
+   */
   async findUserByEmail(email: string) {
     const [user] = await primaryDbHandle()
       .select()
@@ -173,6 +200,9 @@ export class ScimRepository {
     return user ?? null;
   }
 
+  /**
+   * Finds users by ids.
+   */
   async findUsersByIds(userIds: string[]) {
     if (!userIds.length) return [];
     return primaryDbHandle()
@@ -181,6 +211,9 @@ export class ScimRepository {
       .where(and(inArray(users.id, userIds), isNull(users.deletedAt)));
   }
 
+  /**
+   * Creates managed user.
+   */
   async createManagedUser(data: {
     email: string;
     name?: string;
@@ -210,6 +243,9 @@ export class ScimRepository {
     return created!;
   }
 
+  /**
+   * Updates user display name.
+   */
   async updateUserDisplayName(userId: string, name: string) {
     const parts = name.trim().split(/\s+/);
     const firstName = parts[0] ?? name;

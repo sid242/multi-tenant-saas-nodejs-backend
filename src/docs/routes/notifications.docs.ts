@@ -13,6 +13,9 @@ import {
   updatePreferencesDto,
 } from '@/modules/notifications/notifications.dto';
 
+/**
+ * Registers notifications docs.
+ */
 export function registerNotificationsDocs(registry: OpenAPIRegistry): void {
   const NotificationSchema = registry.register(
     'Notification',

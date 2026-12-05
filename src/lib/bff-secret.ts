@@ -3,6 +3,9 @@ import type { Request } from 'express';
 
 import { env } from '@/config/env';
 
+/**
+ * Checks whether valid bff secret.
+ */
 export function hasValidBffSecret(req: Request): boolean {
   const input = req.headers?.['x-bff-secret'];
   if (typeof input !== 'string' || !input) return false;

@@ -11,6 +11,9 @@ import {
   reportIdParamDto,
 } from '@/modules/analytics/analytics.dto';
 
+/**
+ * Registers analytics docs.
+ */
 export function registerAnalyticsDocs(registry: OpenAPIRegistry): void {
   const tenant = z.object({ tenantId: z.string().uuid() });
   const activity = z.object({

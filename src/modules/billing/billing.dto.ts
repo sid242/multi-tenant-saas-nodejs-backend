@@ -27,7 +27,7 @@ export const createPlanDto = z.object({
   trialDays: z.coerce.number().int().min(0).default(14),
   billingInterval: z.enum(['MONTHLY', 'ANNUAL', 'LIFETIME']).default('MONTHLY'),
   limits: planLimitsDto,
-  entitlements: z.record(z.string(), z.any()).optional(),
+  entitlements: z.record(z.string(), z.unknown()).optional(),
   moduleKeys: z.array(z.string()).optional(),
   isPublic: z.boolean().default(true),
   isActive: z.boolean().default(true),
@@ -136,7 +136,7 @@ export const subscriptionChangeRequestDto = z.object({
 
 export const setTenantEntitlementOverrideDto = z.object({
   entitlementKey: z.string().trim().min(1).max(100),
-  value: z.any(),
+  value: z.unknown(),
   expiresAt: z.coerce.date().optional().nullable(),
   reason: z.string().trim().max(500).optional(),
 });
@@ -145,7 +145,7 @@ export const billingWebhookDto = z.object({
   provider: z.string().trim().min(1).default('manual'),
   eventId: z.string().trim().min(1),
   eventType: z.string().trim().min(1),
-  payload: z.record(z.string(), z.any()),
+  payload: z.record(z.string(), z.unknown()),
 });
 
 export const invoiceLineItemDto = z.object({

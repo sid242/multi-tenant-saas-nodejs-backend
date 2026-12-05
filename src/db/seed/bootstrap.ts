@@ -8,6 +8,7 @@ import * as platformRepo from '@/modules/platform/platform.repository';
 import { seedPlatformDefaults } from '@/modules/platform/platform.service';
 import { seedDefaultRbac } from '@/modules/rbac/rbac.service';
 
+/** Handles bootstrap. */
 export async function bootstrap(): Promise<void> {
   logger.info('====================================================');
   logger.info('         SaaS Platform Production Bootstrapper      ');
@@ -23,7 +24,8 @@ export async function bootstrap(): Promise<void> {
   const existingSuperAdminCount = await platformRepo.countActiveSuperAdmins();
   if (existingSuperAdminCount > 0) {
     logger.info(
-      `   ✔ Super Administrator already exists (${existingSuperAdminCount} active). Bootstrapping skipped.`,
+      { activeSuperAdmins: existingSuperAdminCount },
+      'Super Administrator already exists; bootstrapping skipped.',
     );
     return;
   }

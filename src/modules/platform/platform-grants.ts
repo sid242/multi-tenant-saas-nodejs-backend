@@ -2,6 +2,9 @@ import { AppError } from '@/lib/errors';
 
 import * as platformRepo from './platform.repository';
 
+/**
+ * Asserts platform permissions grantable.
+ */
 export async function assertPlatformPermissionsGrantable(
   actorStaffId: string,
   permissionKeys: string[],
@@ -16,6 +19,9 @@ export async function assertPlatformPermissionsGrantable(
   }
 }
 
+/**
+ * Asserts platform role grantable.
+ */
 export async function assertPlatformRoleGrantable(
   actorStaffId: string,
   roleId: string,

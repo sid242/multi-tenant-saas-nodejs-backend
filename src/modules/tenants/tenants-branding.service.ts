@@ -25,6 +25,9 @@ import {
 } from './tenants.dto';
 import { tenantsRepo } from './tenants.repository';
 
+/**
+ * Retrieves tenant branding.
+ */
 export async function getTenantBranding(tenantId: string): Promise<PublicTenantBranding> {
   const tenant = await tenantsRepo.findTenantById(tenantId);
   if (!tenant) {
@@ -70,6 +73,9 @@ export async function getTenantBranding(tenantId: string): Promise<PublicTenantB
   };
 }
 
+/**
+ * Updates tenant branding.
+ */
 export async function updateTenantBranding(
   tenantId: string,
   operatorUserId: string,
@@ -245,6 +251,9 @@ export async function updateTenantBranding(
   return updated;
 }
 
+/**
+ * Handles generate branding upload url.
+ */
 export async function generateBrandingUploadUrl(
   tenantId: string,
   data: RequestBrandingUploadUrlDto,
@@ -261,33 +270,36 @@ export async function generateBrandingUploadUrl(
   const key = `tenants/${tenantId}/branding/${data.type}-${Date.now()}.${cleanExt}`;
 
   // Normalize content-type for S3 policy condition and browser compatibility
-  let normalizedContentType = data?.contentType ?? 'image/png';
-  if (
-    ['ico', 'icon'].includes(cleanExt) ||
-    [
-      'image/x-icon',
-      'image/vnd.microsoft.icon',
-      'image/ico',
-      'image/icon',
-      'image/x-ico',
-      'application/x-ico',
-      'application/octet-stream',
-    ].includes(normalizedContentType)
-  ) {
-    normalizedContentType = 'image/x-icon';
-  } else if (cleanExt === 'svg' || normalizedContentType === 'image/svg+xml') {
-    normalizedContentType = 'image/svg+xml';
-  } else if (
-    ['jpg', 'jpeg'].includes(cleanExt) ||
-    normalizedContentType === 'image/jpeg' ||
-    normalizedContentType === 'image/jpg'
-  ) {
-    normalizedContentType = 'image/jpeg';
-  } else if (cleanExt === 'png' || normalizedContentType === 'image/png') {
-    normalizedContentType = 'image/png';
-  } else if (cleanExt === 'webp' || normalizedContentType === 'image/webp') {
-    normalizedContentType = 'image/webp';
-  }
+  const rawContentType = data?.contentType ?? 'image/png';
+  const extMimeMap: Record<string, string> = {
+    ico: 'image/x-icon',
+    icon: 'image/x-icon',
+    svg: 'image/svg+xml',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+  };
+  const icoContentTypes = new Set([
+    'image/x-icon',
+    'image/vnd.microsoft.icon',
+    'image/ico',
+    'image/icon',
+    'image/x-ico',
+    'application/x-ico',
+    'application/octet-stream',
+  ]);
+  const mimeNormalizeMap: Record<string, string> = {
+    'image/svg+xml': 'image/svg+xml',
+    'image/jpeg': 'image/jpeg',
+    'image/jpg': 'image/jpeg',
+    'image/png': 'image/png',
+    'image/webp': 'image/webp',
+  };
+  const normalizedContentType =
+    extMimeMap[cleanExt] ??
+    (icoContentTypes.has(rawContentType) ? 'image/x-icon' : mimeNormalizeMap[rawContentType]) ??
+    rawContentType;
 
   const post = await createUploadPost({
     key,
@@ -313,6 +325,9 @@ async function invalidateTenantBrandingAndUrlCaches(tenantId: string): Promise<v
   await cache.del(`entitlements:${tenantId}`);
 }
 
+/**
+ * Verifies tenant custom domain.
+ */
 export async function verifyTenantCustomDomain(
   tenantId: string,
   operatorUserId: string,
@@ -409,6 +424,7 @@ export async function verifyTenantCustomDomain(
   return updated;
 }
 
+/** Handles reverify all verified domains. */
 export async function reverifyAllVerifiedDomains(): Promise<{ verified: number; failed: number }> {
   const verifiedBrandings = await db
     .select()
@@ -478,6 +494,9 @@ export async function reverifyAllVerifiedDomains(): Promise<{ verified: number; 
   return { verified, failed };
 }
 
+/**
+ * Retrieves tenant URL settings.
+ */
 export async function getTenantUrlSettings(tenantId: string) {
   const tenant = await tenantsRepo.findTenantById(tenantId);
   if (!tenant) throw AppError.notFound('Tenant not found');
@@ -514,6 +533,9 @@ export async function getTenantUrlSettings(tenantId: string) {
   };
 }
 
+/**
+ * Updates tenant URL settings.
+ */
 export async function updateTenantUrlSettings(
   tenantId: string,
   operatorUserId: string,
@@ -615,6 +637,9 @@ export async function updateTenantUrlSettings(
   return getTenantUrlSettings(tenantId);
 }
 
+/**
+ * Deletes tenant custom domain.
+ */
 export async function deleteTenantCustomDomain(tenantId: string, operatorUserId: string) {
   return updateTenantUrlSettings(tenantId, operatorUserId, {
     customDomain: null,
@@ -622,6 +647,9 @@ export async function deleteTenantCustomDomain(tenantId: string, operatorUserId:
   });
 }
 
+/**
+ * Handles override tenant URL settings.
+ */
 export async function overrideTenantUrlSettings(
   tenantId: string,
   staffId: string,

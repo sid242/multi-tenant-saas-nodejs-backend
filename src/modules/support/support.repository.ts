@@ -10,12 +10,16 @@ import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pba
 
 import { ticketActionColumns } from './support.policy';
 
+/** Handles generate ticket ref. */
 export function generateTicketRef(): string {
   const time = Date.now().toString(36).toUpperCase();
   const rand = Math.floor(100 + Math.random() * 900);
   return `TICK-${time}-${rand}`;
 }
 
+/**
+ * Creates ticket.
+ */
 export async function createTicket(data: {
   tenantId: string;
   userId: string;
@@ -65,6 +69,9 @@ export async function createTicket(data: {
   return ticket;
 }
 
+/**
+ * Retrieves ticket by id.
+ */
 export async function getTicketById(tenantId: string, ticketId: string) {
   const [ticket] = await tenantDb()
     .select({
@@ -88,6 +95,9 @@ export async function getTicketById(tenantId: string, ticketId: string) {
   return ticket;
 }
 
+/**
+ * Lists tenant tickets.
+ */
 export async function listTenantTickets(tenantId: string, status?: string) {
   const conditions = [eq(schema.supportTickets.tenantId, tenantId)];
   const scope = await resourcePolicyWhere(
@@ -109,6 +119,9 @@ export async function listTenantTickets(tenantId: string, status?: string) {
     .limit(100);
 }
 
+/**
+ * Lists all platform tickets.
+ */
 export async function listAllPlatformTickets(status?: string) {
   const conditions = [];
   if (status) conditions.push(eq(schema.supportTickets.status, status));
@@ -121,6 +134,9 @@ export async function listAllPlatformTickets(status?: string) {
     .limit(100);
 }
 
+/**
+ * Updates ticket.
+ */
 export async function updateTicket(
   tenantId: string,
   ticketId: string,
@@ -190,6 +206,9 @@ export async function updateTicket(
   return updated;
 }
 
+/**
+ * Creates ticket message.
+ */
 export async function createTicketMessage(data: {
   ticketId: string;
   tenantId: string;
@@ -217,6 +236,9 @@ export async function createTicketMessage(data: {
   return msg;
 }
 
+/**
+ * Lists ticket messages.
+ */
 export async function listTicketMessages(tenantId: string, ticketId: string) {
   return tenantDb()
     .select()
@@ -230,6 +252,9 @@ export async function listTicketMessages(tenantId: string, ticketId: string) {
     .orderBy(schema.supportTicketMessages.createdAt);
 }
 
+/**
+ * Creates feedback item.
+ */
 export async function createFeedbackItem(data: {
   tenantId?: string | null;
   userId?: string | null;
@@ -253,6 +278,9 @@ export async function createFeedbackItem(data: {
   return item;
 }
 
+/**
+ * Lists feedback items.
+ */
 export async function listFeedbackItems(limit = 50) {
   return db
     .select()

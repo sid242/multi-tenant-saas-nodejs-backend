@@ -17,6 +17,9 @@ function timingSafeCompare(a?: string, b?: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+/**
+ * Verifies subscription.
+ */
 export function verifySubscription(mode?: string, token?: string, challenge?: string): string {
   const expectedToken = env.META_WEBHOOK_VERIFY_TOKEN;
 
@@ -45,6 +48,9 @@ export const defaultWebhookRoutingDeps: WebhookRoutingDependencies = {
   resolveTenantByWabaId: accountRepo.resolveTenantByWabaId,
 };
 
+/**
+ * Processes webhook payload.
+ */
 export async function processWebhookPayload(
   rawBody?: Buffer,
   signature?: string | string[],

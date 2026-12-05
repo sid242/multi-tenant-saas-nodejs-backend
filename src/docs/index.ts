@@ -3,6 +3,7 @@ import swaggerUi from 'swagger-ui-express';
 
 import { openApiDocument } from '@/docs/openapi';
 
+/** Handles docs router. */
 export function docsRouter(): Router {
   const router = Router();
 

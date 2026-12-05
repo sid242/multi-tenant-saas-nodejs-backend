@@ -4,6 +4,18 @@ import { asyncHandler } from '@/lib/async-handler';
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
 
+import type {
+  CloneRoleDto,
+  CreateModuleDto,
+  CreatePermissionDto,
+  CreateRoleDto,
+  ExplainAccessQueryDto,
+  ListRolesFilterDto,
+  ToggleModuleDto,
+  UpdateModuleDto,
+  UpdatePermissionDto,
+  UpdateRoleDto,
+} from './rbac.dto';
 import * as rbacRepo from './rbac.repository';
 import * as rbacService from './rbac.service';
 
@@ -19,12 +31,13 @@ export const getPermission = asyncHandler(async (req: Request, res: Response) =>
 });
 
 export const createPermission = asyncHandler(async (req: Request, res: Response) => {
-  const moduleId = req.params.moduleId ? String(req.params.moduleId) : req.valid?.body?.moduleId;
+  const body = req.valid!.body as CreatePermissionDto;
+  const moduleId = req.params.moduleId ? String(req.params.moduleId) : body.moduleId;
   if (!moduleId) {
     throw AppError.badRequest('Module ID is required');
   }
   const result = await rbacService.createPermission({
-    ...req.valid!.body,
+    ...body,
     moduleId,
   });
   AppResponse.created(result, 'Permission created successfully').send(res);
@@ -32,7 +45,10 @@ export const createPermission = asyncHandler(async (req: Request, res: Response)
 
 export const updatePermission = asyncHandler(async (req: Request, res: Response) => {
   const permissionId = String(req.params.permissionId);
-  const result = await rbacService.updatePermission(permissionId, req.valid!.body);
+  const result = await rbacService.updatePermission(
+    permissionId,
+    req.valid!.body as UpdatePermissionDto,
+  );
   AppResponse.ok(result, 'Permission updated successfully').send(res);
 });
 
@@ -54,13 +70,13 @@ export const getModule = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const createModule = asyncHandler(async (req: Request, res: Response) => {
-  const result = await rbacService.createModule(req.valid!.body);
+  const result = await rbacService.createModule(req.valid!.body as CreateModuleDto);
   AppResponse.created(result, 'Module created successfully').send(res);
 });
 
 export const updateModule = asyncHandler(async (req: Request, res: Response) => {
   const moduleId = String(req.params.moduleId);
-  const result = await rbacService.updateModule(moduleId, req.valid!.body);
+  const result = await rbacService.updateModule(moduleId, req.valid!.body as UpdateModuleDto);
   AppResponse.ok(result, 'Module updated successfully').send(res);
 });
 
@@ -71,7 +87,7 @@ export const deleteModule = asyncHandler(async (req: Request, res: Response) => 
 });
 
 export const listTenantRoles = asyncHandler(async (req: Request, res: Response) => {
-  const filters = req.valid?.query ?? {};
+  const filters = (req.valid?.query ?? {}) as ListRolesFilterDto;
   const result = await rbacService.listRoles(req.tenant?.id ?? null, filters);
   AppResponse.ok(result.items, undefined, {
     total: result.total,
@@ -90,7 +106,7 @@ export const getTenantRole = asyncHandler(async (req: Request, res: Response) =>
 export const createTenantRole = asyncHandler(async (req: Request, res: Response) => {
   const result = await rbacService.createCustomTenantRole(
     req.tenant!.id,
-    req.valid!.body,
+    req.valid!.body as CreateRoleDto,
     req.user?.id,
   );
   AppResponse.created(result, 'Role created successfully').send(res);
@@ -101,7 +117,7 @@ export const updateTenantRole = asyncHandler(async (req: Request, res: Response)
   const result = await rbacService.updateCustomTenantRole(
     req.tenant!.id,
     roleId,
-    req.valid!.body,
+    req.valid!.body as UpdateRoleDto,
     req.user?.id,
   );
   AppResponse.ok(result, 'Role updated successfully').send(res);
@@ -118,18 +134,15 @@ export const cloneTenantRole = asyncHandler(async (req: Request, res: Response) 
   const result = await rbacService.cloneTenantRole(
     req.tenant!.id,
     roleId,
-    req.valid!.body,
+    req.valid!.body as CloneRoleDto,
     req.user?.id,
   );
   AppResponse.created(result, 'Role cloned successfully').send(res);
 });
 
 export const explainMemberAccess = asyncHandler(async (req: Request, res: Response) => {
-  const result = await rbacService.explainMemberAccess(
-    req.tenant!.id,
-    req.valid!.query.memberId,
-    req.valid!.query.permission,
-  );
+  const { memberId, permission } = req.valid!.query as ExplainAccessQueryDto;
+  const result = await rbacService.explainMemberAccess(req.tenant!.id, memberId, permission);
   AppResponse.ok(result).send(res);
 });
 
@@ -140,10 +153,7 @@ export const listTenantModules = asyncHandler(async (req: Request, res: Response
 
 export const toggleTenantModule = asyncHandler(async (req: Request, res: Response) => {
   const moduleId = String(req.params.moduleId);
-  const result = await rbacService.setTenantModuleStatus(
-    req.tenant!.id,
-    moduleId,
-    req.valid!.body.isEnabled,
-  );
+  const { isEnabled } = req.valid!.body as ToggleModuleDto;
+  const result = await rbacService.setTenantModuleStatus(req.tenant!.id, moduleId, isEnabled);
   AppResponse.ok(result).send(res);
 });

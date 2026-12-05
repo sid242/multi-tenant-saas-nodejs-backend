@@ -25,11 +25,17 @@ async function usageWhere(tenantId: string) {
   );
 }
 
+/**
+ * Records usage.
+ */
 export async function recordUsage(data: NewWhatsAppUsageRecord): Promise<WhatsAppUsageRecord> {
   const [created] = await tenantDb().insert(whatsAppUsageRecords).values(data).returning();
   return created!;
 }
 
+/**
+ * Retrieves usage summary.
+ */
 export async function getUsageSummary(tenantId: string): Promise<{
   totalMessages: number;
   totalEstimatedCost: string;
@@ -70,6 +76,9 @@ export async function getUsageSummary(tenantId: string): Promise<{
   };
 }
 
+/**
+ * Lists usage records.
+ */
 export async function listUsageRecords(
   tenantId: string,
   limit = 50,

@@ -32,6 +32,9 @@ import {
 } from './validators/whatsapp.dto';
 import { WHATSAPP_PERMISSIONS as P } from './whatsapp.permissions';
 
+/**
+ * Express middleware requiring WhatsApp contact policy.
+ */
 export const requireWhatsAppContactPolicy: RequestHandler = (req, res, next) => {
   const id = req.path.split('/').filter(Boolean)[0];
   if (id && !z.string().uuid().safeParse(id).success)
@@ -117,6 +120,9 @@ export const requireWhatsAppPhoneTarget = requireResourcePolicy({
     return record?.account ?? null;
   },
 });
+/**
+ * Express middleware requiring WhatsApp onboarding.
+ */
 export const requireWhatsAppOnboarding: RequestHandler = async (req, res, next) => {
   try {
     const tenantId = req.tenant!.id;
@@ -157,6 +163,9 @@ export const requireWhatsAppOnboarding: RequestHandler = async (req, res, next) 
   }
 };
 
+/**
+ * Checks WhatsApp onboarding scope.
+ */
 export const checkWhatsAppOnboardingScope: RequestHandler = async (req, _res, next) => {
   try {
     const data = completeOnboardingSchema.parse(req.valid?.body ?? req.body);
@@ -201,6 +210,9 @@ async function conversationTarget(tenantId: string, id: string) {
   return record ?? null;
 }
 
+/**
+ * Express middleware requiring WhatsApp conversation policy.
+ */
 export const requireWhatsAppConversationPolicy: RequestHandler = (req, res, next) => {
   const id = req.path.split('/').filter(Boolean)[0];
   if (id && !z.string().uuid().safeParse(id).success)
@@ -257,6 +269,9 @@ export const requireWhatsAppOutboundPolicy = requireResourcePolicy({
   },
 });
 
+/**
+ * Express middleware requiring WhatsApp attachment presign policy.
+ */
 export const requireWhatsAppAttachmentPresignPolicy: RequestHandler = (req, res, next) => {
   const parsed = presignWhatsAppAttachmentSchema.safeParse(req.valid?.body ?? req.body);
   if (!parsed.success) return next();
@@ -299,6 +314,9 @@ async function campaignTarget(tenantId: string, id: string) {
   return record ?? null;
 }
 
+/**
+ * Handles WhatsApp org scope.
+ */
 export async function whatsAppOrgScope(
   tenantId: string,
   actorUserId: string | null | undefined,
@@ -313,6 +331,9 @@ export async function whatsAppOrgScope(
   return scope;
 }
 
+/**
+ * Handles WhatsApp template actions.
+ */
 export async function whatsAppTemplateActions(tenantId: string) {
   const columns = getTableColumns(whatsAppTemplates);
   const accountScope = await accountRepo.accountPolicyWhere(tenantId);
@@ -347,6 +368,9 @@ export async function whatsAppTemplateActions(tenantId: string) {
     )!,
   };
 }
+/**
+ * Handles WhatsApp campaign actions.
+ */
 export async function whatsAppCampaignActions(tenantId: string) {
   return {
     canManage: await resourceActionFlag(
@@ -359,6 +383,9 @@ export async function whatsAppCampaignActions(tenantId: string) {
   };
 }
 
+/**
+ * Express middleware requiring WhatsApp template policy.
+ */
 export const requireWhatsAppTemplatePolicy: RequestHandler = (req, res, next) => {
   const parts = req.path.split('/').filter(Boolean),
     id = parts[0];
@@ -398,6 +425,9 @@ export const requireWhatsAppTemplatePolicy: RequestHandler = (req, res, next) =>
   })(req, res, next);
 };
 
+/**
+ * Express middleware requiring WhatsApp campaign policy.
+ */
 export const requireWhatsAppCampaignPolicy: RequestHandler = (req, res, next) => {
   const id = req.path.split('/').filter(Boolean)[0];
   if (id && !z.string().uuid().safeParse(id).success)

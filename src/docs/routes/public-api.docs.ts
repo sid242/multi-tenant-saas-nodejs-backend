@@ -3,6 +3,9 @@ import { z } from 'zod';
 
 import { errorResponse, successResponse } from '@/docs/helpers';
 
+/**
+ * Registers public api docs.
+ */
 export function registerPublicApiDocs(registry: OpenAPIRegistry): void {
   const key = registry.registerComponent('securitySchemes', 'PublicApiKey', {
     type: 'http',

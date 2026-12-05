@@ -10,6 +10,7 @@ export interface CreateUserData {
   lastName: string;
 }
 
+/** Creates user. */
 export async function createUser({
   email,
   passwordHash,
@@ -28,6 +29,9 @@ export async function createUser({
   return user as PublicUser;
 }
 
+/**
+ * Finds by email.
+ */
 export async function findByEmail(email: string): Promise<User | null> {
   const [record] = await db
     .select()
@@ -37,16 +41,25 @@ export async function findByEmail(email: string): Promise<User | null> {
   return record ?? null;
 }
 
+/**
+ * Finds public user by id.
+ */
 export async function findPublicUserById(id: string): Promise<PublicUser | null> {
   const [user] = await db.select(publicUser).from(users).where(eq(users.id, id)).limit(1);
   return (user as PublicUser) ?? null;
 }
 
+/**
+ * Finds by id.
+ */
 export async function findById(id: string): Promise<User | null> {
   const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
   return user ?? null;
 }
 
+/**
+ * Updates password.
+ */
 export async function updatePassword(id: string, passwordHash: string): Promise<PublicUser | null> {
   const [user] = await db
     .update(users)
@@ -60,6 +73,9 @@ export async function updatePassword(id: string, passwordHash: string): Promise<
   return (user as PublicUser) ?? null;
 }
 
+/**
+ * Handles consume recovery code.
+ */
 export async function consumeRecoveryCode(
   userId: string,
   expectedCodes: string[],
@@ -78,6 +94,9 @@ export async function consumeRecoveryCode(
   return Boolean(updated);
 }
 
+/**
+ * Handles mark email verified.
+ */
 export async function markEmailVerified(id: string): Promise<PublicUser | null> {
   const [user] = await db
     .update(users)
@@ -87,6 +106,9 @@ export async function markEmailVerified(id: string): Promise<PublicUser | null> 
   return (user as PublicUser) ?? null;
 }
 
+/**
+ * Enables two factor.
+ */
 export async function enableTwoFactor(
   id: string,
   encryptedSecret: string,
@@ -102,6 +124,9 @@ export async function enableTwoFactor(
     .where(eq(users.id, id));
 }
 
+/**
+ * Disables two factor.
+ */
 export async function disableTwoFactor(id: string): Promise<void> {
   await db
     .update(users)
@@ -113,10 +138,16 @@ export async function disableTwoFactor(id: string): Promise<void> {
     .where(eq(users.id, id));
 }
 
+/**
+ * Updates recovery codes.
+ */
 export async function updateRecoveryCodes(id: string, hashedCodes: string[]): Promise<void> {
   await db.update(users).set({ twoFactorRecoveryCodes: hashedCodes }).where(eq(users.id, id));
 }
 
+/**
+ * Updates login success.
+ */
 export async function updateLoginSuccess(id: string): Promise<void> {
   await db
     .update(users)
@@ -129,6 +160,9 @@ export async function updateLoginSuccess(id: string): Promise<void> {
     .where(eq(users.id, id));
 }
 
+/**
+ * Records failed login.
+ */
 export async function recordFailedLogin(
   id: string,
 ): Promise<{ failedLoginAttempts: number; lockedUntil: Date | null }> {

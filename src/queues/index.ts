@@ -60,6 +60,7 @@ export const allQueues: Queue[] = [
   whatsAppTemplateSyncQueue,
 ];
 
+/** Closes queues. */
 export async function closeQueues(): Promise<void> {
   await Promise.allSettled(allQueues.map((q) => q.close()));
   try {

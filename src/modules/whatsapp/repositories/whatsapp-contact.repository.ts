@@ -23,6 +23,9 @@ import {
 import { WHATSAPP_PERMISSIONS as P } from '../whatsapp.permissions';
 import { whatsAppOrgScope } from '../whatsapp.policy';
 
+/**
+ * Handles contact read scope.
+ */
 export async function contactReadScope(tenantId: string) {
   const req = resourceRequest();
   if (req && !req.permissions?.includes('*') && !req.permissions?.includes(P.CONTACT_READ))
@@ -47,6 +50,9 @@ async function contactActions(tenantId: string) {
   };
 }
 
+/**
+ * Finds contact by phone number.
+ */
 export async function findContactByPhoneNumber(
   tenantId: string,
   phoneNumber: string,
@@ -65,6 +71,9 @@ export async function findContactByPhoneNumber(
   return contact;
 }
 
+/**
+ * Finds contact by id.
+ */
 export async function findContactById(
   tenantId: string,
   id: string,
@@ -83,6 +92,9 @@ export async function findContactById(
   return contact;
 }
 
+/**
+ * Creates contact.
+ */
 export async function createContact(
   data: NewWhatsAppContactRecord,
   actorUserId?: string,
@@ -101,6 +113,9 @@ export async function createContact(
   return created!;
 }
 
+/**
+ * Lists contacts.
+ */
 export async function listContacts(
   tenantId: string,
   search?: string,
@@ -121,6 +136,9 @@ export async function listContacts(
     .offset(offset);
 }
 
+/**
+ * Finds consent.
+ */
 export async function findConsent(
   tenantId: string,
   contactId: string,
@@ -143,6 +161,9 @@ export async function findConsent(
   return consent;
 }
 
+/**
+ * Upserts consent.
+ */
 export async function upsertConsent(
   data: NewWhatsAppContactConsentRecord,
 ): Promise<WhatsAppContactConsentRecord> {
@@ -192,6 +213,9 @@ export async function upsertConsent(
   return record!;
 }
 
+/**
+ * Handles opt out contact.
+ */
 export async function optOutContact(
   tenantId: string,
   contactId: string,

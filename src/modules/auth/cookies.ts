@@ -26,6 +26,7 @@ export function parseDurationToMs(duration: string | number): number {
   }
 }
 
+/** Retrieves access token cookie options. */
 export const getAccessTokenCookieOptions = (): CookieOptions => ({
   httpOnly: true,
   secure: env.NODE_ENV === 'production',
@@ -34,6 +35,7 @@ export const getAccessTokenCookieOptions = (): CookieOptions => ({
   maxAge: parseDurationToMs(env.JWT_ACCESS_TTL),
 });
 
+/** Retrieves refresh token cookie options. */
 export const getRefreshTokenCookieOptions = (): CookieOptions => ({
   httpOnly: true,
   secure: env.NODE_ENV === 'production',

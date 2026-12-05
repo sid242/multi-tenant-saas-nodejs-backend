@@ -5,6 +5,9 @@ import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { tenantDb } from '@/db/tenancy/context';
 import { enforceProposedResource, resourcePolicyWhere } from '@/modules/pbac/pbac.resource-scope';
 
+/**
+ * Retrieves stored progress.
+ */
 export async function getStoredProgress(tenantId: string) {
   return tenantDb()
     .select()
@@ -21,6 +24,9 @@ export async function getStoredProgress(tenantId: string) {
     );
 }
 
+/**
+ * Upserts step progress.
+ */
 export async function upsertStepProgress(
   tenantId: string,
   stepKey: string,
@@ -65,6 +71,9 @@ export async function upsertStepProgress(
   return row;
 }
 
+/**
+ * Checks system activation signals.
+ */
 export async function checkSystemActivationSignals(tenantId: string) {
   const db = tenantDb();
 

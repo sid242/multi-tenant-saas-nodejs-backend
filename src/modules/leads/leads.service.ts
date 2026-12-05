@@ -14,7 +14,13 @@ import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadCreateResource, normalizeLeadResource } from './leads.policy';
 import { leadsRepo, type LeadWithValueMinor } from './leads.repository';
 
+/**
+ * Business service for tenant-scoped CRM lead lifecycle operations and PBAC scope enforcement.
+ */
 export class LeadsService {
+  /**
+   * Lists leads.
+   */
   async listLeads(
     tenantId: string,
     filters: ListLeadsQueryDto,
@@ -76,6 +82,9 @@ export class LeadsService {
     return leadsRepo.listLeads(tenantId, filters, pbacScopeClause, targetDb);
   }
 
+  /**
+   * Retrieves lead by id.
+   */
   async getLeadById(
     tenantId: string,
     leadId: string,
@@ -88,6 +97,9 @@ export class LeadsService {
     return lead;
   }
 
+  /**
+   * Creates lead.
+   */
   async createLead(
     tenantId: string,
     data: CreateLeadDto,
@@ -111,6 +123,9 @@ export class LeadsService {
     return leadsRepo.createLead(tenantId, proposed, userId, executor);
   }
 
+  /**
+   * Updates lead.
+   */
   async updateLead(
     tenantId: string,
     leadId: string,
@@ -234,6 +249,9 @@ export class LeadsService {
     return updated;
   }
 
+  /**
+   * Deletes lead.
+   */
   async deleteLead(tenantId: string, leadId: string, targetDb?: Database): Promise<void> {
     await this.getLeadById(tenantId, leadId, targetDb);
 

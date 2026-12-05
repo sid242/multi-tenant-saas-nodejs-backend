@@ -34,6 +34,9 @@ export interface FindEmailTemplatesOptions {
   locale?: string;
 }
 
+/**
+ * Finds templates by tenant.
+ */
 export async function findTemplatesByTenant(
   tenantId: string,
   options: FindEmailTemplatesOptions = {},
@@ -95,6 +98,9 @@ export async function findTemplatesByTenant(
   return { templates, total, page, limit };
 }
 
+/**
+ * Finds template by id.
+ */
 export async function findTemplateById(
   id: string,
   tenantId: string,
@@ -115,6 +121,9 @@ export async function findTemplateById(
   return template;
 }
 
+/**
+ * Finds template by slug.
+ */
 export async function findTemplateBySlug(
   slug: string,
   tenantId: string,
@@ -137,6 +146,9 @@ export async function findTemplateBySlug(
   return template;
 }
 
+/**
+ * Creates template.
+ */
 export async function createTemplate(
   data: NewEmailTemplate,
   executor: DbExecutor = tenantDb(),
@@ -157,6 +169,9 @@ export async function createTemplate(
   return created!;
 }
 
+/**
+ * Updates template.
+ */
 export async function updateTemplate(
   id: string,
   tenantId: string,
@@ -204,6 +219,9 @@ export async function updateTemplate(
   return updated;
 }
 
+/**
+ * Deletes template.
+ */
 export async function deleteTemplate(
   id: string,
   tenantId: string,
@@ -227,6 +245,9 @@ export async function deleteTemplate(
 // Template Versions
 // ---------------------------------------------------------------------------
 
+/**
+ * Creates template version.
+ */
 export async function createTemplateVersion(
   data: NewEmailTemplateVersion,
   executor: DbExecutor = tenantDb(),
@@ -242,6 +263,9 @@ export async function createTemplateVersion(
   return created!;
 }
 
+/**
+ * Finds template versions.
+ */
 export async function findTemplateVersions(
   templateId: string,
   tenantId: string,
@@ -268,6 +292,9 @@ export async function findTemplateVersions(
     .orderBy(desc(emailTemplateVersions.version));
 }
 
+/**
+ * Finds template version by number.
+ */
 export async function findTemplateVersionByNumber(
   templateId: string,
   versionNumber: number,
@@ -309,6 +336,9 @@ export interface FindEmailMessagesOptions {
   search?: string;
 }
 
+/**
+ * Records email message.
+ */
 export async function recordEmailMessage(
   data: NewEmailMessage,
   executor: DbExecutor = tenantDb(),
@@ -318,6 +348,9 @@ export async function recordEmailMessage(
   return message!;
 }
 
+/**
+ * Updates email message status.
+ */
 export async function updateEmailMessageStatus(
   id: string,
   status: 'QUEUED' | 'SENT' | 'DELIVERED' | 'BOUNCED' | 'COMPLAINED' | 'FAILED',
@@ -368,6 +401,9 @@ async function emailDeliveryScopeConditions(tenantId: string) {
   return conditions;
 }
 
+/**
+ * Finds email messages by tenant.
+ */
 export async function findEmailMessagesByTenant(
   tenantId: string,
   options: FindEmailMessagesOptions = {},
@@ -422,6 +458,9 @@ export async function findEmailMessagesByTenant(
   return { messages, total, page, limit };
 }
 
+/**
+ * Finds email message by id.
+ */
 export async function findEmailMessageById(
   id: string,
   tenantId: string,
@@ -453,6 +492,9 @@ export interface FindEmailSuppressionsOptions {
   reason?: 'BOUNCE' | 'COMPLAINT' | 'UNSUBSCRIBE' | 'MANUAL';
 }
 
+/**
+ * Finds suppression.
+ */
 export async function findSuppression(
   tenantId: string,
   email: string,
@@ -472,6 +514,9 @@ export async function findSuppression(
   return suppression;
 }
 
+/**
+ * Checks whether email suppressed.
+ */
 export async function isEmailSuppressed(
   tenantId: string,
   email: string,
@@ -481,6 +526,9 @@ export async function isEmailSuppressed(
   return !!record;
 }
 
+/**
+ * Finds suppression by id.
+ */
 export async function findSuppressionById(
   id: string,
   tenantId: string,
@@ -508,6 +556,9 @@ export async function findSuppressionById(
   return suppression;
 }
 
+/**
+ * Creates suppression.
+ */
 export async function createSuppression(
   data: NewEmailSuppression,
   executor: DbExecutor = tenantDb(),
@@ -555,6 +606,9 @@ export async function createSuppression(
   return created!;
 }
 
+/**
+ * Deletes suppression.
+ */
 export async function deleteSuppression(
   id: string,
   tenantId: string,
@@ -578,6 +632,9 @@ export async function deleteSuppression(
   return result.length > 0;
 }
 
+/**
+ * Deletes suppression by email.
+ */
 export async function deleteSuppressionByEmail(
   tenantId: string,
   email: string,
@@ -596,6 +653,9 @@ export async function deleteSuppressionByEmail(
   return result.length > 0;
 }
 
+/**
+ * Finds suppressions by tenant.
+ */
 export async function findSuppressionsByTenant(
   tenantId: string,
   options: FindEmailSuppressionsOptions = {},

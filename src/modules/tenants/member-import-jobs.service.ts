@@ -26,6 +26,9 @@ async function snapshot(job: MemberImportJob) {
   };
 }
 
+/**
+ * Handles queue member import.
+ */
 export async function queueMemberImport(
   tenantId: string,
   operatorId: string,
@@ -47,6 +50,9 @@ export async function queueMemberImport(
   return snapshot(stored ?? job);
 }
 
+/**
+ * Retrieves member import job.
+ */
 export async function getMemberImportJob(tenantId: string, operatorId: string, jobId: string) {
   const job = await memberImportQueue.getJob(jobId);
   if (!job || job.data.tenantId !== tenantId || job.data.operatorId !== operatorId) {

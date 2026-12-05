@@ -4,6 +4,9 @@ import { z } from 'zod';
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
 import { getChildrenQueryDto, lookupQueryDto, pinParamDto } from '@/modules/geo/geo.dto';
 
+/**
+ * Registers geo docs.
+ */
 export function registerGeoDocs(registry: OpenAPIRegistry): void {
   const GeoItemSchema = registry.register(
     'GeoItem',

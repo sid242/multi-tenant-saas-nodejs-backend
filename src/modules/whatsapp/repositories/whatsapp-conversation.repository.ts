@@ -25,6 +25,9 @@ import { WHATSAPP_PERMISSIONS as P } from '../whatsapp.permissions';
 import { accountPolicyWhere } from './whatsapp-account.repository';
 import { contactReadScope } from './whatsapp-contact.repository';
 
+/**
+ * Handles conversation policy where.
+ */
 export async function conversationPolicyWhere(tenantId: string) {
   return resourcePolicyWhere(
     tenantId,
@@ -61,6 +64,9 @@ async function conversationActions(tenantId: string) {
 }
 
 // The legacy API calls this a staff ID, but it references User, not PlatformStaff.
+/**
+ * Finds active assignee.
+ */
 export async function findActiveAssignee(tenantId: string, userId: string): Promise<string | null> {
   const [member] = await tenantDb()
     .select({ id: tenantMembers.id })
@@ -76,6 +82,9 @@ export async function findActiveAssignee(tenantId: string, userId: string): Prom
   return member?.id ?? null;
 }
 
+/**
+ * Finds active assignee by member id.
+ */
 export async function findActiveAssigneeByMemberId(
   tenantId: string,
   memberId: string,
@@ -94,6 +103,9 @@ export async function findActiveAssigneeByMemberId(
   return member ?? null;
 }
 
+/**
+ * Finds conversation by contact and phone.
+ */
 export async function findConversationByContactAndPhone(
   tenantId: string,
   phoneNumberId: string,
@@ -114,6 +126,9 @@ export async function findConversationByContactAndPhone(
   return conv;
 }
 
+/**
+ * Finds conversation by id.
+ */
 export async function findConversationById(
   tenantId: string,
   id: string,
@@ -132,6 +147,9 @@ export async function findConversationById(
   return conv;
 }
 
+/**
+ * Lists conversations.
+ */
 export async function listConversations(
   tenantId: string,
   status?: string,
@@ -152,6 +170,9 @@ export async function listConversations(
     .offset(offset);
 }
 
+/**
+ * Creates conversation.
+ */
 export async function createConversation(
   data: NewWhatsAppConversationRecord,
   trustedActorUserId?: string,
@@ -171,6 +192,9 @@ export async function createConversation(
   return created!;
 }
 
+/**
+ * Updates conversation.
+ */
 export async function updateConversation(
   tenantId: string,
   id: string,

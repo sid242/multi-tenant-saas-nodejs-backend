@@ -33,6 +33,9 @@ export interface VerifyOtpDto {
   code: string;
 }
 
+/**
+ * Sends otp.
+ */
 export async function sendOtp(
   dto: SendOtpDto,
   clientIp?: string,
@@ -126,6 +129,9 @@ export async function sendOtp(
   };
 }
 
+/**
+ * Verifies otp.
+ */
 export async function verifyOtp(dto: VerifyOtpDto): Promise<{
   verified: boolean;
   message: string;

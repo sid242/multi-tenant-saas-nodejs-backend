@@ -22,6 +22,9 @@ export { bindResourcePolicy as bindFilePolicy } from '@/modules/pbac/pbac.resour
 
 type FileAction = 'read' | 'create' | 'update' | 'delete' | 'share';
 
+/**
+ * Normalizes file resource.
+ */
 export function normalizeFileResource(record: Record<string, unknown>): Record<string, unknown> {
   return {
     ...record,
@@ -30,6 +33,9 @@ export function normalizeFileResource(record: Record<string, unknown>): Record<s
   };
 }
 
+/**
+ * Handles file policy columns.
+ */
 export function filePolicyColumns(folder = false): Record<string, PgColumn> {
   return folder
     ? {
@@ -40,10 +46,16 @@ export function filePolicyColumns(folder = false): Record<string, PgColumn> {
     : { ...getTableColumns(files), createdByMemberId: files.ownerMemberId };
 }
 
+/**
+ * Handles file policy where.
+ */
 export async function filePolicyWhere(tenantId: string, folder = false): Promise<SQL | undefined> {
   return resourcePolicyWhere(tenantId, 'files', filePolicyColumns(folder));
 }
 
+/**
+ * Handles file action columns.
+ */
 export async function fileActionColumns(tenantId: string, folder = false) {
   const columns = filePolicyColumns(folder);
   const [canUpdate, canDelete, canShare] = await Promise.all([
@@ -54,10 +66,16 @@ export async function fileActionColumns(tenantId: string, folder = false) {
   return { canUpdate, canDelete, canShare };
 }
 
+/**
+ * Enforces proposed file.
+ */
 export async function enforceProposedFile(record: Record<string, unknown>): Promise<void> {
   return enforceProposedResource('files', normalizeFileResource(record));
 }
 
+/**
+ * Resolves file org scope.
+ */
 export async function resolveFileOrgScope(
   tenantId: string,
   userId: string | undefined,
@@ -88,15 +106,11 @@ export const requireFilePolicy: RequestHandler = (req, res, next) => {
   const isFolder = parts[0] === 'folders';
   const isCreate =
     req.method === 'POST' && (parts[0] === 'upload-url' || (isFolder && parts.length === 1));
-  const action: FileAction = ['GET', 'HEAD'].includes(req.method)
-    ? 'read'
-    : parts.includes('shares')
-      ? 'share'
-      : req.method === 'DELETE'
-        ? 'delete'
-        : isCreate
-          ? 'create'
-          : 'update';
+  let action: FileAction = 'update';
+  if (['GET', 'HEAD'].includes(req.method)) action = 'read';
+  else if (parts.includes('shares')) action = 'share';
+  else if (req.method === 'DELETE') action = 'delete';
+  else if (isCreate) action = 'create';
   requirePermission(`files:${action}`)(req, res, (error) => {
     if (error) return next(error);
     const id = parts[isFolder ? 1 : 0];

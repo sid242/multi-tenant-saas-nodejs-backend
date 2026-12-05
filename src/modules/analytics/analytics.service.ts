@@ -18,6 +18,9 @@ import * as analyticsRepo from './analytics.repository';
 // Usage Metering
 // -----------------------------------------------------------------------------
 
+/**
+ * Records usage.
+ */
 export async function recordUsage(
   tenantId: string,
   data: RecordUsageEventDto,
@@ -78,6 +81,9 @@ export async function recordUsage(
   return event;
 }
 
+/**
+ * Retrieves tenant usage rollup.
+ */
 export async function getTenantUsageRollup(
   tenantId: string,
   from?: string,
@@ -91,6 +97,9 @@ export async function getTenantUsageRollup(
 // Tenant Analytics Dashboard Overview (Cached 5 min)
 // -----------------------------------------------------------------------------
 
+/**
+ * Retrieves analytics overview.
+ */
 export async function getAnalyticsOverview(tenantId: string, range: '7d' | '30d' | '90d' = '30d') {
   const cacheKey = `analytics:overview:${tenantId}:${range}`;
   const days = range === '7d' ? 7 : range === '90d' ? 90 : 30;
@@ -129,6 +138,9 @@ export async function getAnalyticsOverview(tenantId: string, range: '7d' | '30d'
 // Activity Feed
 // -----------------------------------------------------------------------------
 
+/**
+ * Records activity.
+ */
 export async function recordActivity(
   tenantId: string,
   data: {
@@ -139,7 +151,7 @@ export async function recordActivity(
     entityType: string;
     entityId?: string | null;
     summary: string;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
   },
 ) {
   return analyticsRepo.insertActivityFeedItem({
@@ -155,6 +167,9 @@ export async function recordActivity(
   });
 }
 
+/**
+ * Retrieves activity feed.
+ */
 export async function getActivityFeed(
   tenantId: string,
   options?: { limit?: number; cursor?: string; entityType?: string },
@@ -166,6 +181,9 @@ export async function getActivityFeed(
 // Reports & Exports
 // -----------------------------------------------------------------------------
 
+/**
+ * Creates report definition.
+ */
 export async function createReportDefinition(
   tenantId: string,
   data: CreateReportDefinitionDto,
@@ -203,10 +221,81 @@ export async function createReportDefinition(
   return definition;
 }
 
+/**
+ * Lists report definitions.
+ */
 export async function listReportDefinitions(tenantId: string) {
   return analyticsRepo.listReportDefinitions(tenantId);
 }
 
+async function fetchReportRows(
+  tenantId: string,
+  reportType: string,
+): Promise<Record<string, unknown>[]> {
+  switch (reportType) {
+    case 'MEMBERS':
+      return tenantDb()
+        .select({
+          id: schema.tenantMembers.id,
+          userId: schema.tenantMembers.userId,
+          email: users.email,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          status: schema.tenantMembers.status,
+          joinedAt: schema.tenantMembers.joinedAt,
+        })
+        .from(schema.tenantMembers)
+        .innerJoin(users, eq(schema.tenantMembers.userId, users.id))
+        .where(eq(schema.tenantMembers.tenantId, tenantId));
+    case 'FILES':
+      return analyticsRepo.listReportFileRows(tenantId);
+    case 'USAGE':
+      return analyticsRepo.getDailyUsageRollup(tenantId);
+    case 'SECURITY':
+      return tenantDb()
+        .select({
+          memberId: schema.tenantMembers.id,
+          email: users.email,
+          twoFactorEnabled: users.twoFactorEnabledAt,
+          lastLoginAt: schema.tenantMembers.lastLoginAt,
+          status: schema.tenantMembers.status,
+        })
+        .from(schema.tenantMembers)
+        .innerJoin(users, eq(schema.tenantMembers.userId, users.id))
+        .where(eq(schema.tenantMembers.tenantId, tenantId));
+    case 'AUDIT':
+      return tenantDb()
+        .select({
+          id: schema.auditLogs.id,
+          action: schema.auditLogs.action,
+          result: schema.auditLogs.result,
+          entityType: schema.auditLogs.entityType,
+          createdAt: schema.auditLogs.createdAt,
+        })
+        .from(schema.auditLogs)
+        .where(eq(schema.auditLogs.tenantId, tenantId))
+        .limit(1000);
+    case 'BILLING':
+      return db
+        .select({
+          id: schema.invoices.id,
+          invoiceNumber: schema.invoices.invoiceNumber,
+          status: schema.invoices.status,
+          totalCents: schema.invoices.totalCents,
+          currency: schema.invoices.currency,
+          createdAt: schema.invoices.createdAt,
+        })
+        .from(schema.invoices)
+        .where(eq(schema.invoices.tenantId, tenantId))
+        .limit(1000);
+    default:
+      throw AppError.badRequest('Unsupported report data source');
+  }
+}
+
+/**
+ * Triggers report run.
+ */
 export async function triggerReportRun(tenantId: string, definitionId: string, userId: string) {
   const definition = await analyticsRepo.getReportDefinitionById(definitionId, tenantId);
   if (!definition) {
@@ -225,70 +314,7 @@ export async function triggerReportRun(tenantId: string, definitionId: string, u
   }
 
   try {
-    let rows: Record<string, any>[] = [];
-
-    if (definition.type === 'MEMBERS') {
-      const members = await tenantDb()
-        .select({
-          id: schema.tenantMembers.id,
-          userId: schema.tenantMembers.userId,
-          email: users.email,
-          firstName: users.firstName,
-          lastName: users.lastName,
-          status: schema.tenantMembers.status,
-          joinedAt: schema.tenantMembers.joinedAt,
-        })
-        .from(schema.tenantMembers)
-        .innerJoin(users, eq(schema.tenantMembers.userId, users.id))
-        .where(eq(schema.tenantMembers.tenantId, tenantId));
-      rows = members;
-    } else if (definition.type === 'FILES') {
-      const tenantFiles = await analyticsRepo.listReportFileRows(tenantId);
-      rows = tenantFiles;
-    } else if (definition.type === 'USAGE') {
-      const usage = await analyticsRepo.getDailyUsageRollup(tenantId);
-      rows = usage;
-    } else if (definition.type === 'SECURITY') {
-      const securityRows = await tenantDb()
-        .select({
-          memberId: schema.tenantMembers.id,
-          email: users.email,
-          twoFactorEnabled: users.twoFactorEnabledAt,
-          lastLoginAt: schema.tenantMembers.lastLoginAt,
-          status: schema.tenantMembers.status,
-        })
-        .from(schema.tenantMembers)
-        .innerJoin(users, eq(schema.tenantMembers.userId, users.id))
-        .where(eq(schema.tenantMembers.tenantId, tenantId));
-      rows = securityRows;
-    } else if (definition.type === 'AUDIT') {
-      rows = await tenantDb()
-        .select({
-          id: schema.auditLogs.id,
-          action: schema.auditLogs.action,
-          result: schema.auditLogs.result,
-          entityType: schema.auditLogs.entityType,
-          createdAt: schema.auditLogs.createdAt,
-        })
-        .from(schema.auditLogs)
-        .where(eq(schema.auditLogs.tenantId, tenantId))
-        .limit(1000);
-    } else if (definition.type === 'BILLING') {
-      rows = await db
-        .select({
-          id: schema.invoices.id,
-          invoiceNumber: schema.invoices.invoiceNumber,
-          status: schema.invoices.status,
-          totalCents: schema.invoices.totalCents,
-          currency: schema.invoices.currency,
-          createdAt: schema.invoices.createdAt,
-        })
-        .from(schema.invoices)
-        .where(eq(schema.invoices.tenantId, tenantId))
-        .limit(1000);
-    } else {
-      throw AppError.badRequest('Unsupported report data source');
-    }
+    const rows = await fetchReportRows(tenantId, definition.type);
 
     const rowCount = rows.length;
     let fileContent = '';
@@ -353,16 +379,19 @@ export async function triggerReportRun(tenantId: string, definitionId: string, u
     });
 
     return updated;
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, runId: run.id, definitionId }, 'Report run generation failed');
     return analyticsRepo.updateReportRun(run.id, tenantId, {
       status: 'FAILED',
-      error: err?.message || 'Report run failed',
+      error: err instanceof Error ? err.message : 'Report run failed',
       finishedAt: new Date(),
     });
   }
 }
 
+/**
+ * Lists report runs.
+ */
 export async function listReportRuns(tenantId: string, definitionId?: string) {
   return analyticsRepo.listReportRuns(tenantId, definitionId);
 }
@@ -371,6 +400,7 @@ export async function listReportRuns(tenantId: string, definitionId?: string) {
 // Platform Executive Metrics
 // -----------------------------------------------------------------------------
 
+/** Retrieves platform metrics overview. */
 export async function getPlatformMetricsOverview() {
   const kpis = await analyticsRepo.getPlatformOverviewKPIs();
   const dailyTrends = await analyticsRepo.listPlatformDailyMetrics(30);
@@ -382,6 +412,7 @@ export async function getPlatformMetricsOverview() {
   };
 }
 
+/** Handles aggregate daily platform snapshot. */
 export async function aggregateDailyPlatformSnapshot() {
   const today = new Date().toISOString().slice(0, 10);
   logger.info({ date: today }, 'Aggregating daily platform metrics snapshot');

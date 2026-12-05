@@ -23,6 +23,9 @@ import {
   whatsAppPaginationSchema,
 } from '@/modules/whatsapp/validators/whatsapp.dto';
 
+/**
+ * Registers WhatsApp docs.
+ */
 export function registerWhatsAppDocs(registry: OpenAPIRegistry): void {
   const scope = {
     id: z.string().uuid(),

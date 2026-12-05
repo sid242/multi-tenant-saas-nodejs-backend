@@ -1,22 +1,9 @@
-import {
-  and,
-  desc,
-  eq,
-  getTableColumns,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-  sql,
-} from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gte, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import * as schema from '@/db/schema';
 import {
   activityFeed,
-  auditLogs,
-  emailMessages,
   files,
   platformMetricsDaily,
   reportDefinitions,
@@ -42,6 +29,9 @@ import {
 // Usage Metering
 // -----------------------------------------------------------------------------
 
+/**
+ * Inserts usage event.
+ */
 export async function insertUsageEvent(data: {
   tenantId: string;
   meter: string;
@@ -73,6 +63,9 @@ export async function insertUsageEvent(data: {
   return created ?? null;
 }
 
+/**
+ * Upserts usage daily.
+ */
 export async function upsertUsageDaily(data: {
   tenantId: string;
   meter: string;
@@ -101,6 +94,9 @@ export async function upsertUsageDaily(data: {
   return row;
 }
 
+/**
+ * Retrieves daily usage rollup.
+ */
 export async function getDailyUsageRollup(
   tenantId: string,
   from?: string,
@@ -126,6 +122,9 @@ export async function getDailyUsageRollup(
 // Activity Feed
 // -----------------------------------------------------------------------------
 
+/**
+ * Inserts activity feed item.
+ */
 export async function insertActivityFeedItem(data: {
   tenantId: string;
   actorId?: string | null;
@@ -135,7 +134,7 @@ export async function insertActivityFeedItem(data: {
   entityType: string;
   entityId?: string | null;
   summary: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }) {
   const scope = await memberOrgDefaults(data.tenantId, data.actorId ?? undefined, tenantDb());
   const [item] = await tenantDb()
@@ -158,6 +157,9 @@ export async function insertActivityFeedItem(data: {
   return item;
 }
 
+/**
+ * Retrieves activity feed.
+ */
 export async function getActivityFeed(
   tenantId: string,
   options?: { limit?: number; cursor?: string; entityType?: string },
@@ -190,6 +192,9 @@ export async function getActivityFeed(
 // Report Definitions & Runs
 // -----------------------------------------------------------------------------
 
+/**
+ * Creates report definition.
+ */
 export async function createReportDefinition(data: {
   tenantId: string;
   name: string;
@@ -233,6 +238,9 @@ export async function createReportDefinition(data: {
   return definition;
 }
 
+/**
+ * Lists report definitions.
+ */
 export async function listReportDefinitions(tenantId: string) {
   return tenantDb()
     .select({ ...getTableColumns(reportDefinitions), ...(await reportActionColumns(tenantId)) })
@@ -246,6 +254,9 @@ export async function listReportDefinitions(tenantId: string) {
     .orderBy(desc(reportDefinitions.createdAt));
 }
 
+/**
+ * Retrieves report definition by id.
+ */
 export async function getReportDefinitionById(id: string, tenantId: string) {
   const [def] = await tenantDb()
     .select()
@@ -262,6 +273,9 @@ export async function getReportDefinitionById(id: string, tenantId: string) {
   return def ?? null;
 }
 
+/**
+ * Creates report run.
+ */
 export async function createReportRun(data: {
   tenantId: string;
   definitionId: string;
@@ -290,6 +304,9 @@ export async function createReportRun(data: {
   return run;
 }
 
+/**
+ * Updates report run.
+ */
 export async function updateReportRun(
   id: string,
   tenantId: string,
@@ -304,6 +321,9 @@ export async function updateReportRun(
   return updated;
 }
 
+/**
+ * Lists report runs.
+ */
 export async function listReportRuns(tenantId: string, definitionId?: string) {
   const conditions = [eq(reportRuns.tenantId, tenantId)];
   if (definitionId) conditions.push(eq(reportRuns.definitionId, definitionId));
@@ -341,6 +361,9 @@ export async function listReportRuns(tenantId: string, definitionId?: string) {
     .limit(50);
 }
 
+/**
+ * Lists report file rows.
+ */
 export async function listReportFileRows(tenantId: string) {
   return tenantDb()
     .select({
@@ -362,6 +385,9 @@ export async function listReportFileRows(tenantId: string) {
 // Analytics Aggregates (DAU/WAU/MAU, Logins, Role Distribution, Security)
 // -----------------------------------------------------------------------------
 
+/**
+ * Retrieves active member counts.
+ */
 export async function getActiveMemberCounts(tenantId: string) {
   const now = new Date();
   const dayAgo = new Date(now.getTime() - 24 * 3600 * 1000);
@@ -416,6 +442,9 @@ export async function getActiveMemberCounts(tenantId: string) {
   };
 }
 
+/**
+ * Retrieves logins by day.
+ */
 export async function getLoginsByDay(tenantId: string, daysAgo = 30) {
   const cutoff = new Date(Date.now() - daysAgo * 24 * 3600 * 1000);
 
@@ -438,6 +467,9 @@ export async function getLoginsByDay(tenantId: string, daysAgo = 30) {
   return rows.map((r) => ({ date: r.date, count: Number(r.count) }));
 }
 
+/**
+ * Retrieves role distribution.
+ */
 export async function getRoleDistribution(tenantId: string) {
   const rows = await tenantDb()
     .select({
@@ -452,6 +484,9 @@ export async function getRoleDistribution(tenantId: string) {
   return rows.map((r) => ({ roleName: r.roleName, count: Number(r.count) }));
 }
 
+/**
+ * Retrieves storage stats.
+ */
 export async function getStorageStats(tenantId: string) {
   const conditions = and(
     eq(files.tenantId, tenantId),
@@ -491,6 +526,9 @@ export async function getStorageStats(tenantId: string) {
   };
 }
 
+/**
+ * Retrieves invite stats.
+ */
 export async function getInviteStats(tenantId: string) {
   const [totalRes] = await tenantDb()
     .select({ count: sql<number>`count(*)::int` })
@@ -518,6 +556,9 @@ export async function getInviteStats(tenantId: string) {
   };
 }
 
+/**
+ * Retrieves security posture.
+ */
 export async function getSecurityPosture(tenantId: string) {
   // Total members
   const memberRows = await tenantDb()
@@ -563,6 +604,7 @@ export async function getSecurityPosture(tenantId: string) {
 // Platform Executive Metrics
 // -----------------------------------------------------------------------------
 
+/** Retrieves platform overview KPIs. */
 export async function getPlatformOverviewKPIs() {
   const [tenantCounts] = await db
     .select({
@@ -616,6 +658,9 @@ export async function getPlatformOverviewKPIs() {
   };
 }
 
+/**
+ * Lists platform daily metrics.
+ */
 export async function listPlatformDailyMetrics(limitDays = 30) {
   return db
     .select()
