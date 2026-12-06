@@ -543,7 +543,7 @@ describe('Step 05: PBAC Policy Validation & Hardening', () => {
       });
 
       assert.equal(dryRunResult.allowed, false);
-      assert.equal(dryRunResult.effect, 'deny');
+      assert.equal(dryRunResult.effect, 'default_deny');
       assert.equal(dryRunResult.traces[0]?.matched, false);
     });
   });

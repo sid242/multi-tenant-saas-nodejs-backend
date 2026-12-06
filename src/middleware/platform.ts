@@ -4,6 +4,7 @@ import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { env } from '@/config/env';
 import { AUTH_HEADERS, PLATFORM_STAFF_TOKEN_COOKIE } from '@/constants/index';
 import { AppError } from '@/lib/errors';
+import { platformPoliciesAllow } from '@/modules/access/pbac/platform-policy.service';
 import { isStaffSessionActive } from '@/modules/platform/identity/staff-sessions.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
 
@@ -105,7 +106,7 @@ export async function requirePlatformAuth(
  * Enforces deny-by-default authorization for protected platform operations.
  */
 export function requirePlatformPermission(requiredPermission: string | string[]): RequestHandler {
-  return (req: Request, _res: Response, next: NextFunction): void => {
+  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     if (!req.staff) {
       return next(AppError.unauthorized('Platform staff authentication required'));
     }
@@ -123,6 +124,18 @@ export function requirePlatformPermission(requiredPermission: string | string[])
       return next(AppError.forbidden(`Missing required platform permission: ${needed}`));
     }
 
-    next();
+    try {
+      const candidates = (
+        Array.isArray(requiredPermission) ? requiredPermission : [requiredPermission]
+      ).filter(
+        (permission) => isSuperAdmin || hasWildcard || req.staff?.permissions?.includes(permission),
+      );
+      for (const permission of candidates) {
+        if (await platformPoliciesAllow(req.staff.id, req.staff.roleId, permission)) return next();
+      }
+      return next(AppError.forbidden('Access denied by platform policy'));
+    } catch (error) {
+      return next(error);
+    }
   };
 }

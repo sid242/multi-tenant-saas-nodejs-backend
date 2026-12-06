@@ -15,7 +15,7 @@ export const ALL_PERMISSION_KEYS: readonly string[] = Object.freeze(
 export const ALL_RESOURCE_KEYS: readonly string[] = Object.freeze(
   Array.from(
     new Set([
-      ...Object.keys(PBAC_REGISTRY.resources),
+      ...PBAC_REGISTRY.resources.map((resource) => resource.resource),
       ...ALL_PERMISSION_KEYS.map((key) => key.split(':')[0]).filter((r): r is string => Boolean(r)),
     ]),
   ),

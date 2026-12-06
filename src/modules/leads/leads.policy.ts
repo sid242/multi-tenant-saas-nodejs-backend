@@ -14,9 +14,9 @@ export function normalizeLeadResource(record: Record<string, unknown>): Record<s
   return {
     ...record,
     ...Object.fromEntries(
-      ['stateGeoId', 'districtGeoId', 'localityGeoId'].map((key) => [
+      ['countryGeoId', 'stateGeoId', 'districtGeoId', 'localityGeoId'].map((key) => [
         key,
-        record[key] == null ? null : String(record[key]),
+        record[key] == null ? null : Number(record[key]),
       ]),
     ),
   };

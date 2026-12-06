@@ -662,7 +662,7 @@ router.get(
 router.post(
   '/policies',
   requirePlatformPermission(PLATFORM_PERMISSIONS.ROLES_MANAGE),
-  validate({ body: policiesDto.createPolicyDto }),
+  validate({ body: policiesDto.createPlatformPolicyDto }),
   policiesController.createPlatformPolicy,
 );
 
@@ -676,7 +676,7 @@ router.get(
 router.patch(
   '/policies/:policyId',
   requirePlatformPermission(PLATFORM_PERMISSIONS.ROLES_MANAGE),
-  validate({ params: policiesDto.policyIdParamDto, body: policiesDto.updatePolicyDto }),
+  validate({ params: policiesDto.policyIdParamDto, body: policiesDto.updatePlatformPolicyDto }),
   policiesController.updatePlatformPolicy,
 );
 

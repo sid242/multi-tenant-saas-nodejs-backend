@@ -243,14 +243,14 @@ after(async () => {
         server.close((err) => (err ? reject(err) : resolve())),
       );
     if (dedicatedClient) {
-      await contentDb.transaction(async tx => {
+      await contentDb.transaction(async (tx) => {
         await tx.execute(sql`SET LOCAL app.allow_audit_purge = 'true'`);
         await tx.delete(auditLogs).where(inArray(auditLogs.tenantId, [tenantId, otherTenantId]));
         await tx.delete(tenants).where(inArray(tenants.id, [tenantId, otherTenantId]));
       });
       await contentDb.delete(users).where(inArray(users.id, [userId, otherUserId]));
     }
-    await db.transaction(async tx => {
+    await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL app.allow_audit_purge = 'true'`);
       await tx.delete(auditLogs).where(inArray(auditLogs.tenantId, [tenantId, otherTenantId]));
       await tx.delete(tenants).where(inArray(tenants.id, [tenantId, otherTenantId]));

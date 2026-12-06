@@ -18,6 +18,8 @@ import type { DbExecutor } from '@/config/db';
 import {
   appModules,
   plans,
+  policies,
+  rolePolicies,
   roles,
   subscriptionEvents,
   subscriptions,
@@ -822,11 +824,25 @@ export async function provisionTenantTransaction(data: {
     if (!member) throw new Error('Failed to assign initial tenant member');
 
     // 3. Resolve OWNER system role
-    const systemRoles = await rbacRepo.findRolesByTenant(null);
+    let systemRoles = await rbacRepo.findRolesByTenant(null);
     let ownerRole = systemRoles?.find((r) => r?.name === rbacService.SYSTEM_ROLES.OWNER);
-    if (!ownerRole) {
+    if (
+      !ownerRole ||
+      ['ADMIN', 'MEMBER', 'VIEWER'].some(
+        (key) =>
+          !systemRoles.some(
+            (role) =>
+              role.isSystem &&
+              role.tenantId === null &&
+              role.scope === 'TENANT' &&
+              role.code === key &&
+              role.isActive,
+          ),
+      )
+    ) {
       await rbacService.seedDefaultRbac();
       const refreshed = await rbacRepo.findRolesByTenant(null);
+      systemRoles = refreshed;
       ownerRole = refreshed?.find((r) => r?.name === rbacService.SYSTEM_ROLES.OWNER);
     }
     if (ownerRole) {
@@ -838,6 +854,42 @@ export async function provisionTenantTransaction(data: {
           tenantId: tenant.id,
         })
         .onConflictDoNothing();
+    }
+
+    // Baseline policies retain RBAC as the upper bound. Workspace administrators can
+    // replace these with narrower record-scoped policies after provisioning.
+    for (const key of ['ADMIN', 'MEMBER', 'VIEWER'] as const) {
+      const role = systemRoles.find(
+        (candidate) =>
+          candidate.isSystem &&
+          candidate.tenantId === null &&
+          candidate.scope === 'TENANT' &&
+          candidate.code === key &&
+          candidate.isActive,
+      );
+      if (!role) throw new Error(`Missing active system role: ${key}`);
+      const [policy] = await tx
+        .insert(policies)
+        .values({
+          tenantId: tenant.id,
+          name: `Default ${key} access`,
+          description:
+            'Allows operations already granted by the role; replace with scoped policies as needed.',
+          resource: '*',
+          action: '*',
+          effect: 'allow',
+          conditions: { always: true },
+          priority: 0,
+          createdBy: data.creatorUserId,
+          updatedBy: data.creatorUserId,
+          createdByMemberId: member.id,
+          updatedByMemberId: member.id,
+        })
+        .returning();
+      if (!policy) throw new Error(`Failed to create default policy for ${key}`);
+      await tx
+        .insert(rolePolicies)
+        .values({ tenantId: tenant.id, roleId: role.id, policyId: policy.id });
     }
 
     // 4. Provision default tenant modules

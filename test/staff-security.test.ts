@@ -29,7 +29,11 @@ import {
   setupPlatformTwoFactor,
   verifyPlatformTwoFactorChallenge,
 } from '@/modules/platform/identity/platform-2fa.service';
-import { loginStaff } from '@/modules/platform/identity/platform-staff.service';
+import {
+  activateStaff,
+  loginStaff,
+  updateStaff,
+} from '@/modules/platform/identity/platform-staff.service';
 import { STAFF_RESET_DELIVERY_EVENT } from '@/modules/platform/identity/staff-password-reset-delivery';
 import {
   completeStaffPasswordReset,
@@ -140,6 +144,19 @@ test('staff cannot grant a role containing privileges they do not hold', async (
   const actor = await staffFixture(['platform_staff:create'], true);
   const stronger = await staffFixture(['platform_staff:update'], true);
   await assert.rejects(assertPlatformRoleGrantable(actor.staff.id, stronger.role.id), {
+    status: 403,
+  });
+});
+
+test('staff cannot reactivate an account with stronger privileges', async () => {
+  const actor = await staffFixture(['platform_staff:update', 'platform_staff:disable'], true);
+  const target = await staffFixture(['platform_roles:manage'], true);
+  await db
+    .update(platformStaff)
+    .set({ status: 'SUSPENDED' })
+    .where(eq(platformStaff.id, target.staff.id));
+  await assert.rejects(activateStaff(actor.staff.id, target.staff.id), { status: 403 });
+  await assert.rejects(updateStaff(actor.staff.id, target.staff.id, { status: 'ACTIVE' }), {
     status: 403,
   });
 });

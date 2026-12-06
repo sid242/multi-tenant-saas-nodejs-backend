@@ -16,6 +16,10 @@ import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import { buildActorContextForMember } from '@/modules/access/pbac/context/actor-context.service';
 import { pbacService } from '@/modules/access/pbac/pbac.service';
+import {
+  arePolicyConditionsValid,
+  isValidAction,
+} from '@/modules/access/pbac/registry/pbac.registry';
 import * as auditRepo from '@/modules/audit/audit.repository';
 import { tenantsRepo } from '@/modules/tenants/tenants.repository';
 
@@ -592,7 +596,8 @@ export async function explainMemberAccess(
   }
 
   const reasons: Array<{
-    source: 'OWNER' | 'DIRECT_ROLE' | 'GROUP_ROLE' | 'MODULE_DISABLED' | 'PBAC_DENY';
+    source:
+      'OWNER' | 'DIRECT_ROLE' | 'GROUP_ROLE' | 'MODULE_DISABLED' | 'PBAC_DENY' | 'PBAC_CONDITIONAL';
     granted: boolean;
     name: string;
     detail: string;
@@ -638,10 +643,11 @@ export async function explainMemberAccess(
 
   let isGranted =
     isModuleEnabled && (isOwner || directRoleMatches.length > 0 || groupRoleMatches.length > 0);
+  let requiresRecord = false;
 
   if (isGranted && !isOwner && permissionKey.includes(':')) {
     const [resourceType, action] = permissionKey.split(':');
-    if (resourceType && action) {
+    if (resourceType && action && isValidAction(resourceType, action)) {
       const actor = await buildActorContextForMember({
         tenantId,
         userId: member.userId,
@@ -650,6 +656,29 @@ export async function explainMemberAccess(
         groupIds: effective.groupIds,
         groupSlugs: effective.groupSlugs,
       });
+      const policySet = await pbacService.getEffectivePolicies(
+        tenantId,
+        effective.roleIds ?? [],
+        resourceType,
+        action,
+        effective.groupIds,
+      );
+      const invalidDeny = policySet.some(
+        (policy) =>
+          policy.effect === 'deny' && !arePolicyConditionsValid(policy.resource, policy.conditions),
+      );
+      requiresRecord =
+        !invalidDeny &&
+        policySet.some(
+          (policy) =>
+            arePolicyConditionsValid(policy.resource, policy.conditions) &&
+            !(
+              typeof policy.conditions === 'object' &&
+              policy.conditions !== null &&
+              'always' in policy.conditions &&
+              policy.conditions.always === true
+            ),
+        );
       const pbacResult = await pbacService.evaluateAccess(
         tenantId,
         effective.roleIds ?? [],
@@ -658,7 +687,18 @@ export async function explainMemberAccess(
         { actor },
       );
 
-      if (pbacResult.effect === 'deny' || (pbacResult.traces.length > 0 && !pbacResult.allowed)) {
+      if (requiresRecord) {
+        isGranted = false;
+        reasons.push({
+          source: 'PBAC_CONDITIONAL',
+          granted: false,
+          name: 'Record required',
+          detail:
+            'Access depends on the target record; evaluate a specific record to determine the result.',
+        });
+      }
+
+      if (!requiresRecord && !pbacResult.allowed) {
         isGranted = false;
         const denyTrace = pbacResult.traces.find((t) => t.matched && t.effect === 'deny');
         reasons.push({
@@ -668,7 +708,7 @@ export async function explainMemberAccess(
           detail:
             pbacResult.effect === 'deny'
               ? 'Access is explicitly denied by a PBAC policy.'
-              : 'PBAC policies are configured for this permission, and none matched to allow access.',
+              : 'No applicable policy allows this operation.',
         });
       }
     }
@@ -685,6 +725,7 @@ export async function explainMemberAccess(
 
   return {
     allowed: isGranted,
+    requiresRecord,
     permission: permissionKey,
     permissionName: permission.name,
     moduleName,

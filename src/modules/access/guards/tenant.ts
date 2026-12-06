@@ -73,6 +73,9 @@ export function isRlsPilotEnabled(
     return false;
   }
 
+  // Shared production databases must always enforce tenant row isolation.
+  if (env.NODE_ENV === 'production') return true;
+
   const meta = (tenant?.metadata ?? req?.tenant?.metadata) as Record<string, unknown> | undefined;
 
   // Audited kill switch: explicit metadata.enforceRls === false disables RLS if ever needed
@@ -82,11 +85,6 @@ export function isRlsPilotEnabled(
       'RLS enforcement bypassed via explicit tenant metadata.enforceRls=false kill switch',
     );
     return false;
-  }
-
-  // In production, strict RLS is default-on for shared-mode tenants; request headers are ignored.
-  if (env.NODE_ENV === 'production') {
-    return true;
   }
 
   // 1. Global toggle via environment variable

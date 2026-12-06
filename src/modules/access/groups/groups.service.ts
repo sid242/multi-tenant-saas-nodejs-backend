@@ -34,7 +34,7 @@ async function invalidateTenantGroupAccess(tenantId: string, userId?: string): P
  * Enforces direct-assignment grant rules for tenant group role bindings and memberships:
  * only an Owner may touch the OWNER role, and callers cannot grant permissions they do not hold.
  */
-async function assertTenantRoleGrantable(
+export async function assertTenantRoleGrantable(
   tenantId: string,
   actorUserId: string,
   role: {
@@ -68,6 +68,26 @@ async function assertTenantRoleGrantable(
   }
 
   return actorPerms;
+}
+
+export async function assertTenantGroupMembershipGrantable(
+  tenantId: string,
+  groupId: string,
+  actorUserId: string,
+): Promise<void> {
+  const group = await groupsRepo.findGroupById(groupId, 'TENANT', tenantId);
+  if (!group) throw AppError.notFound('User group not found');
+  if (group.status === 'ARCHIVED') {
+    throw AppError.badRequest('Cannot add members to an archived group');
+  }
+
+  const groupRoles = await groupsRepo.listGroupRoles(groupId);
+  let actorPerms: EffectivePermissionsResult | undefined;
+  for (const role of groupRoles) {
+    if (role.isActive) {
+      actorPerms = await assertTenantRoleGrantable(tenantId, actorUserId, role, actorPerms);
+    }
+  }
 }
 
 /**
@@ -279,22 +299,7 @@ export async function addTenantGroupMembers(
   actorUserId: string,
   input: AddTenantGroupMembersInput,
 ) {
-  const group = await groupsRepo.findGroupById(groupId, 'TENANT', tenantId);
-  if (!group) {
-    throw AppError.notFound('User group not found');
-  }
-  if (group.status === 'ARCHIVED') {
-    throw AppError.badRequest('Cannot add members to an archived group');
-  }
-
-  // Prevent privilege escalation: caller must be allowed to grant every active role on this group
-  const groupRoles = await groupsRepo.listGroupRoles(groupId);
-  let actorPerms: EffectivePermissionsResult | undefined;
-  for (const role of groupRoles) {
-    if (role.isActive) {
-      actorPerms = await assertTenantRoleGrantable(tenantId, actorUserId, role, actorPerms);
-    }
-  }
+  await assertTenantGroupMembershipGrantable(tenantId, groupId, actorUserId);
 
   // 1. Verify that EVERY target user is an active member of this exact tenant
   const activeTenantUserIds = await groupsRepo.validateActiveTenantMembers(tenantId, input.userIds);

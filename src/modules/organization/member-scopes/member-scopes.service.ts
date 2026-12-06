@@ -6,11 +6,37 @@ import { tenantDb } from '@/db/tenancy/context';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
 import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
-import { canonicalTenantRoleKey } from '@/modules/access/rbac/role-keys';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 
 import { bumpTenantActorContextVersion } from '../hierarchy/hierarchy.service';
 import type { GeoScopeItemDto, UpdateMemberScopesDto } from '../org.dto';
+
+export async function assertPrimaryScopesGrantable(
+  tenantId: string,
+  actorUserId: string,
+  scopes: { departmentId?: string | null; shiftId?: string | null },
+): Promise<void> {
+  if (!scopes.departmentId && !scopes.shiftId) return;
+  const effective = await rbacRepo.getEffectivePermissions(tenantId, actorUserId);
+  if (effective.roles.some((role) => role.toUpperCase() === 'OWNER')) return;
+  const actorMemberId = await findOperatorMemberId(tenantId, actorUserId);
+  if (!actorMemberId) throw AppError.forbidden('An active workspace membership is required');
+  const held = await getMemberScopes(tenantId, actorMemberId);
+  if (
+    scopes.departmentId &&
+    held.primaryDepartmentId !== scopes.departmentId &&
+    !held.departmentIds.includes(scopes.departmentId)
+  ) {
+    throw AppError.forbidden('You cannot grant department scopes you do not hold');
+  }
+  if (
+    scopes.shiftId &&
+    held.shiftId !== scopes.shiftId &&
+    !held.shiftIds.includes(scopes.shiftId)
+  ) {
+    throw AppError.forbidden('You cannot grant shift scopes you do not hold');
+  }
+}
 
 /**
  * Retrieves member scopes.
@@ -87,8 +113,21 @@ export async function replaceMemberScopes(
 
     // Grant rule check: non-Owners may only assign scopes they themselves hold
     if (grantedByMemberId) {
-      const operatorRoles = await rbacRepo.getMemberRoles(grantedByMemberId);
-      const operatorIsOwner = operatorRoles.some((r) => canonicalTenantRoleKey(r) === 'OWNER');
+      const [operator] = await tx
+        .select({ userId: tenantMembers.userId })
+        .from(tenantMembers)
+        .where(
+          and(
+            eq(tenantMembers.id, grantedByMemberId),
+            eq(tenantMembers.tenantId, tenantId),
+            eq(tenantMembers.status, 'ACTIVE'),
+            isNull(tenantMembers.deletedAt),
+          ),
+        )
+        .limit(1);
+      if (!operator) throw AppError.forbidden('An active workspace membership is required');
+      const effective = await rbacRepo.getEffectivePermissions(tenantId, operator.userId);
+      const operatorIsOwner = effective.roles.some((role) => role.toUpperCase() === 'OWNER');
       if (!operatorIsOwner) {
         const operatorScopes = await getMemberScopes(tenantId, grantedByMemberId);
         const heldDepts = new Set([
@@ -99,9 +138,6 @@ export async function replaceMemberScopes(
           ...operatorScopes.shiftIds,
           ...(operatorScopes.shiftId ? [operatorScopes.shiftId] : []),
         ]);
-        const heldGeo = new Set(
-          operatorScopes.geoScopes.map((g) => `${g.geoLevel}:${g.geoEntityId}`),
-        );
 
         if (dto.departmentIds?.some((id) => !heldDepts.has(id))) {
           throw AppError.forbidden('You cannot grant department scopes you do not hold');
@@ -109,7 +145,17 @@ export async function replaceMemberScopes(
         if (dto.shiftIds?.some((id) => !heldShifts.has(id))) {
           throw AppError.forbidden('You cannot grant shift scopes you do not hold');
         }
-        if (dto.geoScopes?.some((g) => !heldGeo.has(`${g.geoLevel}:${g.geoEntityId}`))) {
+        if (
+          dto.geoScopes?.some(
+            (g) =>
+              !operatorScopes.geoScopes.some(
+                (held) =>
+                  held.geoLevel === g.geoLevel &&
+                  held.geoEntityId === g.geoEntityId &&
+                  (!g.includeChildren || held.includeChildren),
+              ),
+          )
+        ) {
           throw AppError.forbidden('You cannot grant geo scopes you do not hold');
         }
       }
@@ -274,6 +320,7 @@ export async function findOperatorMemberId(
       and(
         eq(tenantMembers.tenantId, tenantId),
         eq(tenantMembers.userId, userId),
+        eq(tenantMembers.status, 'ACTIVE'),
         sql`${tenantMembers.deletedAt} IS NULL`,
       ),
     )

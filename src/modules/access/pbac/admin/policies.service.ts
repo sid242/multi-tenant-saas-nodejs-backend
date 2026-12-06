@@ -24,6 +24,7 @@ import {
   CreatePolicyDto,
   CreatePolicyFromTemplateDto,
   EvaluatePolicyDto,
+  isValidPlatformPolicyTarget,
   ListPoliciesQueryDto,
   PolicyTemplateKey,
   UpdatePolicyDto,
@@ -410,7 +411,19 @@ export class PoliciesService {
       userId: input.actor?.userId ?? 'dry-run-user',
       memberId: input.actor?.memberId ?? 'dry-run-member',
       roleKeys: input.actor?.roleKeys ?? [],
+      tenantId,
       departmentId: input.actor?.departmentId ?? null,
+      primaryDepartmentId: input.actor?.primaryDepartmentId ?? null,
+      departmentIds: input.actor?.departmentIds ?? [],
+      shiftId: input.actor?.shiftId ?? null,
+      shiftIds: input.actor?.shiftIds ?? [],
+      geoIds: input.actor?.geoIds ?? [],
+      geoStateIds: input.actor?.geoStateIds ?? [],
+      geoDistrictIds: input.actor?.geoDistrictIds ?? [],
+      geoLocalityIds: input.actor?.geoLocalityIds ?? [],
+      teamMemberIds: input.actor?.teamMemberIds ?? null,
+      groupIds: input.actor?.groupIds ?? [],
+      groupSlugs: input.actor?.groupSlugs ?? [],
       regionId: input.actor?.regionId ?? null,
       attributes: input.actor?.attributes ?? {},
     };
@@ -423,15 +436,17 @@ export class PoliciesService {
 
     // If an ad-hoc condition tree was provided, test it directly
     if (input.conditions) {
+      validatePolicy(input.resource, input.action, input.conditions);
       const matched = evaluateConditionTree(input.conditions as PolicyConditionTree, context);
+      const effect = input.effect ?? 'allow';
       return {
-        allowed: matched,
-        effect: matched ? 'allow' : 'deny',
+        allowed: matched && effect === 'allow',
+        effect: matched ? effect : 'default_deny',
         traces: [
           {
             policyId: input.policyId ?? 'dry-run-adhoc',
             policyName: 'Dry Run Condition Test',
-            effect: 'allow',
+            effect,
             priority: 0,
             matched,
             reason: matched ? 'Condition satisfied' : 'Condition not satisfied',
@@ -494,7 +509,17 @@ export class PoliciesService {
    * Creates platform policy.
    */
   async createPlatformPolicy(data: CreatePolicyDto, staffId?: string): Promise<Policy> {
-    validatePolicy(data.resource, data.action, data.conditions);
+    if (
+      !isValidPlatformPolicyTarget(data.resource, data.action) ||
+      !data.conditions ||
+      typeof data.conditions !== 'object' ||
+      !('always' in data.conditions) ||
+      data.conditions.always !== true
+    ) {
+      throw AppError.badRequest(
+        'Platform policies require a valid platform target and unconditional conditions',
+      );
+    }
     const existing = await policiesRepo.findPlatformPolicyByName(data.name);
     if (existing) {
       throw AppError.conflict(`Platform policy with name '${data.name}' already exists`);
@@ -520,11 +545,21 @@ export class PoliciesService {
     staffId?: string,
   ): Promise<Policy> {
     const before = await this.getPlatformPolicyById(policyId);
-    validatePolicy(
-      data.resource ?? before.resource,
-      data.action ?? before.action,
-      data.conditions ?? before.conditions,
-    );
+    const conditions = data.conditions ?? before.conditions;
+    if (
+      !isValidPlatformPolicyTarget(
+        data.resource ?? before.resource,
+        data.action ?? before.action,
+      ) ||
+      !conditions ||
+      typeof conditions !== 'object' ||
+      !('always' in conditions) ||
+      conditions.always !== true
+    ) {
+      throw AppError.badRequest(
+        'Platform policies require a valid platform target and unconditional conditions',
+      );
+    }
 
     if (data.name) {
       const existing = await policiesRepo.findPlatformPolicyByName(data.name);

@@ -7,8 +7,8 @@ export const PLATFORM_PERMISSIONS = {
   BLOG_DELETE: 'blog:delete',
   BLOG_REVIEW: 'blog:review',
   BLOG_TAXONOMY: 'blog:manage_taxonomy',
-  BLOG_AUTHORS:'blog:manage_authors',
-  BLOG_MEDIA:'blog:manage_media',
+  BLOG_AUTHORS: 'blog:manage_authors',
+  BLOG_MEDIA: 'blog:manage_media',
   BLOG_READ: 'blog:read',
   BLOG_CREATE: 'blog:create',
   BLOG_UPDATE: 'blog:update',
@@ -111,11 +111,41 @@ export interface PlatformPermissionDefinition {
 }
 
 export const PLATFORM_PERMISSION_CATALOGUE: PlatformPermissionDefinition[] = [
-{key:PLATFORM_PERMISSIONS.BLOG_AUTHORS,name:'Manage blog authors',description:'Manage public author profiles',resource:'blog',action:'manage_authors'},
-{key:PLATFORM_PERMISSIONS.BLOG_MEDIA,name:'Manage blog media',description:'Upload and verify editorial images',resource:'blog',action:'manage_media'},
-{key:PLATFORM_PERMISSIONS.BLOG_TAXONOMY,name:'Manage blog taxonomy',description:'Manage editorial categories and tags',resource:'blog',action:'manage_taxonomy'},
-{key:PLATFORM_PERMISSIONS.BLOG_DELETE,name:'Delete posts',description:'Soft-delete blog posts',resource:'blog',action:'delete'},
-{key:PLATFORM_PERMISSIONS.BLOG_REVIEW,name:'Review posts',description:'Approve or request editorial changes',resource:'blog',action:'review'},
+  {
+    key: PLATFORM_PERMISSIONS.BLOG_AUTHORS,
+    name: 'Manage blog authors',
+    description: 'Manage public author profiles',
+    resource: 'blog',
+    action: 'manage_authors',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.BLOG_MEDIA,
+    name: 'Manage blog media',
+    description: 'Upload and verify editorial images',
+    resource: 'blog',
+    action: 'manage_media',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.BLOG_TAXONOMY,
+    name: 'Manage blog taxonomy',
+    description: 'Manage editorial categories and tags',
+    resource: 'blog',
+    action: 'manage_taxonomy',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.BLOG_DELETE,
+    name: 'Delete posts',
+    description: 'Soft-delete blog posts',
+    resource: 'blog',
+    action: 'delete',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.BLOG_REVIEW,
+    name: 'Review posts',
+    description: 'Approve or request editorial changes',
+    resource: 'blog',
+    action: 'review',
+  },
   {
     key: PLATFORM_PERMISSIONS.BLOG_SCHEDULE,
     name: 'Schedule blog posts',
