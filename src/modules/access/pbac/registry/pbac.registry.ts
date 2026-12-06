@@ -4,7 +4,10 @@ import { policyResource } from '@/modules/access/pbac/admin/policies.resource';
 import { roleResource } from '@/modules/access/rbac/roles.resource';
 import { addressResource } from '@/modules/addresses/addresses.resource';
 import { activityResource, usageResource } from '@/modules/analytics/activity.resource';
+import { analyticsResource } from '@/modules/analytics/analytics.resource';
 import { reportResource } from '@/modules/analytics/reports.resource';
+import { auditResource } from '@/modules/audit/audit.resource';
+import { billingResource } from '@/modules/billing/billing.resource';
 import { chatResource } from '@/modules/chat/chat.resource';
 import { apiKeyResource, webhookResource } from '@/modules/developers/developers.resources';
 import {
@@ -12,12 +15,14 @@ import {
   emailSuppressionResource,
   emailTemplateResource,
 } from '@/modules/email-templates/email-templates.resource';
+import { fileResource } from '@/modules/files/files.resource';
 import { invitationResource } from '@/modules/identity/invitations/invitations.resource';
 import { leadResource } from '@/modules/leads/leads.resource';
 import {
   onboardingResource,
   supportTicketResource,
 } from '@/modules/onboarding/onboarding.resource';
+import { orgResource } from '@/modules/organization/org.resource';
 import { tenantResource } from '@/modules/tenants/tenants.resource';
 import {
   whatsAppAccountResource,
@@ -188,75 +193,17 @@ export const PBAC_REGISTRY: {
     whatsAppConversationResource,
     activityResource,
     usageResource,
-    {
-      resource: 'analytics',
-      displayName: 'Workspace analytics',
-      description: 'Workspace overview with independently scoped source records',
-      actions: ['read', '*'],
-      attributes: [
-        {
-          name: 'Tenant ID',
-          path: 'resource.tenantId',
-          type: 'string',
-          description: 'Workspace identity',
-        },
-      ],
-    },
+    analyticsResource,
     addressResource,
     whatsAppTemplateResource,
     whatsAppCampaignResource,
     emailTemplateResource,
     reportResource,
     groupResource,
-    {
-      resource: 'files',
-      displayName: 'Files and folders',
-      description: 'Workspace file ownership, folder and organization scopes',
-      actions: ['read', 'create', 'update', 'delete', 'share', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'ownerMemberId',
-        'createdByMemberId',
-        'folderId',
-        'departmentId',
-        'shiftId',
-        'visibility',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `File ${key}`,
-      })),
-    },
+    fileResource,
     leadResource,
     tenantResource,
-    {
-      resource: 'billing',
-      displayName: 'Billing & Subscriptions',
-      description: 'Payment orders, invoices, and subscriptions',
-      actions: ['read', 'manage', 'checkout', '*'],
-      attributes: [
-        {
-          name: 'Tenant ID',
-          path: 'resource.tenantId',
-          type: 'string',
-          description: 'Workspace owning the billing record',
-        },
-        {
-          name: 'Currency',
-          path: 'resource.currency',
-          type: 'string',
-          description: 'Three-letter ISO currency code',
-        },
-        {
-          name: 'Status',
-          path: 'resource.status',
-          type: 'string',
-          description: 'Payment or subscription status',
-        },
-      ],
-    },
+    billingResource,
     roleResource,
     emailDeliveryResource,
     emailSuppressionResource,
@@ -267,40 +214,9 @@ export const PBAC_REGISTRY: {
     chatResource,
     memberResource,
     invitationResource,
-    {
-      resource: 'audit',
-      displayName: 'Audit Trail',
-      description: 'Workspace security audit logs, exports, and retention policy',
-      actions: ['read', 'export', 'manage', '*'],
-      attributes: [
-        'id',
-        'tenantId',
-        'userId',
-        'actorUserId',
-        'action',
-        'entityType',
-        'result',
-        'source',
-      ].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Audit log ${key}`,
-      })),
-    },
+    auditResource,
     policyResource,
-    {
-      resource: 'org',
-      displayName: 'Organization Structure',
-      description: 'Departments, shifts, reporting hierarchy, and member scopes',
-      actions: ['read', 'create', 'update', 'delete', '*'],
-      attributes: ['id', 'tenantId', 'name', 'code'].map((key) => ({
-        name: key,
-        path: `resource.${key}`,
-        type: 'string' as const,
-        description: `Organization ${key}`,
-      })),
-    },
+    orgResource,
   ],
   commonActorAttributes: COMMON_ACTOR_ATTRIBUTES,
   commonEnvAttributes: COMMON_ENV_ATTRIBUTES,

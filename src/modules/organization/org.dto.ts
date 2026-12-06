@@ -18,7 +18,7 @@ export const memberIdParamDto = z.object({
 });
 
 export const entityParamsDto = z.object({
-  entityType: z.string().trim().min(1).max(64),
+  entityType: z.literal('Lead'),
   entityId: z.string().uuid(),
 });
 
@@ -77,7 +77,7 @@ export const setManagerDto = z.object({
 export type SetManagerDto = z.infer<typeof setManagerDto>;
 
 export const assignmentBodyDto = z.object({
-  entityType: z.string().trim().min(1).max(64),
+  entityType: z.literal('Lead'),
   entityId: z.string().uuid(),
   assigneeMemberId: z.string().uuid(),
 });

@@ -28,6 +28,7 @@ export async function assignEntity(
       and(
         eq(tenantMembers.tenantId, tenantId),
         eq(tenantMembers.id, assigneeMemberId),
+        eq(tenantMembers.status, 'ACTIVE'),
         isNull(tenantMembers.deletedAt),
       ),
     )
