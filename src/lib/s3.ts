@@ -71,7 +71,7 @@ export function getS3ClientForHost(explicitHost?: string): S3Client {
 const Bucket = env.S3_BUCKET;
 
 export interface CreateUploadPostOptions {
-  maxBytes?:number;
+  maxBytes?: number;
   key: string;
   contentType: string;
   expiresIn?: number;
@@ -96,7 +96,11 @@ export function createUploadPost({
     Expires: expiresIn,
     Fields: { 'Content-Type': contentType },
     Conditions: [
-      ['content-length-range', 1, Math.min(maxBytes??Infinity,env.S3_MAX_UPLOAD_MB * 1024 * 1024)],
+      [
+        'content-length-range',
+        1,
+        Math.min(maxBytes ?? Infinity, env.S3_MAX_UPLOAD_MB * 1024 * 1024),
+      ],
       ['eq', '$Content-Type', contentType],
     ],
   });

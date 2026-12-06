@@ -258,7 +258,16 @@ export const TENANT_TABLES: TenantTableRegistration[] = [
  */
 export const PRIMARY_ONLY_TABLES: string[] = [
   // Global marketing content never participates in tenant database routing.
-  'BlogPost','BlogPostSlug','BlogAuthor','BlogCategory','BlogCategorySlug','BlogTag','BlogTagSlug','BlogPostCategory','BlogPostTag','BlogMedia',
+  'BlogPost',
+  'BlogPostSlug',
+  'BlogAuthor',
+  'BlogCategory',
+  'BlogCategorySlug',
+  'BlogTag',
+  'BlogTagSlug',
+  'BlogPostCategory',
+  'BlogPostTag',
+  'BlogMedia',
   'TenantSsoDomain',
   'UserSsoIdentity',
   'PlatformWhatsAppAccountRegistry',

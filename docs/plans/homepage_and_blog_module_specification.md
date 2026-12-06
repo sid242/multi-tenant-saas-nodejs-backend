@@ -1663,34 +1663,34 @@ This is the authoritative implementation report and replaces the earlier increme
 
 ### 27.1 Detailed implementation status
 
-| Area | Status | Implemented behavior and evidence |
-| --- | --- | --- |
-| Repository integration | Implemented | Reuses Next.js App Router, feature barrels, controlled forms, TanStack Query, the existing cookie BFF, Express validation/auth, primary Drizzle database, platform audit log, S3 and BullMQ. Tenant roles and databases do not own global content. |
-| Homepage layout | Implemented | Public responsive hero, capability overview, problem/solution, setup workflow, audience use cases, feature showcase, security explanation, plans CTA, FAQs and footer. Existing routes and shipped capabilities are used; fabricated metrics, logos, testimonials, certification and pricing were not added. |
-| Header and mobile navigation | Implemented and browser checked | Shared marketing header/footer, mobile Sheet navigation with accessible dialog semantics, Escape dismissal and focus behavior. Mobile sign-in visibility corrected. No horizontal overflow at the tested 390px viewport. |
-| Latest insights | Implemented | Homepage fetches up to three published public posts; cards include available cover, author, date, reading time and category context. Empty/unavailable feed hides the section. |
-| Primary database and migrations | Applied locally | Ten blog tables, relational constraints, indexes, lifecycle checks, optimistic versions and unique slug registries. All ten registered as primary-only so tenant provisioning does not copy blog tables. Migrations 0108, 0109 and 0110 applied to the local database. |
-| Post management API | Implemented | Validated draft creation, paginated listing/detail, versioned editing, duplication, preview, URL history, lifecycle transitions and soft deletion. Stale versions produce 409; client-supplied actor/status/scope fields are rejected. |
-| CMS list | Implemented and browser checked | Search title/slug/author name; status, author, category, tag and inclusive UTC publication date range; updated/created/published/title sorting; server pagination. Author, categories and publishing/update dates shown. Loading/error/empty and forbidden states included. |
-| Post editor | Implemented and browser checked | Dedicated create/edit page with title-generated editable slug, excerpt, controlled rich editor, author, verified cover and alt text, featured flag, multiple categories/tags, SEO/social metadata and robots controls. Manual slug edits are preserved; database uniqueness remains authoritative. Live and scheduled posts require unpublish/cancel before editing. |
-| Rich text | Implemented and tested | Reuses the existing editor. Bounded HTML is sanitized at the backend with explicit tag, attribute, style, URL and local-image allowlists; unsafe executable markup is stripped. Legacy paragraph documents remain supported. Preview and public detail share BlogArticle. |
-| Review workflow | Implemented | Submit for review, approve and request changes with independent review permission, version checks and audit entries. An unresolved in-review post cannot publish/schedule. Editing review content returns it to draft. |
-| Publication and deletion | Implemented and tested | Publish now, unpublish, archive, duplicate draft and soft-delete confirmation. Deleted/draft/in-review/archived/future scheduled posts are excluded from all public reads. Soft deleting scheduled posts preserves database timestamp invariants while preventing worker publication. |
-| Scheduling | Implemented and database/queue tested | Future timestamps require an offset and are stored in UTC; editor uses local date/time converted to UTC. Existing maintenance worker registers an idempotent one-minute schedule, locks due rows, rechecks eligibility and publishes transactionally. Reprocessing is idempotent. Cancel uses the unpublish transition. |
-| Categories | Implemented and browser checked | Dedicated full-page create/edit form: name, slug, description, active status, display order, SEO title and meta description. Multiple assignments, paginated management, transactional slug history, active assignment checks and inactivation. Existing inactive assignments are retained. Destructive deletion/reassignment is not exposed. |
-| Tags | Implemented and browser checked | Flat taxonomy with normalized unique names, unique reserved slugs, description, active status, paginated management and multiple assignment. Renamed archives resolve directly to their latest slug. |
-| Authors | Implemented and browser checked | Independent public display name, bio, slug and active status; paginated create/edit/inactivate management and post selection. Private account contact data is never projected publicly. |
-| Media | Implemented and browser checked | Permission-gated library, presigned S3 upload, required alt text, authoritative byte signature/declared-size verification, PNG/JPEG limits of 5MiB, 8000px per side and 32MP. Confirmation copies into an immutable verified key before use. Cover selection and copied delivery URLs support inline images. |
-| Media delivery | Implemented and production checked | Same-origin BFF streams verified image bytes with content type/size checks and nosniff. Anonymous access requires a published post reference; draft preview requires a staff session. No-store prevents stale unpublished images. Production CSP remains intact; browser images are not redirected to local HTTP storage. |
-| Public listing | Implemented and browser checked | Server-rendered /blog with search, category navigation, featured labels, cards, bounded query pagination, empty/error states and canonical URLs. |
-| Public archives | Implemented and browser checked | Published-only category/tag archive pages with pagination and true server HTTP 308 historical redirects. Category SEO overrides respected. Tag archives are noindex and excluded from sitemap to avoid thin indexable pages. |
-| Public article | Implemented and browser checked | Title, excerpt, rich content, cover, author/bio, dates/reading time, categories/tags, URL copy/share actions and automatic related articles. Same-category related posts preferred; latest published fallback excludes the current post. |
-| Slug integrity | Implemented and database/browser tested | Stable UUID identity, reserved current/history slugs, row locks, optimistic versions and atomic updates. Every old published post/category/tag URL resolves directly to the newest canonical URL. Historical post slugs cannot be claimed by another post. Concurrent competing creates have one winner. |
-| Public privacy and authorization | Implemented and tested | Published-only backend projections, tenant-token rejection, unauthenticated 401, missing-permission 403, staff session preview, hidden unauthorized controls and permission-gated direct routes. Browser read-only role cannot create/upload; anonymous staff navigation goes to platform login. |
-| SEO | Implemented and browser checked | Trusted metadataBase/origin, canonical current URLs, SEO title/description, Open Graph using cover image, robots controls and escaped nonce-bearing BlogPosting JSON-LD. Dynamic sitemap excludes drafts/deleted/noindex posts and historical URLs. |
-| Cache freshness | Implemented and lifecycle tested | Public/backend/media reads use no-store; successful admin mutations invalidate blog-admin query keys. Public visibility and URL resolution change immediately after lifecycle updates. No separate stale public cache requires invalidation. |
-| Audit | Implemented | Post creation/edit/slug/lifecycle/review/deletion, taxonomy changes, author changes and confirmed media write existing platform audit rows. Editorial post actions include the request ID when available. Bodies and private profile payloads are not logged. |
-| Working-tree cleanup and formatting | Completed | 412 content-identical files restored to committed bytes/index metadata. Implementation changes committed and pushed to feature/homepage-blog in both repositories. Existing unrelated untracked code-review/pr-review directories preserved. No repository-wide formatting performed. npm run check and both CI workflows exclude formatting at the user's request; manual format scripts remain available. |
+| Area                                | Status                                  | Implemented behavior and evidence                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository integration              | Implemented                             | Reuses Next.js App Router, feature barrels, controlled forms, TanStack Query, the existing cookie BFF, Express validation/auth, primary Drizzle database, platform audit log, S3 and BullMQ. Tenant roles and databases do not own global content.                                                                                                                                                          |
+| Homepage layout                     | Implemented                             | Public responsive hero, capability overview, problem/solution, setup workflow, audience use cases, feature showcase, security explanation, plans CTA, FAQs and footer. Existing routes and shipped capabilities are used; fabricated metrics, logos, testimonials, certification and pricing were not added.                                                                                                |
+| Header and mobile navigation        | Implemented and browser checked         | Shared marketing header/footer, mobile Sheet navigation with accessible dialog semantics, Escape dismissal and focus behavior. Mobile sign-in visibility corrected. No horizontal overflow at the tested 390px viewport.                                                                                                                                                                                    |
+| Latest insights                     | Implemented                             | Homepage fetches up to three published public posts; cards include available cover, author, date, reading time and category context. Empty/unavailable feed hides the section.                                                                                                                                                                                                                              |
+| Primary database and migrations     | Applied locally                         | Ten blog tables, relational constraints, indexes, lifecycle checks, optimistic versions and unique slug registries. All ten registered as primary-only so tenant provisioning does not copy blog tables. Migrations 0108, 0109 and 0110 applied to the local database.                                                                                                                                      |
+| Post management API                 | Implemented                             | Validated draft creation, paginated listing/detail, versioned editing, duplication, preview, URL history, lifecycle transitions and soft deletion. Stale versions produce 409; client-supplied actor/status/scope fields are rejected.                                                                                                                                                                      |
+| CMS list                            | Implemented and browser checked         | Search title/slug/author name; status, author, category, tag and inclusive UTC publication date range; updated/created/published/title sorting; server pagination. Author, categories and publishing/update dates shown. Loading/error/empty and forbidden states included.                                                                                                                                 |
+| Post editor                         | Implemented and browser checked         | Dedicated create/edit page with title-generated editable slug, excerpt, controlled rich editor, author, verified cover and alt text, featured flag, multiple categories/tags, SEO/social metadata and robots controls. Manual slug edits are preserved; database uniqueness remains authoritative. Live and scheduled posts require unpublish/cancel before editing.                                        |
+| Rich text                           | Implemented and tested                  | Reuses the existing editor. Bounded HTML is sanitized at the backend with explicit tag, attribute, style, URL and local-image allowlists; unsafe executable markup is stripped. Legacy paragraph documents remain supported. Preview and public detail share BlogArticle.                                                                                                                                   |
+| Review workflow                     | Implemented                             | Submit for review, approve and request changes with independent review permission, version checks and audit entries. An unresolved in-review post cannot publish/schedule. Editing review content returns it to draft.                                                                                                                                                                                      |
+| Publication and deletion            | Implemented and tested                  | Publish now, unpublish, archive, duplicate draft and soft-delete confirmation. Deleted/draft/in-review/archived/future scheduled posts are excluded from all public reads. Soft deleting scheduled posts preserves database timestamp invariants while preventing worker publication.                                                                                                                       |
+| Scheduling                          | Implemented and database/queue tested   | Future timestamps require an offset and are stored in UTC; editor uses local date/time converted to UTC. Existing maintenance worker registers an idempotent one-minute schedule, locks due rows, rechecks eligibility and publishes transactionally. Reprocessing is idempotent. Cancel uses the unpublish transition.                                                                                     |
+| Categories                          | Implemented and browser checked         | Dedicated full-page create/edit form: name, slug, description, active status, display order, SEO title and meta description. Multiple assignments, paginated management, transactional slug history, active assignment checks and inactivation. Existing inactive assignments are retained. Destructive deletion/reassignment is not exposed.                                                               |
+| Tags                                | Implemented and browser checked         | Flat taxonomy with normalized unique names, unique reserved slugs, description, active status, paginated management and multiple assignment. Renamed archives resolve directly to their latest slug.                                                                                                                                                                                                        |
+| Authors                             | Implemented and browser checked         | Independent public display name, bio, slug and active status; paginated create/edit/inactivate management and post selection. Private account contact data is never projected publicly.                                                                                                                                                                                                                     |
+| Media                               | Implemented and browser checked         | Permission-gated library, presigned S3 upload, required alt text, authoritative byte signature/declared-size verification, PNG/JPEG limits of 5MiB, 8000px per side and 32MP. Confirmation copies into an immutable verified key before use. Cover selection and copied delivery URLs support inline images.                                                                                                |
+| Media delivery                      | Implemented and production checked      | Same-origin BFF streams verified image bytes with content type/size checks and nosniff. Anonymous access requires a published post reference; draft preview requires a staff session. No-store prevents stale unpublished images. Production CSP remains intact; browser images are not redirected to local HTTP storage.                                                                                   |
+| Public listing                      | Implemented and browser checked         | Server-rendered /blog with search, category navigation, featured labels, cards, bounded query pagination, empty/error states and canonical URLs.                                                                                                                                                                                                                                                            |
+| Public archives                     | Implemented and browser checked         | Published-only category/tag archive pages with pagination and true server HTTP 308 historical redirects. Category SEO overrides respected. Tag archives are noindex and excluded from sitemap to avoid thin indexable pages.                                                                                                                                                                                |
+| Public article                      | Implemented and browser checked         | Title, excerpt, rich content, cover, author/bio, dates/reading time, categories/tags, URL copy/share actions and automatic related articles. Same-category related posts preferred; latest published fallback excludes the current post.                                                                                                                                                                    |
+| Slug integrity                      | Implemented and database/browser tested | Stable UUID identity, reserved current/history slugs, row locks, optimistic versions and atomic updates. Every old published post/category/tag URL resolves directly to the newest canonical URL. Historical post slugs cannot be claimed by another post. Concurrent competing creates have one winner.                                                                                                    |
+| Public privacy and authorization    | Implemented and tested                  | Published-only backend projections, tenant-token rejection, unauthenticated 401, missing-permission 403, staff session preview, hidden unauthorized controls and permission-gated direct routes. Browser read-only role cannot create/upload; anonymous staff navigation goes to platform login.                                                                                                            |
+| SEO                                 | Implemented and browser checked         | Trusted metadataBase/origin, canonical current URLs, SEO title/description, Open Graph using cover image, robots controls and escaped nonce-bearing BlogPosting JSON-LD. Dynamic sitemap excludes drafts/deleted/noindex posts and historical URLs.                                                                                                                                                         |
+| Cache freshness                     | Implemented and lifecycle tested        | Public/backend/media reads use no-store; successful admin mutations invalidate blog-admin query keys. Public visibility and URL resolution change immediately after lifecycle updates. No separate stale public cache requires invalidation.                                                                                                                                                                |
+| Audit                               | Implemented                             | Post creation/edit/slug/lifecycle/review/deletion, taxonomy changes, author changes and confirmed media write existing platform audit rows. Editorial post actions include the request ID when available. Bodies and private profile payloads are not logged.                                                                                                                                               |
+| Working-tree cleanup and formatting | Completed                               | 412 content-identical files restored to committed bytes/index metadata. Implementation changes committed and pushed to feature/homepage-blog in both repositories. Existing unrelated untracked code-review/pr-review directories preserved. No repository-wide formatting performed. npm run check and both CI workflows exclude formatting at the user's request; manual format scripts remain available. |
 
 ### 27.2 Architecture, files and routes
 
@@ -1704,15 +1704,15 @@ Data flow:
 
 Inspected/reused integration points: frontend AGENTS.md, package.json, src/proxy.ts, src/config/routes.ts, src/config/permissions.ts, src/lib/server/{backend,env}.ts, src/lib/api/http.ts, src/app/api/proxy/[...path]/route.ts, src/features/platform/constants.ts and components/platform-permission-gate.tsx, shared FormWrapper/controlled inputs/rich editor and design rules; backend AGENTS.md, src/{app,routes}.ts, src/config/{db,env,redis}.ts, src/middleware/{platform,validate}.ts, src/lib/{responses,s3}.ts, platform permission/audit schemas, tenancy registry and queue workers. The implementation skills used were design-system, scaffold-feature, scaffold-bff-route, verify-platform-and-tenant-flows, run-verification, db-migration, create-module, testing-workflow and create-queue-worker.
 
-| Repository | Main implementation files |
-| --- | --- |
-| Frontend marketing | src/features/marketing/*; src/app/(marketing)/{layout,page}.tsx; src/components/organisms/marketing-header.tsx; src/components/molecules/mobile-navigation/* |
-| Frontend public blog | src/features/blog/{schemas,server,index}.ts and components/*; src/app/(marketing)/blog/*; src/components/organisms/blog-article.tsx; src/app/sitemap.ts; src/app/api/blog/media/[id]/route.ts |
-| Frontend CMS | src/features/blog-admin/{api,keys,queries,schemas,slug.utils,taxonomy,media,index}.ts; components/{blog-manager,blog-filters,blog-form-page,editorial-tools,schedule-post,blog-preview,taxonomy-manager,category-form-page,media-manager}.tsx |
-| Frontend integration/tests | src/config/{routes,permissions}.ts; src/features/platform/constants.ts; src/components/molecules/forms/file-input/*; e2e/blog-editorial.e2e.ts; src/features/blog-admin/schemas.test.ts |
-| Backend domain | src/modules/blog/blog.{dto,routes,controller,service,repository}.ts; blog-taxonomy.repository.ts; blog-assets.repository.ts |
-| Backend persistence/integration | src/db/schema/content/{blog,index}.ts; src/db/tenancy/tenant-tables.ts; src/modules/platform/platform.permissions.ts; src/routes.ts; src/lib/s3.ts; src/queues/workers/{index,maintenance.worker}.ts |
-| Backend tests | test/blog-dto.test.ts; test/blog-media.test.ts; test/integration/blog/blog-local.test.ts; src/scripts/blog-browser-fixture.ts |
+| Repository                      | Main implementation files                                                                                                                                                                                                                     |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend marketing              | src/features/marketing/_; src/app/(marketing)/{layout,page}.tsx; src/components/organisms/marketing-header.tsx; src/components/molecules/mobile-navigation/_                                                                                  |
+| Frontend public blog            | src/features/blog/{schemas,server,index}.ts and components/_; src/app/(marketing)/blog/_; src/components/organisms/blog-article.tsx; src/app/sitemap.ts; src/app/api/blog/media/[id]/route.ts                                                 |
+| Frontend CMS                    | src/features/blog-admin/{api,keys,queries,schemas,slug.utils,taxonomy,media,index}.ts; components/{blog-manager,blog-filters,blog-form-page,editorial-tools,schedule-post,blog-preview,taxonomy-manager,category-form-page,media-manager}.tsx |
+| Frontend integration/tests      | src/config/{routes,permissions}.ts; src/features/platform/constants.ts; src/components/molecules/forms/file-input/*; e2e/blog-editorial.e2e.ts; src/features/blog-admin/schemas.test.ts                                                       |
+| Backend domain                  | src/modules/blog/blog.{dto,routes,controller,service,repository}.ts; blog-taxonomy.repository.ts; blog-assets.repository.ts                                                                                                                   |
+| Backend persistence/integration | src/db/schema/content/{blog,index}.ts; src/db/tenancy/tenant-tables.ts; src/modules/platform/platform.permissions.ts; src/routes.ts; src/lib/s3.ts; src/queues/workers/{index,maintenance.worker}.ts                                          |
+| Backend tests                   | test/blog-dto.test.ts; test/blog-media.test.ts; test/integration/blog/blog-local.test.ts; src/scripts/blog-browser-fixture.ts                                                                                                                 |
 
 Public routes: /, /blog, /blog/[slug], /blog/category/[slug], /blog/tag/[slug], /sitemap.xml and /api/blog/media/[id]. Query pagination uses ?page=N; no custom trailing slash behavior is introduced.
 
@@ -1720,40 +1720,41 @@ Platform routes: /platform/blog, /platform/blog/new, /platform/blog/[postId]/edi
 
 Schema: BlogPost, BlogAuthor, BlogCategory, BlogTag, BlogPostCategory, BlogPostTag, BlogPostSlug, BlogCategorySlug, BlogTagSlug and BlogMedia. Slug registries enforce reserved namespace uniqueness and one current slug per entity.
 
-| Migration | Local result | Purpose |
-| --- | --- | --- |
-| 0108_misty_justice.sql | Applied | Initial posts/authors/taxonomy/relationships and slug registries |
-| 0109_married_roughhouse.sql | Applied | Managed media metadata |
-| 0110_blog_permission_catalogue.sql | Applied | Canonical blog permission catalogue and grants to existing SUPER_ADMIN roles |
+| Migration                          | Local result | Purpose                                                                      |
+| ---------------------------------- | ------------ | ---------------------------------------------------------------------------- |
+| 0108_misty_justice.sql             | Applied      | Initial posts/authors/taxonomy/relationships and slug registries             |
+| 0109_married_roughhouse.sql        | Applied      | Managed media metadata                                                       |
+| 0110_blog_permission_catalogue.sql | Applied      | Canonical blog permission catalogue and grants to existing SUPER_ADMIN roles |
 
 ### 27.3 Actual API contract
 
 All backend endpoints below use /api/v1 as the base. Success responses use the existing {success,message,data,requestId} envelope. Invalid input returns 400, missing authentication 401, denied permission 403, missing/private content 404 and version/slug conflict 409.
 
-| Method | Relative endpoint | Operation |
-| --- | --- | --- |
-| GET / POST | /platform/blog/posts | Paginated filtered list / create draft |
-| GET / PATCH | /platform/blog/posts/:postId | Read / versioned edit |
-| POST | /platform/blog/posts/:postId/publish, /unpublish, /archive | Versioned lifecycle transition; unpublish also cancels scheduling |
-| POST | /platform/blog/posts/:postId/schedule | Version plus future offset-bearing scheduledAt |
-| POST | /platform/blog/posts/:postId/submit-review, /approve, /request-changes | Versioned review transitions |
-| POST | /platform/blog/posts/:postId/delete | Versioned soft delete; explicit action endpoint follows the implemented CMS contract |
-| POST | /platform/blog/posts/:postId/duplicate | Versioned source read; creates an independent draft with a unique slug |
-| GET | /platform/blog/posts/:postId/preview, /slug-history | Staff-only preview data / current and historical URLs |
-| GET / POST | /platform/blog/categories, /tags, /authors | Paginated management list / create |
-| PATCH | /platform/blog/categories/:id, /tags/:id, /authors/:id | Update or inactivate |
-| GET | /platform/blog/media | Paginated confirmed library |
-| POST | /platform/blog/media/upload | Create pending media and presigned upload details |
-| POST | /platform/blog/media/:id/confirm | Inspect uploaded bytes and confirm verified image |
-| GET | /platform/blog/media/:id/preview | Authorized short-lived storage delivery |
-| GET | /public/blog/posts, /posts/:slug | Published summary list / article or canonical resolution |
-| GET | /public/blog/categories | Active useful public categories |
-| GET | /public/blog/categories/:slug/posts, /tags/:slug/posts | Archive data or canonical archive resolution |
-| GET | /public/blog/sitemap | Current published indexable post URLs |
-| GET | /public/blog/media/:id | Only media referenced by published content |
-| GET (frontend) | /api/blog/media/:id or ?preview=1 | Same-origin image streaming; preview uses the staff cookie |
+| Method         | Relative endpoint                                                      | Operation                                                                            |
+| -------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| GET / POST     | /platform/blog/posts                                                   | Paginated filtered list / create draft                                               |
+| GET / PATCH    | /platform/blog/posts/:postId                                           | Read / versioned edit                                                                |
+| POST           | /platform/blog/posts/:postId/publish, /unpublish, /archive             | Versioned lifecycle transition; unpublish also cancels scheduling                    |
+| POST           | /platform/blog/posts/:postId/schedule                                  | Version plus future offset-bearing scheduledAt                                       |
+| POST           | /platform/blog/posts/:postId/submit-review, /approve, /request-changes | Versioned review transitions                                                         |
+| POST           | /platform/blog/posts/:postId/delete                                    | Versioned soft delete; explicit action endpoint follows the implemented CMS contract |
+| POST           | /platform/blog/posts/:postId/duplicate                                 | Versioned source read; creates an independent draft with a unique slug               |
+| GET            | /platform/blog/posts/:postId/preview, /slug-history                    | Staff-only preview data / current and historical URLs                                |
+| GET / POST     | /platform/blog/categories, /tags, /authors                             | Paginated management list / create                                                   |
+| PATCH          | /platform/blog/categories/:id, /tags/:id, /authors/:id                 | Update or inactivate                                                                 |
+| GET            | /platform/blog/media                                                   | Paginated confirmed library                                                          |
+| POST           | /platform/blog/media/upload                                            | Create pending media and presigned upload details                                    |
+| POST           | /platform/blog/media/:id/confirm                                       | Inspect uploaded bytes and confirm verified image                                    |
+| GET            | /platform/blog/media/:id/preview                                       | Authorized short-lived storage delivery                                              |
+| GET            | /public/blog/posts, /posts/:slug                                       | Published summary list / article or canonical resolution                             |
+| GET            | /public/blog/categories                                                | Active useful public categories                                                      |
+| GET            | /public/blog/categories/:slug/posts, /tags/:slug/posts                 | Archive data or canonical archive resolution                                         |
+| GET            | /public/blog/sitemap                                                   | Current published indexable post URLs                                                |
+| GET            | /public/blog/media/:id                                                 | Only media referenced by published content                                           |
+| GET (frontend) | /api/blog/media/:id or ?preview=1                                      | Same-origin image streaming; preview uses the staff cookie                           |
 
 Admin post list query example:
+
 ```text
 /platform/blog/posts?page=1&limit=20&status=published&search=Product&sortBy=published&sortOrder=desc&publishedFrom=2026-12-01&publishedTo=2026-12-05
 ```
@@ -1761,13 +1762,35 @@ Admin post list query example:
 The date range includes the whole ending UTC day. category/tag use slugs; author uses its stable UUID. Limits are 1–50, page is bounded, search is at most 200 characters. Public status/author/date filters cannot override public visibility.
 
 Draft creation body:
+
 ```json
-{"title":"Product guide","slug":"product-guide","excerpt":"A practical guide.","body":{"html":"<p>Article content.</p>"},"categoryIds":[],"tagIds":[],"robotsIndex":true,"robotsFollow":true}
+{
+  "title": "Product guide",
+  "slug": "product-guide",
+  "excerpt": "A practical guide.",
+  "body": { "html": "<p>Article content.</p>" },
+  "categoryIds": [],
+  "tagIds": [],
+  "robotsIndex": true,
+  "robotsFollow": true
+}
 ```
 
 Representative created response (other persisted fields omitted here for readability):
+
 ```json
-{"success":true,"message":"Created","data":{"id":"550e8400-e29b-41d4-a716-446655440000","title":"Product guide","slug":"product-guide","status":"draft","version":1},"requestId":"request-correlation-id"}
+{
+  "success": true,
+  "message": "Created",
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "title": "Product guide",
+    "slug": "product-guide",
+    "status": "draft",
+    "version": 1
+  },
+  "requestId": "request-correlation-id"
+}
 ```
 
 Publish body: {"version":1}. Schedule body: {"version":1,"scheduledAt":"2026-12-06T09:00:00+05:30"}. Updates include the current version. Public list data is an array of safe summaries; article resolution data is {"kind":"post","post":{...}} or {"kind":"redirect","slug":"current-slug"}. The public frontend converts the latter into a real HTTP 308 Location response.
@@ -1776,23 +1799,24 @@ Publish body: {"version":1}. Schedule body: {"version":1,"scheduledAt":"2026-12-
 
 The repository uses colon-separated permission keys, rather than introducing the illustrative dotted names from section 12.
 
-| Canonical permission | UI/API capability |
-| --- | --- |
-| blog:read | CMS list/detail, authenticated preview and URL history |
-| blog:create | Create and duplicate drafts (duplication also needs read) |
-| blog:update | Edit drafts and submit for review |
-| blog:publish | Publish, unpublish/cancel schedule and archive |
-| blog:schedule | Schedule publication |
-| blog:review | Approve or request changes |
-| blog:delete | Soft-delete content |
-| blog:manage_taxonomy | Create/edit/inactivate categories and tags |
-| blog:manage_authors | Create/edit/inactivate public author profiles |
-| blog:manage_media | Upload/confirm/manage media |
-| platform_audit:read (existing) | Inspect existing platform audit history |
+| Canonical permission           | UI/API capability                                         |
+| ------------------------------ | --------------------------------------------------------- |
+| blog:read                      | CMS list/detail, authenticated preview and URL history    |
+| blog:create                    | Create and duplicate drafts (duplication also needs read) |
+| blog:update                    | Edit drafts and submit for review                         |
+| blog:publish                   | Publish, unpublish/cancel schedule and archive            |
+| blog:schedule                  | Schedule publication                                      |
+| blog:review                    | Approve or request changes                                |
+| blog:delete                    | Soft-delete content                                       |
+| blog:manage_taxonomy           | Create/edit/inactivate categories and tags                |
+| blog:manage_authors            | Create/edit/inactivate public author profiles             |
+| blog:manage_media              | Upload/confirm/manage media                               |
+| platform_audit:read (existing) | Inspect existing platform audit history                   |
 
 Author/taxonomy/media option lists also permit the relevant read/create/update permissions needed to compose a post. This does not grant those users management mutations. Tenancy RBAC never grants these platform capabilities. Historical URLs cannot be manually retired/reassigned through the CMS.
 
 Actual audit actions:
+
 - blog.post.created, blog.post.updated, blog.post.slug_changed
 - blog.post.published, blog.post.unpublished, blog.post.archived, blog.post.scheduled
 - blog.post.submit-review, blog.post.approve, blog.post.request-changes, blog.post.delete
@@ -1805,18 +1829,18 @@ Slug changes and their audit writes share the content transaction. Inactivation 
 
 Artifacts are copied into docs/verification/homepage-blog in both repositories. Images contain disposable synthetic content; test fixture content and accounts are cleaned after verification.
 
-| Screenshot | Evidence |
-| --- | --- |
-| [Homepage desktop](../verification/homepage-blog/homepage-desktop.png) | Desktop marketing composition |
-| [Homepage mobile](../verification/homepage-blog/homepage-mobile.png) | 390px responsive header, hero and navigation |
-| [CMS list](../verification/homepage-blog/blog-admin-list.png) | Authenticated management |
-| [CMS editor](../verification/homepage-blog/blog-admin-editor.png) | Dedicated draft form and rich content |
-| [Taxonomy management](../verification/homepage-blog/blog-admin-taxonomy.png) | Category management |
-| [Slug history](../verification/homepage-blog/blog-slug-history.png) | Current and historical URL records |
-| [Public listing](../verification/homepage-blog/blog-public-list.png) | Published search result |
-| [Public category](../verification/homepage-blog/blog-public-category.png) | Category archive |
-| [Public article](../verification/homepage-blog/blog-public-article.png) | Article, author, cover and related content |
-| [Mobile archive](../verification/homepage-blog/blog-mobile.png) | Responsive public content |
+| Screenshot                                                                   | Evidence                                     |
+| ---------------------------------------------------------------------------- | -------------------------------------------- |
+| [Homepage desktop](../verification/homepage-blog/homepage-desktop.png)       | Desktop marketing composition                |
+| [Homepage mobile](../verification/homepage-blog/homepage-mobile.png)         | 390px responsive header, hero and navigation |
+| [CMS list](../verification/homepage-blog/blog-admin-list.png)                | Authenticated management                     |
+| [CMS editor](../verification/homepage-blog/blog-admin-editor.png)            | Dedicated draft form and rich content        |
+| [Taxonomy management](../verification/homepage-blog/blog-admin-taxonomy.png) | Category management                          |
+| [Slug history](../verification/homepage-blog/blog-slug-history.png)          | Current and historical URL records           |
+| [Public listing](../verification/homepage-blog/blog-public-list.png)         | Published search result                      |
+| [Public category](../verification/homepage-blog/blog-public-category.png)    | Category archive                             |
+| [Public article](../verification/homepage-blog/blog-public-article.png)      | Article, author, cover and related content   |
+| [Mobile archive](../verification/homepage-blog/blog-mobile.png)              | Responsive public content                    |
 
 The browser flow checks for page JavaScript errors, mobile horizontal overflow, navigation dialog Escape behavior, real image decoding, category metadata and HTTP 308 responses. These are focused accessibility and rendering checks; no formal WCAG conformance claim or field Core Web Vitals certification is made.
 
@@ -1824,25 +1848,26 @@ Local standalone production observations from the final production browser run: 
 
 ### 27.6 Test report
 
-| Check | Result | Detail |
-| --- | --- | --- |
-| Frontend npm run check | Passed | Strict typecheck, repository ESLint (8 existing non-blocking warnings), 84 Vitest files / 450 tests. No formatting step. |
-| Frontend npm run build | Passed | Next.js 16.4.6 production compilation, TypeScript and route generation including all blog/CMS/media/sitemap routes. |
-| Backend typecheck and build | Passed | tsc --noEmit and tsup API/worker build. |
-| Backend changed-domain lint | Passed | Blog module, DTO tests and local integration test. |
-| Drizzle npm run db:check | Passed | Migration metadata consistency; all three module migrations applied locally. |
-| Backend focused unit/registry tests | Passed | 15 tests: blog DTO/security 5, image validation 1, primary/tenant registry and database operations 9. |
-| Local database/API/queue lifecycle | Passed | Real PostgreSQL transactions, date range boundaries, stale updates, concurrent slug collisions, privacy, editorial transitions, soft-deleting scheduled posts, sitemap exclusions, real BullMQ/Redis publishing and idempotent reprocessing. API checks cover anonymous/missing-permission/tenant-token denial. |
-| Authenticated Edge browser flow | Passed | Development run: 2 tests in 53.4s; final standalone production run: 2 tests in 28.8s. Includes real staff session, category/tag/author creation, verified S3 upload, title slug suggestion, author/date filters, draft/preview/publish, anonymous search/article/archive, related posts, image decoding, rename redirects and delete 404. |
-| Standalone production Edge flow | Passed | Final run: 2 tests in 28.8s against the rebuilt standalone server, including the new filter/slug behavior, production CSP, real media decoding, publication, redirects and read-only gates. |
-| Read-only browser authorization | Passed | Mutation controls hidden, direct create page restricted, create/upload API returns 403, clearing the staff cookie redirects to platform login. |
-| Full backend repository suite | Passed locally after CI fixture fixes | Latest complete run: 854 tests, 852 passed, 2 opt-in tests skipped, 0 failures and 0 cancellations. The initial failures came from fixture audit cleanup, absent external geo reference data and a group-role grant actor missing its permissions. Fixes are test-only: authorized transaction-local audit cleanup, isolated geo fixture rows and an explicitly authorized fixture actor. Production security checks remain unchanged. |
+| Check                               | Result                                | Detail                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend npm run check              | Passed                                | Strict typecheck, repository ESLint (8 existing non-blocking warnings), 84 Vitest files / 450 tests. No formatting step.                                                                                                                                                                                                                                                                                                               |
+| Frontend npm run build              | Passed                                | Next.js 16.4.6 production compilation, TypeScript and route generation including all blog/CMS/media/sitemap routes.                                                                                                                                                                                                                                                                                                                    |
+| Backend typecheck and build         | Passed                                | tsc --noEmit and tsup API/worker build.                                                                                                                                                                                                                                                                                                                                                                                                |
+| Backend changed-domain lint         | Passed                                | Blog module, DTO tests and local integration test.                                                                                                                                                                                                                                                                                                                                                                                     |
+| Drizzle npm run db:check            | Passed                                | Migration metadata consistency; all three module migrations applied locally.                                                                                                                                                                                                                                                                                                                                                           |
+| Backend focused unit/registry tests | Passed                                | 15 tests: blog DTO/security 5, image validation 1, primary/tenant registry and database operations 9.                                                                                                                                                                                                                                                                                                                                  |
+| Local database/API/queue lifecycle  | Passed                                | Real PostgreSQL transactions, date range boundaries, stale updates, concurrent slug collisions, privacy, editorial transitions, soft-deleting scheduled posts, sitemap exclusions, real BullMQ/Redis publishing and idempotent reprocessing. API checks cover anonymous/missing-permission/tenant-token denial.                                                                                                                        |
+| Authenticated Edge browser flow     | Passed                                | Development run: 2 tests in 53.4s; final standalone production run: 2 tests in 28.8s. Includes real staff session, category/tag/author creation, verified S3 upload, title slug suggestion, author/date filters, draft/preview/publish, anonymous search/article/archive, related posts, image decoding, rename redirects and delete 404.                                                                                              |
+| Standalone production Edge flow     | Passed                                | Final run: 2 tests in 28.8s against the rebuilt standalone server, including the new filter/slug behavior, production CSP, real media decoding, publication, redirects and read-only gates.                                                                                                                                                                                                                                            |
+| Read-only browser authorization     | Passed                                | Mutation controls hidden, direct create page restricted, create/upload API returns 403, clearing the staff cookie redirects to platform login.                                                                                                                                                                                                                                                                                         |
+| Full backend repository suite       | Passed locally after CI fixture fixes | Latest complete run: 854 tests, 852 passed, 2 opt-in tests skipped, 0 failures and 0 cancellations. The initial failures came from fixture audit cleanup, absent external geo reference data and a group-role grant actor missing its permissions. Fixes are test-only: authorized transaction-local audit cleanup, isolated geo fixture rows and an explicitly authorized fixture actor. Production security checks remain unchanged. |
 
 CI follow-up: both workflow formatting gates were removed to honor the no-formatting instruction while retaining security, type, lint, test, build and migration checks. The 47 tests in the affected backend fixture suites pass. Current remote checks are attached to [frontend PR #36](https://github.com/sid242/nextjs-frontend/pull/36) and [backend PR #45](https://github.com/sid242/nodejs-backend/pull/45).
 
 Browser authentication uses a disposable real platform staff identity, role grants, persisted session and HttpOnly cookie. It does not mock backend responses. Password entry/MFA enrollment are outside this blog test. The loopback-only non-production fixture helper removes its own staff, roles, posts, slugs, taxonomy, authors, audit records and storage objects.
 
 Reproduce with both local services running (PowerShell):
+
 ```powershell
 # Frontend repository
 npm run check
@@ -1868,6 +1893,7 @@ The integration/browser tests create and clean disposable data; run them only ag
 ### 27.7 Local operation and deployment configuration
 
 Local services restored for review:
+
 - Frontend: http://localhost:3001 ; CMS: http://localhost:3001/platform/blog
 - API: http://localhost:3009 ; public blog API: /api/v1/public/blog/posts
 - PostgreSQL 5432, Redis 6379, MinIO 9000; existing persisted volumes retained.
@@ -1877,14 +1903,13 @@ Production must use a dedicated matching non-default BFF_SHARED_SECRET on fronte
 
 ### 27.8 Explicit scope decisions and limitations
 
-| Decision | Implemented policy |
-| --- | --- |
-| Categories and primary category | Multiple flat categories and tags. Optional hierarchy, category imagery and primary-category designation are not enabled. Category removal uses inactivation; referenced taxonomy is not destructively deleted. |
-| Authors | Public independent name/bio/slug profiles, without private contacts. Optional staff linking, avatar editing and author archive pages are not enabled. |
-| Related content | Automatic category-based related posts with latest fallback. Optional manual related-post curation is not enabled. |
-| Editorial features | Explicit saves with version conflict protection; review transitions available. Mandatory review before every draft publication, autosave, revision browsing and embedded external content are not enabled. Unresolved review is blocked from publishing. |
-| Media | Verified PNG/JPEG only. No public SVG, remote tracking images, base64 article storage or destructive media removal endpoint. Responsive variants are not generated by the current pipeline. |
-| SEO | Canonical URL is always the trusted internal current slug. Social image uses the verified cover. Thin tag archives remain noindex. No arbitrary canonical override. |
-| Marketing content | Only actual routes/capabilities used. Approved legal/contact/social destinations and customer proof were not supplied and are omitted rather than linking to placeholders. Pricing CTA uses the existing pricing route. |
-| Release evidence | Local module checks and the complete backend test suite passed. PR workflow status is available through the linked CI reports. Formal accessibility audit, production traffic performance and operational release approval are not asserted. |
-
+| Decision                        | Implemented policy                                                                                                                                                                                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Categories and primary category | Multiple flat categories and tags. Optional hierarchy, category imagery and primary-category designation are not enabled. Category removal uses inactivation; referenced taxonomy is not destructively deleted.                                          |
+| Authors                         | Public independent name/bio/slug profiles, without private contacts. Optional staff linking, avatar editing and author archive pages are not enabled.                                                                                                    |
+| Related content                 | Automatic category-based related posts with latest fallback. Optional manual related-post curation is not enabled.                                                                                                                                       |
+| Editorial features              | Explicit saves with version conflict protection; review transitions available. Mandatory review before every draft publication, autosave, revision browsing and embedded external content are not enabled. Unresolved review is blocked from publishing. |
+| Media                           | Verified PNG/JPEG only. No public SVG, remote tracking images, base64 article storage or destructive media removal endpoint. Responsive variants are not generated by the current pipeline.                                                              |
+| SEO                             | Canonical URL is always the trusted internal current slug. Social image uses the verified cover. Thin tag archives remain noindex. No arbitrary canonical override.                                                                                      |
+| Marketing content               | Only actual routes/capabilities used. Approved legal/contact/social destinations and customer proof were not supplied and are omitted rather than linking to placeholders. Pricing CTA uses the existing pricing route.                                  |
+| Release evidence                | Local module checks and the complete backend test suite passed. PR workflow status is available through the linked CI reports. Formal accessibility audit, production traffic performance and operational release approval are not asserted.             |

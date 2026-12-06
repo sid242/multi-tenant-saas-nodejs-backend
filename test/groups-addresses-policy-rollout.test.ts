@@ -12,8 +12,8 @@ import { env } from '@/config/env';
 import { cacheRedis, closeRedisClients, redis } from '@/config/redis';
 import {
   activityFeed,
-  auditLogs,
   addresses,
+  auditLogs,
   departments,
   emailTemplates,
   emailTemplateVersions,
@@ -975,7 +975,7 @@ after(async () => {
       await new Promise<void>((resolve, reject) =>
         server.close((err) => (err ? reject(err) : resolve())),
       );
-    await db.transaction(async tx => {
+    await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL app.allow_audit_purge = 'true'`);
       await tx.delete(auditLogs).where(inArray(auditLogs.tenantId, [tenantId, foreignWaTenantId]));
       await tx.delete(tenants).where(inArray(tenants.id, [tenantId, foreignWaTenantId]));

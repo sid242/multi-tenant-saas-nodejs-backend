@@ -215,17 +215,19 @@ export const blogPostTags = pgTable(
   ],
 );
 
-
 // scope: primary
 export const blogMedia = pgTable('BlogMedia', {
- id:uuid('id').defaultRandom().primaryKey(),
- key:text('key').notNull().unique(),
- filename:text('filename').notNull(),
- contentType:text('contentType').notNull(),
- size:integer('size').notNull(),
- width:integer('width'),height:integer('height'),
- alt:text('alt').notNull().default(''),
- confirmedAt:ts('confirmedAt'),
- createdByStaffId:uuid('createdByStaffId').references(()=>platformStaff.id,{onDelete:'set null'}),
- createdAt:ts('createdAt').notNull().defaultNow(),
+  id: uuid('id').defaultRandom().primaryKey(),
+  key: text('key').notNull().unique(),
+  filename: text('filename').notNull(),
+  contentType: text('contentType').notNull(),
+  size: integer('size').notNull(),
+  width: integer('width'),
+  height: integer('height'),
+  alt: text('alt').notNull().default(''),
+  confirmedAt: ts('confirmedAt'),
+  createdByStaffId: uuid('createdByStaffId').references(() => platformStaff.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: ts('createdAt').notNull().defaultNow(),
 });
