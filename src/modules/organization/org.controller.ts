@@ -1,7 +1,11 @@
 import type { Request, Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
+import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
+import { enforceRelatedResourceAction } from '@/modules/access/pbac/context/pbac.resource-scope';
+import { normalizeLeadResource } from '@/modules/leads/leads.policy';
+import { leadsRepo } from '@/modules/leads/leads.repository';
 import * as assignmentsService from '@/modules/organization/assignments/assignments.service';
 import * as hierarchyService from '@/modules/organization/hierarchy/hierarchy.service';
 
@@ -16,6 +20,21 @@ import type {
   UpdateTenantGeoAccessDto,
 } from './org.dto';
 import * as orgService from './org.service';
+
+async function requireLeadAssignmentAccess(
+  req: Request,
+  entityId: string,
+  action: 'read' | 'reassign',
+) {
+  const lead = await leadsRepo.findLeadById(req.tenant!.id, entityId, req.db);
+  if (!lead) throw AppError.notFound('Lead not found in this workspace');
+  await enforceRelatedResourceAction(
+    'leads',
+    action,
+    action === 'read' ? 'leads:read' : 'leads:update',
+    normalizeLeadResource(lead),
+  );
+}
 
 export const listDepartments = asyncHandler(async (req: Request, res: Response) => {
   const result = await orgService.listDepartments(req.tenant!.id);
@@ -131,12 +150,14 @@ export const rebuildHierarchy = asyncHandler(async (req: Request, res: Response)
 
 export const listEntityAssignees = asyncHandler(async (req: Request, res: Response) => {
   const { entityType, entityId } = req.valid!.params as { entityType: string; entityId: string };
+  await requireLeadAssignmentAccess(req, entityId, 'read');
   const result = await assignmentsService.listEntityAssignees(req.tenant!.id, entityType, entityId);
   AppResponse.ok(result, 'Entity assignees retrieved successfully').send(res);
 });
 
 export const assignEntity = asyncHandler(async (req: Request, res: Response) => {
   const { entityType, entityId, assigneeMemberId } = req.valid!.body as AssignmentBodyDto;
+  await requireLeadAssignmentAccess(req, entityId, 'reassign');
   const assignedByMemberId = await orgService.findOperatorMemberId(req.tenant!.id, req.user!.id);
   const result = await assignmentsService.assignEntity(
     req.tenant!.id,
@@ -150,6 +171,7 @@ export const assignEntity = asyncHandler(async (req: Request, res: Response) => 
 
 export const unassignEntity = asyncHandler(async (req: Request, res: Response) => {
   const { entityType, entityId, assigneeMemberId } = req.valid!.body as AssignmentBodyDto;
+  await requireLeadAssignmentAccess(req, entityId, 'reassign');
   const removed = await assignmentsService.unassignEntity(
     req.tenant!.id,
     entityType,

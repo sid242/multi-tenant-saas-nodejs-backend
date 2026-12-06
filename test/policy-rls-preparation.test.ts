@@ -87,3 +87,29 @@ test('prepared policy RLS isolates tenants and permits the platform role when ac
     if (error !== rollback) throw error;
   }
 });
+
+test('all prepared policy tables can enable and force RLS in one transaction', async () => {
+  const rollback = new Error('rollback RLS activation rehearsal');
+  try {
+    await db.transaction(async (tx) => {
+      for (const table of ['Policy', 'RolePolicy', 'GroupPolicy']) {
+        await tx.execute(sql.raw(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`));
+        await tx.execute(sql.raw(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY`));
+      }
+      const rows = await tx.execute<{
+        relname: string;
+        relrowsecurity: boolean;
+        relforcerowsecurity: boolean;
+      }>(sql`
+        SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
+        WHERE relname IN ('Policy', 'RolePolicy', 'GroupPolicy')
+      `);
+      assert.equal(rows.length, 3);
+      assert.ok(rows.every((row) => row.relrowsecurity && row.relforcerowsecurity));
+      throw rollback;
+    });
+    assert.fail('The rehearsal transaction must roll back');
+  } catch (error) {
+    if (error !== rollback) throw error;
+  }
+});
