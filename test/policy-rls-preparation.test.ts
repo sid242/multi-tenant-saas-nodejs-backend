@@ -2,12 +2,26 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
 import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
 
-import { closeDb, db } from '@/config/db';
+import { env } from '@/config/env';
 import { policies, tenants } from '@/db/schema';
 
+const migrationUrl = env.DATABASE_MIGRATION_URL ?? env.DATABASE_URL;
+if (
+  env.NODE_ENV !== 'test' ||
+  !['localhost', '127.0.0.1', '[::1]'].includes(new URL(migrationUrl).hostname)
+) {
+  throw new Error('Policy RLS preparation tests require a local test database');
+}
+
+// Enabling RLS requires the table owner; the normal CI fixture role is intentionally unprivileged.
+const migrationClient = postgres(migrationUrl, { max: 1 });
+const db = drizzle({ client: migrationClient });
+
 after(async () => {
-  await closeDb();
+  await migrationClient.end({ timeout: 5 });
 });
 
 test('prepared policy RLS isolates tenants and permits the platform role when activated', async () => {
