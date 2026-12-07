@@ -4,7 +4,9 @@ import { z } from 'zod';
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
 import {
   createLeadDto,
+  leadFiltersDto,
   leadIdParamDto,
+  leadSummaryRowDto,
   listLeadsQueryDto,
   updateLeadDto,
 } from '@/modules/leads/leads.dto';
@@ -53,6 +55,14 @@ export function registerLeadsDocs(registry: OpenAPIRegistry): void {
     403: errorResponse('Workspace policy denies access'),
     404: errorResponse('Lead not found'),
   };
+  registry.registerPath({
+    ...common,
+    method: 'get',
+    path: '/api/v1/leads/summary',
+    summary: 'Summarize policy-visible leads by stage and currency',
+    request: { query: leadFiltersDto },
+    responses: { 200: successResponse(z.array(leadSummaryRowDto)), ...errors },
+  });
   registry.registerPath({
     ...common,
     method: 'get',

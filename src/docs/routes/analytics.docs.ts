@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
 import {
   analyticsOverviewQueryDto,
+  analyticsTimeSeriesDto,
   createReportDefinitionDto,
   listActivityQueryDto,
   listUsageQueryDto,
@@ -38,6 +39,16 @@ export function registerAnalyticsDocs(registry: OpenAPIRegistry): void {
     401: errorResponse('Unauthorized'),
     403: errorResponse('Permission or policy denied'),
   };
+  registry.registerPath({
+    ...telemetry,
+    method: 'get',
+    path: '/api/v1/tenants/{tenantId}/analytics/timeseries',
+    summary: 'Read daily UTC analytics buckets',
+    description:
+      'File and WhatsApp totals retain their own read policies. API requests and sent emails use the api.requests and emails.sent usage meters. Unavailable series are null.',
+    request: { params: tenant, query: analyticsOverviewQueryDto },
+    responses: { 200: successResponse(analyticsTimeSeriesDto), ...telemetryErrors },
+  });
   registry.registerPath({
     ...telemetry,
     method: 'get',

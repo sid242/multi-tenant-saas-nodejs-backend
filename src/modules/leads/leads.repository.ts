@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, ilike, or, sql, SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, ilike, or, sql, SQL } from 'drizzle-orm';
 
 import { Database } from '@/config/db';
 import { Lead, leads } from '@/db/schema/crm/leads';
@@ -7,7 +7,7 @@ import { tenantDb } from '@/db/tenancy/context';
 import { escapeLike } from '@/lib/utils';
 import { resourceActionFlag } from '@/modules/access/pbac/context/pbac.resource-scope';
 
-import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
+import { CreateLeadDto, LeadFilters, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadCreateResource } from './leads.policy';
 
 async function leadActionColumns(tenantId: string) {
@@ -40,6 +40,32 @@ async function resolveActorMemberId(
 }
 
 export type LeadWithValueMinor = Lead & { valueMinor: number };
+
+function leadWhere(tenantId: string, filters: LeadFilters, scope?: SQL) {
+  const filtersByColumn = {
+    departmentScopeId: leads.departmentScopeId,
+    shiftId: leads.shiftId,
+    stateGeoId: leads.stateGeoId,
+    districtGeoId: leads.districtGeoId,
+    localityGeoId: leads.localityGeoId,
+    status: leads.status,
+    departmentId: leads.departmentId,
+    regionId: leads.regionId,
+    assignedMemberId: leads.assignedMemberId,
+  };
+  const pattern = filters.search?.trim() ? `%${escapeLike(filters.search.trim())}%` : undefined;
+  return and(
+    eq(leads.tenantId, tenantId),
+    scope,
+    ...Object.entries(filtersByColumn).map(([key, column]) => {
+      const value = filters[key as keyof typeof filtersByColumn];
+      return value === undefined ? undefined : eq(column, value);
+    }),
+    pattern
+      ? or(ilike(leads.name, pattern), ilike(leads.email, pattern), ilike(leads.company, pattern))
+      : undefined,
+  );
+}
 
 /**
  * Tenant-scoped Drizzle repository for CRM leads and active member validation.
@@ -97,39 +123,8 @@ export class LeadsRepository {
     pbacScopeClause?: SQL,
     targetDb: Database = tenantDb(),
   ): Promise<{ items: LeadWithValueMinor[]; total: number; page: number; limit: number }> {
-    const conditions: SQL[] = [eq(leads.tenantId, tenantId)];
-    if (filters.departmentScopeId)
-      conditions.push(eq(leads.departmentScopeId, filters.departmentScopeId));
-    if (filters.shiftId) conditions.push(eq(leads.shiftId, filters.shiftId));
-    if (filters.stateGeoId) conditions.push(eq(leads.stateGeoId, filters.stateGeoId));
-    if (filters.districtGeoId) conditions.push(eq(leads.districtGeoId, filters.districtGeoId));
-    if (filters.localityGeoId) conditions.push(eq(leads.localityGeoId, filters.localityGeoId));
-
-    // Apply PBAC database-level scope clause if present
-    if (pbacScopeClause) {
-      conditions.push(pbacScopeClause);
-    }
-
-    if (filters?.status) {
-      conditions.push(eq(leads.status, filters.status));
-    }
-    if (filters?.departmentId) {
-      conditions.push(eq(leads.departmentId, filters.departmentId));
-    }
-    if (filters?.regionId) {
-      conditions.push(eq(leads.regionId, filters.regionId));
-    }
-    if (filters?.assignedMemberId) {
-      conditions.push(eq(leads.assignedMemberId, filters.assignedMemberId));
-    }
-    if (filters?.search) {
-      const pattern = `%${escapeLike(filters.search.trim())}%`;
-      conditions.push(
-        or(ilike(leads.name, pattern), ilike(leads.email, pattern), ilike(leads.company, pattern))!,
-      );
-    }
-
-    const whereClause = and(...conditions);
+    const whereClause = leadWhere(tenantId, filters, pbacScopeClause);
+    const order = filters.sortOrder === 'asc' ? asc : desc;
     const limit = filters?.limit ?? 20;
     const page = filters?.page ?? 1;
     const offset = (page - 1) * limit;
@@ -149,7 +144,7 @@ export class LeadsRepository {
       })
       .from(leads)
       .where(whereClause)
-      .orderBy(desc(leads.createdAt))
+      .orderBy(order(leads[filters.sortBy ?? 'createdAt']), order(leads.id))
       .limit(limit)
       .offset(offset);
 
@@ -159,6 +154,25 @@ export class LeadsRepository {
       page,
       limit,
     };
+  }
+
+  async summarizeLeads(
+    tenantId: string,
+    filters: LeadFilters,
+    scope?: SQL,
+    targetDb: Database = tenantDb(),
+  ) {
+    return targetDb
+      .select({
+        status: leads.status,
+        currency: leads.currency,
+        count: sql<number>`count(*)`.mapWith(Number),
+        valueMinor: sql<number>`sum(${leads.value})`.mapWith(Number),
+      })
+      .from(leads)
+      .where(leadWhere(tenantId, filters, scope))
+      .groupBy(leads.status, leads.currency)
+      .orderBy(asc(leads.status), asc(leads.currency));
   }
 
   /**

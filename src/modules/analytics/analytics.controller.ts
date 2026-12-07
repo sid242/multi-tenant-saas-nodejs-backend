@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 
+import type { AnalyticsOverviewQueryDto } from './analytics.dto';
 import * as service from './analytics.service';
 
 // -----------------------------------------------------------------------------
@@ -15,6 +16,11 @@ export const getAnalyticsOverview = asyncHandler(async (req: Request, res: Respo
 
   const overview = await service.getAnalyticsOverview(tenantId, range);
   res.json(AppResponse.ok(overview, 'Analytics overview retrieved'));
+});
+
+export const getAnalyticsTimeSeries = asyncHandler(async (req: Request, res: Response) => {
+  const { range } = req.valid?.query as AnalyticsOverviewQueryDto;
+  res.json(AppResponse.ok(await service.getAnalyticsTimeSeries(req.tenant!.id, range)));
 });
 
 // -----------------------------------------------------------------------------

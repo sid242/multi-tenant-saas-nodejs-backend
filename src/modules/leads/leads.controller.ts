@@ -1,12 +1,21 @@
+import { and, eq, getTableColumns } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { Request, Response } from 'express';
 
 import { leads } from '@/db/schema/crm/leads';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
+import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { applyPolicyScope } from '@/modules/access/pbac/context/pbac.scope';
 
-import { CreateLeadDto, LeadIdParamDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
+import {
+  CreateLeadDto,
+  LeadFilters,
+  LeadIdParamDto,
+  ListLeadsQueryDto,
+  UpdateLeadDto,
+} from './leads.dto';
+import { leadsRepo } from './leads.repository';
 import { leadsService } from './leads.service';
 
 export const listLeads = asyncHandler(async (req: Request, res: Response) => {
@@ -50,6 +59,21 @@ export const getLead = asyncHandler(async (req: Request, res: Response) => {
   const lead = await leadsService.getLeadById(tenantId, String(leadId), req.db);
 
   res.json(AppResponse.ok(lead));
+});
+
+export const getLeadSummary = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant!.id;
+  const filters = req.valid?.query as LeadFilters;
+  const visible = await resourcePolicyWhere(tenantId, 'leads', getTableColumns(leads));
+  const nonConfidential =
+    req.isSupportSession && req.supportSession?.scope !== 'FULL_ADMIN'
+      ? eq(leads.isConfidential, false)
+      : undefined;
+  res.json(
+    AppResponse.ok(
+      await leadsRepo.summarizeLeads(tenantId, filters, and(visible, nonConfidential), req.db),
+    ),
+  );
 });
 
 export const createLead = asyncHandler(async (req: Request, res: Response) => {

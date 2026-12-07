@@ -56,6 +56,10 @@ export const listDepartments = asyncHandler(async (req: Request, res: Response) 
   AppResponse.ok(result, 'Departments retrieved successfully').send(res);
 });
 
+export const getOrgSummary = asyncHandler(async (req: Request, res: Response) => {
+  AppResponse.ok(await orgService.getOrgSummary(req.tenant!.id, req.permissions ?? [])).send(res);
+});
+
 export const createDepartment = asyncHandler(async (req: Request, res: Response) => {
   const result = await orgService.createDepartment(
     req.tenant!.id,

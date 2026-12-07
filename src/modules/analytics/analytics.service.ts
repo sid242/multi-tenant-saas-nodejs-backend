@@ -134,6 +134,53 @@ export async function getAnalyticsOverview(tenantId: string, range: '7d' | '30d'
   return resourceRequest() ? compute() : cache.wrap(cacheKey, 300, compute);
 }
 
+export async function getAnalyticsTimeSeries(tenantId: string, range: '7d' | '30d' | '90d') {
+  const permissions = resourceRequest()?.permissions ?? [];
+  const can = (permission: string) => permissions.includes('*') || permissions.includes(permission);
+  const count = range === '7d' ? 7 : range === '90d' ? 90 : 30;
+  const now = new Date();
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const dayMs = 86_400_000;
+  const start = new Date(today - (count - 1) * dayMs);
+  const [members, files, usage, whatsapp] = await Promise.all([
+    analyticsRepo.getDailyActiveMembers(tenantId, start),
+    can('files:read') ? analyticsRepo.getDailyFiles(tenantId, start) : null,
+    can('usage:read')
+      ? analyticsRepo.getDailyUsageRollup(
+          tenantId,
+          start.toISOString().slice(0, 10),
+          now.toISOString().slice(0, 10),
+        )
+      : null,
+    can('whatsapp:message:read') ? analyticsRepo.getDailyWhatsAppMessages(tenantId, start) : null,
+  ]);
+  const byDate = (rows: { date: string; count: number }[]) =>
+    new Map(rows.map((row) => [row.date, row.count]));
+  const memberCounts = byDate(members);
+  const fileCounts = files && byDate(files);
+  const whatsappCounts = whatsapp && byDate(whatsapp);
+  const meterCounts = (meter: string) => {
+    const rows = usage?.filter((row) => row.meter === meter && row.unit === 'count');
+    return rows?.length ? new Map(rows.map((row) => [row.date, Number(row.quantity)])) : null;
+  };
+  const apiCounts = meterCounts('api.requests');
+  const emailCounts = meterCounts('emails.sent');
+  return {
+    range,
+    points: Array.from({ length: count }, (_, index) => {
+      const date = new Date(start.getTime() + index * dayMs).toISOString().slice(0, 10);
+      return {
+        date,
+        activeMembers: memberCounts.get(date) ?? 0,
+        filesUploaded: fileCounts && (fileCounts.get(date) ?? 0),
+        apiRequests: apiCounts && (apiCounts.get(date) ?? 0),
+        emailsSent: emailCounts && (emailCounts.get(date) ?? 0),
+        whatsappMessages: whatsappCounts && (whatsappCounts.get(date) ?? 0),
+      };
+    }),
+  };
+}
+
 // -----------------------------------------------------------------------------
 // Activity Feed
 // -----------------------------------------------------------------------------

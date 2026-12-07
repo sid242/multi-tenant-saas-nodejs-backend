@@ -12,6 +12,8 @@ export interface OnboardingStepItem {
   title: string;
   description: string;
   href: string;
+  actionPath: string;
+  estimatedMinutes: number;
   status: 'PENDING' | 'COMPLETED' | 'SKIPPED';
   completedAt?: string | null;
   autoDetected?: boolean;
@@ -19,47 +21,55 @@ export interface OnboardingStepItem {
 
 const STEP_DEFINITIONS: Record<
   OnboardingStepKey,
-  { title: string; description: string; href: string }
+  { title: string; description: string; href: string; estimatedMinutes: number }
 > = {
   verify_email: {
     title: 'Verify your email address',
     description: 'Confirm ownership of your account email address for secure recovery.',
     href: '/settings/profile',
+    estimatedMinutes: 2,
   },
   setup_branding: {
     title: 'Customize workspace branding',
     description: 'Upload your organization logo and choose your brand accent theme.',
     href: '/settings/branding',
+    estimatedMinutes: 5,
   },
   invite_members: {
     title: 'Invite teammates',
     description: 'Add your team members to collaborate inside your shared workspace.',
     href: '/team',
+    estimatedMinutes: 3,
   },
   create_role: {
     title: 'Configure roles & permissions',
     description: 'Define custom access roles or fine-tune permission policies.',
     href: '/roles',
+    estimatedMinutes: 10,
   },
   upload_file: {
     title: 'Upload your first document',
     description: 'Store and manage cloud assets with high-speed presigned S3 uploads.',
     href: '/files',
+    estimatedMinutes: 2,
   },
   configure_smtp: {
     title: 'Configure custom email (SMTP)',
     description: 'Send invitation emails and notifications from your own company domain.',
     href: '/settings/email',
+    estimatedMinutes: 10,
   },
   enable_2fa: {
     title: 'Enable Two-Factor Authentication',
     description: 'Protect workspace access with TOTP authenticator app verification.',
     href: '/settings/security',
+    estimatedMinutes: 5,
   },
   configure_sso: {
     title: 'Set up Single Sign-On (SSO)',
     description: 'Connect enterprise SAML 2.0 or OIDC IdP for single sign-on.',
     href: '/settings/sso',
+    estimatedMinutes: 15,
   },
 };
 
@@ -102,6 +112,8 @@ export async function getOnboardingOverview(tenantId: string) {
       title: def.title,
       description: def.description,
       href: def.href,
+      actionPath: def.href,
+      estimatedMinutes: def.estimatedMinutes,
       status,
       completedAt: stored?.completedAt ? stored.completedAt.toISOString() : null,
       autoDetected,

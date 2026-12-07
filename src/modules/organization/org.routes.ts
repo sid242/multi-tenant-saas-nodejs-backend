@@ -3,8 +3,9 @@ import { Router } from 'express';
 import { tenantLimiter } from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
 import { requireAuth } from '@/modules/access/guards/auth';
-import { requirePermission } from '@/modules/access/guards/rbac';
+import { requireAnyPermission, requirePermission } from '@/modules/access/guards/rbac';
 import { requireTenant } from '@/modules/access/guards/tenant';
+import { requirePolicyReadContext } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import * as controller from './org.controller';
 import * as dto from './org.dto';
@@ -24,6 +25,13 @@ import {
 const router: Router = Router();
 
 router.use(requireAuth, requireTenant);
+
+router.get(
+  '/summary',
+  requireAnyPermission(['departments:read', 'shifts:read', 'members:read', 'roles:read']),
+  requirePolicyReadContext,
+  controller.getOrgSummary,
+);
 
 // Departments
 router.get(

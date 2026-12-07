@@ -54,6 +54,14 @@ router.post(
 );
 
 router.get(
+  '/summary',
+  requirePermission('leads:read'),
+  requirePolicy({ resource: 'leads', action: 'read' }),
+  validate({ query: dto.leadFiltersDto }),
+  controller.getLeadSummary,
+);
+
+router.get(
   '/:leadId',
   requirePermission('leads:read'),
   validate({ params: dto.leadIdParamDto }),

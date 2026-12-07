@@ -32,6 +32,21 @@ export const analyticsOverviewQueryDto = z.object({
 
 export type AnalyticsOverviewQueryDto = z.infer<typeof analyticsOverviewQueryDto>;
 
+const dailyMetric = z.number().int().nonnegative().nullable();
+export const analyticsTimeSeriesDto = z.object({
+  range: analyticsOverviewQueryDto.shape.range,
+  points: z.array(
+    z.object({
+      date: z.iso.date(),
+      activeMembers: z.number().int().nonnegative(),
+      filesUploaded: dailyMetric,
+      apiRequests: dailyMetric,
+      emailsSent: dailyMetric,
+      whatsappMessages: dailyMetric,
+    }),
+  ),
+});
+
 export const listActivityQueryDto = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
   cursor: z.iso.datetime({ offset: true }).optional(),
