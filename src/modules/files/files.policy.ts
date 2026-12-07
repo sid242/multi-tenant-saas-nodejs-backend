@@ -1,4 +1,4 @@
-import { getTableColumns, type SQL } from 'drizzle-orm';
+import { getTableColumns, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
@@ -28,22 +28,31 @@ type FileAction = 'read' | 'create' | 'update' | 'delete' | 'share';
 export function normalizeFileResource(record: Record<string, unknown>): Record<string, unknown> {
   return {
     ...record,
-    createdByMemberId: record.ownerMemberId ?? record.createdByMemberId,
-    folderId: record.folderId ?? record.parentId,
+    targetType: Object.hasOwn(record, 'parentId') ? 'FileFolder' : 'File',
+    createdByMemberId: Object.hasOwn(record, 'ownerMemberId')
+      ? record.ownerMemberId
+      : record.createdByMemberId,
+    folderId: Object.hasOwn(record, 'folderId') ? record.folderId : record.parentId,
   };
 }
 
 /**
  * Handles file policy columns.
  */
-export function filePolicyColumns(folder = false): Record<string, PgColumn> {
+export function filePolicyColumns(folder = false): Record<string, PgColumn | SQL> {
   return folder
     ? {
         ...getTableColumns(fileFolders),
+        targetType: sql`'FileFolder'`,
+        visibility: sql`NULL`,
         ownerMemberId: fileFolders.createdByMemberId,
         folderId: fileFolders.parentId,
       }
-    : { ...getTableColumns(files), createdByMemberId: files.ownerMemberId };
+    : {
+        ...getTableColumns(files),
+        targetType: sql`'File'`,
+        createdByMemberId: files.ownerMemberId,
+      };
 }
 
 /**
@@ -129,6 +138,7 @@ export const requireFilePolicy: RequestHandler = (req, res, next) => {
               const scope = await resolveFileOrgScope(req.tenant!.id, req.user?.id, body, folderId);
               return {
                 tenantId: req.tenant?.id,
+                targetType: isFolder ? 'FileFolder' : 'File',
                 createdByMemberId: req.membership?.id,
                 ownerMemberId: req.membership?.id,
                 folderId,

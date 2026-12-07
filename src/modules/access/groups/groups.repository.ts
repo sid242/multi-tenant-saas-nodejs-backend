@@ -54,6 +54,7 @@ import {
   resourceActionFlag,
   resourcePolicyWhere,
 } from '@/modules/access/pbac/context/pbac.resource-scope';
+import { platformPolicyWhere } from '@/modules/access/pbac/context/platform-policy.context';
 
 async function groupActionColumns(tenantId?: string) {
   const columns = getTableColumns(userGroups);
@@ -244,6 +245,7 @@ export async function listGroups(
     );
   }
 
+  if (scope === 'PLATFORM') conditions.push(platformPolicyWhere('platform_groups') ?? sql`true`);
   const whereClause = and(...conditions);
 
   // Total count

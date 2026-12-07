@@ -14,7 +14,7 @@ async function leadActionColumns(tenantId: string) {
   const columns = getTableColumns(leads);
   const [canUpdate, canDelete, canReassign, canSetConfidential] = await Promise.all(
     ['update', 'delete', 'reassign', 'set_confidential'].map((action) =>
-      resourceActionFlag(tenantId, 'leads', action, columns),
+      resourceActionFlag(tenantId, 'leads', action, columns, `leads:${action}`),
     ),
   );
   return {

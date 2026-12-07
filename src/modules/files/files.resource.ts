@@ -14,7 +14,6 @@ const fileTableResource = definePolicyResource({
     'folderId',
     'departmentId',
     'shiftId',
-    // File-only field retained for saved-policy compatibility until the policy audit.
     'visibility',
     'createdAt',
   ],
@@ -24,7 +23,16 @@ const fileTableResource = definePolicyResource({
 export const fileResource = {
   ...fileTableResource,
   attributes: [
-    ...fileTableResource.attributes,
+    ...fileTableResource.attributes.map((attribute) =>
+      attribute.name === 'visibility' ? { ...attribute, targetTypes: ['File'] } : attribute,
+    ),
+    {
+      name: 'targetType',
+      path: 'resource.targetType',
+      type: 'string' as const,
+      values: ['File', 'FileFolder'],
+      description: 'Select File in an all group before using file-only fields',
+    },
     {
       name: 'createdByMemberId',
       path: 'resource.createdByMemberId',

@@ -1,11 +1,11 @@
 import type { ResourceDefinition } from '@/modules/access/pbac/registry/pbac.registry';
 
 // The overview has no single backing row. Source lists are scoped independently.
-export const analyticsResource: ResourceDefinition = {
-  resource: 'analytics',
+export const analyticsResource = {
+  resource: 'analytics' as const,
   displayName: 'Workspace analytics',
   description: 'Workspace overview with independently scoped source records',
-  actions: ['read', '*'],
+  actions: ['read' as const, '*' as const],
   attributes: [
     {
       name: 'Tenant ID',
@@ -14,4 +14,4 @@ export const analyticsResource: ResourceDefinition = {
       description: 'Workspace identity',
     },
   ],
-};
+} satisfies ResourceDefinition;

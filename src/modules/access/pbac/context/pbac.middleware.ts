@@ -7,12 +7,16 @@ import { buildActorContext } from '@/modules/access/pbac/context/actor-context.s
 import { requireAppliedPolicyScope } from '@/modules/access/pbac/context/pbac.scope';
 import { ActorContext, PolicyEvaluationContext } from '@/modules/access/pbac/engine/pbac.types';
 import { pbacService } from '@/modules/access/pbac/pbac.service';
+import type {
+  PolicyActionName,
+  PolicyResourceName,
+} from '@/modules/access/pbac/registry/pbac.registry';
 import { createAuditLog } from '@/modules/audit/audit.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
 
 export interface RequirePolicyOptions {
-  resource: string;
-  action: string;
+  resource: PolicyResourceName;
+  action: PolicyActionName;
   getTargetResource?: (
     req: Request,
   ) => Promise<Record<string, unknown> | null> | Record<string, unknown> | null;

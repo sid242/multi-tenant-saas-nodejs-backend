@@ -51,6 +51,10 @@ export type CloneRoleDto = z.infer<typeof cloneRoleDto>;
 export const explainAccessQueryDto = z.object({
   memberId: z.string().uuid(),
   permission: z.string().trim().min(1),
+  recordId: z.string().uuid().optional(),
+  targetType: z.string().trim().min(1).max(80).optional(),
+  policyResource: z.string().trim().min(1).max(50).optional(),
+  policyAction: z.string().trim().min(1).max(50).optional(),
 });
 
 export type ExplainAccessQueryDto = z.infer<typeof explainAccessQueryDto>;

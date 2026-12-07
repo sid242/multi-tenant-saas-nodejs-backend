@@ -31,6 +31,7 @@ import {
   type PlatformRole,
   type PlatformStaff,
 } from '@/db/schema/index';
+import { platformPolicyWhere } from '@/modules/access/pbac/context/platform-policy.context';
 
 import type {
   ListPlatformTenantsQueryDto,
@@ -228,6 +229,7 @@ export async function findStaffPaginated(filters: ListStaffQueryDto) {
     conditions.push(lte(platformStaff.createdAt, new Date(filters.endDate)));
   }
 
+  conditions.push(platformPolicyWhere('platform_staff') ?? sql`true`);
   const whereClause = conditions.length ? and(...conditions) : undefined;
 
   const staffSortColumns = {
@@ -335,7 +337,11 @@ export async function updateStaffLastLogin(id: string) {
 
 /** Lists roles. */
 export async function listRoles() {
-  const roles = await db.select().from(platformRoles).orderBy(desc(platformRoles.createdAt));
+  const roles = await db
+    .select()
+    .from(platformRoles)
+    .where(platformPolicyWhere('platform_roles'))
+    .orderBy(desc(platformRoles.createdAt));
 
   const roleIds = roles.map((r) => r.id);
   if (!roleIds.length) return [];
@@ -727,6 +733,7 @@ export async function queryPlatformAuditLogs(filters: QueryPlatformAuditLogsDto)
   if (filters?.endDate)
     conditions.push(lte(platformAuditLogs.createdAt, new Date(filters.endDate)));
 
+  conditions.push(platformPolicyWhere('platform_audit') ?? sql`true`);
   const whereClause = conditions.length ? and(...conditions) : undefined;
 
   const [items, totalResult] = await Promise.all([
@@ -808,6 +815,7 @@ export async function findTenantsPaginated(filters: ListPlatformTenantsQueryDto)
     );
   }
 
+  conditions.push(platformPolicyWhere('tenants') ?? sql`true`);
   const whereClause = and(...conditions);
 
   // Sorting

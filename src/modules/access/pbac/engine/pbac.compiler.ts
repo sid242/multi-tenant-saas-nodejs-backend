@@ -21,6 +21,7 @@ import { PgColumn } from 'drizzle-orm/pg-core';
 
 import { logger } from '@/config/logger';
 import { Policy } from '@/db/schema/access/policies';
+import { policyEnvironment } from '@/modules/access/pbac/context/policy-environment';
 import { resolvePath } from '@/modules/access/pbac/engine/pbac.evaluator';
 import {
   ActorContext,
@@ -31,14 +32,16 @@ import {
 } from '@/modules/access/pbac/engine/pbac.types';
 import { arePolicyConditionsValid } from '@/modules/access/pbac/registry/pbac.registry';
 
+export type PolicyColumns = Record<string, PgColumn | SQL>;
+
 /**
  * Maps a resource attribute string (e.g. 'resource.assignedMemberId')
  * to a table column mapping record.
  */
 function getColumnForAttribute(
   attributePath: string,
-  columns: Record<string, PgColumn>,
-): PgColumn | undefined {
+  columns: Record<string, PgColumn | SQL>,
+): PgColumn | SQL | undefined {
   if (!attributePath) return undefined;
   // Strip 'resource.' prefix if present
   const field = attributePath.startsWith('resource.')
@@ -59,22 +62,23 @@ function escapeLikePattern(str: string): string {
  */
 function compileAttributeCondition(
   cond: AttributeCondition,
-  columns: Record<string, PgColumn>,
+  columns: Record<string, PgColumn | SQL>,
   actorContext: ActorContext,
 ): SQL {
-  const col = getColumnForAttribute(cond?.attribute, columns);
-  if (!col) {
+  const sourceColumn = getColumnForAttribute(cond?.attribute, columns);
+  if (!sourceColumn) {
     logger.warn(
       { attribute: cond?.attribute },
       'PBAC: Attribute does not map to table column; failing closed to prevent access widening',
     );
     throw new Error('Unmapped policy attribute');
   }
+  const col = sql`${sourceColumn}`;
 
   // Resolve dynamic values like 'actor.memberId'
   let targetVal = cond?.value;
   if (typeof targetVal === 'string' && /^(actor|env)\./.test(targetVal)) {
-    targetVal = resolvePath(targetVal, { actor: actorContext }) as never;
+    targetVal = resolvePath(targetVal, { actor: actorContext, env: policyEnvironment() }) as never;
     if (cond?.operator !== '$inTeamOf' && (targetVal === null || targetVal === undefined)) {
       return sql`1 = 0`;
     }
@@ -109,38 +113,45 @@ function compileAttributeCondition(
     ))`;
   }
   if (targetVal === null || targetVal === undefined) return sql`1 = 0`;
+  const encoded = (value: unknown) =>
+    sourceColumn instanceof PgColumn
+      ? sql.param(
+          sourceColumn.dataType === 'date' && typeof value === 'string' ? new Date(value) : value,
+          sourceColumn,
+        )
+      : value;
 
   switch (cond?.operator) {
     case '$eq':
-      return eq(col, targetVal as never);
+      return eq(col, encoded(targetVal));
 
     case '$ne':
-      return ne(col, targetVal as never);
+      return ne(col, encoded(targetVal));
 
     case '$in':
       if (Array.isArray(targetVal) && targetVal.length > 0) {
-        return inArray(col, targetVal as never[]);
+        return inArray(col, targetVal.map(encoded));
       }
       // Empty array in $in means match nothing (false)
       return sql`1 = 0`;
 
     case '$nin':
       if (Array.isArray(targetVal) && targetVal.length > 0) {
-        return notInArray(col, targetVal as never[]);
+        return notInArray(col, targetVal.map(encoded));
       }
       return Array.isArray(targetVal) ? isNotNull(col) : sql`1 = 0`;
 
     case '$gt':
-      return gt(col, targetVal as never);
+      return gt(col, encoded(targetVal));
 
     case '$gte':
-      return gte(col, targetVal as never);
+      return gte(col, encoded(targetVal));
 
     case '$lt':
-      return lt(col, targetVal as never);
+      return lt(col, encoded(targetVal));
 
     case '$lte':
-      return lte(col, targetVal as never);
+      return lte(col, encoded(targetVal));
 
     case '$contains': {
       if (typeof targetVal === 'string') {
@@ -172,7 +183,7 @@ function compileAttributeCondition(
  */
 export function compileConditionTreeToSql(
   tree: PolicyConditionTree,
-  columns: Record<string, PgColumn>,
+  columns: Record<string, PgColumn | SQL>,
   actorContext: ActorContext,
 ): SQL | undefined {
   try {
@@ -184,7 +195,7 @@ export function compileConditionTreeToSql(
 
 function compileTree(
   tree: PolicyConditionTree,
-  columns: Record<string, PgColumn>,
+  columns: Record<string, PgColumn | SQL>,
   actorContext: ActorContext,
 ): SQL {
   if (!tree || typeof tree !== 'object') throw new Error('Invalid policy tree');
@@ -250,8 +261,9 @@ function compileTree(
  */
 export function compilePoliciesToSqlScope(
   policies: Policy[],
-  columns: Record<string, PgColumn>,
+  columns: Record<string, PgColumn | SQL>,
   actorContext: ActorContext,
+  validateConditions = arePolicyConditionsValid,
 ): CompiledScope {
   const activePolicies = (policies ?? []).filter((p) => p?.isActive);
 
@@ -276,15 +288,9 @@ export function compilePoliciesToSqlScope(
     const tierAllows: SQL[] = [];
     const tierDenies: SQL[] = [];
     for (const policy of activePolicies.filter((item) => (item.priority ?? 0) === priority)) {
-      if (
-        policy.effect === 'allow' &&
-        !arePolicyConditionsValid(policy.resource, policy.conditions)
-      )
+      if (policy.effect === 'allow' && !validateConditions(policy.resource, policy.conditions))
         continue;
-      if (
-        policy.effect === 'deny' &&
-        !arePolicyConditionsValid(policy.resource, policy.conditions)
-      ) {
+      if (policy.effect === 'deny' && !validateConditions(policy.resource, policy.conditions)) {
         logger.error({ policyId: policy.id }, 'Invalid deny policy blocks access');
         return { sqlClause: sql`1 = 0`, hasDenyAll: true, hasUnconditionalAllow: false };
       }

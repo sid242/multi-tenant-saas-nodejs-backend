@@ -6,13 +6,22 @@ import { Lead, leads } from '@/db/schema/crm/leads';
 import { tenantDb } from '@/db/tenancy/context';
 import { validateOrgScope } from '@/db/tenancy/org-scope';
 import { AppError } from '@/lib/errors';
-import { enforceProposedResource } from '@/modules/access/pbac/context/pbac.resource-scope';
+import {
+  enforceProposedResource,
+  resourceRequest,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 import { ActorContext, type CompiledScope } from '@/modules/access/pbac/engine/pbac.types';
 import { pbacService } from '@/modules/access/pbac/pbac.service';
 
 import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadCreateResource, normalizeLeadResource } from './leads.policy';
 import { leadsRepo, type LeadWithValueMinor } from './leads.repository';
+
+function requireLeadMutationPermission(permission: string): void {
+  const req = resourceRequest();
+  if (req && !req.permissions?.includes('*') && !req.permissions?.includes(permission))
+    throw AppError.forbidden(`Missing required permission: ${permission}`);
+}
 
 /**
  * Business service for tenant-scoped CRM lead lifecycle operations and PBAC scope enforcement.
@@ -164,6 +173,7 @@ export class LeadsService {
         data.isConfidential !== undefined && data.isConfidential !== existing.isConfidential;
 
       if (isReassigning) {
+        requireLeadMutationPermission('leads:reassign');
         const reassignEval = await pbacService.evaluateAccess(
           tenantId,
           effectiveRoleIds,
@@ -183,6 +193,7 @@ export class LeadsService {
       }
 
       if (isChangingConfidential) {
+        requireLeadMutationPermission('leads:set_confidential');
         const confEval = await pbacService.evaluateAccess(
           tenantId,
           effectiveRoleIds,

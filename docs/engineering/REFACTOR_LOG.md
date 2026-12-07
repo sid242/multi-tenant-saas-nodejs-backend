@@ -69,3 +69,7 @@
 - Deny non-owner Leads updates without actor context.
 - Focused PostgreSQL and HTTP regressions pass; full-suite and final browser acceptance
   are pending for this working revision. Universal RLS is not claimed.
+
+## 7 December 2026 — Authorization follow-up
+
+Completed typed variant validation, platform record/list policy enforcement on the declared registry, record explanations, guarded multi-resource assignments, saved-policy fleet auditing and explicit empty-workspace policy backfill. Added the missing Leads RBAC catalogue and route checks discovered by the enforcement contract. See [authorization rollout](AUTHORIZATION-ROLLOUT.md) for compatibility and operational steps. Verification uses isolated databases; production RLS activation is separate.

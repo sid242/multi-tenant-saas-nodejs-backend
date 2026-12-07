@@ -667,6 +667,13 @@ router.post(
 );
 
 router.get(
+  '/policies/registry',
+  platformSecurityLimiter,
+  requirePlatformPermission(PLATFORM_PERMISSIONS.ROLES_READ),
+  policiesController.getPlatformPolicyRegistry,
+);
+
+router.get(
   '/policies/:policyId',
   requirePlatformPermission(PLATFORM_PERMISSIONS.ROLES_READ),
   validate({ params: policiesDto.policyIdParamDto }),

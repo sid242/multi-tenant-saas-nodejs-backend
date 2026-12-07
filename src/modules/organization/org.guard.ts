@@ -19,7 +19,7 @@ async function departmentTarget(req: Request) {
       ),
     )
     .limit(1);
-  return record ?? null;
+  return record ? { ...record, targetType: 'Department' } : null;
 }
 
 async function shiftTarget(req: Request) {
@@ -29,7 +29,7 @@ async function shiftTarget(req: Request) {
     .from(shifts)
     .where(and(eq(shifts.tenantId, req.tenant!.id), eq(shifts.id, shiftId)))
     .limit(1);
-  return record ?? null;
+  return record ? { ...record, targetType: 'Shift' } : null;
 }
 
 export const requireOrgDeptList = requireResourcePolicy({
@@ -42,6 +42,7 @@ export const requireOrgDeptCreate = requireResourcePolicy({
   action: 'create',
   getTargetResource: (req: Request) => ({
     ...(req.valid?.body ?? req.body),
+    targetType: 'Department',
     tenantId: req.tenant!.id,
   }),
 });
@@ -68,6 +69,7 @@ export const requireOrgShiftCreate = requireResourcePolicy({
   action: 'create',
   getTargetResource: (req: Request) => ({
     ...(req.valid?.body ?? req.body),
+    targetType: 'Shift',
     tenantId: req.tenant!.id,
   }),
 });
@@ -90,6 +92,7 @@ export const requireOrgReadTarget = requireResourcePolicy({
   getTargetResource: (req: Request) => ({
     tenantId: req.tenant!.id,
     memberId: req.params?.memberId,
+    targetType: 'Workspace',
   }),
 });
 
@@ -99,5 +102,6 @@ export const requireOrgUpdateTarget = requireResourcePolicy({
   getTargetResource: (req: Request) => ({
     tenantId: req.tenant!.id,
     memberId: req.params?.memberId,
+    targetType: 'Workspace',
   }),
 });

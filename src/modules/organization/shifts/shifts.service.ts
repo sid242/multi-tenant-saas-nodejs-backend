@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import { shifts } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
@@ -13,7 +13,11 @@ import { isForeignKeyViolation, isUniqueViolation } from '../org.errors';
  * Lists shifts.
  */
 export async function listShifts(tenantId: string) {
-  const policyWhere = await resourcePolicyWhere(tenantId, 'org', getTableColumns(shifts));
+  const policyWhere = await resourcePolicyWhere(tenantId, 'org', {
+    ...getTableColumns(shifts),
+    targetType: sql`'Shift'`,
+    code: sql`NULL`,
+  });
   return tenantDb()
     .select()
     .from(shifts)

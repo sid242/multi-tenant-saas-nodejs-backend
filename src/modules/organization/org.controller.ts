@@ -4,11 +4,17 @@ import { asyncHandler } from '@/lib/async-handler';
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
 import { enforceRelatedResourceAction } from '@/modules/access/pbac/context/pbac.resource-scope';
-import { normalizeLeadResource } from '@/modules/leads/leads.policy';
-import { leadsRepo } from '@/modules/leads/leads.repository';
+import {
+  loadPolicyTarget,
+  policyAssignmentType,
+} from '@/modules/access/pbac/context/policy-target';
+import { pbacService } from '@/modules/access/pbac/pbac.service';
+import * as auditService from '@/modules/audit/audit.service';
+import { isModuleAvailable } from '@/modules/optional-modules/availability';
 import * as assignmentsService from '@/modules/organization/assignments/assignments.service';
 import * as hierarchyService from '@/modules/organization/hierarchy/hierarchy.service';
 
+import { ASSIGNMENT_TARGETS, type AssignmentEntityType } from './assignments/assignment-targets';
 import type {
   AssignmentBodyDto,
   CreateDepartmentDto,
@@ -21,19 +27,28 @@ import type {
 } from './org.dto';
 import * as orgService from './org.service';
 
-async function requireLeadAssignmentAccess(
+async function requireAssignmentAccess(
   req: Request,
+  entityType: AssignmentEntityType,
   entityId: string,
-  action: 'read' | 'reassign',
+  action: 'read' | 'manage',
 ) {
-  const lead = await leadsRepo.findLeadById(req.tenant!.id, entityId, req.db);
-  if (!lead) throw AppError.notFound('Lead not found in this workspace');
-  await enforceRelatedResourceAction(
-    'leads',
-    action,
-    action === 'read' ? 'leads:read' : 'leads:update',
-    normalizeLeadResource(lead),
+  const target = ASSIGNMENT_TARGETS[entityType];
+  if (target.resource === 'leads' && !(await isModuleAvailable('leads', req.tenant!.id)))
+    throw AppError.notFound('Module unavailable');
+  const record = await loadPolicyTarget(
+    req.tenant!.id,
+    target.resource,
+    entityId,
+    target.targetType,
   );
+  await enforceRelatedResourceAction(
+    target.resource,
+    action === 'read' ? 'read' : target.manageAction,
+    action === 'read' ? target.readPermission : target.managePermission,
+    record,
+  );
+  return { storedType: policyAssignmentType(target.resource), target, record };
 }
 
 export const listDepartments = asyncHandler(async (req: Request, res: Response) => {
@@ -149,34 +164,97 @@ export const rebuildHierarchy = asyncHandler(async (req: Request, res: Response)
 });
 
 export const listEntityAssignees = asyncHandler(async (req: Request, res: Response) => {
-  const { entityType, entityId } = req.valid!.params as { entityType: string; entityId: string };
-  await requireLeadAssignmentAccess(req, entityId, 'read');
-  const result = await assignmentsService.listEntityAssignees(req.tenant!.id, entityType, entityId);
+  const { entityType, entityId } = req.valid!.params as {
+    entityType: AssignmentEntityType;
+    entityId: string;
+  };
+  const { storedType } = await requireAssignmentAccess(req, entityType, entityId, 'read');
+  const result = await assignmentsService.listEntityAssignees(req.tenant!.id, storedType, entityId);
   AppResponse.ok(result, 'Entity assignees retrieved successfully').send(res);
 });
 
 export const assignEntity = asyncHandler(async (req: Request, res: Response) => {
   const { entityType, entityId, assigneeMemberId } = req.valid!.body as AssignmentBodyDto;
-  await requireLeadAssignmentAccess(req, entityId, 'reassign');
+  const { storedType } = await requireAssignmentAccess(req, entityType, entityId, 'manage');
   const assignedByMemberId = await orgService.findOperatorMemberId(req.tenant!.id, req.user!.id);
   const result = await assignmentsService.assignEntity(
     req.tenant!.id,
-    entityType,
+    storedType,
     entityId,
     assigneeMemberId,
     assignedByMemberId,
   );
+  await auditService.logSecurityEvent({
+    tenantId: req.tenant!.id,
+    actorUserId: req.user?.id,
+    action: 'entity.assigned',
+    entityType: storedType,
+    entityId,
+    metadata: { assigneeMemberId },
+  });
   AppResponse.created(result, 'Entity assigned successfully').send(res);
 });
 
 export const unassignEntity = asyncHandler(async (req: Request, res: Response) => {
   const { entityType, entityId, assigneeMemberId } = req.valid!.body as AssignmentBodyDto;
-  await requireLeadAssignmentAccess(req, entityId, 'reassign');
+  const { storedType } = await requireAssignmentAccess(req, entityType, entityId, 'manage');
   const removed = await assignmentsService.unassignEntity(
     req.tenant!.id,
-    entityType,
+    storedType,
     entityId,
     assigneeMemberId,
   );
+  await auditService.logSecurityEvent({
+    tenantId: req.tenant!.id,
+    actorUserId: req.user?.id,
+    action: 'entity.unassigned',
+    entityType: storedType,
+    entityId,
+    metadata: { assigneeMemberId, removed },
+  });
   AppResponse.ok({ removed }, 'Entity unassigned successfully').send(res);
+});
+
+export const getAssignmentAccess = asyncHandler(async (req: Request, res: Response) => {
+  const { entityType, entityId } = req.valid!.params as {
+    entityType: AssignmentEntityType;
+    entityId: string;
+  };
+  const { target, record } = await requireAssignmentAccess(req, entityType, entityId, 'read');
+  const permissions = req.permissions ?? [];
+  const hasPermission = (permission: string) =>
+    permissions.includes('*') || permissions.includes(permission);
+  let canManage = false;
+  if (hasPermission('hierarchy:update') && hasPermission(target.managePermission)) {
+    canManage =
+      req.membership?.roles?.includes('OWNER') === true ||
+      (req.isSupportSession === true && req.supportSession?.scope === 'FULL_ADMIN');
+    if (!canManage && req.actorContext && !req.isSupportSession) {
+      const orgAllows = (
+        await pbacService.evaluateAccess(
+          req.tenant!.id,
+          req.membership?.roleIds ?? [],
+          'org',
+          'update',
+          {
+            actor: req.actorContext,
+            resource: { tenantId: req.tenant!.id, targetType: 'Workspace' },
+            env: { currentTime: new Date() },
+          },
+        )
+      ).allowed;
+      canManage =
+        orgAllows &&
+        (
+          await pbacService.evaluateAccess(
+            req.tenant!.id,
+            req.membership?.roleIds ?? [],
+            target.resource,
+            target.manageAction,
+            { actor: req.actorContext, resource: record, env: { currentTime: new Date() } },
+          )
+        ).allowed;
+    }
+  }
+  AppResponse.ok({ canManage }).send(res);
 });

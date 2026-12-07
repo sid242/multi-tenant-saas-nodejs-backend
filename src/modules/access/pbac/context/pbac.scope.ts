@@ -1,3 +1,4 @@
+import type { SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { Request, Response } from 'express';
 
@@ -28,7 +29,7 @@ export async function applyPolicyScope(input: {
   req: Request;
   resource: string;
   action: string;
-  columns: Record<string, PgColumn>;
+  columns: Record<string, PgColumn | SQL>;
 }): Promise<CompiledScope> {
   const { req, resource, action, columns } = input;
   const required = req.policyScopeRequired;

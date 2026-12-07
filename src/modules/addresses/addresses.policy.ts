@@ -16,7 +16,7 @@ export function normalizeAddressResource(record: Record<string, unknown>): Recor
     ...Object.fromEntries(
       ['stateGeoId', 'districtGeoId', 'localityGeoId'].map((key) => [
         key,
-        record[key] == null ? null : String(record[key]),
+        record[key] == null ? null : Number(record[key]),
       ]),
     ),
   };

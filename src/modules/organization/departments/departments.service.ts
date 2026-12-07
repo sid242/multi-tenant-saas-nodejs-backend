@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, isNull } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 
 import { departments, memberDataScopes, tenantMembers } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
@@ -14,7 +14,10 @@ import { isUniqueViolation } from '../org.errors';
  * Lists departments.
  */
 export async function listDepartments(tenantId: string) {
-  const policyWhere = await resourcePolicyWhere(tenantId, 'org', getTableColumns(departments));
+  const policyWhere = await resourcePolicyWhere(tenantId, 'org', {
+    ...getTableColumns(departments),
+    targetType: sql`'Department'`,
+  });
   return tenantDb()
     .select()
     .from(departments)

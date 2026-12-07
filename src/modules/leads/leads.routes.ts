@@ -3,6 +3,7 @@ import { Router, type Request } from 'express';
 import { tenantDb } from '@/db/tenancy/context';
 import { validate } from '@/middleware/validate';
 import { requireAuth } from '@/modules/access/guards/auth';
+import { requirePermission } from '@/modules/access/guards/rbac';
 import { requireTenant } from '@/modules/access/guards/tenant';
 import { requireResourcePolicy as requirePolicy } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { requireModule } from '@/modules/optional-modules/availability';
@@ -26,6 +27,7 @@ router.use(requireAuth, requireTenant, requireModule('leads'));
 
 router.get(
   '/',
+  requirePermission('leads:read'),
   requirePolicy({ resource: 'leads', action: 'read' }),
   validate({ query: dto.listLeadsQueryDto }),
   controller.listLeads,
@@ -33,6 +35,7 @@ router.get(
 
 router.post(
   '/',
+  requirePermission('leads:create'),
   validate({ body: dto.createLeadDto }),
   requirePolicy({
     resource: 'leads',
@@ -52,6 +55,7 @@ router.post(
 
 router.get(
   '/:leadId',
+  requirePermission('leads:read'),
   validate({ params: dto.leadIdParamDto }),
   requirePolicy({
     resource: 'leads',
@@ -63,6 +67,7 @@ router.get(
 
 router.patch(
   '/:leadId',
+  requirePermission('leads:update'),
   validate({ params: dto.leadIdParamDto, body: dto.updateLeadDto }),
   requirePolicy({
     resource: 'leads',
@@ -74,6 +79,7 @@ router.patch(
 
 router.delete(
   '/:leadId',
+  requirePermission('leads:delete'),
   validate({ params: dto.leadIdParamDto }),
   requirePolicy({
     resource: 'leads',

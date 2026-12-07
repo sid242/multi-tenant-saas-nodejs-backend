@@ -2,6 +2,7 @@ import { desc, eq, sql } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import { publicUser, users, type NewUser, type PublicUser } from '@/db/schema/index';
+import { platformPolicyWhere } from '@/modules/access/pbac/context/platform-policy.context';
 import type { ListUsersQueryDto } from '@/modules/identity/users/users.dto';
 
 /**
@@ -44,14 +45,19 @@ export async function findPaginated({
   page,
   limit,
 }: ListUsersQueryDto): Promise<PaginatedUsersResult> {
+  const scope = platformPolicyWhere('platform_users');
   const [items, totalResult] = await Promise.all([
     db
       .select(publicUser)
       .from(users)
+      .where(scope)
       .orderBy(desc(users.createdAt))
       .offset((page - 1) * limit)
       .limit(limit),
-    db.select({ count: sql<number>`count(*)::int` }).from(users),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(users)
+      .where(scope),
   ]);
 
   const total = totalResult[0]?.count ?? 0;
