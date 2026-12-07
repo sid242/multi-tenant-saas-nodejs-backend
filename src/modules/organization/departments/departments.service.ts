@@ -1,28 +1,45 @@
-import { and, asc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, ilike, isNull, or, sql } from 'drizzle-orm';
 
 import { departments, memberDataScopes, tenantMembers } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
+import { escapeLike } from '@/lib/utils';
 import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { bumpTenantActorContextVersion } from '../hierarchy/hierarchy.service';
-import type { CreateDepartmentDto, UpdateDepartmentDto } from '../org.dto';
+import type { CreateDepartmentDto, ListOrgRecordsDto, UpdateDepartmentDto } from '../org.dto';
 import { isUniqueViolation } from '../org.errors';
 
 /**
  * Lists departments.
  */
-export async function listDepartments(tenantId: string) {
+export async function listDepartments(tenantId: string, filters: ListOrgRecordsDto = {}) {
   const policyWhere = await resourcePolicyWhere(tenantId, 'org', {
     ...getTableColumns(departments),
     targetType: sql`'Department'`,
   });
-  return tenantDb()
+  const pattern = filters.search ? '%' + escapeLike(filters.search) + '%' : undefined;
+  const where = and(
+    eq(departments.tenantId, tenantId),
+    isNull(departments.deletedAt),
+    policyWhere,
+    pattern ? or(ilike(departments.name, pattern), ilike(departments.code, pattern)) : undefined,
+  );
+  const executor = tenantDb();
+  const query = executor
     .select()
     .from(departments)
-    .where(and(eq(departments.tenantId, tenantId), isNull(departments.deletedAt), policyWhere))
-    .orderBy(asc(departments.name));
+    .where(where)
+    .orderBy(asc(departments.name), asc(departments.id));
+  if (!filters.page && !filters.limit) return { items: await query, meta: undefined };
+  const page = filters.page ?? 1;
+  const limit = filters.limit ?? 20;
+  const [items, total] = await Promise.all([
+    query.limit(limit).offset((page - 1) * limit),
+    executor.$count(departments, where),
+  ]);
+  return { items, meta: { page, limit, total } };
 }
 
 /**

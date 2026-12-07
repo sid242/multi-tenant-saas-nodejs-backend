@@ -38,6 +38,7 @@ router.get(
   '/departments',
   requirePermission('departments:read'),
   requireOrgDeptList,
+  validate({ query: dto.listOrgRecordsDto }),
   controller.listDepartments,
 );
 router.post(
@@ -63,7 +64,13 @@ router.delete(
 );
 
 // Shifts
-router.get('/shifts', requirePermission('shifts:read'), requireOrgShiftList, controller.listShifts);
+router.get(
+  '/shifts',
+  requirePermission('shifts:read'),
+  requireOrgShiftList,
+  validate({ query: dto.listOrgRecordsDto }),
+  controller.listShifts,
+);
 router.post(
   '/shifts',
   requirePermission('shifts:create'),

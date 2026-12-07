@@ -2,6 +2,7 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
+import { listOrgRecordsDto } from '@/modules/organization/org.dto';
 import {
   addMemberDto,
   createTenantDto,
@@ -32,6 +33,77 @@ export const TenantMemberSchema = z.object({
  * Registers tenants docs.
  */
 export function registerTenantsDocs(registry: OpenAPIRegistry): void {
+  const orgCount = z.number().int().nonnegative().nullable();
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/org/summary',
+    tags: ['Organization'],
+    security: [{ [bearerAuth.name]: [] }],
+    summary: 'Read permission-scoped organization counts',
+    description:
+      'A count is null when the caller lacks permission to read that resource. Scoped policies counts active organization policies.',
+    responses: {
+      200: successResponse(
+        z.object({
+          departmentCount: orgCount,
+          shiftCount: orgCount,
+          unassignedMembers: orgCount,
+          scopedPolicies: orgCount,
+        }),
+      ),
+      403: errorResponse('Organization summary is restricted'),
+    },
+  });
+  for (const resource of ['departments', 'shifts'] as const) {
+    registry.registerPath({
+      method: 'get',
+      path: '/api/v1/org/' + resource,
+      tags: ['Organization'],
+      security: [{ [bearerAuth.name]: [] }],
+      summary: 'List organization ' + resource,
+      description:
+        'The full scoped array is returned when page and limit are omitted. Otherwise the response envelope includes pagination metadata.',
+      request: { query: listOrgRecordsDto },
+      responses: {
+        200: successResponse(z.array(z.object({ id: z.uuid(), name: z.string() }).passthrough())),
+        403: errorResponse('Organization resource is restricted'),
+      },
+    });
+  }
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/tenants/{tenantId}/onboarding',
+    tags: ['Tenants'],
+    security: [{ [bearerAuth.name]: [] }],
+    summary: 'Read onboarding checklist and action estimates',
+    request: { params: z.object({ tenantId: z.uuid() }) },
+    responses: {
+      200: successResponse(
+        z.object({
+          steps: z.array(
+            z
+              .object({
+                key: z.string(),
+                title: z.string(),
+                description: z.string(),
+                actionPath: z.string(),
+                href: z.string(),
+                estimatedMinutes: z.number().int().positive(),
+                status: z.enum(['PENDING', 'COMPLETED', 'SKIPPED']),
+              })
+              .passthrough(),
+          ),
+          totalCount: z.number(),
+          completedCount: z.number(),
+          skippedCount: z.number(),
+          progressPercent: z.number(),
+          isComplete: z.boolean(),
+          isDismissed: z.boolean(),
+        }),
+      ),
+      403: errorResponse('Onboarding checklist is restricted'),
+    },
+  });
   registry.register('Tenant', TenantSchema);
   registry.register('TenantMember', TenantMemberSchema);
 
