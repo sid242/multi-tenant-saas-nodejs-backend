@@ -141,8 +141,13 @@ export const cloneTenantRole = asyncHandler(async (req: Request, res: Response) 
 });
 
 export const explainMemberAccess = asyncHandler(async (req: Request, res: Response) => {
-  const { memberId, permission } = req.valid!.query as ExplainAccessQueryDto;
-  const result = await rbacService.explainMemberAccess(req.tenant!.id, memberId, permission);
+  const { memberId, permission, ...target } = req.valid!.query as ExplainAccessQueryDto;
+  const result = await rbacService.explainMemberAccess(
+    req.tenant!.id,
+    memberId,
+    permission,
+    target,
+  );
   AppResponse.ok(result).send(res);
 });
 

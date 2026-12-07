@@ -46,6 +46,8 @@ export interface AttributeDefinition {
   path: string;
   type: AttributeDataType;
   description: string;
+  targetTypes?: string[];
+  values?: readonly string[];
 }
 
 export interface ResourceDefinition {
@@ -176,6 +178,42 @@ export const COMMON_ENV_ATTRIBUTES: AttributeDefinition[] = [
   },
 ];
 
+export const POLICY_RESOURCES = [
+  whatsAppContactResource,
+  whatsAppAccountResource,
+  whatsAppUsageResource,
+  whatsAppConversationResource,
+  activityResource,
+  usageResource,
+  analyticsResource,
+  addressResource,
+  whatsAppTemplateResource,
+  whatsAppCampaignResource,
+  emailTemplateResource,
+  reportResource,
+  groupResource,
+  fileResource,
+  leadResource,
+  tenantResource,
+  billingResource,
+  roleResource,
+  emailDeliveryResource,
+  emailSuppressionResource,
+  apiKeyResource,
+  webhookResource,
+  supportTicketResource,
+  onboardingResource,
+  chatResource,
+  memberResource,
+  invitationResource,
+  auditResource,
+  policyResource,
+  orgResource,
+] as const;
+
+export type PolicyResourceName = (typeof POLICY_RESOURCES)[number]['resource'];
+export type PolicyActionName = (typeof POLICY_RESOURCES)[number]['actions'][number];
+
 export const PBAC_REGISTRY: {
   resources: ResourceDefinition[];
   commonActorAttributes: AttributeDefinition[];
@@ -186,38 +224,7 @@ export const PBAC_REGISTRY: {
     supportedTypes: AttributeDataType[];
   }[];
 } = {
-  resources: [
-    whatsAppContactResource,
-    whatsAppAccountResource,
-    whatsAppUsageResource,
-    whatsAppConversationResource,
-    activityResource,
-    usageResource,
-    analyticsResource,
-    addressResource,
-    whatsAppTemplateResource,
-    whatsAppCampaignResource,
-    emailTemplateResource,
-    reportResource,
-    groupResource,
-    fileResource,
-    leadResource,
-    tenantResource,
-    billingResource,
-    roleResource,
-    emailDeliveryResource,
-    emailSuppressionResource,
-    apiKeyResource,
-    webhookResource,
-    supportTicketResource,
-    onboardingResource,
-    chatResource,
-    memberResource,
-    invitationResource,
-    auditResource,
-    policyResource,
-    orgResource,
-  ],
+  resources: [...POLICY_RESOURCES],
   commonActorAttributes: COMMON_ACTOR_ATTRIBUTES,
   commonEnvAttributes: COMMON_ENV_ATTRIBUTES,
   operators: [
@@ -308,7 +315,8 @@ export function isValidResource(resource: string): boolean {
 export function isValidAction(resource: string, action: string): boolean {
   if (!isValidResource(resource)) return false;
   if (action === '*') return true;
-  if (resource === '*') return true;
+  if (resource === '*')
+    return PBAC_REGISTRY.resources.some((entry) => entry.actions.includes(action));
   const def = PBAC_REGISTRY.resources.find((r) => r.resource === resource);
   if (!def) return false;
   return def.actions.includes(action);
@@ -337,21 +345,37 @@ export function isValidAttributePath(resource: string, path: string): boolean {
 }
 
 /** Validate saved and incoming trees before they can influence authorization. */
-export function arePolicyConditionsValid(resource: string, tree: unknown, depth = 0): boolean {
-  if (depth > 5 || !tree || typeof tree !== 'object' || Array.isArray(tree)) return false;
+export function arePolicyConditionsValid(
+  resource: string,
+  tree: unknown,
+  depth = 0,
+  resources: ResourceDefinition[] = PBAC_REGISTRY.resources,
+  targetType?: string,
+  budget = { nodes: 0 },
+): boolean {
+  if (++budget.nodes > 50 || depth >= 5 || !tree || typeof tree !== 'object' || Array.isArray(tree))
+    return false;
   const node = tree as Record<string, unknown>;
   if (node.always === true) return Object.keys(node).length === 1;
   if (typeof node.attribute === 'string') {
-    if (!node.attribute.startsWith('resource.') || !isValidAttributePath(resource, node.attribute))
-      return false;
-    const definitions = PBAC_REGISTRY.resources
+    if (!node.attribute.startsWith('resource.')) return false;
+    const definitions = resources
       .filter((item) => resource === '*' || item.resource === resource)
       .flatMap((item) => item.attributes.filter((attribute) => attribute.path === node.attribute));
     const operator = PBAC_REGISTRY.operators.find((item) => item.operator === node.operator);
     if (
       !operator ||
       definitions.length === 0 ||
+      definitions.some(
+        (item) => item.targetTypes && (!targetType || !item.targetTypes.includes(targetType)),
+      ) ||
       definitions.some((item) => !operator.supportedTypes.includes(item.type))
+    )
+      return false;
+    if (
+      node.operator === '$assignedTo' &&
+      (node.attribute !== 'resource.id' ||
+        node.value !== (resource === 'leads' ? 'Lead' : resource))
     )
       return false;
     if (
@@ -393,11 +417,17 @@ export function arePolicyConditionsValid(resource: string, tree: unknown, depth 
       } else if (isList) {
         if (
           !Array.isArray(node.value) ||
-          !node.value.every((value) => definitions.every((item) => typeof value === item.type))
+          !node.value.every((value) =>
+            definitions.every(
+              (item) =>
+                typeof value === item.type && (!item.values || item.values.includes(String(value))),
+            ),
+          )
         )
           return false;
       } else if (
         definitions.some((item) => {
+          if (item.values && !item.values.includes(String(node.value))) return true;
           if (item.type === 'date')
             return typeof node.value !== 'string' || Number.isNaN(Date.parse(node.value));
           return typeof node.value !== item.type;
@@ -408,6 +438,21 @@ export function arePolicyConditionsValid(resource: string, tree: unknown, depth 
     return Object.keys(node).every((key) => ['attribute', 'operator', 'value'].includes(key));
   }
   const groups = Object.entries(node);
+  const selector = Array.isArray(node.all)
+    ? node.all.find(
+        (child: unknown) =>
+          typeof child === 'object' &&
+          child !== null &&
+          'attribute' in child &&
+          child.attribute === 'resource.targetType' &&
+          'operator' in child &&
+          child.operator === '$eq' &&
+          'value' in child &&
+          typeof child.value === 'string',
+      )
+    : undefined;
+  const selectedTarget =
+    selector && typeof selector.value === 'string' ? selector.value : targetType;
   return (
     groups.length > 0 &&
     groups.every(
@@ -416,7 +461,9 @@ export function arePolicyConditionsValid(resource: string, tree: unknown, depth 
         Array.isArray(children) &&
         children.length > 0 &&
         children.length <= 50 &&
-        children.every((child) => arePolicyConditionsValid(resource, child, depth + 1)),
+        children.every((child) =>
+          arePolicyConditionsValid(resource, child, depth + 1, resources, selectedTarget, budget),
+        ),
     )
   );
 }

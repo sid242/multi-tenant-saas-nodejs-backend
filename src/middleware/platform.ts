@@ -3,8 +3,10 @@ import jwt, { type JwtPayload } from 'jsonwebtoken';
 
 import { env } from '@/config/env';
 import { AUTH_HEADERS, PLATFORM_STAFF_TOKEN_COOKIE } from '@/constants/index';
+import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
-import { platformPoliciesAllow } from '@/modules/access/pbac/platform-policy.service';
+import { authorizePlatformPolicy } from '@/modules/access/pbac/context/platform-policy.context';
+import { runWithPolicyEnvironment } from '@/modules/access/pbac/context/policy-environment';
 import { isStaffSessionActive } from '@/modules/platform/identity/staff-sessions.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
 
@@ -106,7 +108,7 @@ export async function requirePlatformAuth(
  * Enforces deny-by-default authorization for protected platform operations.
  */
 export function requirePlatformPermission(requiredPermission: string | string[]): RequestHandler {
-  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (!req.staff) {
       return next(AppError.unauthorized('Platform staff authentication required'));
     }
@@ -131,7 +133,12 @@ export function requirePlatformPermission(requiredPermission: string | string[])
         (permission) => isSuperAdmin || hasWildcard || req.staff?.permissions?.includes(permission),
       );
       for (const permission of candidates) {
-        if (await platformPoliciesAllow(req.staff.id, req.staff.roleId, permission)) return next();
+        if (
+          await runWithPolicyEnvironment({ currentTime: new Date(), ip: getClientIp(req) }, () =>
+            authorizePlatformPolicy(req, res, permission, next),
+          )
+        )
+          return;
       }
       return next(AppError.forbidden('Access denied by platform policy'));
     } catch (error) {

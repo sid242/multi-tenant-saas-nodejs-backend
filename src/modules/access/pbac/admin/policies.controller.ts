@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 import { PBAC_REGISTRY } from '@/modules/access/pbac/registry/pbac.registry';
+import { PLATFORM_POLICY_RESOURCES } from '@/modules/access/pbac/registry/platform-pbac.registry';
 
 import {
   CreatePolicyDto,
@@ -15,6 +16,12 @@ import { policiesService } from './policies.service';
 
 export const getPolicyRegistry = asyncHandler(async (_req: Request, res: Response) => {
   res.json(AppResponse.ok(PBAC_REGISTRY));
+});
+
+export const getPlatformPolicyRegistry = asyncHandler(async (_req: Request, res: Response) => {
+  AppResponse.ok({ resources: PLATFORM_POLICY_RESOURCES, operators: PBAC_REGISTRY.operators }).send(
+    res,
+  );
 });
 
 export const createPolicyFromTemplate = asyncHandler(async (req: Request, res: Response) => {

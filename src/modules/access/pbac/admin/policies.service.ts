@@ -15,7 +15,9 @@ import { pbacService } from '@/modules/access/pbac/pbac.service';
 import {
   arePolicyConditionsValid,
   isValidAction,
+  PBAC_REGISTRY,
 } from '@/modules/access/pbac/registry/pbac.registry';
+import { arePlatformPolicyConditionsValid } from '@/modules/access/pbac/registry/platform-pbac.registry';
 import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
 import { createAuditLog } from '@/modules/audit/audit.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
@@ -77,11 +79,17 @@ function buildTemplateConditionTree(
   };
   const assignedCond = {
     any: [
-      {
-        attribute: 'resource.assignedMemberId',
-        operator: '$eq' as const,
-        value: 'actor.memberId',
-      },
+      ...(PBAC_REGISTRY.resources
+        .find((entry) => entry.resource === resource)
+        ?.attributes.some((field) => field.path === 'resource.assignedMemberId')
+        ? [
+            {
+              attribute: 'resource.assignedMemberId',
+              operator: '$eq' as const,
+              value: 'actor.memberId',
+            },
+          ]
+        : []),
       {
         attribute: 'resource.id',
         operator: '$assignedTo' as const,
@@ -511,13 +519,10 @@ export class PoliciesService {
   async createPlatformPolicy(data: CreatePolicyDto, staffId?: string): Promise<Policy> {
     if (
       !isValidPlatformPolicyTarget(data.resource, data.action) ||
-      !data.conditions ||
-      typeof data.conditions !== 'object' ||
-      !('always' in data.conditions) ||
-      data.conditions.always !== true
+      !arePlatformPolicyConditionsValid(data.resource, data.conditions)
     ) {
       throw AppError.badRequest(
-        'Platform policies require a valid platform target and unconditional conditions',
+        'Platform policies require a valid target and supported typed conditions',
       );
     }
     const existing = await policiesRepo.findPlatformPolicyByName(data.name);
@@ -551,13 +556,10 @@ export class PoliciesService {
         data.resource ?? before.resource,
         data.action ?? before.action,
       ) ||
-      !conditions ||
-      typeof conditions !== 'object' ||
-      !('always' in conditions) ||
-      conditions.always !== true
+      !arePlatformPolicyConditionsValid(data.resource ?? before.resource, conditions)
     ) {
       throw AppError.badRequest(
-        'Platform policies require a valid platform target and unconditional conditions',
+        'Platform policies require a valid target and supported typed conditions',
       );
     }
 

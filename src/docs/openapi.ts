@@ -4,6 +4,7 @@ import { bearerAuth, ErrorEnvelope, registry, SuccessEnvelope } from '@/docs/hel
 import { registerAddressesDocs } from '@/docs/routes/addresses.docs';
 import { registerAnalyticsDocs } from '@/docs/routes/analytics.docs';
 import { registerAuthDocs } from '@/docs/routes/auth.docs';
+import { registerAuthorizationDocs } from '@/docs/routes/authorization.docs';
 import { registerChatDocs } from '@/docs/routes/chat.docs';
 import { registerEmailTemplatesDocs } from '@/docs/routes/email-templates.docs';
 import { registerFilesDocs } from '@/docs/routes/files.docs';
@@ -28,6 +29,7 @@ import { registerWhatsAppDocs } from '@/docs/routes/whatsapp.docs';
 registerHealthDocs(registry);
 registerUsersDocs(registry);
 registerAuthDocs(registry);
+registerAuthorizationDocs(registry);
 registerFilesDocs(registry);
 registerEmailTemplatesDocs(registry);
 registerTenantsDocs(registry);

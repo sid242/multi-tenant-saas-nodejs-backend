@@ -4,6 +4,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { Request, RequestHandler } from 'express';
 
 import { currentTenantCtx, runWithTenantDb } from '@/db/tenancy/context';
+import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import { buildActorContext } from '@/modules/access/pbac/context/actor-context.service';
 import {
@@ -12,6 +13,12 @@ import {
 } from '@/modules/access/pbac/context/pbac.middleware';
 import { applyPolicyScope } from '@/modules/access/pbac/context/pbac.scope';
 import { pbacService } from '@/modules/access/pbac/pbac.service';
+import type {
+  PolicyActionName,
+  PolicyResourceName,
+} from '@/modules/access/pbac/registry/pbac.registry';
+
+import { policyEnvironment, runWithPolicyEnvironment } from './policy-environment';
 
 const storage = new AsyncLocalStorage<{ req: Request; resource: string; action: string }>();
 
@@ -26,7 +33,9 @@ export const requirePolicyReadContext: RequestHandler = async (req, _res, next) 
     if (!req.tenant) return next();
     if (!req.membership?.roles?.includes('OWNER') && !req.isSupportSession)
       req.actorContext = await buildActorContext(req);
-    storage.run({ req, resource: '*', action: 'read' }, next);
+    runWithPolicyEnvironment({ currentTime: new Date(), ip: getClientIp(req) }, () =>
+      storage.run({ req, resource: '*', action: 'read' }, next),
+    );
   } catch (error) {
     next(error);
   }
@@ -35,17 +44,19 @@ export const requirePolicyReadContext: RequestHandler = async (req, _res, next) 
 /** Keep request policy context out of DTOs, worker jobs and caller-controlled payloads. */
 export function requireResourcePolicy(options: RequirePolicyOptions): RequestHandler {
   return (req, res, next) =>
-    requirePolicy(options)(req, res, (error) => {
-      if (error) return next(error);
-      return storage.run({ req, resource: options.resource, action: options.action }, next);
-    });
+    runWithPolicyEnvironment({ currentTime: new Date(), ip: getClientIp(req) }, () =>
+      requirePolicy(options)(req, res, (error) => {
+        if (error) return next(error);
+        return storage.run({ req, resource: options.resource, action: options.action }, next);
+      }),
+    );
 }
 
 /** Worker/internal calls have no HTTP policy context; HTTP routes must install requireResourcePolicy. */
 export async function resourcePolicyWhere(
   tenantId: string,
   resource: string,
-  columns: Record<string, PgColumn>,
+  columns: Record<string, PgColumn | SQL>,
   actionOverride?: 'read',
 ): Promise<SQL | undefined> {
   const current = storage.getStore();
@@ -76,7 +87,7 @@ export async function resourceActionFlag(
   tenantId: string,
   resource: string,
   action: string,
-  columns: Record<string, PgColumn>,
+  columns: Record<string, PgColumn | SQL>,
   permission?: string,
 ): Promise<SQL<boolean>> {
   const current = storage.getStore();
@@ -138,8 +149,12 @@ export function bindResourcePolicy<T extends unknown[], R>(
 ): (...args: T) => R {
   const current = storage.getStore();
   const tenant = currentTenantCtx();
+  const environment = policyEnvironment();
   return (...args) => {
-    const invoke = () => (current ? storage.run(current, () => fn(...args)) : fn(...args));
+    const invoke = () =>
+      runWithPolicyEnvironment(environment, () =>
+        current ? storage.run(current, () => fn(...args)) : fn(...args),
+      );
     return tenant
       ? runWithTenantDb({ ...tenant, tx: undefined, scopedDb: undefined }, invoke)
       : invoke();
@@ -148,8 +163,8 @@ export function bindResourcePolicy<T extends unknown[], R>(
 
 /** Nested writes keep their own action/RBAC checks and the normal bypass audit trail. */
 export async function enforceRelatedResourceAction(
-  resource: string,
-  action: string,
+  resource: PolicyResourceName,
+  action: PolicyActionName,
   permission: string,
   record: Record<string, unknown>,
 ): Promise<void> {

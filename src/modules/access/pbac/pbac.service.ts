@@ -1,10 +1,12 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, type SQL } from 'drizzle-orm';
 import { PgColumn } from 'drizzle-orm/pg-core';
 
 import { groupPolicies, policies, Policy, rolePolicies } from '@/db/schema/access/policies';
 import { primaryTenantPolicyDb } from '@/db/tenancy/context';
 import { authorizationCacheKey, invalidateAuthorizationCache } from '@/lib/authorization-cache';
 import { cache } from '@/lib/cache';
+import { policyEnvironment } from '@/modules/access/pbac/context/policy-environment';
+import { withPolicyAssignments } from '@/modules/access/pbac/context/policy-target';
 import { compilePoliciesToSqlScope } from '@/modules/access/pbac/engine/pbac.compiler';
 import { evaluatePolicies } from '@/modules/access/pbac/engine/pbac.evaluator';
 import {
@@ -203,7 +205,18 @@ export class PbacService {
       context.actor?.groupIds,
     );
 
-    return evaluatePolicies(effectivePolicies, context);
+    const needsAssignments = effectivePolicies.some((policy) =>
+      JSON.stringify(policy.conditions).includes('"$assignedTo"'),
+    );
+    const target =
+      needsAssignments && context.resource
+        ? await withPolicyAssignments(tenantId, resourceType, context.resource)
+        : context.resource;
+    return evaluatePolicies(effectivePolicies, {
+      ...context,
+      resource: target,
+      env: policyEnvironment(context.env),
+    });
   }
 
   /**
@@ -214,7 +227,7 @@ export class PbacService {
     roleIds: string[],
     resourceType: string,
     action: string,
-    tableColumns: Record<string, PgColumn>,
+    tableColumns: Record<string, PgColumn | SQL>,
     actorContext: ActorContext,
   ): Promise<CompiledScope> {
     const effectivePolicies = await this.getEffectivePolicies(

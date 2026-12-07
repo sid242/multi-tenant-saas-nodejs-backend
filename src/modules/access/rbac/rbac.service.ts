@@ -6,21 +6,26 @@ import {
   permissions,
   roles,
   tenantModules,
+  tenants,
   userGroupMembers,
   userGroupRoles,
   userGroups,
+  users,
 } from '@/db/schema/index';
 import { tenantDb } from '@/db/tenancy/context';
 import { authorizationCacheKey, invalidateAuthorizationCache } from '@/lib/authorization-cache';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
+import { permissionPolicyTargets } from '@/modules/access/explain/permission-policy-targets';
 import { buildActorContextForMember } from '@/modules/access/pbac/context/actor-context.service';
+import { loadPolicyTarget } from '@/modules/access/pbac/context/policy-target';
 import { pbacService } from '@/modules/access/pbac/pbac.service';
 import {
   arePolicyConditionsValid,
   isValidAction,
 } from '@/modules/access/pbac/registry/pbac.registry';
 import * as auditRepo from '@/modules/audit/audit.repository';
+import { isModuleAvailable } from '@/modules/optional-modules/availability';
 import { tenantsRepo } from '@/modules/tenants/tenants.repository';
 
 import { SYSTEM_MODULE_DEFINITIONS } from './modules.registry';
@@ -514,6 +519,10 @@ export async function explainMemberAccess(
   tenantId: string,
   memberId: string,
   permissionKey: string,
+  target: Pick<
+    dto.ExplainAccessQueryDto,
+    'recordId' | 'targetType' | 'policyResource' | 'policyAction'
+  > = {},
 ) {
   const member = await tenantsRepo.findTenantMemberById(memberId);
   if (!member || member.tenantId !== tenantId) {
@@ -553,6 +562,9 @@ export async function explainMemberAccess(
       isModuleEnabled = false;
     }
   }
+
+  if (permissionKey.startsWith('leads:') && !(await isModuleAvailable('leads', tenantId)))
+    isModuleEnabled = false;
 
   // Check effective permissions and provenance
   const effective = await rbacRepo.getEffectivePermissions(tenantId, member.userId);
@@ -597,7 +609,14 @@ export async function explainMemberAccess(
 
   const reasons: Array<{
     source:
-      'OWNER' | 'DIRECT_ROLE' | 'GROUP_ROLE' | 'MODULE_DISABLED' | 'PBAC_DENY' | 'PBAC_CONDITIONAL';
+      | 'OWNER'
+      | 'DIRECT_ROLE'
+      | 'GROUP_ROLE'
+      | 'MODULE_DISABLED'
+      | 'PBAC_DENY'
+      | 'PBAC_CONDITIONAL'
+      | 'MEMBER_INACTIVE'
+      | 'CONTEXT_INACTIVE';
     granted: boolean;
     name: string;
     detail: string;
@@ -642,11 +661,78 @@ export async function explainMemberAccess(
   }
 
   let isGranted =
-    isModuleEnabled && (isOwner || directRoleMatches.length > 0 || groupRoleMatches.length > 0);
+    isModuleEnabled &&
+    (isOwner ||
+      effective.permissions.includes(permissionKey) ||
+      effective.permissions.includes('*'));
   let requiresRecord = false;
+  const policyTargets = permissionPolicyTargets(permissionKey);
+  if (Boolean(target.policyResource) !== Boolean(target.policyAction))
+    throw AppError.badRequest('Choose both a policy resource and action');
+  const chosen = target.policyResource
+    ? policyTargets.find(
+        (item) => item.resource === target.policyResource && item.action === target.policyAction,
+      )
+    : policyTargets.length === 1
+      ? policyTargets[0]
+      : undefined;
+  if (target.policyResource && !chosen)
+    throw AppError.badRequest('Policy operation does not match this permission');
+  const requiresOperation = !chosen && policyTargets.length > 1;
+  const [account] = await db
+    .select({ status: users.status })
+    .from(users)
+    .where(eq(users.id, member.userId))
+    .limit(1);
+  const [workspace] = await db
+    .select({ status: tenants.status, deletedAt: tenants.deletedAt })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
+  if (
+    account?.status !== 'ACTIVE' ||
+    !workspace ||
+    workspace.deletedAt ||
+    !['ACTIVE', 'TRIALING'].includes(workspace.status)
+  ) {
+    isGranted = false;
+    reasons.push({
+      source: 'CONTEXT_INACTIVE',
+      granted: false,
+      name: 'Inactive account or workspace',
+      detail: 'The account or workspace cannot currently serve authenticated operations.',
+    });
+  }
+  if (member.status !== 'ACTIVE' || member.deletedAt) {
+    isGranted = false;
+    reasons.push({
+      source: 'MEMBER_INACTIVE',
+      granted: false,
+      name: 'Inactive membership',
+      detail: 'Membership is suspended, removed or expired.',
+    });
+  }
+  if (isGranted && requiresOperation) {
+    isGranted = false;
+    reasons.push({
+      source: 'PBAC_CONDITIONAL',
+      granted: false,
+      name: 'Operation required',
+      detail:
+        'This permission protects several policy operations. Choose the resource and action to explain.',
+    });
+  }
+
+  if (target.recordId && policyTargets.length === 0)
+    throw AppError.badRequest('This permission has no stored policy target');
+  const selectedRecord =
+    isGranted && target.recordId && chosen
+      ? await loadPolicyTarget(tenantId, chosen.resource, target.recordId, target.targetType)
+      : undefined;
 
   if (isGranted && !isOwner && permissionKey.includes(':')) {
-    const [resourceType, action] = permissionKey.split(':');
+    const resourceType = chosen?.resource;
+    const action = chosen?.action;
     if (resourceType && action && isValidAction(resourceType, action)) {
       const actor = await buildActorContextForMember({
         tenantId,
@@ -679,12 +765,14 @@ export async function explainMemberAccess(
               policy.conditions.always === true
             ),
         );
+      const record = selectedRecord;
+      if (record) requiresRecord = false;
       const pbacResult = await pbacService.evaluateAccess(
         tenantId,
         effective.roleIds ?? [],
         resourceType,
         action,
-        { actor },
+        { actor, resource: record, env: { currentTime: new Date() } },
       );
 
       if (requiresRecord) {
@@ -726,6 +814,9 @@ export async function explainMemberAccess(
   return {
     allowed: isGranted,
     requiresRecord,
+    requiresOperation,
+    policyTargets,
+    recordId: target.recordId ?? null,
     permission: permissionKey,
     permissionName: permission.name,
     moduleName,

@@ -5,6 +5,7 @@ import {
   isValidAction,
   isValidResource,
 } from '@/modules/access/pbac/registry/pbac.registry';
+import { arePlatformPolicyConditionsValid } from '@/modules/access/pbac/registry/platform-pbac.registry';
 import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 
 export const policyEffectSchema = z.enum(['allow', 'deny']);
@@ -208,13 +209,17 @@ export const createPlatformPolicyDto = z
     resource: z.string().min(1).max(50),
     action: z.string().min(1).max(50),
     effect: policyEffectSchema.default('allow'),
-    conditions: alwaysConditionSchema,
+    conditions: policyConditionsSchema,
     priority: z.coerce.number().int().default(0),
     isActive: z.boolean().default(true),
   })
   .refine((data) => isValidPlatformPolicyTarget(data.resource, data.action), {
     message: 'Unknown platform resource or action',
     path: ['action'],
+  })
+  .refine((data) => arePlatformPolicyConditionsValid(data.resource, data.conditions), {
+    message: 'Unsupported platform condition or resource without record enforcement',
+    path: ['conditions'],
   });
 
 export const updatePlatformPolicyDto = z.object({
@@ -223,7 +228,7 @@ export const updatePlatformPolicyDto = z.object({
   resource: z.string().min(1).max(50).optional(),
   action: z.string().min(1).max(50).optional(),
   effect: policyEffectSchema.optional(),
-  conditions: alwaysConditionSchema.optional(),
+  conditions: policyConditionsSchema.optional(),
   priority: z.coerce.number().int().optional(),
   isActive: z.boolean().optional(),
 });

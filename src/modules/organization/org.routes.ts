@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { tenantLimiter } from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
 import { requireAuth } from '@/modules/access/guards/auth';
 import { requirePermission } from '@/modules/access/guards/rbac';
@@ -135,6 +136,14 @@ router.post(
 );
 
 // Entity Assignments
+router.get(
+  '/assignments/:entityType/:entityId/access',
+  tenantLimiter,
+  requirePermission('hierarchy:read'),
+  validate({ params: dto.entityParamsDto }),
+  requireOrgReadTarget,
+  controller.getAssignmentAccess,
+);
 router.get(
   '/assignments/:entityType/:entityId',
   requirePermission('hierarchy:read'),

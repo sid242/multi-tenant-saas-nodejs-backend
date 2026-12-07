@@ -62,6 +62,10 @@ test('multi-table policy fields have a backing column or declared projection ali
   };
   for (const attribute of definitions.get('files')?.attributes ?? []) {
     const key = attribute.path.replace('resource.', '');
+    if (key === 'targetType') {
+      assert.deepEqual(attribute.values, ['File', 'FileFolder']);
+      continue;
+    }
     assert.ok(key in fileColumns, `File lacks ${key}`);
     if (key !== 'visibility') assert.ok(key in fileAliases, `FileFolder lacks ${key}`);
   }
@@ -74,7 +78,14 @@ test('multi-table policy fields have a backing column or declared projection ali
   for (const table of [departments, shifts]) {
     const columns = getTableColumns(table);
     for (const attribute of definitions.get('org')?.attributes ?? []) {
-      if (table === shifts && attribute.path === 'resource.code') continue;
+      if (attribute.path === 'resource.targetType') {
+        assert.deepEqual(attribute.values, ['Department', 'Shift', 'Workspace']);
+        continue;
+      }
+      if (table === shifts && attribute.path === 'resource.code') {
+        assert.deepEqual(attribute.targetTypes, ['Department']);
+        continue;
+      }
       assert.ok(attribute.path.replace('resource.', '') in columns);
     }
   }

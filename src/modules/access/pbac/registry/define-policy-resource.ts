@@ -3,19 +3,31 @@ import type { PgTable } from 'drizzle-orm/pg-core';
 
 import type { AttributeDataType, ResourceDefinition } from './pbac.registry';
 
+const resourceTables = new Map<string, PgTable>();
+
+/** Table identities are kept out of the JSON registry exposed to clients. */
+export function getPolicyTable(resource: string): PgTable | undefined {
+  return resourceTables.get(resource);
+}
+
 /** Derive policy attribute types from real table columns and reject unknown keys at build time. */
 export function definePolicyResource<
   T extends PgTable,
   const Actions extends readonly string[],
+  const Resource extends string,
 >(input: {
   table: T;
-  resource: string;
+  resource: Resource;
   displayName: string;
   description: string;
   actions: Actions;
   attributes: readonly (keyof T['_']['columns'] & string)[];
-}): ResourceDefinition & { actions: Array<Actions[number]> } {
+}): Omit<ResourceDefinition, 'resource' | 'actions'> & {
+  resource: Resource;
+  actions: Array<Actions[number]>;
+} {
   const columns = getTableColumns(input.table);
+  resourceTables.set(input.resource, input.table);
   return {
     resource: input.resource,
     displayName: input.displayName,

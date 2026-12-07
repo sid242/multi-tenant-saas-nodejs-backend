@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { ASSIGNMENT_ENTITY_TYPES } from './assignments/assignment-targets';
+
 const timeHHMM = z
   .string()
   .trim()
@@ -18,7 +20,7 @@ export const memberIdParamDto = z.object({
 });
 
 export const entityParamsDto = z.object({
-  entityType: z.literal('Lead'),
+  entityType: z.enum(ASSIGNMENT_ENTITY_TYPES),
   entityId: z.string().uuid(),
 });
 
@@ -77,7 +79,7 @@ export const setManagerDto = z.object({
 export type SetManagerDto = z.infer<typeof setManagerDto>;
 
 export const assignmentBodyDto = z.object({
-  entityType: z.literal('Lead'),
+  entityType: z.enum(ASSIGNMENT_ENTITY_TYPES),
   entityId: z.string().uuid(),
   assigneeMemberId: z.string().uuid(),
 });

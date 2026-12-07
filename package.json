@@ -41,7 +41,9 @@
     "db:reset": "tsx --env-file=.env src/scripts/reset-db.ts",
     "db:fresh": "npm run db:reset && npm run db:migrate && npm run db:seed",
     "db:push": "drizzle-kit push",
-    "db:audit-tenancy": "tsx --env-file-if-exists=.env src/scripts/audit-tenant-columns.ts --markdown"
+    "db:audit-tenancy": "tsx --env-file-if-exists=.env src/scripts/audit-tenant-columns.ts --markdown",
+    "pbac:audit": "tsx --env-file=.env src/scripts/audit-pbac-policies.ts",
+    "pbac:backfill-defaults": "tsx --env-file=.env src/scripts/backfill-default-pbac-policies.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^8.5.0",

@@ -1,17 +1,9 @@
 import { env } from '@/config/env';
-import type { DomainModuleDefinition } from '@/modules/access/rbac/modules.types';
-
-const leadsCatalog = {
-  key: 'leads',
-  name: 'CRM Leads',
-  description: 'Manage prospective deals under workspace policies',
-  icon: 'circle',
-  permissions: [],
-} satisfies DomainModuleDefinition;
+import { leadsModuleDefinition } from '@/modules/leads/leads.permissions';
 
 export const optionalModules = {
   leads: {
-    catalog: leadsCatalog,
+    catalog: leadsModuleDefinition,
     mountPath: '/leads',
     searchPage: {
       id: 'page-leads',

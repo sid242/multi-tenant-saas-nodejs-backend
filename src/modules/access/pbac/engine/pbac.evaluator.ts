@@ -94,7 +94,7 @@ export function evaluateAttributeCondition(
     if (Array.isArray(assignedIds) && assignedIds.includes(memberId)) {
       return true;
     }
-    return context.resource?.assignedMemberId === memberId;
+    return false;
   }
   if (cond?.operator === '$inTeamOf') {
     if (actualRaw === null || actualRaw === undefined) return false;
@@ -117,10 +117,16 @@ export function evaluateAttributeCondition(
 
   switch (cond?.operator) {
     case '$eq': {
+      if (actualRaw instanceof Date || targetRaw instanceof Date)
+        return compareValues(actualRaw, targetRaw) === 0;
       return actualRaw === targetRaw;
     }
 
     case '$ne': {
+      if (actualRaw instanceof Date || targetRaw instanceof Date) {
+        const compared = compareValues(actualRaw, targetRaw);
+        return compared !== null && compared !== 0;
+      }
       return actualRaw !== targetRaw;
     }
 
@@ -271,13 +277,14 @@ export function evaluateConditionTree(
 export function evaluatePolicies(
   policies: Policy[],
   context: PolicyEvaluationContext,
+  validateConditions = arePolicyConditionsValid,
 ): EvaluationResult {
   const traces: MatchedPolicyTrace[] = [];
 
   // Invalid saved denies fail closed; platform compliance denies are enforced at every tier.
   for (const policy of policies ?? []) {
     if (!policy?.isActive || policy.effect !== 'deny') continue;
-    const valid = arePolicyConditionsValid(policy.resource, policy.conditions);
+    const valid = validateConditions(policy.resource, policy.conditions);
     if (
       !valid ||
       (policy.tenantId === null &&
@@ -303,8 +310,7 @@ export function evaluatePolicies(
   // Group policies by priority descending
   const priorityMap = new Map<number, Policy[]>();
   for (const policy of policies ?? []) {
-    if (!policy?.isActive || !arePolicyConditionsValid(policy.resource, policy.conditions))
-      continue;
+    if (!policy?.isActive || !validateConditions(policy.resource, policy.conditions)) continue;
     const prio = policy.priority ?? 0;
     const list = priorityMap.get(prio) ?? [];
     list.push(policy);

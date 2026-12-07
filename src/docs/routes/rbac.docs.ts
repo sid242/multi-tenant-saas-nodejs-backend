@@ -61,6 +61,10 @@ export const RoleWithPermissionsSchema = z.object({
 
 export const AccessExplanationSchema = z.object({
   allowed: z.boolean(),
+  requiresRecord: z.boolean(),
+  requiresOperation: z.boolean(),
+  policyTargets: z.array(z.object({ resource: z.string(), action: z.string() })),
+  recordId: z.string().uuid().nullable(),
   permission: z.string().openapi({ example: 'files:write' }),
   permissionName: z.string().openapi({ example: 'Upload Files' }),
   moduleName: z.string().openapi({ example: 'File Storage' }),
@@ -70,7 +74,16 @@ export const AccessExplanationSchema = z.object({
   isModuleEnabled: z.boolean(),
   reasons: z.array(
     z.object({
-      source: z.enum(['OWNER', 'DIRECT_ROLE', 'GROUP_ROLE', 'MODULE_DISABLED']),
+      source: z.enum([
+        'OWNER',
+        'DIRECT_ROLE',
+        'GROUP_ROLE',
+        'MODULE_DISABLED',
+        'PBAC_DENY',
+        'PBAC_CONDITIONAL',
+        'MEMBER_INACTIVE',
+        'CONTEXT_INACTIVE',
+      ]),
       granted: z.boolean(),
       name: z.string(),
       detail: z.string(),
@@ -338,7 +351,7 @@ export function registerRbacDocs(registry: OpenAPIRegistry): void {
     path: '/api/v1/rbac/tenants/{tenantId}/access/explain',
     summary: 'Explain permission access provenance for a tenant member',
     description:
-      'Returns detailed reasoning showing whether a member has access to a permission, including owner privileges, direct roles, group roles, and module enablement state.',
+      'Returns detailed reasoning showing whether a member has access to a permission, including owner privileges, direct roles, group roles, module enablement, and PBAC. Select a policy operation when a permission protects several resources/actions. Optional recordId and targetType load a same-workspace record from the database. This is a permission/policy explanation; route-specific business guards still apply.',
     tags: ['RBAC - Access Explainer'],
     security: [{ [bearerAuth.name]: [] }],
     request: {

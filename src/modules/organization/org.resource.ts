@@ -2,7 +2,7 @@ import { departments } from '@/db/schema/org/structures';
 import { definePolicyResource } from '@/modules/access/pbac/registry/define-policy-resource';
 
 // Department columns back the shared fields; code is retained for existing department policies.
-export const orgResource = definePolicyResource({
+const departmentResource = definePolicyResource({
   table: departments,
   resource: 'org',
   displayName: 'Organization Structure',
@@ -11,3 +11,19 @@ export const orgResource = definePolicyResource({
   // code applies to departments only; keep it for existing policy compatibility.
   attributes: ['id', 'tenantId', 'name', 'code'],
 });
+
+export const orgResource = {
+  ...departmentResource,
+  attributes: [
+    ...departmentResource.attributes.map((attribute) =>
+      attribute.name === 'code' ? { ...attribute, targetTypes: ['Department'] } : attribute,
+    ),
+    {
+      name: 'targetType',
+      path: 'resource.targetType',
+      type: 'string' as const,
+      values: ['Department', 'Shift', 'Workspace'],
+      description: 'Select Department in an all group before using department-only fields',
+    },
+  ],
+};
