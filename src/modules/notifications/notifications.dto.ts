@@ -26,6 +26,8 @@ export const notificationIdParamDto = z.object({
 export type NotificationIdParamDto = z.infer<typeof notificationIdParamDto>;
 
 export const listNotificationsQueryDto = z.object({
+  status: z.enum(['all', 'unread', 'archived']).optional(),
+  type: z.string().min(1).max(100).optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   unread: z

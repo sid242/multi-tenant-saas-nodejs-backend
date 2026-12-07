@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import {
@@ -39,7 +39,7 @@ export async function findMany(
     conditions.push(or(eq(notifications.tenantId, tenantId), isNull(notifications.tenantId))!);
   }
 
-  if (query.unread) {
+  if (query.status === 'unread' || query.unread) {
     conditions.push(isNull(notifications.readAt));
   }
 
@@ -47,7 +47,13 @@ export async function findMany(
     conditions.push(eq(notifications.category, query.category));
   }
 
-  if (!query.includeArchived) {
+  if (query.type) {
+    conditions.push(eq(notifications.type, query.type));
+  }
+
+  if (query.status === 'archived') {
+    conditions.push(isNotNull(notifications.archivedAt));
+  } else if (query.status || !query.includeArchived) {
     conditions.push(isNull(notifications.archivedAt));
   }
 
