@@ -106,6 +106,7 @@ export const webhookEndpointIdParamDto = z.object({
 export type WebhookEndpointIdParamDto = z.infer<typeof webhookEndpointIdParamDto>;
 
 export const listDeliveriesQueryDto = z.object({
+  httpStatus: z.coerce.number().int().min(100).max(599).optional(),
   status: z.enum(['PENDING', 'SUCCESS', 'FAILED', 'all']).optional().default('all'),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),

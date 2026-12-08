@@ -69,6 +69,13 @@ router.use('/campaigns', requireWhatsAppCampaignPolicy);
 router.use('/conversations', requireWhatsAppConversationPolicy);
 router.use('/contacts', requireWhatsAppContactPolicy);
 
+router.get(
+  '/overview',
+  requirePermission(WHATSAPP_PERMISSIONS.CONVERSATION_READ),
+  requireResourcePolicy({ resource: 'whatsapp-conversations', action: 'read' }),
+  convController.getOverview,
+);
+
 // --- Accounts & Onboarding ---
 router.get(
   '/accounts',

@@ -17,6 +17,59 @@ import {
  * Registers notifications docs.
  */
 export function registerNotificationsDocs(registry: OpenAPIRegistry): void {
+  const StaffNotification = z.object({
+    id: z.string().uuid(),
+    recipientStaffId: z.string().uuid(),
+    type: z.string(),
+    title: z.string(),
+    body: z.string(),
+    link: z.string().nullable(),
+    readAt: z.string().nullable(),
+    archivedAt: z.string().nullable(),
+    createdAt: z.string(),
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/platform/notifications',
+    tags: ['Platform notifications'],
+    security: [{ [bearerAuth.name]: [] }],
+    summary: 'List the authenticated staff member’s notifications',
+    description:
+      'Staff-only records; tenant user tokens are rejected. Cursors are stable by creation timestamp and ID. Status and type filters are supported.',
+    request: { query: listNotificationsQueryDto },
+    responses: {
+      200: successResponse(
+        z.object({
+          items: z.array(StaffNotification),
+          nextCursor: z.string().optional(),
+          totalUnread: z.number(),
+        }),
+      ),
+      400: errorResponse('Invalid cursor'),
+      401: errorResponse('Staff authentication required'),
+    },
+  });
+  for (const operation of ['read', 'archive'] as const)
+    registry.registerPath({
+      method: 'post',
+      path: '/api/v1/platform/notifications/{id}/' + operation,
+      tags: ['Platform notifications'],
+      security: [{ [bearerAuth.name]: [] }],
+      summary: operation + ' an owned staff notification',
+      request: { params: notificationIdParamDto },
+      responses: {
+        200: successResponse(StaffNotification),
+        404: errorResponse('Notification not found for this staff member'),
+      },
+    });
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/platform/notifications/read-all',
+    tags: ['Platform notifications'],
+    security: [{ [bearerAuth.name]: [] }],
+    summary: 'Mark this staff member’s unarchived notifications read',
+    responses: { 200: successResponse(z.object({ success: z.boolean() })) },
+  });
   const NotificationSchema = registry.register(
     'Notification',
     z.object({

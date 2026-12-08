@@ -387,7 +387,12 @@ export async function createWebhookDelivery(
 export async function listWebhookDeliveries(
   tenantId: string,
   endpointId: string,
-  filter: { status?: 'PENDING' | 'SUCCESS' | 'FAILED' | 'all'; page: number; limit: number },
+  filter: {
+    status?: 'PENDING' | 'SUCCESS' | 'FAILED' | 'all';
+    httpStatus?: number;
+    page: number;
+    limit: number;
+  },
   executor: DbExecutor = tenantDb(),
 ): Promise<{ items: WebhookDeliveryRecord[]; total: number; page: number; limit: number }> {
   assertTenantScope(tenantId);
@@ -412,6 +417,8 @@ export async function listWebhookDeliveries(
     conditions.push(eq(webhookDeliveries.status, filter.status));
   }
 
+  if (filter.httpStatus !== undefined)
+    conditions.push(eq(webhookDeliveries.responseStatus, filter.httpStatus));
   const offset = (filter.page - 1) * filter.limit;
 
   const [items, countResult] = await Promise.all([
@@ -419,7 +426,7 @@ export async function listWebhookDeliveries(
       .select()
       .from(webhookDeliveries)
       .where(and(...conditions))
-      .orderBy(desc(webhookDeliveries.createdAt))
+      .orderBy(desc(webhookDeliveries.createdAt), desc(webhookDeliveries.id))
       .limit(filter.limit)
       .offset(offset),
     executor

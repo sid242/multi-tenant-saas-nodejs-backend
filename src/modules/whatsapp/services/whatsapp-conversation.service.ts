@@ -148,3 +148,6 @@ export async function assignConversation(
 
   return updated;
 }
+
+/** Returns policy-scoped inbox counters. */
+export const getOverview = (tenantId: string) => convRepo.getConversationOverview(tenantId);

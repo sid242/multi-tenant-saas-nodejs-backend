@@ -367,6 +367,7 @@ export async function listWebhookDeliveries(
   await getWebhookEndpoint(tenantId, endpointId);
   return repo.listWebhookDeliveries(tenantId, endpointId, {
     status: query?.status,
+    httpStatus: query?.httpStatus,
     page: query?.page ?? 1,
     limit: query?.limit ?? 20,
   });

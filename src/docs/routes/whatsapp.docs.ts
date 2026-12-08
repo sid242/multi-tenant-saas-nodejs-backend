@@ -27,6 +27,17 @@ import {
  * Registers WhatsApp docs.
  */
 export function registerWhatsAppDocs(registry: OpenAPIRegistry): void {
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/whatsapp/overview',
+    tags: ['WhatsApp'],
+    summary: 'Policy-scoped unread inbox count',
+    security: [{ [bearerAuth.name]: [] }],
+    responses: {
+      200: successResponse(z.object({ unreadCount: z.number().int().nonnegative() })),
+      403: errorResponse('Forbidden'),
+    },
+  });
   const scope = {
     id: z.string().uuid(),
     tenantId: z.string().uuid(),

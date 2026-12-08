@@ -23,6 +23,7 @@ import { createSocketTicket } from '@/modules/identity/sessions/socket-ticket.co
 import { socketTicketDto } from '@/modules/identity/sessions/socket-tickets';
 import * as usersController from '@/modules/identity/users/users.controller';
 import * as usersDto from '@/modules/identity/users/users.dto';
+import staffNotificationsRouter from '@/modules/notifications/staff-notifications.routes';
 import * as approvalController from '@/modules/platform/support-access/support-approvals.controller';
 import {
   approvalIdParamsDto,
@@ -70,6 +71,9 @@ router.post(
 
 // All subsequent platform endpoints require internal platform staff authentication
 router.use(requirePlatformAuth);
+
+router.use('/notifications', staffNotificationsRouter);
+router.get('/metrics/summary', searchLimiter, controller.summary);
 
 router.get('/search', searchLimiter, validate({ query: searchQueryDto }), handlePlatformSearch);
 

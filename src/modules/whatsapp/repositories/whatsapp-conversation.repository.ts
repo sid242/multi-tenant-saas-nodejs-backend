@@ -239,3 +239,16 @@ export async function updateConversation(
     .returning();
   return updated;
 }
+
+/** Counts unread messages across every policy-visible conversation, before pagination. */
+export async function getConversationOverview(tenantId: string) {
+  const [row] = await tenantDb()
+    .select({
+      unreadCount: sql<number>`COALESCE(SUM(${whatsAppConversations.unreadCount}), 0)::integer`,
+    })
+    .from(whatsAppConversations)
+    .where(
+      and(eq(whatsAppConversations.tenantId, tenantId), await conversationPolicyWhere(tenantId)),
+    );
+  return { unreadCount: row?.unreadCount ?? 0 };
+}

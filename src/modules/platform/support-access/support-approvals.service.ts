@@ -2,7 +2,7 @@ import { and, desc, eq, gt, gte, isNotNull, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { db, type DbExecutor } from '@/config/db';
-import { platformAuditLogs, supportAccessApprovals } from '@/db/schema';
+import { platformAuditLogs, staffNotifications, supportAccessApprovals } from '@/db/schema';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { AppError } from '@/lib/errors';
@@ -13,6 +13,7 @@ import { PLATFORM_PERMISSIONS, PLATFORM_ROLES } from '@/modules/platform/platfor
 import * as platformRepo from '@/modules/platform/platform.repository';
 import { requiresSupportWriteAccess } from '@/modules/platform/support-access/support-scope';
 import { tenantsRepo } from '@/modules/tenants/tenants.repository';
+import { emitToStaff } from '@/sockets/emitter';
 
 export const requestSupportApprovalDto = startSupportSessionDto
   .omit({ approvalId: true })
@@ -235,7 +236,7 @@ export async function approveSupportAccess(
     .where(eq(supportAccessApprovals.id, approvalId));
   if (!request) throw AppError.notFound('Support approval not found');
   const { approvedByStaffId, approvedByMemberId } = await resolveApprovalActor(request, actor);
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const [approved] = await tx
       .update(supportAccessApprovals)
       .set({ approvedByStaffId, approvedByMemberId, approvedAt: new Date() })
@@ -263,8 +264,17 @@ export async function approveSupportAccess(
         requestedByStaffId: request.requestedByStaffId,
       },
     });
+    await tx.insert(staffNotifications).values({
+      recipientStaffId: request.requestedByStaffId,
+      type: 'support.approved',
+      title: 'Support access approved',
+      body: 'Your support access request was approved. Open support sessions to continue before the approval expires.',
+      link: '/platform/support-sessions',
+    });
     return approved;
   });
+  emitToStaff(request.requestedByStaffId, 'notification:new', { type: 'support.approved' });
+  return result;
 }
 
 /**

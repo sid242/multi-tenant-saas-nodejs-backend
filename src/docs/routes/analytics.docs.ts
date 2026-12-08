@@ -11,11 +11,26 @@ import {
   recordUsageEventDto,
   reportIdParamDto,
 } from '@/modules/analytics/analytics.dto';
+import { platformSummaryResponseDto } from '@/modules/platform/platform-summary.dto';
 
 /**
  * Registers analytics docs.
  */
 export function registerAnalyticsDocs(registry: OpenAPIRegistry): void {
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/platform/metrics/summary',
+    tags: ['Platform metrics'],
+    security: [{ [bearerAuth.name]: [] }],
+    summary: 'Policy-scoped operations summary',
+    description:
+      'Platform staff authentication and tenants:read required. Every count and event query applies its source permission and record policy. Unavailable sections are null. Database operations are scoped to visible workspaces. No cross-staff aggregate cache is used.',
+    responses: {
+      200: successResponse(platformSummaryResponseDto),
+      401: errorResponse('Staff authentication required'),
+      403: errorResponse('Workspace read permission required'),
+    },
+  });
   const tenant = z.object({ tenantId: z.string().uuid() });
   const activity = z.object({
     id: z.string().uuid(),
