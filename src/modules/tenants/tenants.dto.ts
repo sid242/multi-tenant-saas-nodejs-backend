@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { MEMBER_STATUSES } from '@/modules/access/members/member.constants';
+
 import { normalizeLocale } from '@/lib/i18n';
 
 export const RESERVED_SLUGS = [
@@ -99,7 +101,7 @@ export const listMembersQueryDto = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().optional(),
   q: z.string().trim().optional(),
-  status: z.enum(['ACTIVE', 'INVITED', 'SUSPENDED', 'REMOVED', 'ALL']).optional(),
+  status: z.enum([...MEMBER_STATUSES, 'REMOVED', 'ALL']).optional(),
   role: z.string().trim().optional(),
   department: z.string().trim().optional(),
   sortBy: z
@@ -110,7 +112,7 @@ export const listMembersQueryDto = z.object({
 export type ListMembersQueryDto = z.infer<typeof listMembersQueryDto>;
 
 export const exportMembersQueryDto = z.object({
-  status: z.enum(['ACTIVE', 'INVITED', 'SUSPENDED', 'REMOVED', 'ALL']).optional(),
+  status: z.enum([...MEMBER_STATUSES, 'REMOVED', 'ALL']).optional(),
   format: z.enum(['csv', 'json']).default('csv'),
 });
 export type ExportMembersQueryDto = z.infer<typeof exportMembersQueryDto>;

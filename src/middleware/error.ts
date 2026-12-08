@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { ZodError } from 'zod';
 
-import { AppError } from '@/lib/errors';
+import { AppError, DEFAULT_ERROR_MESSAGES } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { localizeZodError } from '@/lib/i18n/zod-error-map';
 import { getLocale } from '@/lib/request-context';
@@ -93,7 +93,10 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       // AppError with a specific message that differs from the generic i18n
       // default should NOT be overwritten.
       const defaultMessage = t(`errors.${code}`, { ...params, lng: 'en' });
-      const hasSpecificMessage = err instanceof AppError && message !== defaultMessage;
+      const hasSpecificMessage =
+        err instanceof AppError &&
+        message !== defaultMessage &&
+        message !== DEFAULT_ERROR_MESSAGES[code];
       if (!hasSpecificMessage) {
         message = localizedMsg;
       }

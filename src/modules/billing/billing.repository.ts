@@ -12,6 +12,7 @@ import {
 } from 'drizzle-orm';
 
 import { db, type DbExecutor } from '@/config/db';
+import { INVOICE_STATUS, type InvoiceStatus } from './invoice.constants';
 import {
   appModules,
   billingWebhooks,
@@ -987,7 +988,7 @@ export async function findInvoicesByTenantId(
   options?: {
     page?: number;
     limit?: number;
-    status?: 'DRAFT' | 'OPEN' | 'PAID' | 'VOID' | 'UNCOLLECTABLE';
+    status?: InvoiceStatus;
   },
 ): Promise<{ items: Invoice[]; total: number; page: number; limit: number }> {
   const page = Math.max(1, options?.page ?? 1);
@@ -1026,7 +1027,7 @@ export async function listInvoicesForPlatform(options?: {
   page?: number;
   limit?: number;
   tenantId?: string;
-  status?: 'DRAFT' | 'OPEN' | 'PAID' | 'VOID' | 'UNCOLLECTABLE';
+  status?: InvoiceStatus;
 }): Promise<{ items: InvoiceWithDetails[]; total: number; page: number; limit: number }> {
   const page = Math.max(1, options?.page ?? 1);
   const limit = Math.min(100, Math.max(1, options?.limit ?? 20));
@@ -1069,14 +1070,14 @@ export async function listInvoicesForPlatform(options?: {
  */
 export async function updateInvoiceStatus(
   id: string,
-  status: 'DRAFT' | 'OPEN' | 'PAID' | 'VOID' | 'UNCOLLECTABLE',
+  status: InvoiceStatus,
   paidAt?: Date,
 ): Promise<Invoice | null> {
   const [record] = await db
     .update(invoices)
     .set({
       status,
-      paidAt: paidAt ?? (status === 'PAID' ? new Date() : null),
+      paidAt: paidAt ?? (status === INVOICE_STATUS.PAID ? new Date() : null),
       updatedAt: new Date(),
     })
     .where(eq(invoices.id, id))

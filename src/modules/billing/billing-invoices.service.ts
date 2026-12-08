@@ -8,6 +8,7 @@ import type {
   ListPlatformInvoicesQueryDto,
 } from './billing.dto';
 import { billingRepo } from './billing.repository';
+import type { InvoiceStatus } from './invoice.constants';
 
 // ==========================================
 // 6. Invoices Management
@@ -113,7 +114,7 @@ export async function createPlatformInvoice(
 export async function updateInvoiceStatus(
   actorStaffId: string,
   invoiceId: string,
-  status: 'DRAFT' | 'OPEN' | 'PAID' | 'VOID' | 'UNCOLLECTABLE',
+  status: InvoiceStatus,
   paidAt?: Date,
   requestId?: string,
 ) {

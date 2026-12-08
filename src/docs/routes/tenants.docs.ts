@@ -2,7 +2,9 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
+import { MEMBER_STATUS, MEMBER_STATUSES } from '@/modules/access/members/member.constants';
 import { listOrgRecordsDto } from '@/modules/organization/org.dto';
+import { TENANT_STATUS, TENANT_STATUSES } from '@/modules/tenants/tenant.constants';
 import {
   addMemberDto,
   createTenantDto,
@@ -15,7 +17,7 @@ export const TenantSchema = z.object({
   id: z.string().uuid().openapi({ example: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22' }),
   name: z.string().openapi({ example: 'Acme Corp' }),
   slug: z.string().openapi({ example: 'acme-corp' }),
-  status: z.enum(['ACTIVE', 'SUSPENDED', 'TRIALING', 'DEACTIVATED']).openapi({ example: 'ACTIVE' }),
+  status: z.enum(TENANT_STATUSES).openapi({ example: TENANT_STATUS.ACTIVE }),
   plan: z.string().openapi({ example: 'FREE' }),
   createdAt: z.string().datetime().openapi({ example: '2026-01-15T08:30:00.000Z' }),
 });
@@ -25,7 +27,7 @@ export const TenantMemberSchema = z.object({
   userId: z.string().uuid(),
   name: z.string(),
   email: z.string().email(),
-  status: z.enum(['ACTIVE', 'INVITED', 'SUSPENDED']),
+  status: z.enum(MEMBER_STATUSES),
   joinedAt: z.string().datetime(),
 });
 
@@ -283,7 +285,7 @@ export function registerTenantsDocs(registry: OpenAPIRegistry): void {
         tenantId: z.string().uuid(),
       }),
       query: z.object({
-        status: z.enum(['ACTIVE', 'INVITED', 'SUSPENDED', 'REMOVED', 'ALL']).optional(),
+        status: z.enum([...MEMBER_STATUSES, 'REMOVED', 'ALL']).optional(),
         format: z.enum(['csv', 'json']).default('csv'),
       }),
     },

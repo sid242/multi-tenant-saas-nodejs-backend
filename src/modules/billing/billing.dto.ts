@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { INVOICE_STATUS, INVOICE_STATUSES } from './invoice.constants';
+
 export const urlAccessDto = z.object({
   path: z.literal(true),
   subdomain: z.boolean(),
@@ -158,14 +160,14 @@ export const invoiceLineItemDto = z.object({
 export const listInvoicesQueryDto = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(['DRAFT', 'OPEN', 'PAID', 'VOID', 'UNCOLLECTABLE']).optional(),
+  status: z.enum(INVOICE_STATUSES).optional(),
 });
 
 export const listPlatformInvoicesQueryDto = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   tenantId: z.string().uuid().optional(),
-  status: z.enum(['DRAFT', 'OPEN', 'PAID', 'VOID', 'UNCOLLECTABLE']).optional(),
+  status: z.enum(INVOICE_STATUSES).optional(),
 });
 
 export const invoiceIdParamDto = z.object({
@@ -183,11 +185,11 @@ export const createInvoiceDto = z.object({
   billingPeriodStart: z.coerce.date().optional(),
   billingPeriodEnd: z.coerce.date().optional(),
   dueDate: z.coerce.date().optional(),
-  status: z.enum(['DRAFT', 'OPEN', 'PAID']).default('OPEN'),
+  status: z.enum([INVOICE_STATUS.DRAFT, INVOICE_STATUS.OPEN, INVOICE_STATUS.PAID]).default(INVOICE_STATUS.OPEN),
 });
 
 export const updateInvoiceStatusDto = z.object({
-  status: z.enum(['DRAFT', 'OPEN', 'PAID', 'VOID', 'UNCOLLECTABLE']),
+  status: z.enum(INVOICE_STATUSES),
   paidAt: z.coerce.date().optional(),
 });
 

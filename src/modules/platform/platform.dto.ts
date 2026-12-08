@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { normalizeLocale } from '@/lib/i18n';
+import { TENANT_STATUSES } from '@/modules/tenants/tenant.constants';
 import { tenantSlugSchema } from '@/modules/tenants/tenants.dto';
 
 // ==========================================
@@ -223,7 +224,7 @@ export const listPlatformTenantsQueryDto = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().optional(),
   q: z.string().trim().optional(),
-  status: z.enum(['ACTIVE', 'SUSPENDED', 'TRIALING', 'DEACTIVATED']).optional(),
+  status: z.enum(TENANT_STATUSES).optional(),
   provisioningStatus: z
     .enum(['PENDING', 'PROVISIONING', 'ACTIVE', 'FAILED', 'SUSPENDED', 'DEACTIVATED'])
     .optional(),

@@ -117,7 +117,7 @@ test('i18n: getFixedT provides fixed-locale translations with interpolation', ()
   const tHi = getFixedT('hi');
 
   assert.equal(tEn('errors.UNAUTHORIZED'), 'Unauthorized');
-  assert.equal(tHi('errors.UNAUTHORIZED'), 'अनधिकृत');
+  assert.equal(tHi('errors.UNAUTHORIZED'), 'आगे बढ़ने के लिए साइन इन करें');
 
   assert.equal(
     tEn('validation.invalid_type', { expected: 'string', received: 'number' }),
@@ -125,7 +125,7 @@ test('i18n: getFixedT provides fixed-locale translations with interpolation', ()
   );
   assert.equal(
     tHi('validation.invalid_type', { expected: 'string', received: 'number' }),
-    'string अपेक्षित था, number प्राप्त हुआ',
+    'string चाहिए था, पर number मिला',
   );
 });
 

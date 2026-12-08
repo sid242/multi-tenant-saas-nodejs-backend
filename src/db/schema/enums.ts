@@ -1,5 +1,8 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
 
+import { MEMBER_STATUSES } from '@/modules/access/members/member.constants';
+import { TENANT_STATUSES } from '@/modules/tenants/tenant.constants';
+
 export const fileStatusEnum = pgEnum('FileStatus', ['PENDING', 'UPLOADED']);
 export const fileScanStatusEnum = pgEnum('FileScanStatus', [
   'PENDING',
@@ -27,14 +30,9 @@ export const verificationTokenTypeEnum = pgEnum('VerificationTokenType', [
   'PLATFORM_STAFF_INVITE',
 ]);
 
-export const tenantStatusEnum = pgEnum('TenantStatus', [
-  'ACTIVE',
-  'SUSPENDED',
-  'TRIALING',
-  'DEACTIVATED',
-]);
+export const tenantStatusEnum = pgEnum('TenantStatus', TENANT_STATUSES);
 
-export const membershipStatusEnum = pgEnum('MembershipStatus', ['ACTIVE', 'INVITED', 'SUSPENDED']);
+export const membershipStatusEnum = pgEnum('MembershipStatus', MEMBER_STATUSES);
 
 export const subscriptionStatusEnum = pgEnum('SubscriptionStatus', [
   'TRIALING',

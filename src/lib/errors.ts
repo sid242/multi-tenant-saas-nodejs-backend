@@ -1,3 +1,15 @@
+/** Fallback messages used by the factories below. The error handler replaces these with translated text. */
+export const DEFAULT_ERROR_MESSAGES: Record<string, string> = {
+  BAD_REQUEST: 'Bad request',
+  UNAUTHORIZED: 'Unauthorized',
+  FORBIDDEN: 'Forbidden',
+  NOT_FOUND: 'Not found',
+  CONFLICT: 'Conflict',
+  TOO_MANY_REQUESTS: 'Too many requests',
+  INTERNAL_SERVER_ERROR: 'Internal server error',
+  SERVICE_UNAVAILABLE: 'Service unavailable',
+};
+
 /**
  * Domain error carrying an HTTP status code, machine-readable error code,
  * optional structured details, and i18n interpolation parameters.
