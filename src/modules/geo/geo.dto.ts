@@ -23,3 +23,18 @@ export const lookupQueryDto = z.object({
 });
 
 export type LookupQuery = z.infer<typeof lookupQueryDto>;
+
+export const listPlatformGeoQueryDto = z.object({
+  q: z.string().trim().max(100).optional(),
+  levelId: z.coerce.number().int().min(1).max(7).optional(),
+  parentId: z.coerce.number().int().positive().optional(),
+  source: z.string().trim().max(100).optional(),
+  isActive: z
+    .enum(['true', 'false'])
+    .transform((val) => val === 'true')
+    .optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export type ListPlatformGeoQuery = z.infer<typeof listPlatformGeoQueryDto>;

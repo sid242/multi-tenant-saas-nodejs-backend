@@ -14,6 +14,8 @@ import * as policiesController from '@/modules/access/pbac/admin/policies.contro
 import * as policiesDto from '@/modules/access/pbac/admin/policies.dto';
 import * as rbacController from '@/modules/access/rbac/rbac.controller';
 import * as rbacDto from '@/modules/access/rbac/rbac.dto';
+import * as geoController from '@/modules/geo/geo.controller';
+import * as geoDto from '@/modules/geo/geo.dto';
 import {
   disableTwoFactorDto,
   enableTwoFactorDto,
@@ -722,6 +724,48 @@ router.get(
   requirePlatformPermission(PLATFORM_PERMISSIONS.ROLES_READ),
   validate({ params: policiesDto.roleIdParamDto }),
   policiesController.getPoliciesForPlatformRole,
+);
+
+// ==========================================
+// Geo Reference Data (Read-Only)
+// ==========================================
+router.get(
+  '/geo',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.GEO_READ),
+  validate({ query: geoDto.listPlatformGeoQueryDto }),
+  geoController.listPlatformGeo,
+);
+
+router.get(
+  '/geo/sources',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.GEO_READ),
+  geoController.getGeoSources,
+);
+
+router.get(
+  '/geo/countries',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.GEO_READ),
+  geoController.getCountries,
+);
+
+router.get(
+  '/geo/states',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.GEO_READ),
+  geoController.getStates,
+);
+
+router.get(
+  '/geo/children',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.GEO_READ),
+  validate({ query: geoDto.getChildrenQueryDto }),
+  geoController.getChildren,
+);
+
+router.get(
+  '/geo/pincode/:pin',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.GEO_READ),
+  validate({ params: geoDto.pinParamDto }),
+  geoController.getPin,
 );
 
 export default router;

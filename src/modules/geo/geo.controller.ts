@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
 
-import type { GetChildrenQuery, LookupQuery, PinParam } from './geo.dto';
+import type { GetChildrenQuery, ListPlatformGeoQuery, LookupQuery, PinParam } from './geo.dto';
 import * as geoService from './geo.service';
 
 export const getCountries = asyncHandler(async (_req: Request, res: Response) => {
@@ -31,5 +31,16 @@ export const getPin = asyncHandler(async (req: Request, res: Response) => {
 export const lookup = asyncHandler(async (req: Request, res: Response) => {
   const { lat, lng } = req.query as unknown as LookupQuery;
   const data = await geoService.lookupCoordinates(lat, lng);
+  return AppResponse.ok(data).send(res);
+});
+
+export const listPlatformGeo = asyncHandler(async (req: Request, res: Response) => {
+  const query = (req.valid?.query ?? req.query) as unknown as ListPlatformGeoQuery;
+  const data = await geoService.listPlatformGeoEntities(query);
+  return AppResponse.ok(data).send(res);
+});
+
+export const getGeoSources = asyncHandler(async (_req: Request, res: Response) => {
+  const data = await geoService.getGeoSources();
   return AppResponse.ok(data).send(res);
 });

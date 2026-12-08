@@ -2,6 +2,7 @@ import { GEO_LEVEL } from '@/db/geo';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 
+import type { ListPlatformGeoQuery } from './geo.dto';
 import * as geoRepo from './geo.repository';
 
 const GEO_TTL_SECONDS = 86400; // 24 hours
@@ -86,5 +87,17 @@ export async function lookupCoordinates(lat: number, lng: number) {
   const cacheKey = `geo:lookup:${lat.toFixed(4)}:${lng.toFixed(4)}`;
   return cache.wrap(cacheKey, GEO_TTL_SECONDS, async () => {
     return geoRepo.lookupPoint(lat, lng);
+  });
+}
+
+/** Lists geo entities with pagination and filters for platform operators. */
+export async function listPlatformGeoEntities(query: ListPlatformGeoQuery) {
+  return geoRepo.listPlatformGeoEntities(query);
+}
+
+/** Lists distinct geo data sources. */
+export async function getGeoSources() {
+  return cache.wrap('geo:sources', GEO_TTL_SECONDS, async () => {
+    return geoRepo.listGeoSources();
   });
 }

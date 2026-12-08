@@ -1,7 +1,10 @@
-import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import { db } from '@/config/db';
 import { GEO_LEVEL, geoEntities } from '@/db/geo';
+
+import type { ListPlatformGeoQuery } from './geo.dto';
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, '\\$&');
 
@@ -223,3 +226,114 @@ export const geoRepo = {
   ancestorChainOf,
   lookupPoint,
 };
+
+export interface PlatformGeoEntityItem {
+  id: number;
+  levelId: number;
+  parentId: number | null;
+  parentName: string | null;
+  name: string;
+  localName: string | null;
+  source: string;
+  sourceCode: string | null;
+  isActive: boolean;
+}
+
+export interface PlatformGeoListResult {
+  items: PlatformGeoEntityItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+/** Lists geo entities with pagination and filters for platform operators. */
+export async function listPlatformGeoEntities(
+  query: ListPlatformGeoQuery,
+): Promise<PlatformGeoListResult> {
+  const { q, levelId, parentId, source, isActive, page, limit } = query;
+  const parentEntity = alias(geoEntities, 'parent_geo');
+
+  const trimmedQ = q?.trim();
+  const escapedQ = trimmedQ ? `%${escapeLike(trimmedQ)}%` : null;
+
+  const conditions = [
+    levelId !== undefined ? eq(geoEntities.levelId, levelId) : undefined,
+    parentId !== undefined
+      ? sql`${geoEntities.id} IN (
+          WITH RECURSIVE descendants AS (
+            SELECT id FROM geo.geo_entities WHERE parent_id = ${parentId}
+            UNION ALL
+            SELECT e.id FROM geo.geo_entities e
+            INNER JOIN descendants d ON e.parent_id = d.id
+          )
+          SELECT id FROM descendants
+        )`
+      : undefined,
+    source ? eq(geoEntities.source, source) : undefined,
+    isActive !== undefined ? eq(geoEntities.isActive, isActive) : undefined,
+    escapedQ
+      ? or(
+          ilike(geoEntities.name, escapedQ),
+          ilike(geoEntities.localName, escapedQ),
+          ilike(geoEntities.sourceCode, escapedQ),
+        )
+      : undefined,
+  ];
+
+  const whereClause = and(...conditions);
+  const offset = (page - 1) * limit;
+
+  const [countResult, rows] = await Promise.all([
+    db.select({ total: count() }).from(geoEntities).where(whereClause),
+    db
+      .select({
+        id: geoEntities.id,
+        levelId: geoEntities.levelId,
+        parentId: geoEntities.parentId,
+        parentName: parentEntity.name,
+        name: geoEntities.name,
+        localName: geoEntities.localName,
+        source: geoEntities.source,
+        sourceCode: geoEntities.sourceCode,
+        isActive: geoEntities.isActive,
+      })
+      .from(geoEntities)
+      .leftJoin(parentEntity, eq(geoEntities.parentId, parentEntity.id))
+      .where(whereClause)
+      .orderBy(asc(geoEntities.levelId), asc(geoEntities.name))
+      .limit(limit)
+      .offset(offset),
+  ]);
+
+  const total = Number(countResult[0]?.total ?? 0);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+
+  return {
+    items: rows.map((r) => ({
+      id: r.id,
+      levelId: r.levelId,
+      parentId: r.parentId ?? null,
+      parentName: r.parentName ?? null,
+      name: r.name,
+      localName: r.localName ?? null,
+      source: r.source,
+      sourceCode: r.sourceCode ?? null,
+      isActive: r.isActive,
+    })),
+    total,
+    page,
+    limit,
+    totalPages,
+  };
+}
+
+/** Lists distinct geo data sources. */
+export async function listGeoSources(): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ source: geoEntities.source })
+    .from(geoEntities)
+    .orderBy(asc(geoEntities.source));
+
+  return rows.map((r) => r.source).filter(Boolean);
+}

@@ -103,6 +103,9 @@ export const PLATFORM_PERMISSIONS = {
   CHAT_READ: 'platform_chat:read',
   CHAT_WRITE: 'platform_chat:write',
   CHAT_MANAGE: 'platform_chat:manage',
+
+  // Geo Reference Data
+  GEO_READ: 'geo:read',
 } as const;
 
 export type PlatformPermissionKey =
@@ -479,6 +482,14 @@ export const PLATFORM_PERMISSION_CATALOGUE: PlatformPermissionDefinition[] = [
     action: 'read',
   },
   {
+    key: PLATFORM_PERMISSIONS.GEO_READ,
+    name: 'View Geo Reference Data',
+    description:
+      'Browse and filter global/national geo hierarchy, states, districts, cities, and PIN codes',
+    resource: 'geo',
+    action: 'read',
+  },
+  {
     key: PLATFORM_PERMISSIONS.CHAT_READ,
     name: 'Read Platform Chat',
     description: 'View internal platform staff channels, direct messages, and message history',
@@ -575,6 +586,7 @@ export const SYSTEM_PLATFORM_ROLES = {
       PLATFORM_PERMISSIONS.HEALTH_READ,
       PLATFORM_PERMISSIONS.LEGAL_HOLD_READ,
       PLATFORM_PERMISSIONS.CHAT_READ,
+      PLATFORM_PERMISSIONS.GEO_READ,
     ],
   },
 } as const;
