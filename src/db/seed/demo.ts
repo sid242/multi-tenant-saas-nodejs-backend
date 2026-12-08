@@ -649,20 +649,6 @@ export async function seedDemo({ reset = true } = {}): Promise<void> {
 
   const platformPoliciesSeed = [
     {
-      name: 'Platform Billing High-Value Refund Guard',
-      description: 'Explicitly denies automated billing refunds exceeding 5,000 minor-x100 units.',
-      resource: 'billing',
-      action: 'refund',
-      effect: 'deny' as const,
-      priority: 100,
-      conditions: {
-        attribute: 'resource.amountMinor',
-        operator: '$gt',
-        value: 500000,
-      },
-      roleKeys: ['BILLING_STAFF'],
-    },
-    {
       name: 'Platform Billing Standard Operations',
       description: 'Grants standard billing and subscription management to billing operators.',
       resource: 'billing',
@@ -685,7 +671,7 @@ export async function seedDemo({ reset = true } = {}): Promise<void> {
     {
       name: 'Platform Compliance Role & Policy Read',
       description: 'Allows read-only auditors to inspect platform roles and security policies.',
-      resource: 'roles',
+      resource: 'platform_roles',
       action: 'read',
       effect: 'allow' as const,
       priority: 50,
