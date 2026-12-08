@@ -6,11 +6,22 @@ import { AppResponse } from '@/lib/responses';
 import * as service from './announcements.service';
 
 export const getActiveAnnouncements = asyncHandler(async (req: Request, res: Response) => {
+  const rolesRaw =
+    typeof req.query.roles === 'string'
+      ? req.query.roles
+      : typeof req.query.role === 'string'
+        ? req.query.role
+        : undefined;
   const context = {
     userId: req.user?.id,
     tenantId: req.tenant?.id ?? (req.query.tenantId as string),
     plan: req.query.plan as string,
-    roles: req.query.role ? [String(req.query.role)] : undefined,
+    roles: rolesRaw
+      ? rolesRaw
+          .split(',')
+          .map((r) => r.trim())
+          .filter(Boolean)
+      : undefined,
   };
 
   const items = await service.getActiveAnnouncements(context);
@@ -30,7 +41,7 @@ export const listChangelog = asyncHandler(async (req: Request, res: Response) =>
   const limit = Math.min(50, Math.max(1, Number.parseInt(String(req.query.limit || '20'), 10)));
 
   const result = await service.listChangelog(page, limit);
-  return AppResponse.ok(result.items, undefined, result.pagination).send(res);
+  return AppResponse.ok(result).send(res);
 });
 
 // ─── Platform Handlers ───────────────────────────────────────────────────────

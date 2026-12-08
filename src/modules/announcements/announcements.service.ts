@@ -54,7 +54,8 @@ export async function getActiveAnnouncements(context: {
     }
 
     if (ann.audience === 'ROLE') {
-      return Boolean(context.roles?.some((r) => filter.includes(r.toLowerCase())));
+      const normalized = filter.map((f) => f.toLowerCase());
+      return Boolean(context.roles?.some((r) => normalized.includes(r.toLowerCase())));
     }
 
     return true;
