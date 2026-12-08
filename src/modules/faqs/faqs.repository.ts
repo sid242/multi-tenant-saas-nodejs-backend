@@ -240,6 +240,25 @@ export async function changeFaqStatus(
   return updated;
 }
 
+export async function deleteFaq(id: string, actor: Actor) {
+  const deleted = await db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(faqs).where(eq(faqs.id, id)).for('update');
+    if (!existing) throw AppError.notFound('FAQ not found');
+
+    await tx.delete(faqs).where(eq(faqs.id, id));
+    await tx.insert(platformAuditLogs).values({
+      actorStaffId: actor.id,
+      action: 'faq.deleted',
+      targetType: 'faq',
+      targetId: id,
+      requestId: actor.requestId,
+    });
+    return existing;
+  });
+  if (deleted.status === 'published') void revalidateFrontendTags(['faqs']);
+  return { deleted: true, id: deleted.id };
+}
+
 export async function reorderFaqs(orderedIds: string[], actor: Actor) {
   await db.transaction(async (tx) => {
     for (let index = 0; index < orderedIds.length; index++) {

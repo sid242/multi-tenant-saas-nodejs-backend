@@ -118,6 +118,17 @@ for (const [action, status] of [
   );
 }
 
+faqAdminRouter.delete(
+  '/:id',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.FAQ_PUBLISH),
+  validate({ params: faqIdParamsSchema }),
+  asyncHandler(async (req, res) =>
+    AppResponse.ok(
+      await repo.deleteFaq(faqIdParamsSchema.parse(req.valid?.params).id, actor(req)),
+    ).send(res),
+  ),
+);
+
 export const faqPublicRouter: Router = Router();
 faqPublicRouter.use((_req, res, next) => {
   res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
