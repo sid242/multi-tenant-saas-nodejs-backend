@@ -105,6 +105,20 @@ const safeHtml = (value: string) =>
     },
     allowedSchemes: ['http', 'https', 'mailto'],
   });
+function htmlToParagraphs(html: string): string[] {
+  const blocks = html
+    .split(/<\/(?:p|h[1-6]|li|blockquote|div|tr)>|<br\s*\/?>|\n+/gi)
+    .map((part) => sanitizeHtml(part, { allowedTags: [], allowedAttributes: {} }).trim())
+    .filter((part) => part.length > 0);
+  const result: string[] = [];
+  for (const block of blocks) {
+    for (let i = 0; i < block.length; i += 10000) {
+      result.push(block.slice(i, i + 10000));
+    }
+  }
+  return result.slice(0, 500);
+}
+
 export const blogBodySchema = z
   .union([
     z
@@ -118,7 +132,7 @@ export const blogBodySchema = z
       .strict()
       .transform(({ html }) => ({
         html,
-        paragraphs: [sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} }).trim()],
+        paragraphs: htmlToParagraphs(html),
       })),
   ])
   .transform((body) => ({

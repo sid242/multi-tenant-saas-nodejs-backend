@@ -72,3 +72,15 @@ test('editorial images only retain local library delivery URLs', () => {
   assert.match(parsed.body.html ?? '', /<h2>Inner heading/);
   assert.match(parsed.body.html ?? '', /\/api\/blog\/media/);
 });
+
+test('long HTML articles (>10k chars) split into paragraphs and survive double-parsing', () => {
+  const longHtml = Array.from({ length: 120 }, (_, i) => `<p>Paragraph ${i} ${'word '.repeat(25)}</p>`).join('');
+  const firstPass = createBlogPostSchema.parse({
+    title: 'Long Article',
+    slug: 'long-article',
+    body: { html: longHtml },
+  });
+  const secondPass = createBlogPostSchema.parse(firstPass);
+  assert.equal(secondPass.body.paragraphs.length, 120);
+  assert.ok(secondPass.body.paragraphs.every((p) => p.length <= 10000));
+});
