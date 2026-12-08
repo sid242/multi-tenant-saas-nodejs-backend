@@ -46,7 +46,7 @@
     "pbac:backfill-defaults": "tsx --env-file=.env src/scripts/backfill-default-pbac-policies.ts"
   },
   "dependencies": {
-    "@asteasolutions/zod-to-openapi": "^8.5.0",
+    "@asteasolutions/zod-to-openapi": "^9.1.0",
     "@aws-sdk/client-s3": "^3.1179.0",
     "@aws-sdk/client-sesv2": "^3.1175.0",
     "@aws-sdk/s3-presigned-post": "^3.1179.0",
