@@ -67,9 +67,12 @@ const safeHtml = (value: string) =>
     ],
     allowedAttributes: {
       a: ['href', 'title'],
-      img: ['src', 'alt', 'title'],
-      th: ['colspan', 'rowspan', 'scope'],
-      td: ['colspan', 'rowspan'],
+      img: ['src', 'alt', 'title', 'width', 'height', 'style', 'data-align'],
+      ol: ['start', 'type'],
+      ul: ['data-type'],
+      li: ['data-type', 'data-checked'],
+      th: ['colspan', 'rowspan', 'scope', 'style'],
+      td: ['colspan', 'rowspan', 'style'],
       span: ['style'],
       mark: ['style'],
       '*': ['style'],
@@ -91,6 +94,12 @@ const safeHtml = (value: string) =>
         attribs: {
           src: /^\/api\/blog\/media\/[0-9a-f-]{36}$/.test(attrs.src ?? '') ? (attrs.src ?? '') : '',
           alt: attrs.alt ?? '',
+          ...(attrs.title ? { title: attrs.title } : {}),
+          ...(attrs.width && /^\d+$/.test(attrs.width) ? { width: attrs.width } : {}),
+          ...(attrs.height && /^\d+$/.test(attrs.height) ? { height: attrs.height } : {}),
+          ...(attrs['data-align'] && ['left', 'center', 'right'].includes(attrs['data-align'])
+            ? { 'data-align': attrs['data-align'] }
+            : {}),
         },
       }),
     },
