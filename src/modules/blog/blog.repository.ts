@@ -19,10 +19,12 @@ import type { z } from 'zod';
 import { db, type DatabaseTransaction } from '@/config/db';
 import {
   blogAuthors,
+  blogAuthorSlugs,
   blogCategories,
   blogCategorySlugs,
   blogMedia,
   blogPostCategories,
+  blogPostMedia,
   blogPosts,
   blogPostSlugs,
   blogPostTags,
@@ -31,8 +33,9 @@ import {
   platformAuditLogs,
 } from '@/db/schema';
 import { AppError } from '@/lib/errors';
+import { revalidateFrontendTags } from '@/lib/revalidate-frontend';
 
-import { blogBodySchema, createBlogPostSchema, updateBlogPostSchema } from './blog.dto';
+import { blogBodySchema, createBlogPostSchema, escapeLike, updateBlogPostSchema } from './blog.dto';
 
 type CreateInput = z.output<typeof createBlogPostSchema>;
 type UpdateInput = z.output<typeof updateBlogPostSchema>;
@@ -56,6 +59,17 @@ async function withSlugConflict<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
+function computeReadingMinutes(body: unknown): number {
+  const parsed = blogBodySchema.safeParse(body);
+  if (!parsed.success) return 1;
+  const words = parsed.data.paragraphs
+    .join(' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / 200));
+}
+
 export async function createDraft(input: CreateInput, actor: Actor) {
   return withSlugConflict(() =>
     db.transaction(async (tx) => {
@@ -63,9 +77,11 @@ export async function createDraft(input: CreateInput, actor: Actor) {
         .insert(blogPosts)
         .values({
           authorId: input.authorId,
+          primaryCategoryId: input.categoryIds?.[0] ?? null,
           coverUrl: input.coverUrl,
           coverAlt: input.coverAlt,
           featured: input.featured,
+          readingMinutes: computeReadingMinutes(input.body),
           robotsIndex: input.robotsIndex,
           robotsFollow: input.robotsFollow,
           ogTitle: input.ogTitle,
@@ -80,7 +96,8 @@ export async function createDraft(input: CreateInput, actor: Actor) {
         })
         .returning();
       if (!post) throw AppError.internal('Could not create post');
-      await validateAssets(tx, input);
+      const mediaIds = await validateAssets(tx, input);
+      await syncPostMedia(tx, post.id, mediaIds);
       await assignTaxonomy(tx, post.id, input.categoryIds, input.tagIds);
       await tx
         .insert(blogPostSlugs)
@@ -98,7 +115,7 @@ export async function createDraft(input: CreateInput, actor: Actor) {
 }
 
 export async function updatePost(id: string, input: UpdateInput, actor: Actor) {
-  return withSlugConflict(() =>
+  const result = await withSlugConflict(() =>
     db.transaction(async (tx) => {
       const [existing] = await tx
         .select()
@@ -106,8 +123,6 @@ export async function updatePost(id: string, input: UpdateInput, actor: Actor) {
         .where(and(eq(blogPosts.id, id), isNull(blogPosts.deletedAt)))
         .for('update');
       if (!existing) throw AppError.notFound('Post not found');
-      if (existing.status === 'published' || existing.status === 'scheduled')
-        throw AppError.conflict('Unpublish or cancel scheduling before editing');
       if (existing.version !== input.version)
         throw AppError.conflict('Post has changed; reload before saving');
       const [current] = await tx
@@ -138,15 +153,21 @@ export async function updatePost(id: string, input: UpdateInput, actor: Actor) {
             .insert(blogPostSlugs)
             .values({ slug: input.slug, postId: id, createdByStaffId: actor.id });
       }
-      await validateAssets(tx, input, existing.authorId);
+      const mediaIds = await validateAssets(tx, input, existing.authorId);
+      await syncPostMedia(tx, id, mediaIds);
       await assignTaxonomy(tx, id, input.categoryIds, input.tagIds);
       const [updated] = await tx
         .update(blogPosts)
         .set({
           authorId: input.authorId,
+          primaryCategoryId:
+            input.categoryIds !== undefined
+              ? (input.categoryIds[0] ?? null)
+              : existing.primaryCategoryId,
           coverUrl: input.coverUrl,
           coverAlt: input.coverAlt,
           featured: input.featured,
+          readingMinutes: computeReadingMinutes(input.body),
           robotsIndex: input.robotsIndex,
           robotsFollow: input.robotsFollow,
           ogTitle: input.ogTitle,
@@ -171,11 +192,16 @@ export async function updatePost(id: string, input: UpdateInput, actor: Actor) {
         targetType: 'blog_post',
         targetId: id,
         requestId: actor.requestId,
-        metadata: { fields: Object.keys(input).filter((key) => key !== 'body') },
+        metadata: {
+          status: existing.status,
+          fields: Object.keys(input).filter((key) => key !== 'body'),
+        },
       });
       return { ...updated, slug: input.slug ?? current.slug };
     }),
   );
+  if (result.status === 'published') void revalidateFrontendTags(['blog']);
+  return result;
 }
 
 export async function changeStatus(
@@ -184,7 +210,7 @@ export async function changeStatus(
   status: 'published' | 'draft' | 'archived',
   actor: Actor,
 ) {
-  return db.transaction(async (tx) => {
+  const updated = await db.transaction(async (tx) => {
     const [post] = await tx
       .select()
       .from(blogPosts)
@@ -196,7 +222,7 @@ export async function changeStatus(
       throw AppError.conflict('Resolve the editorial review before publishing');
     if (status === 'published' && !blogBodySchema.safeParse(post.body).success)
       throw AppError.badRequest('Post content is invalid');
-    const [updated] = await tx
+    const [row] = await tx
       .update(blogPosts)
       .set({
         status,
@@ -215,8 +241,10 @@ export async function changeStatus(
       targetId: id,
       requestId: actor.requestId,
     });
-    return updated;
+    return row;
   });
+  void revalidateFrontendTags(['blog']);
+  return updated;
 }
 
 export async function listPosts(
@@ -240,7 +268,11 @@ export async function listPosts(
     isNull(blogPosts.deletedAt),
     filters.excludeId ? ne(blogPosts.id, filters.excludeId) : undefined,
     !publicOnly && filters.status ? eq(blogPosts.status, filters.status) : undefined,
-    !publicOnly && filters.author ? eq(blogPosts.authorId, filters.author) : undefined,
+    filters.author
+      ? publicOnly
+        ? sql`exists (select 1 from ${blogAuthors} a join ${blogAuthorSlugs} aslug on aslug."authorId"=a.id where a.id=${blogPosts.authorId} and a."isActive"=true and (aslug.slug=${filters.author} or a.id::text=${filters.author}))`
+        : eq(blogPosts.authorId, filters.author)
+      : undefined,
     !publicOnly && filters.publishedFrom
       ? gte(blogPosts.publishedAt, new Date(`${filters.publishedFrom}T00:00:00.000Z`))
       : undefined,
@@ -258,11 +290,14 @@ export async function listPosts(
       : undefined,
     publicOnly ? publicCondition() : undefined,
     search
-      ? or(
-          ilike(blogPosts.title, `%${search}%`),
-          ilike(blogPostSlugs.slug, `%${search}%`),
-          sql`exists (select 1 from ${blogAuthors} a where a.id=${blogPosts.authorId} and a."displayName" ilike ${`%${search}%`})`,
-        )
+      ? (() => {
+          const escaped = escapeLike(search);
+          return or(
+            ilike(blogPosts.title, `%${escaped}%`),
+            ilike(blogPostSlugs.slug, `%${escaped}%`),
+            sql`exists (select 1 from ${blogAuthors} a where a.id=${blogPosts.authorId} and a."displayName" ilike ${`%${escaped}%`})`,
+          );
+        })()
       : undefined,
     eq(blogPostSlugs.isCurrent, true),
   );
@@ -272,7 +307,7 @@ export async function listPosts(
       coverUrl: blogPosts.coverUrl,
       coverAlt: blogPosts.coverAlt,
       authorId: blogPosts.authorId,
-      body: blogPosts.body,
+      readingMinutes: blogPosts.readingMinutes,
       featured: blogPosts.featured,
       title: blogPosts.title,
       slug: blogPostSlugs.slug,
@@ -301,24 +336,28 @@ export async function listPosts(
     )
     .limit(limit)
     .offset((page - 1) * limit);
-  return Promise.all(
-    rows.map(async (row) => {
-      const { body, authorId, ...summary } = row;
-      const metadata = await publicMetadata(row.id, authorId, body);
-      if (publicOnly)
-        return {
-          slug: summary.slug,
-          title: summary.title,
-          excerpt: summary.excerpt,
-          publishedAt: summary.publishedAt,
-          coverUrl: summary.coverUrl,
-          coverAlt: summary.coverAlt,
-          featured: summary.featured,
-          ...metadata,
-        };
-      return { ...summary, ...metadata };
-    }),
-  );
+  const metadataByPost = await batchPublicMetadata(rows);
+  return rows.map((row) => {
+    const { authorId: _authorId, readingMinutes, ...summary } = row;
+    const metadata = metadataByPost.get(row.id) ?? {
+      author: null,
+      categories: [],
+      tags: [],
+    };
+    if (publicOnly)
+      return {
+        slug: summary.slug,
+        title: summary.title,
+        excerpt: summary.excerpt,
+        publishedAt: summary.publishedAt,
+        coverUrl: summary.coverUrl,
+        coverAlt: summary.coverAlt,
+        featured: summary.featured,
+        readingMinutes,
+        ...metadata,
+      };
+    return { ...summary, readingMinutes, ...metadata };
+  });
 }
 
 export async function getAdminPost(id: string) {
@@ -367,6 +406,7 @@ export async function resolvePublicPost(slug: string) {
       excerpt: blogPosts.excerpt,
       body: blogPosts.body,
       publishedAt: blogPosts.publishedAt,
+      readingMinutes: blogPosts.readingMinutes,
       seoTitle: blogPosts.seoTitle,
       metaDescription: blogPosts.metaDescription,
       robotsIndex: blogPosts.robotsIndex,
@@ -379,7 +419,8 @@ export async function resolvePublicPost(slug: string) {
     throw AppError.notFound('Post not found');
   if (!match.isCurrent) return { kind: 'redirect' as const, slug: post.slug };
   const { id, authorId, ...safe } = post;
-  const metadata = await publicMetadata(id, authorId, post.body);
+  const metadataByPost = await batchPublicMetadata([{ id, authorId }]);
+  const metadata = metadataByPost.get(id) ?? { author: null, categories: [], tags: [] };
   const related = await listPosts(1, 3, undefined, true, {
     category: metadata.categories[0]?.slug,
     excludeId: id,
@@ -421,7 +462,7 @@ export async function schedulePost(id: string, version: number, scheduledAt: Dat
 }
 
 export async function publishDuePosts() {
-  return db.transaction(async (tx) => {
+  const publishedCount = await db.transaction(async (tx) => {
     const now = new Date();
     const due = await tx
       .select()
@@ -441,7 +482,7 @@ export async function publishDuePosts() {
         .update(blogPosts)
         .set({
           status: 'published',
-          publishedAt: now,
+          publishedAt: post.scheduledAt ?? now,
           scheduledAt: null,
           version: post.version + 1,
         })
@@ -455,6 +496,8 @@ export async function publishDuePosts() {
     }
     return due.length;
   });
+  if (publishedCount > 0) void revalidateFrontendTags(['blog']);
+  return publishedCount;
 }
 
 export async function editorialAction(
@@ -463,7 +506,7 @@ export async function editorialAction(
   action: 'delete' | 'submit-review' | 'approve' | 'request-changes',
   actor: Actor,
 ) {
-  return db.transaction(async (tx) => {
+  const updated = await db.transaction(async (tx) => {
     const [post] = await tx
       .select()
       .from(blogPosts)
@@ -477,7 +520,7 @@ export async function editorialAction(
       (action === 'submit-review' ? post.status !== 'draft' : post.status !== 'in_review')
     )
       throw AppError.conflict('Invalid editorial transition');
-    const [updated] = await tx
+    const [row] = await tx
       .update(blogPosts)
       .set({
         status:
@@ -496,8 +539,10 @@ export async function editorialAction(
       targetId: id,
       requestId: actor.requestId,
     });
-    return updated;
+    return row;
   });
+  if (action === 'delete') void revalidateFrontendTags(['blog']);
+  return updated;
 }
 export async function slugHistory(id: string) {
   await getAdminPost(id);
@@ -580,7 +625,7 @@ async function validateAssets(
   tx: DatabaseTransaction,
   input: UpdateInput | CreateInput,
   previousAuthor?: string | null,
-) {
+): Promise<string[]> {
   if (input.authorId && input.authorId !== previousAuthor) {
     const [author] = await tx
       .select()
@@ -592,70 +637,186 @@ async function validateAssets(
     ...(input.coverUrl ? [input.coverUrl] : []),
     ...(input.body?.html?.match(/\/api\/blog\/media\/[0-9a-f-]{36}/g) ?? []),
   ];
+  const mediaIds: string[] = [];
   for (const source of new Set(sources)) {
     const id = source.split('/').pop();
     if (!id) throw AppError.badRequest('Invalid media');
     const [media] = await tx
-      .select()
+      .select({ id: blogMedia.id })
       .from(blogMedia)
       .where(and(eq(blogMedia.id, id), isNotNull(blogMedia.confirmedAt)));
     if (!media) throw AppError.badRequest('Use a verified image');
+    mediaIds.push(media.id);
+  }
+  return mediaIds;
+}
+
+async function syncPostMedia(tx: DatabaseTransaction, postId: string, mediaIds: string[]) {
+  await tx.delete(blogPostMedia).where(eq(blogPostMedia.postId, postId));
+  if (mediaIds.length > 0) {
+    await tx
+      .insert(blogPostMedia)
+      .values(mediaIds.map((mediaId) => ({ postId, mediaId })))
+      .onConflictDoNothing();
   }
 }
-async function publicMetadata(id: string, authorId: string | null, body: unknown) {
-  const [author] = authorId
-    ? await db
-        .select({
-          displayName: blogAuthors.displayName,
-          bio: blogAuthors.bio,
-          slug: blogAuthors.slug,
-        })
-        .from(blogAuthors)
-        .where(eq(blogAuthors.id, authorId))
-    : [];
-  const categories = await db
-    .select({ name: blogCategories.name, slug: blogCategorySlugs.slug })
-    .from(blogPostCategories)
-    .innerJoin(blogCategories, eq(blogCategories.id, blogPostCategories.categoryId))
-    .innerJoin(
-      blogCategorySlugs,
-      and(
-        eq(blogCategorySlugs.categoryId, blogCategories.id),
-        eq(blogCategorySlugs.isCurrent, true),
-      ),
-    )
-    .where(eq(blogPostCategories.postId, id));
-  const tags = await db
-    .select({ name: blogTags.name, slug: blogTagSlugs.slug })
-    .from(blogPostTags)
-    .innerJoin(blogTags, eq(blogTags.id, blogPostTags.tagId))
-    .innerJoin(
-      blogTagSlugs,
-      and(eq(blogTagSlugs.tagId, blogTags.id), eq(blogTagSlugs.isCurrent, true)),
-    )
-    .where(eq(blogPostTags.postId, id));
-  const parsed = blogBodySchema.safeParse(body);
-  const words = parsed.success ? parsed.data.paragraphs.join(' ').split(/\s+/).length : 0;
-  return {
-    author: author ?? null,
-    categories,
-    tags,
-    readingMinutes: Math.max(1, Math.ceil(words / 200)),
-  };
+
+async function batchPublicMetadata(rows: Array<{ id: string; authorId: string | null }>) {
+  const result = new Map<
+    string,
+    {
+      author: {
+        displayName: string;
+        bio: string | null;
+        slug: string;
+        jobTitle: string | null;
+        links: { website?: string; linkedin?: string; x?: string } | null;
+        avatarUrl: string | null;
+      } | null;
+      categories: Array<{ name: string; slug: string }>;
+      tags: Array<{ name: string; slug: string }>;
+    }
+  >();
+  if (rows.length === 0) return result;
+
+  const postIds = rows.map((row) => row.id);
+  const authorIds = [...new Set(rows.map((row) => row.authorId).filter((id): id is string => Boolean(id)))];
+
+  const [authorRows, categoryRows, tagRows] = await Promise.all([
+    authorIds.length > 0
+      ? db
+          .select({
+            id: blogAuthors.id,
+            displayName: blogAuthors.displayName,
+            bio: blogAuthors.bio,
+            slug: blogAuthors.slug,
+            jobTitle: blogAuthors.jobTitle,
+            links: blogAuthors.links,
+            avatarMediaId: blogAuthors.avatarMediaId,
+          })
+          .from(blogAuthors)
+          .where(and(inArray(blogAuthors.id, authorIds), eq(blogAuthors.isActive, true)))
+      : Promise.resolve([]),
+    db
+      .select({
+        postId: blogPostCategories.postId,
+        name: blogCategories.name,
+        slug: blogCategorySlugs.slug,
+      })
+      .from(blogPostCategories)
+      .innerJoin(
+        blogCategories,
+        and(eq(blogCategories.id, blogPostCategories.categoryId), eq(blogCategories.isActive, true)),
+      )
+      .innerJoin(
+        blogCategorySlugs,
+        and(
+          eq(blogCategorySlugs.categoryId, blogCategories.id),
+          eq(blogCategorySlugs.isCurrent, true),
+        ),
+      )
+      .where(inArray(blogPostCategories.postId, postIds))
+      .orderBy(asc(blogCategories.displayOrder), asc(blogCategories.name)),
+    db
+      .select({
+        postId: blogPostTags.postId,
+        name: blogTags.name,
+        slug: blogTagSlugs.slug,
+      })
+      .from(blogPostTags)
+      .innerJoin(
+        blogTags,
+        and(eq(blogTags.id, blogPostTags.tagId), eq(blogTags.isActive, true)),
+      )
+      .innerJoin(
+        blogTagSlugs,
+        and(eq(blogTagSlugs.tagId, blogTags.id), eq(blogTagSlugs.isCurrent, true)),
+      )
+      .where(inArray(blogPostTags.postId, postIds))
+      .orderBy(asc(blogTags.name)),
+  ]);
+
+  const authorsById = new Map(
+    authorRows.map(({ id, displayName, bio, slug, jobTitle, links, avatarMediaId }) => [
+      id,
+      {
+        displayName,
+        bio,
+        slug,
+        jobTitle: jobTitle ?? null,
+        links: links ?? null,
+        avatarUrl: avatarMediaId ? `/api/blog/media/${avatarMediaId}` : null,
+      },
+    ]),
+  );
+  const categoriesByPost = new Map<string, Array<{ name: string; slug: string }>>();
+  for (const row of categoryRows) {
+    const list = categoriesByPost.get(row.postId) ?? [];
+    list.push({ name: row.name, slug: row.slug });
+    categoriesByPost.set(row.postId, list);
+  }
+  const tagsByPost = new Map<string, Array<{ name: string; slug: string }>>();
+  for (const row of tagRows) {
+    const list = tagsByPost.get(row.postId) ?? [];
+    list.push({ name: row.name, slug: row.slug });
+    tagsByPost.set(row.postId, list);
+  }
+
+  for (const row of rows) {
+    result.set(row.id, {
+      author: row.authorId ? (authorsById.get(row.authorId) ?? null) : null,
+      categories: categoriesByPost.get(row.id) ?? [],
+      tags: tagsByPost.get(row.id) ?? [],
+    });
+  }
+  return result;
 }
+
 export async function assertPublicMedia(id: string) {
-  const path = `/api/blog/media/${id}`;
   const [post] = await db
     .select({ id: blogPosts.id })
-    .from(blogPosts)
-    .where(
-      and(
-        publicCondition(),
-        or(eq(blogPosts.coverUrl, path), sql`${blogPosts.body}::text like ${'%' + path + '%'}`),
-      ),
-    )
+    .from(blogPostMedia)
+    .innerJoin(blogPosts, eq(blogPosts.id, blogPostMedia.postId))
+    .where(and(eq(blogPostMedia.mediaId, id), publicCondition()))
     .limit(1);
-  if (!post) throw AppError.notFound();
+  if (post) return;
+  const [author] = await db
+    .select({ id: blogAuthors.id })
+    .from(blogAuthors)
+    .where(and(eq(blogAuthors.avatarMediaId, id), eq(blogAuthors.isActive, true)))
+    .limit(1);
+  if (!author) throw AppError.notFound();
+}
+
+export async function resolvePublicAuthor(slug: string) {
+  const [row] = await db
+    .select({
+      id: blogAuthors.id,
+      displayName: blogAuthors.displayName,
+      bio: blogAuthors.bio,
+      jobTitle: blogAuthors.jobTitle,
+      links: blogAuthors.links,
+      avatarMediaId: blogAuthors.avatarMediaId,
+      current: blogAuthorSlugs.isCurrent,
+    })
+    .from(blogAuthorSlugs)
+    .innerJoin(blogAuthors, eq(blogAuthors.id, blogAuthorSlugs.authorId))
+    .where(and(eq(blogAuthorSlugs.slug, slug), eq(blogAuthors.isActive, true)));
+  if (!row) throw AppError.notFound('Author not found');
+  const [canonical] = await db
+    .select({ slug: blogAuthorSlugs.slug })
+    .from(blogAuthorSlugs)
+    .where(and(eq(blogAuthorSlugs.authorId, row.id), eq(blogAuthorSlugs.isCurrent, true)));
+  if (!canonical) throw AppError.notFound('Author not found');
+  return {
+    displayName: row.displayName,
+    bio: row.bio,
+    jobTitle: row.jobTitle ?? null,
+    links: row.links ?? null,
+    avatarUrl: row.avatarMediaId ? `/api/blog/media/${row.avatarMediaId}` : null,
+    slug: canonical.slug,
+    redirect: !row.current,
+  };
 }
 export async function resolveArchive(kind: 'categories' | 'tags', slug: string) {
   if (kind === 'categories') {

@@ -3,41 +3,121 @@ import { and, desc, eq, ilike, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { db } from '@/config/db';
-import { blogAuthors, blogMedia, platformAuditLogs } from '@/db/schema';
+import { blogAuthors, blogAuthorSlugs, blogMedia, platformAuditLogs } from '@/db/schema';
 import { AppError } from '@/lib/errors';
+import { revalidateFrontendTags } from '@/lib/revalidate-frontend';
 import { createDownloadUrl, createUploadPost, putObject, readUploadBytes } from '@/lib/s3';
 
-import { taxonomySchema, type TaxonomyInput } from './blog-taxonomy.repository';
+import { blogSlugSchema, escapeLike } from './blog.dto';
 
-export { taxonomySchema as authorSchema };
+const optionalHttpUrl = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a valid http(s) URL')
+  .optional();
+
+export const authorSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    slug: blogSlugSchema,
+    description: z.string().trim().max(500).optional(),
+    isActive: z.boolean().default(true),
+    staffId: z.string().uuid().nullable().optional(),
+    avatarMediaId: z.string().uuid().nullable().optional(),
+    jobTitle: z.string().trim().max(120).optional(),
+    links: z
+      .object({
+        website: optionalHttpUrl,
+        linkedin: optionalHttpUrl,
+        x: optionalHttpUrl,
+      })
+      .optional(),
+  })
+  .strict();
+
+export type AuthorInput = z.output<typeof authorSchema>;
+
 export async function listAuthors(page = 1, limit = 50, search = '') {
-  return db
+  const rows = await db
     .select({
       id: blogAuthors.id,
       name: blogAuthors.displayName,
       slug: blogAuthors.slug,
       description: blogAuthors.bio,
       isActive: blogAuthors.isActive,
+      staffId: blogAuthors.staffId,
+      avatarMediaId: blogAuthors.avatarMediaId,
+      jobTitle: blogAuthors.jobTitle,
+      links: blogAuthors.links,
     })
     .from(blogAuthors)
-    .where(search ? ilike(blogAuthors.displayName, `%${search}%`) : undefined)
+    .where(search ? ilike(blogAuthors.displayName, `%${escapeLike(search)}%`) : undefined)
     .orderBy(blogAuthors.displayName, blogAuthors.id)
     .limit(limit)
     .offset((page - 1) * limit);
+  return rows.map((row) => ({
+    ...row,
+    avatarUrl: row.avatarMediaId ? `/api/blog/media/${row.avatarMediaId}` : null,
+  }));
 }
-export async function saveAuthor(input: TaxonomyInput, actorId: string, id?: string) {
+
+export async function saveAuthor(input: AuthorInput, actorId: string, id?: string) {
   try {
-    return await db.transaction(async (tx) => {
+    const saved = await db.transaction(async (tx) => {
+      if (input.avatarMediaId) {
+        const [media] = await tx
+          .select({ id: blogMedia.id })
+          .from(blogMedia)
+          .where(and(eq(blogMedia.id, input.avatarMediaId), isNotNull(blogMedia.confirmedAt)));
+        if (!media) throw AppError.badRequest('Select a verified avatar image');
+      }
+      const cleanLinks = input.links
+        ? Object.fromEntries(
+            Object.entries(input.links).filter(([, value]) => Boolean(value && value.trim())),
+          )
+        : undefined;
       const values = {
         displayName: input.name,
         slug: input.slug,
-        bio: input.description,
+        bio: input.description ?? null,
         isActive: input.isActive,
+        ...(input.staffId !== undefined ? { staffId: input.staffId } : {}),
+        ...(input.avatarMediaId !== undefined ? { avatarMediaId: input.avatarMediaId } : {}),
+        ...(input.jobTitle !== undefined ? { jobTitle: input.jobTitle || null } : {}),
+        ...(input.links !== undefined
+          ? { links: cleanLinks && Object.keys(cleanLinks).length > 0 ? cleanLinks : null }
+          : {}),
       };
       const [row] = id
         ? await tx.update(blogAuthors).set(values).where(eq(blogAuthors.id, id)).returning()
         : await tx.insert(blogAuthors).values(values).returning();
       if (!row) throw AppError.notFound('Author not found');
+
+      if (id) {
+        await tx
+          .update(blogAuthorSlugs)
+          .set({ isCurrent: false })
+          .where(and(eq(blogAuthorSlugs.authorId, id), eq(blogAuthorSlugs.isCurrent, true)));
+      }
+      const [existingSlug] = await tx
+        .select()
+        .from(blogAuthorSlugs)
+        .where(eq(blogAuthorSlugs.slug, input.slug));
+      if (existingSlug && existingSlug.authorId !== row.id) {
+        throw AppError.conflict('Author slug is already reserved');
+      }
+      if (existingSlug) {
+        await tx
+          .update(blogAuthorSlugs)
+          .set({ isCurrent: true })
+          .where(eq(blogAuthorSlugs.slug, input.slug));
+      } else {
+        await tx
+          .insert(blogAuthorSlugs)
+          .values({ slug: input.slug, authorId: row.id, isCurrent: true });
+      }
+
       await tx.insert(platformAuditLogs).values({
         actorStaffId: actorId,
         action: `blog.author.${id ? 'updated' : 'created'}`,
@@ -46,6 +126,8 @@ export async function saveAuthor(input: TaxonomyInput, actorId: string, id?: str
       });
       return row;
     });
+    void revalidateFrontendTags(['blog']);
+    return saved;
   } catch (error) {
     const cause = error instanceof Error && error.cause ? error.cause : error;
     if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === '23505')
@@ -56,7 +138,7 @@ export async function saveAuthor(input: TaxonomyInput, actorId: string, id?: str
 export const uploadMediaSchema = z
   .object({
     filename: z.string().trim().min(1).max(200),
-    contentType: z.enum(['image/png', 'image/jpeg']),
+    contentType: z.enum(['image/png', 'image/jpeg', 'image/webp']),
     size: z
       .number()
       .int()
@@ -112,9 +194,28 @@ export function imageDimensions(bytes: Uint8Array, contentType: string) {
       offset += size + 2;
     }
   }
+  if (
+    contentType === 'image/webp' &&
+    b.length >= 30 &&
+    b.toString('ascii', 0, 4) === 'RIFF' &&
+    b.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    const chunk = b.toString('ascii', 12, 16);
+    if (chunk === 'VP8 ' && b.length >= 30) {
+      width = b.readUInt16LE(26) & 0x3fff;
+      height = b.readUInt16LE(28) & 0x3fff;
+    } else if (chunk === 'VP8L' && b.length >= 25) {
+      const bits = b.readUInt32LE(21);
+      width = (bits & 0x3fff) + 1;
+      height = ((bits >> 14) & 0x3fff) + 1;
+    } else if (chunk === 'VP8X' && b.length >= 30) {
+      width = 1 + (b[24]! | (b[25]! << 8) | (b[26]! << 16));
+      height = 1 + (b[27]! | (b[28]! << 8) | (b[29]! << 16));
+    }
+  }
   if (width < 1 || height < 1 || width > 8000 || height > 8000 || width * height > 32000000)
     throw AppError.badRequest(
-      'Use a valid PNG or JPEG up to 8000 pixels per side and 32 megapixels',
+      'Use a valid PNG, JPEG, or WebP up to 8000 pixels per side and 32 megapixels',
     );
   return { width, height };
 }
@@ -160,7 +261,7 @@ export async function listMedia(page = 1, limit = 50, search = '') {
     .where(
       and(
         isNotNull(blogMedia.confirmedAt),
-        search ? ilike(blogMedia.filename, `%${search}%`) : undefined,
+        search ? ilike(blogMedia.filename, `%${escapeLike(search)}%`) : undefined,
       ),
     )
     .orderBy(desc(blogMedia.createdAt), blogMedia.id)

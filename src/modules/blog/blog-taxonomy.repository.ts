@@ -10,8 +10,9 @@ import {
   platformAuditLogs,
 } from '@/db/schema';
 import { AppError } from '@/lib/errors';
+import { revalidateFrontendTags } from '@/lib/revalidate-frontend';
 
-import { blogSlugSchema } from './blog.dto';
+import { blogSlugSchema, escapeLike } from './blog.dto';
 
 export const taxonomySchema = z
   .object({
@@ -47,7 +48,7 @@ export async function listTaxonomy(kind: TaxonomyKind, page = 1, limit = 50, sea
           eq(blogCategorySlugs.isCurrent, true),
         ),
       )
-      .where(search ? ilike(blogCategories.name, `%${search}%`) : undefined)
+      .where(search ? ilike(blogCategories.name, `%${escapeLike(search)}%`) : undefined)
       .orderBy(blogCategories.name, blogCategories.id)
       .limit(limit)
       .offset((page - 1) * limit);
@@ -64,7 +65,7 @@ export async function listTaxonomy(kind: TaxonomyKind, page = 1, limit = 50, sea
       blogTagSlugs,
       and(eq(blogTagSlugs.tagId, blogTags.id), eq(blogTagSlugs.isCurrent, true)),
     )
-    .where(search ? ilike(blogTags.name, `%${search}%`) : undefined)
+    .where(search ? ilike(blogTags.name, `%${escapeLike(search)}%`) : undefined)
     .orderBy(blogTags.name, blogTags.id)
     .limit(limit)
     .offset((page - 1) * limit);
@@ -76,7 +77,7 @@ export async function saveTaxonomy(
   id?: string,
 ) {
   try {
-    return await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       let resourceId = id;
       if (kind === 'categories') {
         if (id) {
@@ -179,6 +180,8 @@ export async function saveTaxonomy(
       });
       return { id: resourceId, ...input };
     });
+    void revalidateFrontendTags(['blog']);
+    return result;
   } catch (error) {
     const cause = error instanceof Error && error.cause ? error.cause : error;
     if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === '23505')

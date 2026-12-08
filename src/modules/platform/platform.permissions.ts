@@ -14,6 +14,12 @@ export const PLATFORM_PERMISSIONS = {
   BLOG_UPDATE: 'blog:update',
   BLOG_PUBLISH: 'blog:publish',
 
+  // Dynamic FAQs
+  FAQ_READ: 'faq:read',
+  FAQ_CREATE: 'faq:create',
+  FAQ_UPDATE: 'faq:update',
+  FAQ_PUBLISH: 'faq:publish',
+
   // Platform Staff Management
   STAFF_READ: 'platform_staff:read',
   STAFF_CREATE: 'platform_staff:create',
@@ -179,6 +185,34 @@ export const PLATFORM_PERMISSION_CATALOGUE: PlatformPermissionDefinition[] = [
     name: 'Publish blog posts',
     description: 'Publish, unpublish or archive blog posts',
     resource: 'blog',
+    action: 'publish',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.FAQ_READ,
+    name: 'View FAQs',
+    description: 'View platform FAQ entries',
+    resource: 'faq',
+    action: 'read',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.FAQ_CREATE,
+    name: 'Create FAQs',
+    description: 'Create new FAQ drafts',
+    resource: 'faq',
+    action: 'create',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.FAQ_UPDATE,
+    name: 'Edit FAQs',
+    description: 'Edit and reorder FAQ entries',
+    resource: 'faq',
+    action: 'update',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.FAQ_PUBLISH,
+    name: 'Publish FAQs',
+    description: 'Publish, unpublish or archive FAQ entries',
+    resource: 'faq',
     action: 'publish',
   },
   {

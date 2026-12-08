@@ -18,6 +18,7 @@ export {
   sitemapPosts,
   assertPublicMedia,
   resolveArchive,
+  resolvePublicAuthor,
   publicCategories,
 } from './blog.repository';
 export {

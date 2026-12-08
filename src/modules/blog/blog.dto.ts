@@ -7,8 +7,12 @@ export const blogSlugSchema = z
   .min(1)
   .max(160)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+export const blogIdSchema = z.object({ id: z.string().uuid() });
 export const blogPostIdSchema = z.object({ postId: z.string().uuid() });
 export const blogSlugParamsSchema = z.object({ slug: blogSlugSchema });
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
 export const blogListQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).max(10_000).default(1),

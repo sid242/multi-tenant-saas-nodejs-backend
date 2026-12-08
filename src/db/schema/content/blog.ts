@@ -24,6 +24,9 @@ export const blogAuthors = pgTable('BlogAuthor', {
   slug: text('slug').notNull().unique(),
   bio: text('bio'),
   avatarUrl: text('avatarUrl'),
+  avatarMediaId: uuid('avatarMediaId').references(() => blogMedia.id, { onDelete: 'set null' }),
+  jobTitle: text('jobTitle'),
+  links: jsonb('links').$type<{ website?: string; linkedin?: string; x?: string }>(),
   isActive: boolean('isActive').notNull().default(true),
   createdAt: ts('createdAt').notNull().defaultNow(),
   updatedAt: ts('updatedAt')
@@ -31,6 +34,24 @@ export const blogAuthors = pgTable('BlogAuthor', {
     .defaultNow()
     .$onUpdate(() => new Date()),
 });
+
+// scope: primary
+export const blogAuthorSlugs = pgTable(
+  'BlogAuthorSlug',
+  {
+    slug: text('slug').primaryKey(),
+    authorId: uuid('authorId')
+      .notNull()
+      .references(() => blogAuthors.id, { onDelete: 'restrict' }),
+    isCurrent: boolean('isCurrent').notNull().default(true),
+    createdAt: ts('createdAt').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('BlogAuthorSlug_current_idx')
+      .on(table.authorId)
+      .where(sql`${table.isCurrent}`),
+  ],
+);
 
 // scope: primary
 export const blogCategories = pgTable('BlogCategory', {
@@ -78,6 +99,7 @@ export const blogPosts = pgTable(
     }),
     status: text('status').notNull().default('draft'),
     featured: boolean('featured').notNull().default(false),
+    readingMinutes: integer('readingMinutes').notNull().default(1),
     publishedAt: ts('publishedAt'),
     scheduledAt: ts('scheduledAt'),
     archivedAt: ts('archivedAt'),
@@ -231,3 +253,20 @@ export const blogMedia = pgTable('BlogMedia', {
   }),
   createdAt: ts('createdAt').notNull().defaultNow(),
 });
+
+// scope: primary
+export const blogPostMedia = pgTable(
+  'BlogPostMedia',
+  {
+    postId: uuid('postId')
+      .notNull()
+      .references(() => blogPosts.id, { onDelete: 'cascade' }),
+    mediaId: uuid('mediaId')
+      .notNull()
+      .references(() => blogMedia.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.postId, table.mediaId] }),
+    index('BlogPostMedia_media_idx').on(table.mediaId),
+  ],
+);

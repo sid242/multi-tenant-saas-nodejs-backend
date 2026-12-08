@@ -10,6 +10,7 @@ import { PLATFORM_PERMISSIONS } from '@/modules/platform/platform.permissions';
 import * as controller from './blog.controller';
 import { requestActor as actor } from './blog.controller';
 import {
+  blogIdSchema,
   blogListQuerySchema,
   blogPostIdSchema,
   blogSlugParamsSchema,
@@ -163,16 +164,16 @@ for (const kind of ['categories', 'tags'] as const) {
     ),
   );
   blogAdminRouter.patch(
-    `/${kind}/:postId`,
+    `/${kind}/:id`,
     requirePlatformPermission(PLATFORM_PERMISSIONS.BLOG_TAXONOMY),
-    validate({ body: service.taxonomySchema, params: blogPostIdSchema }),
+    validate({ body: service.taxonomySchema, params: blogIdSchema }),
     asyncHandler(async (req, res) =>
       AppResponse.ok(
         await service.saveTaxonomy(
           kind,
           service.taxonomySchema.parse(req.valid?.body),
           actor(req).id,
-          blogPostIdSchema.parse(req.valid?.params).postId,
+          blogIdSchema.parse(req.valid?.params).id,
         ),
       ).send(res),
     ),
@@ -203,15 +204,15 @@ blogAdminRouter.post(
   ),
 );
 blogAdminRouter.patch(
-  '/authors/:postId',
+  '/authors/:id',
   requirePlatformPermission(PLATFORM_PERMISSIONS.BLOG_AUTHORS),
-  validate({ body: service.authorSchema, params: blogPostIdSchema }),
+  validate({ body: service.authorSchema, params: blogIdSchema }),
   asyncHandler(async (req, res) =>
     AppResponse.ok(
       await service.saveAuthor(
         service.authorSchema.parse(req.valid?.body),
         actor(req).id,
-        blogPostIdSchema.parse(req.valid?.params).postId,
+        blogIdSchema.parse(req.valid?.params).id,
       ),
     ).send(res),
   ),
@@ -244,28 +245,28 @@ blogAdminRouter.post(
   ),
 );
 blogAdminRouter.post(
-  '/media/:postId/confirm',
+  '/media/:id/confirm',
   requirePlatformPermission(PLATFORM_PERMISSIONS.BLOG_MEDIA),
-  validate({ params: blogPostIdSchema }),
+  validate({ params: blogIdSchema }),
   asyncHandler(async (req, res) =>
     AppResponse.ok(
-      await service.confirmMedia(blogPostIdSchema.parse(req.valid?.params).postId, actor(req).id),
+      await service.confirmMedia(blogIdSchema.parse(req.valid?.params).id, actor(req).id),
     ).send(res),
   ),
 );
 blogAdminRouter.get(
-  '/media/:postId/preview',
+  '/media/:id/preview',
   requirePlatformPermission([
     PLATFORM_PERMISSIONS.BLOG_READ,
     PLATFORM_PERMISSIONS.BLOG_MEDIA,
     PLATFORM_PERMISSIONS.BLOG_CREATE,
     PLATFORM_PERMISSIONS.BLOG_UPDATE,
   ]),
-  validate({ params: blogPostIdSchema }),
+  validate({ params: blogIdSchema }),
   asyncHandler(async (req, res) =>
     res.redirect(
       302,
-      await service.mediaLocation(blogPostIdSchema.parse(req.valid?.params).postId),
+      await service.mediaLocation(blogIdSchema.parse(req.valid?.params).id),
     ),
   ),
 );
@@ -286,14 +287,14 @@ blogAdminRouter.post(
 );
 export const blogPublicRouter: Router = Router();
 blogPublicRouter.use((_req, res, next) => {
-  res.set('Cache-Control', 'no-store');
+  res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   next();
 });
 blogPublicRouter.get(
-  '/media/:postId',
-  validate({ params: blogPostIdSchema }),
+  '/media/:id',
+  validate({ params: blogIdSchema }),
   asyncHandler(async (req, res) => {
-    const id = blogPostIdSchema.parse(req.valid?.params).postId;
+    const id = blogIdSchema.parse(req.valid?.params).id;
     await service.assertPublicMedia(id);
     res.set('Cache-Control', 'no-store');
     return res.redirect(302, await service.mediaLocation(id));
@@ -326,6 +327,22 @@ for (const kind of ['categories', 'tags'] as const) {
   );
 }
 blogPublicRouter.get(
+  '/authors/:slug/posts',
+  validate({ params: blogSlugParamsSchema, query: blogListQuerySchema }),
+  asyncHandler(async (req, res) => {
+    const author = await service.resolvePublicAuthor(
+      blogSlugParamsSchema.parse(req.valid?.params).slug,
+    );
+    const q = blogListQuerySchema.parse(req.valid?.query);
+    return AppResponse.ok({
+      ...author,
+      posts: author.redirect
+        ? []
+        : await service.listPosts(q.page, q.limit, q.search, true, { author: author.slug }),
+    }).send(res);
+  }),
+);
+blogPublicRouter.get(
   '/categories',
   asyncHandler(async (_req, res) => AppResponse.ok(await service.publicCategories()).send(res)),
 );
@@ -334,10 +351,6 @@ blogPublicRouter.get(
   asyncHandler(async (_req, res) => AppResponse.ok(await service.sitemapPosts()).send(res)),
 );
 
-blogPublicRouter.use((_req, res, next) => {
-  res.set('Cache-Control', 'no-store');
-  next();
-});
 blogPublicRouter.get(
   '/posts',
   validate({ query: blogListQuerySchema }),
