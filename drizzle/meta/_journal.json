@@ -792,6 +792,34 @@
       "when": 1796661171005,
       "tag": "0112_naive_lorna_dane",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796740000000,
+      "tag": "0113_blog_reading_minutes_and_post_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796740100000,
+      "tag": "0114_blog_authors_extended",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796740200000,
+      "tag": "0115_dynamic_faqs",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796740300000,
+      "tag": "0116_blog_unique_category_name",
+      "breakpoints": true
     }
   ]
 }

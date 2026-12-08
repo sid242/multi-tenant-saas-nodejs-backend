@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS "FaqGroup" (
   "displayOrder" integer NOT NULL DEFAULT 0,
   "isActive" boolean NOT NULL DEFAULT true
 );
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "Faq" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "groupId" uuid REFERENCES "FaqGroup"("id") ON DELETE RESTRICT,
@@ -17,13 +17,13 @@ CREATE TABLE IF NOT EXISTS "Faq" (
   "createdAt" timestamptz NOT NULL DEFAULT now(),
   "updatedAt" timestamptz NOT NULL DEFAULT now()
 );
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "FaqPlacement" (
   "faqId" uuid NOT NULL REFERENCES "Faq"("id") ON DELETE CASCADE,
   "surface" text NOT NULL CHECK ("surface" in ('home', 'pricing', 'signup', 'help')),
   PRIMARY KEY ("faqId", "surface")
 );
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "FaqTranslation" (
   "faqId" uuid NOT NULL REFERENCES "Faq"("id") ON DELETE CASCADE,
   "locale" text NOT NULL CHECK ("locale" in ('en', 'hi')),
@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS "FaqTranslation" (
   "answer" text NOT NULL,
   PRIMARY KEY ("faqId", "locale")
 );
+--> statement-breakpoint
 
 INSERT INTO "PlatformPermission" ("key","name","description","resource","action") VALUES
 ('faq:read','View FAQs','View platform FAQ entries','faq','read'),
