@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Request, Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
@@ -17,7 +18,26 @@ export const getTenantAuditLogs = asyncHandler(async (req: Request, res: Respons
     tenantId,
   });
 
-  AppResponse.ok(result).send(res);
+  const items = result.items.map((entry) => {
+    const before = entry.metadataBefore;
+    const after = entry.metadataAfter;
+    if (!before && !after) return entry;
+    const previous = new Map<string, unknown>(Object.entries(before ?? {}));
+    const next = new Map<string, unknown>(Object.entries(after ?? {}));
+    const fields = new Set([...previous.keys(), ...next.keys()]);
+    return {
+      ...entry,
+      metadataChange: {
+        hasBefore: Boolean(before),
+        hasAfter: Boolean(after),
+        changedFieldCount: [...fields].filter(
+          (key) => !isDeepStrictEqual(previous.get(key), next.get(key)),
+        ).length,
+      },
+    };
+  });
+
+  AppResponse.ok({ ...result, items }).send(res);
 });
 
 export const exportTenantAuditLogs = asyncHandler(async (req: Request, res: Response) => {

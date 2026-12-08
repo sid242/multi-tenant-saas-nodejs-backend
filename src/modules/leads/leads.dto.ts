@@ -75,7 +75,7 @@ export const leadIdParamDto = z.object({
 
 export type LeadIdParamDto = z.infer<typeof leadIdParamDto>;
 
-export const listLeadsQueryDto = z.object({
+export const leadFiltersDto = z.object({
   departmentScopeId: z.string().uuid().optional(),
   shiftId: z.string().uuid().optional(),
   stateGeoId: z.coerce.number().int().positive().optional(),
@@ -86,8 +86,21 @@ export const listLeadsQueryDto = z.object({
   regionId: z.string().optional(),
   assignedMemberId: z.string().uuid().optional(),
   search: z.string().max(100).optional(),
+});
+
+export const listLeadsQueryDto = leadFiltersDto.extend({
+  sortBy: z.enum(['createdAt', 'updatedAt', 'name', 'value']).optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
 });
 
 export type ListLeadsQueryDto = z.infer<typeof listLeadsQueryDto>;
+export type LeadFilters = z.infer<typeof leadFiltersDto>;
+
+export const leadSummaryRowDto = z.object({
+  status: leadStatusSchema,
+  currency: z.string().nullable(),
+  count: z.number().int().nonnegative(),
+  valueMinor: z.number().int(),
+});

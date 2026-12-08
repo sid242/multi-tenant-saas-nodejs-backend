@@ -1,28 +1,44 @@
-import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, ilike, sql } from 'drizzle-orm';
 
 import { shifts } from '@/db/schema';
 import { tenantDb } from '@/db/tenancy/context';
 import { AppError } from '@/lib/errors';
+import { escapeLike } from '@/lib/utils';
 import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import { bumpTenantActorContextVersion } from '../hierarchy/hierarchy.service';
-import type { CreateShiftDto, UpdateShiftDto } from '../org.dto';
+import type { CreateShiftDto, ListOrgRecordsDto, UpdateShiftDto } from '../org.dto';
 import { isForeignKeyViolation, isUniqueViolation } from '../org.errors';
 
 /**
  * Lists shifts.
  */
-export async function listShifts(tenantId: string) {
+export async function listShifts(tenantId: string, filters: ListOrgRecordsDto = {}) {
   const policyWhere = await resourcePolicyWhere(tenantId, 'org', {
     ...getTableColumns(shifts),
     targetType: sql`'Shift'`,
     code: sql`NULL`,
   });
-  return tenantDb()
+  const pattern = filters.search ? '%' + escapeLike(filters.search) + '%' : undefined;
+  const where = and(
+    eq(shifts.tenantId, tenantId),
+    policyWhere,
+    pattern ? ilike(shifts.name, pattern) : undefined,
+  );
+  const executor = tenantDb();
+  const query = executor
     .select()
     .from(shifts)
-    .where(and(eq(shifts.tenantId, tenantId), policyWhere))
-    .orderBy(asc(shifts.name));
+    .where(where)
+    .orderBy(asc(shifts.name), asc(shifts.id));
+  if (!filters.page && !filters.limit) return { items: await query, meta: undefined };
+  const page = filters.page ?? 1;
+  const limit = filters.limit ?? 20;
+  const [items, total] = await Promise.all([
+    query.limit(limit).offset((page - 1) * limit),
+    executor.$count(shifts, where),
+  ]);
+  return { items, meta: { page, limit, total } };
 }
 
 /**

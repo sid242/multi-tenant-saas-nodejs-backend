@@ -19,6 +19,7 @@ import type {
   AssignmentBodyDto,
   CreateDepartmentDto,
   CreateShiftDto,
+  ListOrgRecordsDto,
   SetManagerDto,
   UpdateDepartmentDto,
   UpdateMemberScopesDto,
@@ -52,8 +53,15 @@ async function requireAssignmentAccess(
 }
 
 export const listDepartments = asyncHandler(async (req: Request, res: Response) => {
-  const result = await orgService.listDepartments(req.tenant!.id);
-  AppResponse.ok(result, 'Departments retrieved successfully').send(res);
+  const { items, meta } = await orgService.listDepartments(
+    req.tenant!.id,
+    req.valid?.query as ListOrgRecordsDto,
+  );
+  AppResponse.ok(items, 'Departments retrieved successfully', meta).send(res);
+});
+
+export const getOrgSummary = asyncHandler(async (req: Request, res: Response) => {
+  AppResponse.ok(await orgService.getOrgSummary(req.tenant!.id, req.permissions ?? [])).send(res);
 });
 
 export const createDepartment = asyncHandler(async (req: Request, res: Response) => {
@@ -81,8 +89,11 @@ export const deleteDepartment = asyncHandler(async (req: Request, res: Response)
 });
 
 export const listShifts = asyncHandler(async (req: Request, res: Response) => {
-  const result = await orgService.listShifts(req.tenant!.id);
-  AppResponse.ok(result, 'Shifts retrieved successfully').send(res);
+  const { items, meta } = await orgService.listShifts(
+    req.tenant!.id,
+    req.valid?.query as ListOrgRecordsDto,
+  );
+  AppResponse.ok(items, 'Shifts retrieved successfully', meta).send(res);
 });
 
 export const createShift = asyncHandler(async (req: Request, res: Response) => {

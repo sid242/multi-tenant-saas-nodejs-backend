@@ -2179,7 +2179,7 @@
           },
           "scope": {
             "type": "string",
-            "enum": ["TENANT", "PLATFORM"]
+            "enum": ["TENANT"]
           },
           "permissions": {
             "type": "array",
@@ -3433,30 +3433,45 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "example": "member-11111111-1111-4111-8111-111111111111"
+            "type": "string"
           },
           "title": {
-            "type": "string",
-            "example": "Sarah Connor"
+            "type": "string"
           },
           "subtitle": {
             "type": "string",
-            "nullable": true,
-            "example": "Admin · Engineering · sarah@acme.com"
+            "nullable": true
           },
           "category": {
             "type": "string",
-            "enum": ["Pages", "Actions", "Members", "Files", "Roles", "Groups", "Templates"],
-            "example": "Members"
+            "enum": [
+              "Pages",
+              "Actions",
+              "Members",
+              "Files",
+              "Roles",
+              "Groups",
+              "Templates",
+              "Leads",
+              "Invoices",
+              "Organization",
+              "Support",
+              "WhatsApp",
+              "Workspaces",
+              "Staff",
+              "Users",
+              "Plans",
+              "Posts"
+            ]
           },
           "href": {
-            "type": "string",
-            "example": "/team?search=sarah%40acme.com"
+            "type": "string"
           },
           "icon": {
-            "type": "string",
-            "example": "user"
+            "type": "string"
+          },
+          "badge": {
+            "type": "string"
           },
           "metadata": {
             "type": "object",
@@ -5681,6 +5696,498 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/policies/registry": {
+      "get": {
+        "tags": ["Platform policies"],
+        "summary": "List platform resources with trusted record and SQL policy enforcement",
+        "description": "Requires platform_roles:read. Conditional policies support these resources; other platform permissions retain unconditional policies. actor.userId identifies the staff record. Client-supplied record attributes are never trusted.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "resources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "resource": {
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "actions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "attributes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "description": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["name", "path", "type", "description"]
+                                }
+                              }
+                            },
+                            "required": [
+                              "resource",
+                              "displayName",
+                              "description",
+                              "actions",
+                              "attributes"
+                            ]
+                          }
+                        },
+                        "operators": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "operator": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "supportedTypes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": ["operator", "description", "supportedTypes"]
+                          }
+                        }
+                      },
+                      "required": ["resources", "operators"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing permission or denied by platform policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/org/assignments/{entityType}/{entityId}/access": {
+      "get": {
+        "tags": ["Organization"],
+        "summary": "Resolve assignment controls against a trusted workspace record",
+        "description": "Requires hierarchy:read, org:read policy and target resource read access. canManage additionally checks hierarchy:update, target mutation permission, org:update policy and the record mutation policy. Unavailable optional modules are rejected.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Lead",
+                "files",
+                "file-folders",
+                "groups",
+                "addresses",
+                "reports",
+                "email-templates",
+                "support-tickets",
+                "chat",
+                "api-keys",
+                "webhooks",
+                "whatsapp-accounts",
+                "whatsapp-contacts",
+                "whatsapp-templates",
+                "whatsapp-campaigns",
+                "whatsapp-conversations"
+              ]
+            },
+            "required": true,
+            "name": "entityType",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "entityId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "canManage": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["canManage"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Record access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/org/assignments": {
+      "post": {
+        "tags": ["Organization"],
+        "summary": "Assign a member to a workspace record",
+        "description": "Requires hierarchy:update, org:update policy, target resource mutation permission and record policy. Files and folders require files:share; leads require leads:reassign. Security mutations are audited. Record type identifiers other than Lead preserve the existing policy template resource identifiers.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entityType": {
+                    "type": "string",
+                    "enum": [
+                      "Lead",
+                      "files",
+                      "file-folders",
+                      "groups",
+                      "addresses",
+                      "reports",
+                      "email-templates",
+                      "support-tickets",
+                      "chat",
+                      "api-keys",
+                      "webhooks",
+                      "whatsapp-accounts",
+                      "whatsapp-contacts",
+                      "whatsapp-templates",
+                      "whatsapp-campaigns",
+                      "whatsapp-conversations"
+                    ]
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "assigneeMemberId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": ["entityType", "entityId", "assigneeMemberId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid assignment or inactive assignee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Record mutation denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Organization"],
+        "summary": "Remove a record assignment",
+        "description": "Requires hierarchy:update, org:update policy, target resource mutation permission and record policy. Files and folders require files:share; leads require leads:reassign. Security mutations are audited. Record type identifiers other than Lead preserve the existing policy template resource identifiers.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entityType": {
+                    "type": "string",
+                    "enum": [
+                      "Lead",
+                      "files",
+                      "file-folders",
+                      "groups",
+                      "addresses",
+                      "reports",
+                      "email-templates",
+                      "support-tickets",
+                      "chat",
+                      "api-keys",
+                      "webhooks",
+                      "whatsapp-accounts",
+                      "whatsapp-contacts",
+                      "whatsapp-templates",
+                      "whatsapp-campaigns",
+                      "whatsapp-conversations"
+                    ]
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "assigneeMemberId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": ["entityType", "entityId", "assigneeMemberId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid assignment or inactive assignee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Record mutation denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace record not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -8236,6 +8743,435 @@
                     }
                   },
                   "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/org/summary": {
+      "get": {
+        "tags": ["Organization"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read permission-scoped organization counts",
+        "description": "A count is null when the caller lacks permission to read that resource. Scoped policies counts active organization policies.",
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "departmentCount": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0
+                        },
+                        "shiftCount": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0
+                        },
+                        "unassignedMembers": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0
+                        },
+                        "scopedPolicies": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "departmentCount",
+                        "shiftCount",
+                        "unassignedMembers",
+                        "scopedPolicies"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organization summary is restricted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/org/departments": {
+      "get": {
+        "tags": ["Organization"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List organization departments",
+        "description": "The full scoped array is returned when page and limit are omitted. Otherwise the response envelope includes pagination metadata.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "name"],
+                        "additionalProperties": {
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organization resource is restricted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/org/shifts": {
+      "get": {
+        "tags": ["Organization"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List organization shifts",
+        "description": "The full scoped array is returned when page and limit are omitted. Otherwise the response envelope includes pagination metadata.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "name"],
+                        "additionalProperties": {
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organization resource is restricted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenantId}/onboarding": {
+      "get": {
+        "tags": ["Tenants"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read onboarding checklist and action estimates",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "actionPath": {
+                                "type": "string"
+                              },
+                              "href": {
+                                "type": "string"
+                              },
+                              "estimatedMinutes": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "exclusiveMinimum": true
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": ["PENDING", "COMPLETED", "SKIPPED"]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "title",
+                              "description",
+                              "actionPath",
+                              "href",
+                              "estimatedMinutes",
+                              "status"
+                            ],
+                            "additionalProperties": {
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "totalCount": {
+                          "type": "number"
+                        },
+                        "completedCount": {
+                          "type": "number"
+                        },
+                        "skippedCount": {
+                          "type": "number"
+                        },
+                        "progressPercent": {
+                          "type": "number"
+                        },
+                        "isComplete": {
+                          "type": "boolean"
+                        },
+                        "isDismissed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "steps",
+                        "totalCount",
+                        "completedCount",
+                        "skippedCount",
+                        "progressPercent",
+                        "isComplete",
+                        "isDismissed"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Onboarding checklist is restricted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -10898,6 +11834,206 @@
         }
       }
     },
+    "/api/v1/leads/summary": {
+      "get": {
+        "tags": ["Leads"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Requires the leads optional module and tenant PBAC policy. OWNER bypasses PBAC; write bypasses are audited. Legacy departmentId and regionId remain descriptive compatibility fields. Structured departmentScopeId, shiftId and geo fields control new scope templates. Value is stored in minor currency units; old rows with unknown currency remain null.",
+        "summary": "Summarize policy-visible leads by stage and currency",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "departmentScopeId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "shiftId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": false,
+            "name": "stateGeoId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": false,
+            "name": "districtGeoId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": false,
+            "name": "localityGeoId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["new", "contacted", "qualified", "proposal", "won", "lost"]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "departmentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "regionId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "assignedMemberId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": ["new", "contacted", "qualified", "proposal", "won", "lost"]
+                          },
+                          "currency": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "valueMinor": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["status", "currency", "count", "valueMinor"]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or assignee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Workspace policy denies access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lead not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/leads": {
       "get": {
         "tags": ["Leads"],
@@ -10998,6 +12134,24 @@
             },
             "required": false,
             "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["createdAt", "updatedAt", "name", "value"]
+            },
+            "required": false,
+            "name": "sortBy",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["asc", "desc"]
+            },
+            "required": false,
+            "name": "sortOrder",
             "in": "query"
           },
           {
@@ -13593,7 +14747,7 @@
     "/api/v1/rbac/tenants/{tenantId}/access/explain": {
       "get": {
         "summary": "Explain permission access provenance for a tenant member",
-        "description": "Returns detailed reasoning showing whether a member has access to a permission, including owner privileges, direct roles, group roles, and module enablement state.",
+        "description": "Returns detailed reasoning showing whether a member has access to a permission, including owner privileges, direct roles, group roles, module enablement, and PBAC. Select a policy operation when a permission protects several resources/actions. Optional recordId and targetType load a same-workspace record from the database. This is a permission/policy explanation; route-specific business guards still apply.",
         "tags": ["RBAC - Access Explainer"],
         "security": [
           {
@@ -13618,6 +14772,45 @@
             "required": true,
             "name": "permission",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "recordId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": false,
+            "name": "targetType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50
+            },
+            "required": false,
+            "name": "policyResource",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50
+            },
+            "required": false,
+            "name": "policyAction",
+            "in": "query"
           }
         ],
         "responses": {
@@ -13640,6 +14833,32 @@
                       "properties": {
                         "allowed": {
                           "type": "boolean"
+                        },
+                        "requiresRecord": {
+                          "type": "boolean"
+                        },
+                        "requiresOperation": {
+                          "type": "boolean"
+                        },
+                        "policyTargets": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "resource": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["resource", "action"]
+                          }
+                        },
+                        "recordId": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "uuid"
                         },
                         "permission": {
                           "type": "string",
@@ -13674,7 +14893,16 @@
                             "properties": {
                               "source": {
                                 "type": "string",
-                                "enum": ["OWNER", "DIRECT_ROLE", "GROUP_ROLE", "MODULE_DISABLED"]
+                                "enum": [
+                                  "OWNER",
+                                  "DIRECT_ROLE",
+                                  "GROUP_ROLE",
+                                  "MODULE_DISABLED",
+                                  "PBAC_DENY",
+                                  "PBAC_CONDITIONAL",
+                                  "MEMBER_INACTIVE",
+                                  "CONTEXT_INACTIVE"
+                                ]
                               },
                               "granted": {
                                 "type": "boolean"
@@ -13692,6 +14920,10 @@
                       },
                       "required": [
                         "allowed",
+                        "requiresRecord",
+                        "requiresOperation",
+                        "policyTargets",
+                        "recordId",
                         "permission",
                         "permissionName",
                         "moduleName",
@@ -14464,6 +15696,365 @@
           },
           "404": {
             "description": "Tenant member not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/metrics/summary": {
+      "get": {
+        "tags": ["Platform metrics"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Policy-scoped operations summary",
+        "description": "Platform staff authentication and tenants:read required. Every count and event query applies its source permission and record policy. Unavailable sections are null. Database operations are scoped to visible workspaces. No cross-staff aggregate cache is used.",
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "workspaces": {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "byStatus": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "required": ["total", "byStatus"]
+                        },
+                        "staff": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "total": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "active": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": ["total", "active"]
+                        },
+                        "plans": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "total": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "active": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": ["total", "active"]
+                        },
+                        "activeSupportSessions": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0
+                        },
+                        "recentAuditEvents": {
+                          "type": "array",
+                          "nullable": true,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "actorName": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "actorEmail": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "targetType": {
+                                "type": "string"
+                              },
+                              "targetId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "action",
+                              "actorName",
+                              "actorEmail",
+                              "targetType",
+                              "targetId",
+                              "createdAt"
+                            ]
+                          }
+                        },
+                        "recentDatabaseOperations": {
+                          "type": "array",
+                          "nullable": true,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "tenantId": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "finishedAt": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tenantId",
+                              "kind",
+                              "status",
+                              "createdAt",
+                              "finishedAt"
+                            ]
+                          }
+                        },
+                        "generatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "workspaces",
+                        "staff",
+                        "plans",
+                        "activeSupportSessions",
+                        "recentAuditEvents",
+                        "recentDatabaseOperations",
+                        "generatedAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Staff authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Workspace read permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenantId}/analytics/timeseries": {
+      "get": {
+        "tags": ["Analytics"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "File and WhatsApp totals retain their own read policies. API requests and sent emails use the api.requests and emails.sent usage meters. Unavailable series are null.",
+        "summary": "Read daily UTC analytics buckets",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["7d", "30d", "90d"],
+              "default": "30d"
+            },
+            "required": false,
+            "name": "range",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "range": {
+                          "type": "string",
+                          "enum": ["7d", "30d", "90d"],
+                          "default": "30d"
+                        },
+                        "points": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "activeMembers": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "filesUploaded": {
+                                "type": "integer",
+                                "nullable": true,
+                                "minimum": 0
+                              },
+                              "apiRequests": {
+                                "type": "integer",
+                                "nullable": true,
+                                "minimum": 0
+                              },
+                              "emailsSent": {
+                                "type": "integer",
+                                "nullable": true,
+                                "minimum": 0
+                              },
+                              "whatsappMessages": {
+                                "type": "integer",
+                                "nullable": true,
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "activeMembers",
+                              "filesUploaded",
+                              "apiRequests",
+                              "emailsSent",
+                              "whatsappMessages"
+                            ]
+                          }
+                        }
+                      },
+                      "required": ["points"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or policy denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -15449,6 +17040,68 @@
           },
           "404": {
             "description": "Report not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/whatsapp/overview": {
+      "get": {
+        "tags": ["WhatsApp"],
+        "summary": "Policy-scoped unread inbox count",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "unreadCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": ["unreadCount"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -19314,6 +20967,486 @@
         }
       }
     },
+    "/api/v1/platform/notifications": {
+      "get": {
+        "tags": ["Platform notifications"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List the authenticated staff member’s notifications",
+        "description": "Staff-only records; tenant user tokens are rejected. Cursors are stable by creation timestamp and ID. Status and type filters are supported.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["all", "unread", "archived"]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "enum": ["true", "false"]
+                }
+              ]
+            },
+            "required": false,
+            "name": "unread",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["SECURITY", "ACCOUNT", "BILLING", "TEAM", "FILES", "SYSTEM", "PRODUCT"]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "enum": ["true", "false"]
+                }
+              ]
+            },
+            "required": false,
+            "name": "includeArchived",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "recipientStaffId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "body": {
+                                "type": "string"
+                              },
+                              "link": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "readAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "archivedAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "recipientStaffId",
+                              "type",
+                              "title",
+                              "body",
+                              "link",
+                              "readAt",
+                              "archivedAt",
+                              "createdAt"
+                            ]
+                          }
+                        },
+                        "nextCursor": {
+                          "type": "string"
+                        },
+                        "totalUnread": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["items", "totalUnread"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Staff authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/notifications/{id}/read": {
+      "post": {
+        "tags": ["Platform notifications"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "read an owned staff notification",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "recipientStaffId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "link": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "readAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "archivedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "recipientStaffId",
+                        "type",
+                        "title",
+                        "body",
+                        "link",
+                        "readAt",
+                        "archivedAt",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Notification not found for this staff member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/notifications/{id}/archive": {
+      "post": {
+        "tags": ["Platform notifications"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "archive an owned staff notification",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "recipientStaffId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "link": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "readAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "archivedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "recipientStaffId",
+                        "type",
+                        "title",
+                        "body",
+                        "link",
+                        "readAt",
+                        "archivedAt",
+                        "createdAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Notification not found for this staff member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/notifications/read-all": {
+      "post": {
+        "tags": ["Platform notifications"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Mark this staff member’s unarchived notifications read",
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "success": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["success"]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications": {
       "get": {
         "summary": "List user notifications",
@@ -19325,6 +21458,25 @@
           }
         ],
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["all", "unread", "archived"]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "type",
+            "in": "query"
+          },
           {
             "schema": {
               "type": "string"
@@ -21085,7 +23237,7 @@
     "/api/v1/search": {
       "get": {
         "summary": "Global workspace search",
-        "description": "Fast unified command-palette search across members, files, roles, groups, templates, and actions.",
+        "description": "Permission-scoped command palette for workspace pages, actions, people, files, CRM, billing, organization, support, and communications.",
         "tags": ["Search"],
         "security": [
           {
@@ -21126,6 +23278,93 @@
         "responses": {
           "200": {
             "description": "Search results matching query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SearchResult"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/search": {
+      "get": {
+        "summary": "Search staff-visible platform records",
+        "description": "Requires a platform staff session. Each category is filtered by its own platform permission and record policy.",
+        "tags": ["Search"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": true,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "types",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
             "content": {
               "application/json": {
                 "schema": {
@@ -25637,6 +27876,150 @@
           },
           "429": {
             "description": "API key rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/tenants/{id}": {
+      "get": {
+        "tags": ["Platform workspaces"],
+        "summary": "Inspect a policy-visible workspace, modules and evaluated feature flags",
+        "description": "Requires tenants:read. Feature flag evaluations are null without feature_flags:read and are independently policy-scoped. Existing workspace, billing and branding fields remain part of the response.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [true]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "databaseMode": {
+                          "type": "string"
+                        },
+                        "modules": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "isEnabled": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": ["key", "name", "isEnabled"]
+                          }
+                        },
+                        "featureFlags": {
+                          "type": "array",
+                          "nullable": true,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "nullable": true
+                              }
+                            },
+                            "required": ["key", "name"]
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "slug",
+                        "status",
+                        "databaseMode",
+                        "modules",
+                        "featureFlags"
+                      ],
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["success", "data", "requestId"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Workspace or feature scope is not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace not found",
             "content": {
               "application/json": {
                 "schema": {

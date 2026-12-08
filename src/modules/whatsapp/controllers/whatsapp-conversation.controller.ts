@@ -41,3 +41,7 @@ export const assignConversation = asyncHandler(async (req: Request, res: Respons
   const result = await convService.assignConversation(tenantId, userId, id, data.staffId, data);
   AppResponse.ok(result, 'Conversation assignment updated').send(res);
 });
+
+export const getOverview = asyncHandler(async (req: Request, res: Response) => {
+  AppResponse.ok(await convService.getOverview(req.tenant!.id), 'Inbox overview fetched').send(res);
+});

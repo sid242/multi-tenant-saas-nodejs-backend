@@ -1,9 +1,22 @@
-import { and, eq, getTableColumns, ilike, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, ilike, isNull, or, sql } from 'drizzle-orm';
 
+import { db } from '@/config/db';
+import {
+  departments,
+  invoices,
+  leads,
+  shifts,
+  supportTickets,
+  whatsAppContacts,
+  whatsAppTemplates,
+} from '@/db/schema';
 import { emailTemplates, files, roles, tenantMembers, userGroups, users } from '@/db/schema/index';
 import { tenantDb } from '@/db/tenancy/context';
 import { escapeLike } from '@/lib/utils';
-import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource-scope';
+import {
+  resourcePolicyWhere,
+  resourceRequest,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 import { filePolicyWhere } from '@/modules/files/files.policy';
 
 import type { SearchItem } from './search.dto';
@@ -34,6 +47,7 @@ export async function searchMembers(
     .where(
       and(
         eq(tenantMembers.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'members', getTableColumns(tenantMembers)),
         or(
           ilike(users.firstName, pattern),
           ilike(users.lastName, pattern),
@@ -57,6 +71,226 @@ export async function searchMembers(
       memberId: r.id,
       status: r.status,
     },
+  }));
+}
+
+export async function searchLeads(
+  tenantId: string,
+  query: string,
+  limit: number,
+): Promise<SearchItem[]> {
+  const pattern = `%${escapeLike(query)}%`;
+  const context = resourceRequest();
+  const rows = await tenantDb()
+    .select({ id: leads.id, name: leads.name, company: leads.company, status: leads.status })
+    .from(leads)
+    .where(
+      and(
+        eq(leads.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'leads', getTableColumns(leads)),
+        context?.isSupportSession && context.supportSession?.scope !== 'FULL_ADMIN'
+          ? eq(leads.isConfidential, false)
+          : undefined,
+        or(ilike(leads.name, pattern), ilike(leads.company, pattern), ilike(leads.email, pattern)),
+      ),
+    )
+    .orderBy(desc(leads.createdAt), asc(leads.id))
+    .limit(limit);
+  return rows.map((row) => ({
+    id: `lead-${row.id}`,
+    title: row.name,
+    subtitle: row.company,
+    badge: row.status,
+    category: 'Leads',
+    href: `/leads?search=${encodeURIComponent(row.name)}`,
+  }));
+}
+
+export async function searchInvoices(
+  tenantId: string,
+  query: string,
+  limit: number,
+): Promise<SearchItem[]> {
+  const rows = await db
+    .select({ id: invoices.id, number: invoices.invoiceNumber, status: invoices.status })
+    .from(invoices)
+    .where(
+      and(
+        eq(invoices.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'billing', getTableColumns(invoices)),
+        ilike(invoices.invoiceNumber, `%${escapeLike(query)}%`),
+      ),
+    )
+    .orderBy(asc(invoices.invoiceNumber))
+    .limit(limit);
+  return rows.map((row) => ({
+    id: `invoice-${row.id}`,
+    title: row.number,
+    badge: row.status,
+    category: 'Invoices',
+    href: '/billing',
+  }));
+}
+
+export async function searchDepartments(
+  tenantId: string,
+  query: string,
+  limit: number,
+): Promise<SearchItem[]> {
+  const pattern = `%${escapeLike(query)}%`;
+  const rows = await tenantDb()
+    .select({ id: departments.id, name: departments.name })
+    .from(departments)
+    .where(
+      and(
+        eq(departments.tenantId, tenantId),
+        isNull(departments.deletedAt),
+        await resourcePolicyWhere(tenantId, 'org', {
+          ...getTableColumns(departments),
+          targetType: sql`'Department'`,
+        }),
+        or(ilike(departments.name, pattern), ilike(departments.code, pattern)),
+      ),
+    )
+    .orderBy(asc(departments.name))
+    .limit(limit);
+  return rows.map((row) => ({
+    id: `department-${row.id}`,
+    title: row.name,
+    badge: 'Department',
+    category: 'Organization',
+    href: '/org',
+  }));
+}
+
+export async function searchShifts(
+  tenantId: string,
+  query: string,
+  limit: number,
+): Promise<SearchItem[]> {
+  const rows = await tenantDb()
+    .select({ id: shifts.id, name: shifts.name })
+    .from(shifts)
+    .where(
+      and(
+        eq(shifts.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'org', {
+          ...getTableColumns(shifts),
+          targetType: sql`'Shift'`,
+          code: sql`NULL`,
+        }),
+        ilike(shifts.name, `%${escapeLike(query)}%`),
+      ),
+    )
+    .orderBy(asc(shifts.name))
+    .limit(limit);
+  return rows.map((row) => ({
+    id: `shift-${row.id}`,
+    title: row.name,
+    badge: 'Shift',
+    category: 'Organization',
+    href: '/org',
+  }));
+}
+
+export async function searchSupportTickets(
+  tenantId: string,
+  query: string,
+  limit: number,
+): Promise<SearchItem[]> {
+  const pattern = `%${escapeLike(query)}%`;
+  const rows = await tenantDb()
+    .select({
+      id: supportTickets.id,
+      ref: supportTickets.ticketRef,
+      subject: supportTickets.subject,
+      status: supportTickets.status,
+    })
+    .from(supportTickets)
+    .where(
+      and(
+        eq(supportTickets.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'support-tickets', getTableColumns(supportTickets)),
+        or(ilike(supportTickets.subject, pattern), ilike(supportTickets.ticketRef, pattern)),
+      ),
+    )
+    .orderBy(desc(supportTickets.createdAt))
+    .limit(limit);
+  return rows.map((row) => ({
+    id: `ticket-${row.id}`,
+    title: row.subject,
+    subtitle: row.ref,
+    badge: row.status,
+    category: 'Support',
+    href: '/support',
+  }));
+}
+
+export async function searchWhatsAppContacts(
+  tenantId: string,
+  query: string,
+  limit: number,
+): Promise<SearchItem[]> {
+  const pattern = `%${escapeLike(query)}%`;
+  const rows = await tenantDb()
+    .select({
+      id: whatsAppContacts.id,
+      name: whatsAppContacts.displayName,
+      phone: whatsAppContacts.phoneNumber,
+    })
+    .from(whatsAppContacts)
+    .where(
+      and(
+        eq(whatsAppContacts.tenantId, tenantId),
+        await resourcePolicyWhere(tenantId, 'whatsapp-contacts', getTableColumns(whatsAppContacts)),
+        or(
+          ilike(whatsAppContacts.displayName, pattern),
+          ilike(whatsAppContacts.phoneNumber, pattern),
+        ),
+      ),
+    )
+    .orderBy(asc(whatsAppContacts.id))
+    .limit(limit);
+  return rows.map((row) => ({
+    id: `wa-contact-${row.id}`,
+    title: row.name || row.phone,
+    badge: 'Contact',
+    category: 'WhatsApp',
+    href: '/settings/integrations/whatsapp',
+  }));
+}
+
+export async function searchWhatsAppTemplates(
+  tenantId: string,
+  query: string,
+  limit: number,
+): Promise<SearchItem[]> {
+  const rows = await tenantDb()
+    .select({
+      id: whatsAppTemplates.id,
+      name: whatsAppTemplates.name,
+      status: whatsAppTemplates.status,
+    })
+    .from(whatsAppTemplates)
+    .where(
+      and(
+        eq(whatsAppTemplates.tenantId, tenantId),
+        await resourcePolicyWhere(
+          tenantId,
+          'whatsapp-templates',
+          getTableColumns(whatsAppTemplates),
+        ),
+        ilike(whatsAppTemplates.name, `%${escapeLike(query)}%`),
+      ),
+    )
+    .orderBy(asc(whatsAppTemplates.name))
+    .limit(limit);
+  return rows.map((row) => ({
+    id: `wa-template-${row.id}`,
+    title: row.name,
+    badge: row.status,
+    category: 'WhatsApp',
+    href: '/settings/integrations/whatsapp',
   }));
 }
 

@@ -4,6 +4,7 @@ import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/pla
 import {
   platformAuthLimiter,
   platformSecurityLimiter,
+  searchLimiter,
   socketTicketLimiter,
 } from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
@@ -22,6 +23,7 @@ import { createSocketTicket } from '@/modules/identity/sessions/socket-ticket.co
 import { socketTicketDto } from '@/modules/identity/sessions/socket-tickets';
 import * as usersController from '@/modules/identity/users/users.controller';
 import * as usersDto from '@/modules/identity/users/users.dto';
+import staffNotificationsRouter from '@/modules/notifications/staff-notifications.routes';
 import * as approvalController from '@/modules/platform/support-access/support-approvals.controller';
 import {
   approvalIdParamsDto,
@@ -29,6 +31,8 @@ import {
 } from '@/modules/platform/support-access/support-approvals.service';
 import * as privacyController from '@/modules/privacy/privacy.controller';
 import * as privacyDto from '@/modules/privacy/privacy.dto';
+import { handlePlatformSearch } from '@/modules/search/search.controller';
+import { searchQueryDto } from '@/modules/search/search.dto';
 import * as tenantDto from '@/modules/tenants/tenants.dto';
 
 import * as controller from './platform.controller';
@@ -67,6 +71,11 @@ router.post(
 
 // All subsequent platform endpoints require internal platform staff authentication
 router.use(requirePlatformAuth);
+
+router.use('/notifications', staffNotificationsRouter);
+router.get('/metrics/summary', searchLimiter, controller.summary);
+
+router.get('/search', searchLimiter, validate({ query: searchQueryDto }), handlePlatformSearch);
 
 router.get('/auth/me', controller.getMe);
 router.get(

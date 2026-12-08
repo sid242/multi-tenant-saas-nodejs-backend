@@ -30,6 +30,18 @@ tenantAnalyticsRouter.get(
   controller.getAnalyticsOverview,
 );
 
+tenantAnalyticsRouter.get(
+  '/analytics/timeseries',
+  requirePermission('analytics:read'),
+  requireResourcePolicy({
+    resource: 'analytics',
+    action: 'read',
+    getTargetResource: async (req) => ({ tenantId: req.tenant!.id }),
+  }),
+  validate({ query: dto.analyticsOverviewQueryDto }),
+  controller.getAnalyticsTimeSeries,
+);
+
 // 2. Usage Metering
 tenantAnalyticsRouter.post(
   '/usage',

@@ -8,6 +8,11 @@ export const SEARCH_CATEGORIES = [
   'roles',
   'groups',
   'templates',
+  'leads',
+  'invoices',
+  'organization',
+  'support',
+  'whatsapp',
 ] as const;
 
 export type SearchCategory = (typeof SEARCH_CATEGORIES)[number];
@@ -35,9 +40,28 @@ export const searchItemSchema = z.object({
   id: z.string(),
   title: z.string(),
   subtitle: z.string().nullable().optional(),
-  category: z.enum(['Pages', 'Actions', 'Members', 'Files', 'Roles', 'Groups', 'Templates']),
+  category: z.enum([
+    'Pages',
+    'Actions',
+    'Members',
+    'Files',
+    'Roles',
+    'Groups',
+    'Templates',
+    'Leads',
+    'Invoices',
+    'Organization',
+    'Support',
+    'WhatsApp',
+    'Workspaces',
+    'Staff',
+    'Users',
+    'Plans',
+    'Posts',
+  ]),
   href: z.string(),
   icon: z.string().optional(),
+  badge: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 

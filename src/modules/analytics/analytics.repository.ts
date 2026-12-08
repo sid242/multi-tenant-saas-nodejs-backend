@@ -12,6 +12,7 @@ import {
   usageDaily,
   usageEvents,
   users,
+  whatsAppMessages,
 } from '@/db/schema';
 import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { assertTenantScope, tenantDb } from '@/db/tenancy/context';
@@ -21,6 +22,7 @@ import {
   resourcePolicyWhere,
 } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { filePolicyWhere } from '@/modules/files/files.policy';
+import { messageParentScope } from '@/modules/whatsapp/repositories/whatsapp-message.repository';
 
 import {
   reportActionColumns,
@@ -468,6 +470,55 @@ export async function getLoginsByDay(tenantId: string, daysAgo = 30) {
     .orderBy(sql`to_char(${schema.userLoginEvents.createdAt}, 'YYYY-MM-DD')`);
 
   return rows.map((r) => ({ date: r.date, count: Number(r.count) }));
+}
+
+export async function getDailyActiveMembers(tenantId: string, start: Date) {
+  const { userLoginEvents } = schema;
+  const day = sql<string>`to_char(${userLoginEvents.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
+  return db
+    .select({ date: day, count: sql<number>`count(distinct ${userLoginEvents.userId})::int` })
+    .from(userLoginEvents)
+    .where(
+      and(
+        eq(userLoginEvents.tenantId, tenantId),
+        eq(userLoginEvents.result, 'SUCCESS'),
+        gte(userLoginEvents.createdAt, start),
+      ),
+    )
+    .groupBy(day);
+}
+
+export async function getDailyFiles(tenantId: string, start: Date) {
+  const day = sql<string>`to_char(${files.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
+  return tenantDb()
+    .select({ date: day, count: sql<number>`count(*)::int` })
+    .from(files)
+    .where(
+      and(
+        eq(files.tenantId, tenantId),
+        eq(files.status, 'UPLOADED'),
+        isNull(files.deletedAt),
+        gte(files.createdAt, start),
+        await filePolicyWhere(tenantId),
+      ),
+    )
+    .groupBy(day);
+}
+
+export async function getDailyWhatsAppMessages(tenantId: string, start: Date) {
+  const day = sql<string>`to_char(${whatsAppMessages.sentAt} at time zone 'UTC', 'YYYY-MM-DD')`;
+  return tenantDb()
+    .select({ date: day, count: sql<number>`count(*)::int` })
+    .from(whatsAppMessages)
+    .where(
+      and(
+        eq(whatsAppMessages.tenantId, tenantId),
+        eq(whatsAppMessages.direction, 'OUTBOUND'),
+        gte(whatsAppMessages.sentAt, start),
+        await messageParentScope(tenantId),
+      ),
+    )
+    .groupBy(day);
 }
 
 /**

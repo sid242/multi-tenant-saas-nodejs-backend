@@ -14,6 +14,7 @@ import { completeStaffPasswordReset as completeReset } from '@/modules/platform/
 import { revokeStaffSessions } from '@/modules/platform/identity/staff-sessions.repository';
 import * as tenantsService from '@/modules/tenants/tenants.service';
 
+import { getPlatformSummary } from './platform-summary.service';
 import type {
   AcceptStaffInviteDto,
   ActivateTenantDto,
@@ -385,7 +386,7 @@ export const listTenants = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const getTenant = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.getTenantById(req.params.id as string);
+  const result = await service.getTenantById(req.params.id as string, req.staff!);
   AppResponse.ok(result).send(res);
 });
 
@@ -559,4 +560,9 @@ export const cancelTenantDbOperation = asyncHandler(async (req: Request, res: Re
     req.id ? String(req.id) : undefined,
   );
   AppResponse.ok(result, 'Database operation cancelled successfully').send(res);
+});
+
+export const summary = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.staff) throw AppError.unauthorized('Platform staff authentication required');
+  res.json(AppResponse.ok(await getPlatformSummary(req.staff), 'Platform summary'));
 });

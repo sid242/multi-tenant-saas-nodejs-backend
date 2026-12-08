@@ -151,6 +151,7 @@ export async function globalSearch(
   tenantId?: string | null,
   userPermissions: string[] = [],
   extraPages: SearchItem[] = [],
+  leadsAvailable = false,
 ): Promise<SearchResult> {
   const normalizedQuery = query.q.trim().toLowerCase();
   const limit = query.limit ?? 20;
@@ -239,6 +240,21 @@ export async function globalSearch(
       promises.push(
         repo.searchEmailTemplates(tenantId, normalizedQuery, perCategoryLimit).catch(() => []),
       );
+    }
+
+    const sources = [
+      ['leads', 'leads:read', repo.searchLeads, leadsAvailable],
+      ['invoices', 'billing:read', repo.searchInvoices, true],
+      ['organization', 'departments:read', repo.searchDepartments, true],
+      ['organization', 'shifts:read', repo.searchShifts, true],
+      ['support', 'support:read', repo.searchSupportTickets, true],
+      ['whatsapp', 'whatsapp:contact:read', repo.searchWhatsAppContacts, true],
+      ['whatsapp', 'whatsapp:template:read', repo.searchWhatsAppTemplates, true],
+    ] as const;
+    for (const [category, permission, search, enabled] of sources) {
+      if (enabled && can(permission) && (!types || types.includes(category))) {
+        promises.push(search(tenantId, normalizedQuery, perCategoryLimit).catch(() => []));
+      }
     }
 
     const dynamicResults = await Promise.all(promises);

@@ -1,7 +1,7 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
-import { errorResponse, successResponse } from '@/docs/helpers';
+import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
 import { enableTwoFactorDto } from '@/modules/identity/auth/auth.dto';
 import {
   completeStaffPasswordResetDto,
@@ -13,6 +13,37 @@ import {
  * Registers platform auth docs.
  */
 export function registerPlatformAuthDocs(registry: OpenAPIRegistry): void {
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/platform/tenants/{id}',
+    tags: ['Platform workspaces'],
+    summary: 'Inspect a policy-visible workspace, modules and evaluated feature flags',
+    description:
+      'Requires tenants:read. Feature flag evaluations are null without feature_flags:read and are independently policy-scoped. Existing workspace, billing and branding fields remain part of the response.',
+    security: [{ [bearerAuth.name]: [] }],
+    request: { params: z.object({ id: z.string().uuid() }) },
+    responses: {
+      200: successResponse(
+        z
+          .object({
+            id: z.string().uuid(),
+            name: z.string(),
+            slug: z.string(),
+            status: z.string(),
+            databaseMode: z.string(),
+            modules: z.array(
+              z.object({ key: z.string(), name: z.string(), isEnabled: z.boolean() }),
+            ),
+            featureFlags: z
+              .array(z.object({ key: z.string(), name: z.string(), value: z.unknown() }))
+              .nullable(),
+          })
+          .passthrough(),
+      ),
+      403: errorResponse('Workspace or feature scope is not permitted'),
+      404: errorResponse('Workspace not found'),
+    },
+  });
   registry.registerPath({
     method: 'post',
     path: '/api/v1/platform/auth/login',

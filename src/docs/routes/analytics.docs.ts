@@ -4,17 +4,33 @@ import { z } from 'zod';
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
 import {
   analyticsOverviewQueryDto,
+  analyticsTimeSeriesDto,
   createReportDefinitionDto,
   listActivityQueryDto,
   listUsageQueryDto,
   recordUsageEventDto,
   reportIdParamDto,
 } from '@/modules/analytics/analytics.dto';
+import { platformSummaryResponseDto } from '@/modules/platform/platform-summary.dto';
 
 /**
  * Registers analytics docs.
  */
 export function registerAnalyticsDocs(registry: OpenAPIRegistry): void {
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/platform/metrics/summary',
+    tags: ['Platform metrics'],
+    security: [{ [bearerAuth.name]: [] }],
+    summary: 'Policy-scoped operations summary',
+    description:
+      'Platform staff authentication and tenants:read required. Every count and event query applies its source permission and record policy. Unavailable sections are null. Database operations are scoped to visible workspaces. No cross-staff aggregate cache is used.',
+    responses: {
+      200: successResponse(platformSummaryResponseDto),
+      401: errorResponse('Staff authentication required'),
+      403: errorResponse('Workspace read permission required'),
+    },
+  });
   const tenant = z.object({ tenantId: z.string().uuid() });
   const activity = z.object({
     id: z.string().uuid(),
@@ -38,6 +54,16 @@ export function registerAnalyticsDocs(registry: OpenAPIRegistry): void {
     401: errorResponse('Unauthorized'),
     403: errorResponse('Permission or policy denied'),
   };
+  registry.registerPath({
+    ...telemetry,
+    method: 'get',
+    path: '/api/v1/tenants/{tenantId}/analytics/timeseries',
+    summary: 'Read daily UTC analytics buckets',
+    description:
+      'File and WhatsApp totals retain their own read policies. API requests and sent emails use the api.requests and emails.sent usage meters. Unavailable series are null.',
+    request: { params: tenant, query: analyticsOverviewQueryDto },
+    responses: { 200: successResponse(analyticsTimeSeriesDto), ...telemetryErrors },
+  });
   registry.registerPath({
     ...telemetry,
     method: 'get',

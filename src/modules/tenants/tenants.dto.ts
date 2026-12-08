@@ -290,7 +290,13 @@ export const updateTenantBrandingDto = z.object({
     .enum(['Inter', 'Plus Jakarta Sans', 'Geist', 'Poppins', 'Outfit', 'Roboto'])
     .optional(),
   sidebarTheme: z.enum(['DARK', 'LIGHT', 'BRAND']).optional(),
-  borderRadius: z.string().trim().max(20).optional().nullable(),
+  borderRadius: z
+    .string()
+    .trim()
+    .max(20)
+    .regex(/^(?:0|\d+(?:\.\d+)?(?:rem|px|em|%))$/, 'Use a non-negative CSS length or percentage')
+    .optional()
+    .nullable(),
   authHeadline: z.string().trim().max(150).optional().nullable().or(z.literal('')),
   authSubtitle: z.string().trim().max(300).optional().nullable().or(z.literal('')),
   authCoverUrl: z.string().trim().url().optional().or(z.literal('')).nullable(),

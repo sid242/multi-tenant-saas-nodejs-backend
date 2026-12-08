@@ -8,3 +8,5 @@ export * from './support-access-approvals';
 export * from './platform-groups';
 export * from './tenant-db-operations';
 export * from './platform-whatsapp-registry';
+
+export * from './staff-notifications';

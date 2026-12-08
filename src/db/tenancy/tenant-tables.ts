@@ -300,6 +300,7 @@ export const PRIMARY_ONLY_TABLES: string[] = [
   'TenantUsageRecord',
   'PlatformStaff',
   'StaffSession',
+  'StaffNotification',
   'StaffPasswordReset',
   'SupportAccessApproval',
   'PlatformRole',

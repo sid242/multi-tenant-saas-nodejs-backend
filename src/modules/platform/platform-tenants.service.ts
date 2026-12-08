@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import { logger } from '@/config/logger';
-import { appModules, tenantBrandings, tenantModules } from '@/db/schema';
+import { appModules, featureFlags, tenantBrandings, tenantModules } from '@/db/schema';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { cache } from '@/lib/cache';
@@ -11,10 +11,16 @@ import { AppError } from '@/lib/errors';
 import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import { provisionDedicatedDatabase } from '@/lib/provision-db';
 import { getSecretStore } from '@/lib/secrets';
+import {
+  hasPlatformReadPermission,
+  platformReadScope,
+  type PlatformReader,
+} from '@/modules/access/pbac/context/platform-read-scope';
 import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
 import * as rbacService from '@/modules/access/rbac/rbac.service';
 import { canonicalTenantRoleKey } from '@/modules/access/rbac/role-keys';
 import * as billingService from '@/modules/billing/billing.service';
+import { evaluate as evaluateFlag } from '@/modules/feature-flags/feature-flags.service';
 import * as authRepo from '@/modules/identity/auth/auth.repository';
 import { createMagicLinkToken } from '@/modules/identity/sessions/tokens';
 import * as tenantSettingsRepo from '@/modules/tenants/tenant-settings.repository';
@@ -41,10 +47,32 @@ export async function listTenants(filters: ListPlatformTenantsQueryDto) {
 /**
  * Retrieves tenant by id.
  */
-export async function getTenantById(id: string) {
+export async function getTenantById(id: string, staff: PlatformReader) {
   const tenant = await platformRepo.findTenantDetailById(id);
   if (!tenant) throw AppError.notFound('Tenant organization not found');
 
+  const modules = await db
+    .select({ key: appModules.key, name: appModules.name, isEnabled: tenantModules.isEnabled })
+    .from(tenantModules)
+    .innerJoin(appModules, eq(appModules.id, tenantModules.moduleId))
+    .where(eq(tenantModules.tenantId, id))
+    .orderBy(appModules.sortOrder);
+  const flags = hasPlatformReadPermission(staff, 'feature_flags:read')
+    ? await db
+        .select({ key: featureFlags.key, name: featureFlags.name })
+        .from(featureFlags)
+        .where(await platformReadScope(staff, 'feature_flags:read'))
+        .orderBy(featureFlags.key)
+    : null;
+  const flagValues = flags
+    ? await Promise.all(
+        flags.map(async (flag) => ({
+          ...flag,
+          value: await evaluateFlag(flag.key, { tenantId: id, plan: tenant.plan }),
+        })),
+      )
+    : null;
+  const inspector = { modules, featureFlags: flagValues };
   if (tenant.databaseMode === 'dedicated') {
     const dedicatedSettings = await withTenantTransaction(
       id,
@@ -59,6 +87,7 @@ export async function getTenantById(id: string) {
     if (dedicatedSettings) {
       return {
         ...tenant,
+        ...inspector,
         legalName: dedicatedSettings.legalName ?? tenant.legalName,
         country: dedicatedSettings.country ?? tenant.country,
         timezone: dedicatedSettings.timezone ?? tenant.timezone,
@@ -69,7 +98,7 @@ export async function getTenantById(id: string) {
     }
   }
 
-  return tenant;
+  return { ...tenant, ...inspector };
 }
 
 /**

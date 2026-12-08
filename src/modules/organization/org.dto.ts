@@ -7,6 +7,14 @@ const timeHHMM = z
   .trim()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:MM 24-hour format');
 
+export const listOrgRecordsDto = z.object({
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export type ListOrgRecordsDto = z.infer<typeof listOrgRecordsDto>;
+
 export const departmentIdParamDto = z.object({
   departmentId: z.string().uuid(),
 });
