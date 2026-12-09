@@ -434,7 +434,7 @@ export const platformTasksRepo = {
     executor: DbExecutor = primaryDbHandle(),
   ) {
     const todayStr = new Date().toISOString().slice(0, 10);
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const weekAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
     const [row] = await executor
       .select({
@@ -442,7 +442,7 @@ export const platformTasksRepo = {
         dueToday: sql<number>`count(*) FILTER (WHERE ${platformTasks.status} NOT IN ('COMPLETED', 'CANCELLED') AND ${platformTasks.dueDate} = ${todayStr})::int`,
         overdue: sql<number>`count(*) FILTER (WHERE ${platformTasks.status} NOT IN ('COMPLETED', 'CANCELLED') AND ${platformTasks.dueDate} < ${todayStr})::int`,
         inProgress: sql<number>`count(*) FILTER (WHERE ${platformTasks.status} = 'IN_PROGRESS')::int`,
-        completedThisWeek: sql<number>`count(*) FILTER (WHERE ${platformTasks.status} = 'COMPLETED' AND ${platformTasks.completedAt} >= ${weekAgo})::int`,
+        completedThisWeek: sql<number>`count(*) FILTER (WHERE ${platformTasks.status} = 'COMPLETED' AND ${platformTasks.completedAt} >= ${weekAgoIso}::timestamptz)::int`,
       })
       .from(platformTasks)
       .where(

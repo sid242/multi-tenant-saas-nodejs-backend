@@ -474,7 +474,7 @@ export const tenantTasksRepo = {
     completedThisWeek: number;
   }> {
     const todayStr = new Date().toISOString().slice(0, 10);
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const weekAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
     const [row] = await executor
       .select({
@@ -482,7 +482,7 @@ export const tenantTasksRepo = {
         dueToday: sql<number>`count(*) FILTER (WHERE ${tenantTasks.status} NOT IN ('COMPLETED', 'CANCELLED') AND ${tenantTasks.dueDate} = ${todayStr})::int`,
         overdue: sql<number>`count(*) FILTER (WHERE ${tenantTasks.status} NOT IN ('COMPLETED', 'CANCELLED') AND ${tenantTasks.dueDate} < ${todayStr})::int`,
         inProgress: sql<number>`count(*) FILTER (WHERE ${tenantTasks.status} = 'IN_PROGRESS')::int`,
-        completedThisWeek: sql<number>`count(*) FILTER (WHERE ${tenantTasks.status} = 'COMPLETED' AND ${tenantTasks.completedAt} >= ${weekAgo})::int`,
+        completedThisWeek: sql<number>`count(*) FILTER (WHERE ${tenantTasks.status} = 'COMPLETED' AND ${tenantTasks.completedAt} >= ${weekAgoIso}::timestamptz)::int`,
       })
       .from(tenantTasks)
       .where(

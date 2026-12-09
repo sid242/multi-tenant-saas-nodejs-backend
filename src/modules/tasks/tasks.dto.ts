@@ -2,6 +2,7 @@ import sanitizeHtml from 'sanitize-html';
 import { z } from 'zod';
 
 import {
+  PLATFORM_TASK_VISIBILITIES,
   TASK_ASSIGNMENT_ROLES,
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -42,6 +43,7 @@ const safeHtml = (value: string) =>
 export const taskStatusSchema = z.enum(TASK_STATUSES);
 export const taskPrioritySchema = z.enum(TASK_PRIORITIES);
 export const taskVisibilitySchema = z.enum(TASK_VISIBILITIES);
+export const platformTaskVisibilitySchema = z.enum(PLATFORM_TASK_VISIBILITIES);
 export const taskAssignmentRoleSchema = z.enum(TASK_ASSIGNMENT_ROLES);
 
 export const taskIdParamDto = z.object({
@@ -80,6 +82,12 @@ export const createTaskDto = z
   .strict();
 
 export type CreateTaskDto = z.infer<typeof createTaskDto>;
+
+export const createPlatformTaskDto = createTaskDto
+  .extend({
+    visibility: platformTaskVisibilitySchema.default('PLATFORM'),
+  })
+  .strict();
 
 export const updateTaskDto = z
   .object({
@@ -211,6 +219,16 @@ export const listTasksQueryDto = z.object({
 });
 
 export type ListTasksQueryDto = z.infer<typeof listTasksQueryDto>;
+
+export const updatePlatformTaskDto = updateTaskDto
+  .extend({
+    visibility: platformTaskVisibilitySchema.optional(),
+  })
+  .strict();
+
+export const listPlatformTasksQueryDto = listTasksQueryDto.extend({
+  visibility: platformTaskVisibilitySchema.optional(),
+});
 
 const MAX_CALENDAR_RANGE_MS = 100 * 24 * 60 * 60 * 1000;
 

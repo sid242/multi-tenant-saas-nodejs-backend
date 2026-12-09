@@ -14,7 +14,7 @@ router.use(requirePlatformAuth);
 router.get(
   '/',
   requirePlatformPermission(PLATFORM_PERMISSIONS.TASKS_READ),
-  validate({ query: dto.listTasksQueryDto }),
+  validate({ query: dto.listPlatformTasksQueryDto }),
   controller.listTasks,
 );
 router.get(
@@ -43,7 +43,7 @@ router.post(
 router.post(
   '/',
   requirePlatformPermission(PLATFORM_PERMISSIONS.TASKS_CREATE),
-  validate({ body: dto.createTaskDto }),
+  validate({ body: dto.createPlatformTaskDto }),
   controller.createTask,
 );
 
@@ -56,7 +56,7 @@ router.get(
 router.patch(
   '/:taskId',
   requirePlatformPermission(PLATFORM_PERMISSIONS.TASKS_UPDATE),
-  validate({ params: dto.taskIdParamDto, body: dto.updateTaskDto }),
+  validate({ params: dto.taskIdParamDto, body: dto.updatePlatformTaskDto }),
   controller.updateTask,
 );
 router.delete(
