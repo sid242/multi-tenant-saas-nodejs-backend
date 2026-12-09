@@ -80,3 +80,9 @@ export const revertEmailChangeDto = z.object({
 });
 
 export type RevertEmailChangeDto = z.infer<typeof revertEmailChangeDto>;
+
+export const generateActivationLinkDto = z.object({
+  sendEmail: z.boolean().optional().default(false),
+});
+
+export type GenerateActivationLinkDto = z.infer<typeof generateActivationLinkDto>;

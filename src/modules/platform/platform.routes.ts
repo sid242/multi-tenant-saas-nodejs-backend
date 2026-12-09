@@ -490,6 +490,13 @@ router.patch(
   usersController.updateUserStatus,
 );
 
+router.post(
+  '/users/:userId/activation-link',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.USERS_SUSPEND),
+  validate({ params: usersDto.userIdParamDto, body: usersDto.generateActivationLinkDto }),
+  usersController.generateActivationLink,
+);
+
 // ==========================================
 // 7. System RBAC Catalog CRUD
 // ==========================================

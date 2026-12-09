@@ -7,7 +7,7 @@ import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import { createUploadPost, ensurePublicBucketPolicies } from '@/lib/s3';
 import { safeFilename } from '@/lib/utils';
-import { revokeAllUserTokens } from '@/modules/identity/sessions/tokens';
+import { createMagicLinkToken, revokeAllUserTokens } from '@/modules/identity/sessions/tokens';
 import * as loginEventsRepo from '@/modules/identity/sessions/user-login-events.repository';
 import type {
   AvatarUploadUrlDto,
@@ -21,7 +21,12 @@ import {
   verifyAndConsumeHashedToken,
 } from '@/modules/identity/verification/verification.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
-import { getUserMembershipsWithCanonicalUrls } from '@/modules/tenants/tenant-url.service';
+import {
+  buildPlatformUrl,
+  buildTenantUrl,
+  getUserMembershipsWithCanonicalUrls,
+} from '@/modules/tenants/tenant-url.service';
+import { tenantsRepo } from '@/modules/tenants/tenants.repository';
 import { emailQueue } from '@/queues/index';
 
 /**
@@ -271,5 +276,66 @@ export async function confirmEmailChange(userId: string, token: string) {
     success: true,
     message: 'Email address updated successfully',
     user: updatedUser,
+  };
+}
+
+/**
+ * Generates a single-use magic activation link for an individual user so platform operators
+ * can share it directly if automated email delivery failed.
+ */
+export async function generateUserActivationMagicLink(
+  actorStaffId: string,
+  targetUserId: string,
+  sendEmail = false,
+  requestId?: string,
+) {
+  const user = await userRepo.findById(targetUserId);
+  if (!user) throw AppError.notFound('User not found');
+  if (user.status === 'SUSPENDED' || user.status === 'DEACTIVATED') {
+    throw AppError.badRequest(
+      `Cannot generate activation link for a ${user.status.toLowerCase()} account`,
+    );
+  }
+
+  const rawToken = await createMagicLinkToken(user.id);
+  const userTenants = await tenantsRepo.findUserTenants(user.id);
+  const magicLinkUrl =
+    userTenants.length === 1 && userTenants[0]?.id
+      ? await buildTenantUrl(userTenants[0].id, `/magic-link?token=${rawToken}`)
+      : buildPlatformUrl(`/magic-link?token=${rawToken}`);
+
+  if (sendEmail) {
+    await emailQueue
+      .add(
+        'magic-link',
+        {
+          to: user.email,
+          name: user.firstName,
+          token: rawToken,
+          magicLinkUrl,
+        },
+        { jobId: `admin-magic-link-${user.id}-${Date.now()}` },
+      )
+      .catch(() => {});
+  }
+
+  await platformRepo.logPlatformAction({
+    actorStaffId,
+    action: 'user.activation_link_generated',
+    targetType: 'user',
+    targetId: user.id,
+    metadata: {
+      email: user.email,
+      sendEmail,
+    },
+    requestId,
+  });
+
+  return {
+    userId: user.id,
+    email: user.email,
+    magicLinkUrl,
+    expiresInMinutes: 15,
+    emailQueued: sendEmail,
   };
 }

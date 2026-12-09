@@ -7,6 +7,7 @@ import * as service from '@/modules/identity/users/users.service';
 import type {
   AvatarUploadUrlDto,
   ConfirmEmailChangeDto,
+  GenerateActivationLinkDto,
   ListLoginHistoryQueryDto,
   ListUsersQueryDto,
   RequestEmailChangeDto,
@@ -59,6 +60,17 @@ export const updateUserStatus = asyncHandler(async (req: Request, res: Response)
   const { status } = req.valid!.body as UpdateUserStatusDto;
   const user = await service.updateUserStatus(String(req.params.userId), status);
   AppResponse.ok(user, 'User status updated successfully').send(res);
+});
+
+export const generateActivationLink = asyncHandler(async (req: Request, res: Response) => {
+  const { sendEmail } = (req.valid?.body ?? {}) as GenerateActivationLinkDto;
+  const result = await service.generateUserActivationMagicLink(
+    req.staff!.id,
+    String(req.params.userId),
+    Boolean(sendEmail),
+    req.id ? String(req.id) : undefined,
+  );
+  AppResponse.ok(result, 'Activation magic link generated').send(res);
 });
 
 export const getAvatarUploadUrl = asyncHandler(async (req: Request, res: Response) => {
