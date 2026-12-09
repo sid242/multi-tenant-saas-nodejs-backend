@@ -1,6 +1,6 @@
 import { boolean, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { customDomainStatusEnum } from '../enums';
 import { tenants } from './tenants';
 
@@ -35,11 +35,8 @@ export const tenantBrandings = pgTable(
     customDomainVerifiedAt: ts('customDomainVerifiedAt'),
     customDomainTlsStatus: text('customDomainTlsStatus'),
     supportEmail: text('supportEmail'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('TenantBranding_tenantId_unique').on(table.tenantId),

@@ -1,6 +1,6 @@
 import { boolean, index, pgTable, text, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { users } from './users';
 
 // scope: primary
@@ -30,7 +30,7 @@ export const sessions = pgTable(
     revokedReason: text('revokedReason'),
     lastActiveAt: ts('lastActiveAt').notNull().defaultNow(),
     expiresAt: ts('expiresAt').notNull(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('Session_userId_isRevoked_idx').on(table.userId, table.isRevoked),

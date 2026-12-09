@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { foreignKey, index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import {
   whatsAppMessageDirectionEnum,
   whatsAppMessageInternalStatusEnum,
@@ -46,7 +46,7 @@ export const whatsAppMessages = pgTable(
     deliveredAt: ts('deliveredAt'),
     readAt: ts('readAt'),
     failedAt: ts('failedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [

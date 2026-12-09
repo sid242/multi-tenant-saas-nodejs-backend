@@ -1,6 +1,6 @@
 import { boolean, integer, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { platformStaff } from '../platform/platform-staff';
 
 export const FAQ_STATUSES = ['draft', 'published', 'archived'] as const;
@@ -29,11 +29,8 @@ export const faqs = pgTable('Faq', {
   updatedByStaffId: uuid('updatedByStaffId').references(() => platformStaff.id, {
     onDelete: 'set null',
   }),
-  createdAt: ts('createdAt').notNull().defaultNow(),
-  updatedAt: ts('updatedAt')
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
 
 // scope: primary

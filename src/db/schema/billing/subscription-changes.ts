@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { platformStaff } from '../platform/platform-staff';
 import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
@@ -36,11 +36,8 @@ export const subscriptionChanges = pgTable(
       onDelete: 'set null',
     }),
     metadata: jsonb('metadata'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     foreignKey({

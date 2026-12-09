@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { tenants } from './tenants';
 
 // scope: tenant
@@ -29,7 +29,7 @@ export const tenantSecurityPolicies = pgTable(
     allowSupportAccess: boolean('allowSupportAccess').notNull().default(true),
     inviteExpiryDays: integer('inviteExpiryDays').notNull().default(7),
     allowPersonalEmails: boolean('allowPersonalEmails').notNull().default(true),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [

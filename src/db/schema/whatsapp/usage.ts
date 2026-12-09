@@ -1,6 +1,6 @@
 import { index, numeric, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 
 // scope: tenant
@@ -24,7 +24,7 @@ export const whatsAppUsageRecords = pgTable(
       .default('0.0000'),
     actualCost: numeric('actualCost', { precision: 10, scale: 4 }),
     currency: text('currency').notNull().default('INR'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('WhatsAppUsage_tenant_timestamp_idx').on(table.tenantId, table.messageTimestamp),

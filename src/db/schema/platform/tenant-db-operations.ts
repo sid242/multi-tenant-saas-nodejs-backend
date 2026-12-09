@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { platformStaff } from './platform-staff';
 
@@ -27,11 +27,8 @@ export const tenantDbOperations = pgTable(
     error: text('error'),
     startedAt: ts('startedAt'),
     finishedAt: ts('finishedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('TenantDbOperation_tenantId_idx').on(table.tenantId),

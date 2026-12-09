@@ -1,6 +1,6 @@
 import { index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { whatsAppOtpPurposeEnum } from '../enums';
 
 // scope: primary
@@ -15,7 +15,7 @@ export const whatsAppOtpChallenges = pgTable(
     attemptCount: integer('attemptCount').notNull().default(0),
     maxAttempts: integer('maxAttempts').notNull().default(5),
     consumedAt: ts('consumedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('WhatsAppOtp_phone_purpose_created_idx').on(

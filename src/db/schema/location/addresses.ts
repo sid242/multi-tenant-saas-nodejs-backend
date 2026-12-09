@@ -11,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, deletedAt, updatedAt } from '../_columns';
 import { addressOwnerTypeEnum, addressTypeEnum, localityKindEnum } from '../enums';
 import { users } from '../identity/users';
 import { departments, shifts } from '../org/structures';
@@ -62,12 +62,9 @@ export const addresses = pgTable(
     latitude: numeric('latitude', { precision: 9, scale: 6 }),
     longitude: numeric('longitude', { precision: 9, scale: 6 }),
 
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
-    deletedAt: ts('deletedAt'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
   },
   (t) => [
     index('Address_owner_idx').on(t.ownerType, t.ownerId),

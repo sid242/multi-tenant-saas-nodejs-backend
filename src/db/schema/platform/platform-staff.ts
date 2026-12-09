@@ -1,7 +1,7 @@
 import { isNotNull } from 'drizzle-orm';
 import { index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { platformStaffStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { platformRoles } from './platform-roles';
@@ -37,11 +37,8 @@ export const platformStaff = pgTable(
     twoFactorRecoveryCodes: jsonb('twoFactorRecoveryCodes').$type<string[]>(), // bcrypt-hashed recovery codes
 
     lastLoginAt: ts('lastLoginAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('PlatformStaff_email_idx').on(table.email),

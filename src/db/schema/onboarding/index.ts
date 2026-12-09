@@ -12,7 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { users } from '../identity/users';
 import { departments, shifts } from '../org/structures';
 import { platformStaff } from '../platform/platform-staff';
@@ -36,7 +36,7 @@ export const onboardingProgress = pgTable(
     status: text('status').notNull().default('PENDING'), // 'PENDING' | 'COMPLETED' | 'SKIPPED'
     completedAt: ts('completedAt'),
     data: jsonb('data').default({}),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
@@ -85,7 +85,7 @@ export const supportTickets = pgTable(
     }),
     metadata: jsonb('metadata').default({}),
     resolvedAt: ts('resolvedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
@@ -144,7 +144,7 @@ export const supportTicketMessages = pgTable(
     message: text('message').notNull(),
     attachments: jsonb('attachments').default([]),
     isInternal: boolean('isInternal').notNull().default(false),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     foreignKey({
@@ -171,7 +171,7 @@ export const feedbackItems = pgTable(
     category: text('category').notNull().default('GENERAL'), // 'GENERAL' | 'BUG' | 'FEATURE' | 'UI'
     comment: text('comment').notNull(),
     metadata: jsonb('metadata').default({}),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('FeedbackItem_tenantId_createdAt_idx').on(table.tenantId, table.createdAt),

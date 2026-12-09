@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { roles } from '../access/rbac';
 import { addresses } from '../location/addresses';
 import { tenants } from './tenants';
@@ -42,7 +42,7 @@ export const tenantSettings = pgTable(
       .default(sql`'{}'::text[]`),
     autoJoinDomains: boolean('autoJoinDomains').notNull().default(false),
     memberLimitNotified: boolean('memberLimitNotified').notNull().default(false),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [

@@ -12,7 +12,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
-import { createdAt, ts, updatedAt } from '../_columns';
+import { createdAt, deletedAt, ts, updatedAt } from '../_columns';
 import { chatChannelTypeEnum, chatMessageTypeEnum, chatParticipantRoleEnum } from '../enums';
 import { departments, shifts } from '../org/structures';
 import { tenantMembers } from '../tenancy/tenant-members';
@@ -140,7 +140,7 @@ export const chatMessages = pgTable(
     pinnedByUserId: uuid('pinnedByUserId'),
     pinnedAt: ts('pinnedAt'),
     editedAt: ts('editedAt'),
-    deletedAt: ts('deletedAt'),
+    deletedAt: deletedAt(),
     deletedByUserId: uuid('deletedByUserId'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

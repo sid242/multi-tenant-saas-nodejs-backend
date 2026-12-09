@@ -1,6 +1,6 @@
 import { foreignKey, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { whatsAppConsentPurposeEnum, whatsAppConsentStatusEnum } from '../enums';
 import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
@@ -27,7 +27,7 @@ export const whatsAppContactConsents = pgTable(
     createdByMemberId: uuid('createdByMemberId'),
     updatedByMemberId: uuid('updatedByMemberId'),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     foreignKey({

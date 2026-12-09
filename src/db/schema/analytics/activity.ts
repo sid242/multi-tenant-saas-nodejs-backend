@@ -1,6 +1,6 @@
 import { foreignKey, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt } from '../_columns';
 import { departments, shifts } from '../org/structures';
 import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
@@ -24,7 +24,7 @@ export const activityFeed = pgTable(
     entityId: text('entityId'),
     summary: text('summary').notNull(),
     metadata: jsonb('metadata'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('ActivityFeed_tenant_actor_idx').on(table.tenantId, table.actorMemberId),

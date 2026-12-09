@@ -13,7 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, updatedAt } from '../_columns';
 import { userGroups } from '../identity/user-groups';
 import { users } from '../identity/users';
 import { platformRoles } from '../platform/platform-roles';
@@ -44,11 +44,8 @@ export const policies = pgTable(
     createdByStaffId: uuid('createdByStaffId').references(() => platformStaff.id, {
       onDelete: 'set null',
     }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('Policy_tenantId_resource_action_idx').on(table.tenantId, table.resource, table.action),
@@ -85,7 +82,7 @@ export const rolePolicies = pgTable(
       .notNull()
       .references(() => policies.id, { onDelete: 'cascade' }),
     tenantId: uuid('tenantId').references(() => tenants.id, { onDelete: 'cascade' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.roleId, table.policyId] }),
@@ -108,7 +105,7 @@ export const platformRolePolicies = pgTable(
     policyId: uuid('policyId')
       .notNull()
       .references(() => policies.id, { onDelete: 'cascade' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.roleId, table.policyId] }),
@@ -130,7 +127,7 @@ export const userGroupPlatformRoles = pgTable(
     roleId: uuid('roleId')
       .notNull()
       .references(() => platformRoles.id, { onDelete: 'cascade' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.groupId, table.roleId] }),
@@ -153,7 +150,7 @@ export const groupPolicies = pgTable(
       .notNull()
       .references(() => policies.id, { onDelete: 'cascade' }),
     tenantId: uuid('tenantId').references(() => tenants.id, { onDelete: 'cascade' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.groupId, table.policyId] }),

@@ -1,6 +1,6 @@
 import { foreignKey, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { departments, shifts } from '../org/structures';
 import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
@@ -19,7 +19,7 @@ export const whatsAppContacts = pgTable(
     createdByMemberId: uuid('createdByMemberId'),
     departmentId: uuid('departmentId'),
     shiftId: uuid('shiftId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [

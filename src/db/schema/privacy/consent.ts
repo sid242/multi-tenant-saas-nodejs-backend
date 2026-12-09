@@ -1,6 +1,6 @@
 import { boolean, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { consentTypeEnum } from '../enums';
 import { users } from '../identity/users';
 import { tenants } from '../tenancy/tenants';
@@ -19,7 +19,7 @@ export const consentRecords = pgTable(
     ip: text('ip'),
     userAgent: text('userAgent'),
     acceptedAt: ts('acceptedAt').notNull().defaultNow(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('ConsentRecord_userId_idx').on(table.userId),
@@ -44,7 +44,7 @@ export const legalDocuments = pgTable(
     contentSummary: text('contentSummary'),
     isActive: boolean('isActive').notNull().default(true),
     effectiveAt: ts('effectiveAt').notNull().defaultNow(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex('LegalDocument_type_version_idx').on(table.type, table.version),

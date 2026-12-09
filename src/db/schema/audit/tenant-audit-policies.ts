@@ -1,7 +1,7 @@
 import { relations } from 'drizzle-orm';
 import { boolean, foreignKey, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { users } from '../identity/users';
 import { tenantMembers, tenants } from '../tenancy/index';
 
@@ -20,11 +20,8 @@ export const tenantAuditPolicies = pgTable(
     lastArchivedAt: ts('lastArchivedAt'),
     updatedBy: uuid('updatedBy').references(() => users.id, { onDelete: 'set null' }),
     updatedByMemberId: uuid('updatedByMemberId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('TenantAuditPolicy_tenantId_idx').on(table.tenantId),

@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { platformStaff } from '../platform/platform-staff';
 import { tenants } from '../tenancy/tenants';
 import { payments } from './payments';
@@ -43,11 +43,8 @@ export const refunds = pgTable(
     }),
     processedAt: ts('processedAt'),
     metadata: jsonb('metadata'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('Refund_providerRefundId_unique').on(table.providerRefundId),

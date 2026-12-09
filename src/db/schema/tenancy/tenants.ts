@@ -11,7 +11,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, deletedAt, ts, updatedAt } from '../_columns';
 import { tenantStatusEnum } from '../enums';
 
 // scope: primary
@@ -63,12 +63,9 @@ export const tenants = pgTable(
     schemaVersion: text('schemaVersion').notNull().default('1.0.0'),
 
     metadata: jsonb('metadata'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
-    deletedAt: ts('deletedAt'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
   },
   (table) => [
     uniqueIndex('Tenant_tenantCode_idx').on(table.tenantCode).where(isNotNull(table.tenantCode)),

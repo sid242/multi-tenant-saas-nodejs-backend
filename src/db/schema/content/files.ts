@@ -11,7 +11,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, deletedAt, ts } from '../_columns';
 import { fileScanStatusEnum, fileStatusEnum, fileVisibilityEnum } from '../enums';
 import { users } from '../identity/users';
 import { departments, shifts } from '../org/structures';
@@ -36,7 +36,7 @@ export const fileFolders = pgTable(
     createdByMemberId: uuid('createdByMemberId'),
     departmentId: uuid('departmentId'),
     shiftId: uuid('shiftId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
@@ -99,14 +99,14 @@ export const files = pgTable(
     description: text('description'),
     tags: text('tags').array(),
     isDeleted: boolean('isDeleted').notNull().default(false),
-    deletedAt: ts('deletedAt'),
+    deletedAt: deletedAt(),
     deletedByMemberId: uuid('deletedByMemberId'),
     version: integer('version').notNull().default(1),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
     sourceModule: text('sourceModule'),
     lastAccessedAt: ts('lastAccessedAt'),
     downloadCount: integer('downloadCount').notNull().default(0),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('File_ownerId_createdAt_idx').on(table.ownerId, table.createdAt),
@@ -166,7 +166,7 @@ export const fileShares = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     createdByMemberId: uuid('createdByMemberId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('FileShare_tenantId_fileId_idx').on(table.tenantId, table.fileId),
@@ -203,7 +203,7 @@ export const fileVersions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     createdByMemberId: uuid('createdByMemberId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('FileVersion_tenantId_fileId_idx').on(table.tenantId, table.fileId),

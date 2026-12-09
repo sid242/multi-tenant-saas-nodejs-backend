@@ -11,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, deletedAt, ts, updatedAt } from '../_columns';
 import { membershipStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { departments, shifts } from '../org/structures';
@@ -62,13 +62,10 @@ export const tenantMembers = pgTable(
     invitedAt: ts('invitedAt'),
     joinedAt: ts('joinedAt').notNull().defaultNow(),
     lastLoginAt: ts('lastLoginAt'),
-    deletedAt: ts('deletedAt'),
+    deletedAt: deletedAt(),
 
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('TenantMember_tenantId_id_unique').on(table.tenantId, table.id),

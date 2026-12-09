@@ -1,6 +1,6 @@
 import { bigint, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt } from '../_columns';
 
 // scope: primary
 export const platformMetricsDaily = pgTable(
@@ -15,7 +15,7 @@ export const platformMetricsDaily = pgTable(
     churnedTenants: integer('churnedTenants').notNull().default(0),
     totalStorageBytes: bigint('totalStorageBytes', { mode: 'number' }).notNull().default(0),
     apiRequestsCount: integer('apiRequestsCount').notNull().default(0),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [uniqueIndex('PlatformMetricsDaily_date_idx').on(table.date)],
 );

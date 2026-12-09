@@ -1,6 +1,6 @@
 import { boolean, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { tenants } from './tenants';
 
 // scope: tenant
@@ -25,11 +25,8 @@ export const tenantEmailConfigs = pgTable(
     dkimVerified: boolean('dkimVerified').notNull().default(false),
     spfVerified: boolean('spfVerified').notNull().default(false),
     dailyLimit: integer('dailyLimit').notNull().default(1000),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [uniqueIndex('TenantEmailConfig_tenantId_unique').on(table.tenantId)],
 );

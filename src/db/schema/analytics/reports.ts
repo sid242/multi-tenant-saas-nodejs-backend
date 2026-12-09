@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { users } from '../identity/users';
 import { departments, shifts } from '../org/structures';
 import { tenantMembers, tenants } from '../tenancy/index';
@@ -25,11 +25,8 @@ export const reportDefinitions = pgTable(
     createdByMemberId: uuid('createdByMemberId'),
     departmentId: uuid('departmentId'),
     shiftId: uuid('shiftId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('ReportDefinition_tenant_department_idx').on(table.tenantId, table.departmentId),
@@ -78,11 +75,8 @@ export const reportRuns = pgTable(
     startedAt: ts('startedAt'),
     finishedAt: ts('finishedAt'),
     error: text('error'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('ReportRun_tenantId_idx').on(table.tenantId),

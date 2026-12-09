@@ -1,6 +1,6 @@
 import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { whatsAppScheduledMessageStatusEnum } from '../enums';
 import { tenants } from '../tenancy/tenants';
 import { whatsAppMessages } from './messages';
@@ -21,7 +21,7 @@ export const whatsAppScheduledMessages = pgTable(
     status: whatsAppScheduledMessageStatusEnum('status').notNull().default('SCHEDULED'),
     queueJobId: text('queueJobId'),
     cancelledAt: ts('cancelledAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [

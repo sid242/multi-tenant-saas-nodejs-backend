@@ -9,7 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { featureFlagTargetEnum, featureFlagTypeEnum } from '../enums';
 import { platformStaff } from '../platform/platform-staff';
 
@@ -29,11 +29,8 @@ export const featureFlags = pgTable(
     killSwitch: boolean('killSwitch').notNull().default(false),
     tags: text('tags').array(),
     lastEvaluatedAt: ts('lastEvaluatedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('FeatureFlag_key_idx').on(table.key),
@@ -58,11 +55,8 @@ export const featureFlagRules = pgTable(
     target: featureFlagTargetEnum('target').notNull(),
     matchCriteria: jsonb('matchCriteria'),
     value: jsonb('value').notNull(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('FeatureFlagRule_flagId_priority_idx').on(table.flagId, table.priority),

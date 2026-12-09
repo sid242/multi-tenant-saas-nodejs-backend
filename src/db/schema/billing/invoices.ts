@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { plans } from './plans';
 import { subscriptions } from './subscriptions';
@@ -66,11 +66,8 @@ export const invoices = pgTable(
     pdfUrl: text('pdfUrl'),
     providerInvoiceId: text('providerInvoiceId'),
     metadata: jsonb('metadata'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('Invoice_invoiceNumber_unique').on(table.invoiceNumber),

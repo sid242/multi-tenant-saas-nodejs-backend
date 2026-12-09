@@ -1,6 +1,6 @@
 import { boolean, index, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, updatedAt } from '../_columns';
 
 // scope: primary
 export const platformRoles = pgTable(
@@ -12,11 +12,8 @@ export const platformRoles = pgTable(
     description: text('description'),
     isSystem: boolean('isSystem').notNull().default(false),
     isActive: boolean('isActive').notNull().default(true),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('PlatformRole_key_idx').on(table.key),
@@ -37,11 +34,8 @@ export const platformPermissions = pgTable(
     description: text('description'),
     resource: text('resource').notNull(), // e.g. platform_staff, tenants, billing, platform_audit
     action: text('action').notNull(), // e.g. read, create, update, disable, suspend, manage
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('PlatformPermission_key_idx').on(table.key),
@@ -62,7 +56,7 @@ export const platformRolePermissions = pgTable(
     permissionId: uuid('permissionId')
       .notNull()
       .references(() => platformPermissions.id, { onDelete: 'cascade' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.roleId, table.permissionId] }),
