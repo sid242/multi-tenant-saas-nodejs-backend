@@ -13,12 +13,14 @@ async function resetDatabase() {
 
   try {
     logger.info('1. Dropping and recreating public and drizzle schemas in PostgreSQL...');
-    const pgUser = process.env.POSTGRES_USER || 'app';
+    const connectionUrl = env.DATABASE_MIGRATION_URL || env.DATABASE_URL;
+    const pgUser = process.env.POSTGRES_USER || new URL(connectionUrl).username || 'app';
+    const quotedUser = `"${pgUser.replaceAll('"', '""')}"`;
     await client.unsafe(`
       DROP SCHEMA IF EXISTS public CASCADE;
       DROP SCHEMA IF EXISTS drizzle CASCADE;
       CREATE SCHEMA public;
-      GRANT ALL ON SCHEMA public TO ${pgUser};
+      GRANT ALL ON SCHEMA public TO ${quotedUser};
       GRANT ALL ON SCHEMA public TO public;
     `);
     logger.info('   ✔ PostgreSQL public and drizzle schemas dropped and recreated successfully.');
