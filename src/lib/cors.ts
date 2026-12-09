@@ -100,7 +100,7 @@ export async function isOriginAllowed(origin: string | undefined): Promise<boole
   const hostname = parsedUrl.hostname.toLowerCase();
 
   // 1b. In development, allow private local network origins (LAN mobile testing)
-  if (env.NODE_ENV === 'development' && env.CORS_ALLOW_LAN) {
+  if ((env.NODE_ENV === 'development' || env.NODE_ENV === 'stage') && env.CORS_ALLOW_LAN) {
     if (isPrivateNetworkHostname(hostname)) {
       return true;
     }

@@ -96,7 +96,7 @@ export const logger = pino({
     ],
     censor: '[REDACTED]',
   },
-  ...(env.NODE_ENV === 'development' && {
+  ...((env.NODE_ENV === 'development' || env.NODE_ENV === 'stage') && {
     transport: {
       target: 'pino-pretty',
       options: { colorize: true, translateTime: 'SYS:HH:MM:ss' },

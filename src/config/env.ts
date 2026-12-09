@@ -7,7 +7,7 @@ const bool = (def = false) =>
     .transform((v) => v === 'true');
 
 const schema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  NODE_ENV: z.enum(['development', 'local', 'test', 'stage', 'production']).default('development'),
   APP_NAME: z.string().default('api'),
   FOUNDATION_MODULES: z.string().default('leads'),
   HOST: z.string().default('0.0.0.0'),
