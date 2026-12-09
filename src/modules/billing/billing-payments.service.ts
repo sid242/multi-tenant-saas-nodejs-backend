@@ -917,6 +917,9 @@ export async function createTenantOrderCheckout(tenantId: string, dto: CheckoutO
   if (amountMinor <= 0) {
     throw AppError.badRequest('Free plans do not require a checkout payment');
   }
+  if (amountMinor < 100) {
+    throw AppError.badRequest('Minimum order amount is 100 paise');
+  }
 
   const keyId = env.RAZORPAY_KEY_ID;
   if (!keyId) {
