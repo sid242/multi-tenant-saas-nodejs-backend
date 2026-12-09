@@ -2,7 +2,12 @@ import { Router, type Request, type Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
 import { AppResponse } from '@/lib/responses';
-import { authLimiter, resolveLimiter, tenantLimiter } from '@/middleware/rate-limit';
+import {
+  authLimiter,
+  resolveLimiter,
+  tenantCreateLimiter,
+  tenantLimiter,
+} from '@/middleware/rate-limit';
 import { blockInSupportSession, requireSupportOrUser } from '@/middleware/support';
 import { validate } from '@/middleware/validate';
 import { optionalAuth, requireAuth } from '@/modules/access/guards/auth';
@@ -82,9 +87,17 @@ router.post(
 );
 
 // Global tenant endpoints for logged-in user
-router.post('/', requireAuth, validate({ body: dto.createTenantDto }), controller.createTenant);
+router.post(
+  '/',
+  requireAuth,
+  tenantCreateLimiter,
+  validate({ body: dto.createTenantDto }),
+  controller.createTenant,
+);
 
 router.get('/', requireAuth, controller.getMyTenants);
+router.get('/signup-intent', requireAuth, controller.getMySignupIntent);
+router.delete('/signup-intent', requireAuth, controller.deleteMySignupIntent);
 
 // Tenant context & user entitlement endpoints
 router.get('/:tenantId/context', requireSupportOrUser, requireTenant, controller.getTenantContext);

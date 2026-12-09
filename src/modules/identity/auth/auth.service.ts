@@ -8,6 +8,7 @@ import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import { passwordHasher as bcrypt } from '@/lib/password-hasher';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
+import { billingRepo } from '@/modules/billing/billing.repository';
 import type {
   ChangePasswordDto,
   CreateHandoffDto,
@@ -19,6 +20,7 @@ import type {
   VerifyEmailDto,
 } from '@/modules/identity/auth/auth.dto';
 import * as authRepo from '@/modules/identity/auth/auth.repository';
+import * as signupIntentRepo from '@/modules/identity/auth/signup-intent.repository';
 import {
   createTwoFactorChallenge,
   type TwoFactorChallengeData,
@@ -75,7 +77,7 @@ export interface RegisterResult {
 
 /** Registers the target value. */
 export async function register(
-  { email, password, firstName, lastName }: RegisterDto,
+  { email, password, firstName, lastName, planKey, billingInterval }: RegisterDto,
   _clientContext?: ClientContext,
 ): Promise<RegisterResult> {
   const passwordHash = await bcrypt.hash(password, 12);
@@ -87,6 +89,22 @@ export async function register(
     lastName: lastName.trim(),
   });
   await cache.delByPrefix(REDIS_PREFIXES.USERS_LIST_CACHE);
+
+  if (planKey) {
+    try {
+      const plan = await billingRepo.findPlanByKey(planKey.toUpperCase());
+      if (plan && plan.isPublic && plan.isActive) {
+        await signupIntentRepo.upsertSignupIntent({
+          userId: user.id,
+          planKey: plan.key,
+          interval: billingInterval === 'yearly' ? 'yearly' : 'monthly',
+          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        });
+      }
+    } catch {
+      /* treat signup plan hint as best-effort only */
+    }
+  }
 
   // Slow/unreliable work goes to the queue, not the request path. jobId makes it idempotent.
   const verificationToken = await createEmailVerificationToken(user.id);

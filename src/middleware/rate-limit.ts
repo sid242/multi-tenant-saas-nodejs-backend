@@ -277,6 +277,14 @@ export const billingPublicLimiter = make({
   windowMs: 60_000,
 });
 
+// Workspace creation limiter (10 workspaces / hour per user)
+export const tenantCreateLimiter = make({
+  name: 'tenant-create',
+  limit: 10,
+  windowMs: 60 * 60_000,
+  byUser: true,
+});
+
 // Ingress webhook rate limiter for billing providers (Razorpay)
 export const billingWebhookLimiter = make({
   name: 'billing-webhook',

@@ -8,6 +8,8 @@ export const registerDto = z.object({
   lastName: z.string().trim().min(1, 'Last name is required').max(50),
   email: emailSchema,
   password: passwordSchema,
+  planKey: z.string().trim().min(1).max(50).toUpperCase().optional(),
+  billingInterval: z.enum(['monthly', 'yearly']).optional(),
 });
 
 export type RegisterDto = z.infer<typeof registerDto>;

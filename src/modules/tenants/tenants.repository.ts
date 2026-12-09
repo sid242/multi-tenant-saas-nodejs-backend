@@ -109,6 +109,28 @@ export async function updateTenant(
 }
 
 /**
+ * Counts active (non-deleted) tenants where the user holds the OWNER role.
+ */
+export async function countUserOwnedTenants(userId: string): Promise<number> {
+  const [row] = await primaryDbHandle()
+    .select({ count: sql<number>`count(distinct ${tenants.id})::int` })
+    .from(tenantMembers)
+    .innerJoin(tenants, eq(tenantMembers.tenantId, tenants.id))
+    .innerJoin(tenantMemberRoles, eq(tenantMemberRoles.memberId, tenantMembers.id))
+    .innerJoin(roles, eq(tenantMemberRoles.roleId, roles.id))
+    .where(
+      and(
+        eq(tenantMembers.userId, userId),
+        eq(tenantMembers.status, 'ACTIVE'),
+        eq(roles.name, 'OWNER'),
+        isNull(tenants.deletedAt),
+      ),
+    );
+
+  return Number(row?.count ?? 0);
+}
+
+/**
  * Finds user tenants.
  */
 export async function findUserTenants(userId: string): Promise<PublicTenant[]> {
@@ -1037,6 +1059,7 @@ export const tenantsRepo = {
   updateTenant,
   updateTenantUrlStyle,
   findUserTenants,
+  countUserOwnedTenants,
   findAllActiveTenants,
   findMembershipsByUserId,
   addTenantMember,

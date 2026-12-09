@@ -10,7 +10,9 @@ import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import * as auditRepo from '@/modules/audit/audit.repository';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
+import { billingRepo } from '@/modules/billing/billing.repository';
 import * as billingService from '@/modules/billing/billing.service';
+import * as signupIntentRepo from '@/modules/identity/auth/signup-intent.repository';
 
 import { tenantBrandingRepo } from './tenant-branding.repository';
 import * as tenantSettingsRepo from './tenant-settings.repository';
@@ -19,6 +21,10 @@ import { isReservedSlug, type CreateTenantDto, type UpdateTenantDto } from './te
 import { tenantsRepo } from './tenants.repository';
 
 export const DEFAULT_TENANT_PLAN = 'FREE';
+export const MAX_OWNED_TENANTS_PER_USER = Math.max(
+  1,
+  Number(process.env.MAX_OWNED_TENANTS_PER_USER ?? 5) || 5,
+);
 
 /**
  * Creates tenant organization.
@@ -28,12 +34,19 @@ export async function createTenantOrganization(
   data: CreateTenantDto,
 ): Promise<PublicTenant> {
   const cleanSlug = data?.slug?.toLowerCase?.()?.trim?.() ?? '';
+  const ownedCount = await tenantsRepo.countUserOwnedTenants(creatorUserId);
+  if (ownedCount >= MAX_OWNED_TENANTS_PER_USER) {
+    throw AppError.forbidden(
+      `Workspace limit reached. You can own up to ${MAX_OWNED_TENANTS_PER_USER} workspaces.`,
+    );
+  }
+
   const existing = await tenantsRepo.findTenantBySlug(cleanSlug);
   if (existing) {
     throw AppError.conflict('A tenant with this slug already exists');
   }
 
-  // Provision tenant, owner membership, role, modules, and trialing subscription atomically in repository
+  // Provision tenant, owner membership, role, modules, and active subscription atomically in repository
   let tenantRecord: Tenant;
   try {
     tenantRecord = await tenantsRepo.provisionTenantTransaction({
@@ -55,7 +68,12 @@ export async function createTenantOrganization(
     throw err;
   }
 
-  // 6. External side effects: Record security audit event outside the DB transaction
+  // 6. External side effects: Record security audit event & clear signup intent outside the DB transaction
+  try {
+    await signupIntentRepo.deleteSignupIntent(creatorUserId);
+  } catch {
+    /* ignore cleanup failure */
+  }
   try {
     await logSecurityEvent({
       tenantId: tenantRecord.id,
@@ -77,6 +95,34 @@ export async function createTenantOrganization(
     plan: tenantRecord.plan,
     createdAt: tenantRecord.createdAt,
   };
+}
+
+/**
+ * Returns the validated, non-expired signup plan hint for a user, or null.
+ */
+export async function getUserSignupIntent(
+  userId: string,
+): Promise<{ planKey: string; interval: 'monthly' | 'yearly' } | null> {
+  const intent = await signupIntentRepo.findActiveSignupIntent(userId);
+  if (!intent) return null;
+
+  const plan = await billingRepo.findPlanByKey(intent.planKey.toUpperCase());
+  if (!plan || !plan.isPublic || !plan.isActive) {
+    await signupIntentRepo.deleteSignupIntent(userId).catch(() => undefined);
+    return null;
+  }
+
+  return {
+    planKey: plan.key,
+    interval: intent.interval === 'yearly' ? 'yearly' : 'monthly',
+  };
+}
+
+/**
+ * Clears any stored signup plan hint for a user.
+ */
+export async function clearUserSignupIntent(userId: string): Promise<void> {
+  await signupIntentRepo.deleteSignupIntent(userId);
 }
 
 /**

@@ -434,9 +434,13 @@ export async function activatePaidOrder(
     }
 
     const meta = (payment.metadata ?? {}) as Record<string, string | undefined>;
-    const targetPlanKey = (meta.planKey ?? 'PRO').toUpperCase();
+    const rawPlanKey = meta.planKey?.trim();
+    if (!rawPlanKey && !meta.planId) {
+      throw AppError.badRequest('Payment metadata is missing plan information');
+    }
+    const targetPlanKey = rawPlanKey ? rawPlanKey.toUpperCase() : '';
     const plan =
-      (await billingRepo.findPlanByKey(targetPlanKey, tx)) ??
+      (targetPlanKey ? await billingRepo.findPlanByKey(targetPlanKey, tx) : null) ??
       (meta.planId ? await billingRepo.findPlanById(meta.planId, tx) : null);
 
     if (!plan) {
@@ -953,9 +957,13 @@ export async function verifyTenantSubscriptionPayment(
   }
 
   // Resolve plan from subscription notes
-  const targetPlanKey = (subNotes.planKey ?? 'PRO').toUpperCase();
+  const rawPlanKey = subNotes.planKey?.trim();
+  if (!rawPlanKey && !subNotes.planId) {
+    throw AppError.badRequest('Subscription metadata is missing plan information');
+  }
+  const targetPlanKey = rawPlanKey ? rawPlanKey.toUpperCase() : '';
   const plan =
-    (await billingRepo.findPlanByKey(targetPlanKey)) ??
+    (targetPlanKey ? await billingRepo.findPlanByKey(targetPlanKey) : null) ??
     (subNotes.planId ? await billingRepo.findPlanById(subNotes.planId) : null);
 
   if (!plan) {

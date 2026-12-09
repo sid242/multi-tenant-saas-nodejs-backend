@@ -53,6 +53,16 @@ export const getMyTenants = asyncHandler(async (req: Request, res: Response) => 
   AppResponse.ok(list).send(res);
 });
 
+export const getMySignupIntent = asyncHandler(async (req: Request, res: Response) => {
+  const intent = await tenantsService.getUserSignupIntent(req.user!.id);
+  AppResponse.ok(intent).send(res);
+});
+
+export const deleteMySignupIntent = asyncHandler(async (req: Request, res: Response) => {
+  await tenantsService.clearUserSignupIntent(req.user!.id);
+  AppResponse.ok({ cleared: true }).send(res);
+});
+
 export const getTenantContext = asyncHandler(async (req: Request, res: Response) => {
   const effective =
     !req.isSupportSession && req.user?.id && req.tenant?.id
