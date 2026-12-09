@@ -119,6 +119,11 @@ const schema = z.object({
   BULL_BOARD_PASSWORD: z.string().optional(),
 
   // Razorpay Payment Gateway
+  RAZORPAY_MODE: z.enum(['test', 'live']).default('test'),
+  RAZORPAY_AUTO_CAPTURE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
@@ -252,6 +257,24 @@ if (parsed.data.NODE_ENV === 'production') {
       'Invalid environment variables: RAZORPAY_WEBHOOK_SECRET is required when Razorpay billing is enabled in production.',
     );
     process.exit(1);
+  }
+
+  if (parsed.data.RAZORPAY_MODE === 'live') {
+    const keyId = parsed.data.RAZORPAY_KEY_ID?.trim() ?? '';
+    const keySecret = parsed.data.RAZORPAY_KEY_SECRET?.trim() ?? '';
+    const webhookSecret = parsed.data.RAZORPAY_WEBHOOK_SECRET?.trim() ?? '';
+    const isPlaceholder = (val: string) =>
+      !val || val.includes('changeme') || val.includes('placeholder') || val.includes('xxxx');
+    if (
+      !keyId.startsWith('rzp_live_') ||
+      isPlaceholder(keySecret) ||
+      isPlaceholder(webhookSecret)
+    ) {
+      console.error(
+        'Invalid environment variables: RAZORPAY_MODE=live in production requires rzp_live_ RAZORPAY_KEY_ID and non-placeholder RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET.',
+      );
+      process.exit(1);
+    }
   }
 
   if (parsed.data.SENTRY_DSN && parsed.data.SENTRY_SAMPLE_RATE >= 1) {

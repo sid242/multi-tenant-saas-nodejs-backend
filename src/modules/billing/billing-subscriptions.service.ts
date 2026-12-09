@@ -329,9 +329,21 @@ export async function cancelTenantSubscription(
     await razorpayGateway.cancelRazorpaySubscription(sub.providerSubscriptionId, !dto.immediately);
   }
 
+  const oldPlan = await billingRepo.findPlanById(sub.planId);
+  const freePlan = dto.immediately ? await billingRepo.findPlanByKey(DEFAULT_PLAN_KEY) : null;
+
   const updated = await billingRepo.updateSubscription(sub.id, {
-    status: dto.immediately ? 'CANCELED' : sub.status,
+    status: dto.immediately ? (freePlan ? 'ACTIVE' : 'CANCELED') : sub.status,
     cancelAtPeriodEnd: !dto.immediately,
+    ...(dto.immediately && freePlan
+      ? {
+          planId: freePlan.id,
+          provider: 'manual',
+          providerSubscriptionId: null,
+          canceledAt: new Date(),
+          cancelReason: dto.reason,
+        }
+      : {}),
   });
 
   await billingRepo.createSubscriptionEvent({
@@ -339,6 +351,7 @@ export async function cancelTenantSubscription(
     tenantId,
     type: 'CANCELED',
     fromPlanId: sub.planId,
+    toPlanId: dto.immediately && freePlan ? freePlan.id : sub.planId,
     actorType: 'USER',
     actorId: actorUserId,
     metadata: {
@@ -348,7 +361,11 @@ export async function cancelTenantSubscription(
     },
   });
 
-  await invalidateTenantBillingCache(tenantId);
+  if (dto.immediately && freePlan && oldPlan && oldPlan.key !== freePlan.key) {
+    await onPlanChanged(tenantId, oldPlan.key, freePlan.key);
+  } else {
+    await invalidateTenantBillingCache(tenantId);
+  }
 
   return {
     success: true,

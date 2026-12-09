@@ -53,6 +53,136 @@ export async function downloadTenantInvoice(tenantId: string, invoiceId: string)
   };
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatMinorAmount(amountMinor: number, currency: string): string {
+  const code = (currency || 'INR').toUpperCase();
+  const major = (amountMinor / 100).toFixed(2);
+  return `${code} ${major}`;
+}
+
+/**
+ * Renders a self-contained printable HTML receipt for a tenant invoice.
+ */
+export async function renderTenantInvoiceReceiptHtml(tenantId: string, invoiceId: string) {
+  const invoice = await getTenantInvoiceById(tenantId, invoiceId);
+  const currency = invoice.currency || 'INR';
+  const customerName = escapeHtml(invoice.customerSnapshot?.name || 'Workspace');
+  const customerEmail = escapeHtml(invoice.customerSnapshot?.email || '');
+  const issuedDate = invoice.createdAt
+    ? new Date(invoice.createdAt).toLocaleDateString('en-IN', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      })
+    : '';
+  const paidDate = invoice.paidAt
+    ? new Date(invoice.paidAt).toLocaleDateString('en-IN', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      })
+    : 'Unpaid';
+
+  const lineItemsRows = (invoice.lineItems ?? [])
+    .map(
+      (item) => `
+      <tr>
+        <td>${escapeHtml(item.description)}</td>
+        <td style="text-align:right">${item.quantity}</td>
+        <td style="text-align:right">${escapeHtml(formatMinorAmount(item.unitPriceCents, currency))}</td>
+        <td style="text-align:right">${escapeHtml(formatMinorAmount(item.totalCents, currency))}</td>
+      </tr>`,
+    )
+    .join('');
+
+  const taxRows = (invoice.taxBreakdown ?? [])
+    .map(
+      (tax) => `
+      <tr>
+        <td colspan="3" style="text-align:right;color:#555">${escapeHtml(tax.name)} (${tax.ratePercent}%)</td>
+        <td style="text-align:right">${escapeHtml(formatMinorAmount(tax.amountMinor, currency))}</td>
+      </tr>`,
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Receipt ${escapeHtml(invoice.invoiceNumber)}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; color: #111827; margin: 40px; }
+    .container { max-width: 720px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 32px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 24px; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #ecfdf5; color: #065f46; }
+    table { width: 100%; border-collapse: collapse; margin-top: 24px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 14px; }
+    th { color: #6b7280; font-weight: 600; }
+    .total-row td { font-weight: 700; font-size: 16px; border-top: 2px solid #111827; border-bottom: none; }
+    @media print { body { margin: 0; } .no-print { display: none; } .container { border: none; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1 style="margin:0 0 4px 0;font-size:22px;">Tax Invoice / Receipt</h1>
+        <div style="color:#6b7280;font-size:14px;">Invoice #${escapeHtml(invoice.invoiceNumber)}</div>
+      </div>
+      <div style="text-align:right;">
+        <span class="badge">${escapeHtml(invoice.status)}</span>
+        <div style="color:#6b7280;font-size:13px;margin-top:8px;">Issued: ${escapeHtml(issuedDate)}</div>
+        <div style="color:#6b7280;font-size:13px;">Paid: ${escapeHtml(paidDate)}</div>
+      </div>
+    </div>
+    <div>
+      <div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;">Billed To</div>
+      <div style="font-weight:600;margin-top:4px;">${customerName}</div>
+      ${customerEmail ? `<div style="color:#4b5563;font-size:14px;">${customerEmail}</div>` : ''}
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th style="text-align:right">Qty</th>
+          <th style="text-align:right">Unit Price</th>
+          <th style="text-align:right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${lineItemsRows}
+        <tr>
+          <td colspan="3" style="text-align:right;color:#555">Subtotal</td>
+          <td style="text-align:right">${escapeHtml(formatMinorAmount(invoice.subtotalMinor || invoice.amountCents, currency))}</td>
+        </tr>
+        ${taxRows}
+        <tr class="total-row">
+          <td colspan="3" style="text-align:right">Total</td>
+          <td style="text-align:right">${escapeHtml(formatMinorAmount(invoice.totalCents, currency))}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="no-print" style="margin-top:24px;text-align:right;">
+      <button onclick="window.print()" style="padding:8px 16px;border:1px solid #d1d5db;border-radius:6px;background:#111827;color:#fff;cursor:pointer;">Print / Save as PDF</button>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  return {
+    invoiceNumber: invoice.invoiceNumber,
+    html,
+  };
+}
+
 /**
  * Lists platform invoices.
  */

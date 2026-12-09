@@ -1,3 +1,5 @@
+import { env } from '@/config/env';
+
 import { executeGatewayCall, getRazorpayClient } from './razorpay.client';
 
 export interface CreateOrderParams {
@@ -60,8 +62,9 @@ export async function createRazorpayOrder(params: CreateOrderParams): Promise<Ra
         amount: params.amountMinor,
         currency: params.currency,
         receipt: params.receipt,
+        payment_capture: env.RAZORPAY_AUTO_CAPTURE ? 1 : 0,
         notes: params.notes ?? {},
-      });
+      } as Parameters<typeof razorpay.orders.create>[0]);
       return order as unknown as RazorpayOrderResult;
     },
     { operationName: 'Create Razorpay order' },
@@ -93,5 +96,23 @@ export async function fetchRazorpayPayment(paymentId: string): Promise<RazorpayP
       return payment as unknown as RazorpayPaymentResult;
     },
     { isGet: true, operationName: 'Fetch Razorpay payment' },
+  );
+}
+
+/**
+ * Captures an authorized Razorpay payment.
+ */
+export async function captureRazorpayPayment(
+  paymentId: string,
+  amountMinor: number,
+  currency: string,
+): Promise<RazorpayPaymentResult> {
+  return executeGatewayCall(
+    async () => {
+      const razorpay = getRazorpayClient();
+      const payment = await razorpay.payments.capture(paymentId, amountMinor, currency);
+      return payment as unknown as RazorpayPaymentResult;
+    },
+    { operationName: 'Capture Razorpay payment' },
   );
 }

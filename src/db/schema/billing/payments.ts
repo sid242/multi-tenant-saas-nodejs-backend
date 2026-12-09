@@ -31,6 +31,7 @@ export const payments = pgTable(
       onDelete: 'set null',
     }),
     provider: text('provider').notNull().default('razorpay'), // 'razorpay' | 'manual'
+    mode: text('mode').notNull().default('test'), // 'test' | 'live'
     providerOrderId: text('providerOrderId'), // Razorpay Order ID (order_xxx)
     providerPaymentId: text('providerPaymentId'), // Razorpay Payment ID (pay_xxx)
     providerInvoiceId: text('providerInvoiceId'), // Razorpay Invoice ID (inv_xxx)
@@ -55,6 +56,7 @@ export const payments = pgTable(
     uniqueIndex('Payment_providerPaymentId_unique').on(table.providerPaymentId),
     index('Payment_createdAt_idx').on(table.createdAt),
     check('Payment_provider_check', sql`${table.provider} IN ('razorpay', 'stripe', 'manual')`),
+    check('Payment_mode_check', sql`${table.mode} IN ('test', 'live')`),
     check(
       'Payment_status_check',
       sql`${table.status} IN ('CREATED', 'PENDING', 'AUTHORIZED', 'CAPTURED', 'PAID', 'FAILED', 'REFUNDED', 'PARTIALLY_REFUNDED')`,
@@ -70,6 +72,7 @@ export const publicPayment = {
   tenantId: payments.tenantId,
   subscriptionId: payments.subscriptionId,
   provider: payments.provider,
+  mode: payments.mode,
   amountMinor: payments.amountMinor,
   currency: payments.currency,
   status: payments.status,

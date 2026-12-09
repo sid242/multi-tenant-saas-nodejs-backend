@@ -5,20 +5,41 @@ import { logger } from '@/config/logger';
 import { AppError } from '@/lib/errors';
 
 let razorpayInstance: Razorpay | null = null;
+let cachedKeyId: string | null = null;
+
+function isPlaceholderSecret(val: string | undefined): boolean {
+  const trimmed = val?.trim() ?? '';
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  return (
+    lower.includes('changeme') ||
+    lower.includes('placeholder') ||
+    lower.includes('<paste') ||
+    lower.includes('xxxx')
+  );
+}
 
 /**
- * Returns the singleton Razorpay instance initialized with backend credentials.
- * Fails fast with a clear error if credentials are not configured.
+ * Returns the configured Razorpay mode ('test' | 'live').
  */
-export function getRazorpayClient(): Razorpay {
-  if (razorpayInstance) {
-    return razorpayInstance;
-  }
+export function getRazorpayMode(): 'test' | 'live' {
+  return env.RAZORPAY_MODE === 'live' ? 'live' : 'test';
+}
 
-  const key_id = env.RAZORPAY_KEY_ID;
-  const key_secret = env.RAZORPAY_KEY_SECRET;
+/**
+ * Validates that the configured Razorpay credentials match the active RAZORPAY_MODE.
+ * Throws AppError.badRequest if credentials are missing or mismatched.
+ */
+export function validateRazorpayModeConfig(): {
+  mode: 'test' | 'live';
+  keyId: string;
+  keySecret: string;
+} {
+  const mode = getRazorpayMode();
+  const keyId = env.RAZORPAY_KEY_ID?.trim() ?? '';
+  const keySecret = env.RAZORPAY_KEY_SECRET?.trim() ?? '';
 
-  if (!key_id || !key_secret) {
+  if (!keyId || isPlaceholderSecret(keySecret)) {
     logger.warn(
       'Razorpay credentials missing. Ensure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are set.',
     );
@@ -27,17 +48,73 @@ export function getRazorpayClient(): Razorpay {
     );
   }
 
+  if (mode === 'test' && !keyId.startsWith('rzp_test_')) {
+    throw AppError.badRequest(
+      'RAZORPAY_MODE is "test", but RAZORPAY_KEY_ID does not start with "rzp_test_".',
+    );
+  }
+
+  if (mode === 'live') {
+    if (!keyId.startsWith('rzp_live_')) {
+      throw AppError.badRequest(
+        'RAZORPAY_MODE is "live", but RAZORPAY_KEY_ID does not start with "rzp_live_".',
+      );
+    }
+    if (isPlaceholderSecret(env.RAZORPAY_WEBHOOK_SECRET)) {
+      throw AppError.badRequest(
+        'RAZORPAY_MODE is "live", but RAZORPAY_WEBHOOK_SECRET is missing or a placeholder.',
+      );
+    }
+  }
+
+  return { mode, keyId, keySecret };
+}
+
+/**
+ * Returns the singleton Razorpay instance initialized with backend credentials.
+ * Fails fast with a clear error if credentials are not configured or mismatch mode.
+ */
+export function getRazorpayClient(): Razorpay {
+  const { keyId, keySecret } = validateRazorpayModeConfig();
+
+  if (razorpayInstance && cachedKeyId === keyId) {
+    return razorpayInstance;
+  }
+
   razorpayInstance = new Razorpay({
-    key_id,
-    key_secret,
+    key_id: keyId,
+    key_secret: keySecret,
   });
+  cachedKeyId = keyId;
 
   return razorpayInstance;
 }
 
-/** Checks whether razorpay configured. */
+/** Checks whether razorpay configured and valid for the current mode. */
 export function isRazorpayConfigured(): boolean {
-  return Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+  try {
+    validateRazorpayModeConfig();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Returns safe public billing gateway configuration (never exposes secrets).
+ */
+export function getPublicBillingConfig(): {
+  provider: 'razorpay';
+  mode: 'test' | 'live';
+  configured: boolean;
+  currency: string;
+} {
+  return {
+    provider: 'razorpay',
+    mode: getRazorpayMode(),
+    configured: isRazorpayConfigured(),
+    currency: env.RAZORPAY_CURRENCY || 'INR',
+  };
 }
 
 export interface GatewayCallOptions {

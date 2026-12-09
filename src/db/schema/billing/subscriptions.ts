@@ -47,6 +47,7 @@ export const subscriptions = pgTable(
     taxIdSnapshot: text('taxIdSnapshot'),
     internalNotes: text('internalNotes'),
     provider: text('provider').notNull().default('manual'),
+    mode: text('mode').notNull().default('test'),
     providerCustomerId: text('providerCustomerId'),
     providerSubscriptionId: text('providerSubscriptionId'),
     metadata: jsonb('metadata'),
@@ -69,6 +70,7 @@ export const subscriptions = pgTable(
       'Subscription_provider_check',
       sql`${table.provider} IN ('razorpay', 'stripe', 'manual')`,
     ),
+    check('Subscription_mode_check', sql`${table.mode} IN ('test', 'live')`),
   ],
 );
 
@@ -128,5 +130,6 @@ export const publicSubscription = {
   scheduledPlanId: subscriptions.scheduledPlanId,
   taxIdSnapshot: subscriptions.taxIdSnapshot,
   provider: subscriptions.provider,
+  mode: subscriptions.mode,
   createdAt: subscriptions.createdAt,
 };

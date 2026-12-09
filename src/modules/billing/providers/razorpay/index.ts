@@ -6,7 +6,13 @@ import { AppError } from '@/lib/errors';
 import { billingRepo } from '@/modules/billing/billing.repository';
 
 import type { BillingProvider, CheckoutResult, WebhookResult } from '../../provider';
-import { createRazorpayOrder, fetchRazorpayOrder, fetchRazorpayPayment } from './razorpay.orders';
+import { getPublicBillingConfig, getRazorpayMode, isRazorpayConfigured } from './razorpay.client';
+import {
+  captureRazorpayPayment,
+  createRazorpayOrder,
+  fetchRazorpayOrder,
+  fetchRazorpayPayment,
+} from './razorpay.orders';
 import { createRazorpayRefund, fetchRazorpayRefund } from './razorpay.refunds';
 import {
   verifyOrderPaymentSignature,
@@ -28,9 +34,13 @@ export * from './razorpay.subscriptions';
 export * from './razorpay.webhooks';
 
 export const razorpayGateway = {
+  getRazorpayMode,
+  isRazorpayConfigured,
+  getPublicBillingConfig,
   createRazorpayOrder,
   fetchRazorpayOrder,
   fetchRazorpayPayment,
+  captureRazorpayPayment,
   createRazorpayRefund,
   fetchRazorpayRefund,
   verifyOrderPaymentSignature,

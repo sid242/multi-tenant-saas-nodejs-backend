@@ -453,7 +453,24 @@ export async function updatePlan(
   if (!existing) throw AppError.notFound('Plan not found');
 
   const { moduleKeys, entitlements, ...planFields } = dto;
-  const updated = await billingRepo.updatePlan(id, planFields, moduleKeys, entitlements);
+  const priceOrCurrencyChanged =
+    (planFields.priceMonthlyMinor !== undefined &&
+      planFields.priceMonthlyMinor !== existing.priceMonthlyMinor) ||
+    (planFields.priceYearlyMinor !== undefined &&
+      planFields.priceYearlyMinor !== existing.priceYearlyMinor) ||
+    (planFields.currency !== undefined &&
+      planFields.currency.toUpperCase() !== existing.currency.toUpperCase());
+
+  const updatePayload = priceOrCurrencyChanged
+    ? {
+        ...planFields,
+        razorpayPlanIdMonthly: null,
+        razorpayPlanIdYearly: null,
+        razorpayPlanIds: {},
+      }
+    : planFields;
+
+  const updated = await billingRepo.updatePlan(id, updatePayload, moduleKeys, entitlements);
 
   await cache.del(CACHE_KEYS.PUBLIC_PLANS);
   await cache.del(CACHE_KEYS.PLAN_BY_ID(id));

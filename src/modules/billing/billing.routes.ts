@@ -315,9 +315,19 @@ router.get(
   controller.downloadTenantInvoice,
 );
 
+router.get(
+  '/invoices/:invoiceId/receipt',
+  requireAuth,
+  requireTenant,
+  requirePermission('billing:read'),
+  requireBillingInvoiceGet,
+  controller.getTenantInvoiceReceipt,
+);
+
 // ==========================================
-// 7. Public Pricing & Plans Catalog
+// 7. Public Pricing, Gateway Config & Plans Catalog
 // ==========================================
+router.get('/config', billingPublicLimiter, controller.getBillingConfig);
 router.get('/', billingPublicLimiter, controller.listPublicPlans);
 router.get(
   '/:id',

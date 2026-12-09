@@ -19,6 +19,11 @@ import { parseAndVerifyRazorpayWebhook } from './providers/razorpay';
 // 1. Public Plans Catalog
 // ==========================================
 
+export const getBillingConfig = asyncHandler(async (_req: Request, res: Response) => {
+  const config = service.getPublicBillingConfig();
+  return AppResponse.ok(config).send(res);
+});
+
 export const listPublicPlans = asyncHandler(async (_req: Request, res: Response) => {
   const plans = await service.listPublicPlans();
   return AppResponse.ok(plans).send(res);
@@ -75,6 +80,17 @@ export const downloadTenantInvoice = asyncHandler(async (req: Request, res: Resp
   const tenantId = req.tenant!.id;
   const result = await service.downloadTenantInvoice(tenantId, req.params.invoiceId as string);
   return AppResponse.ok(result, 'Invoice download URL generated').send(res);
+});
+
+export const getTenantInvoiceReceipt = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant!.id;
+  const { invoiceNumber, html } = await service.renderTenantInvoiceReceiptHtml(
+    tenantId,
+    req.params.invoiceId as string,
+  );
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Content-Disposition', `inline; filename="receipt-${invoiceNumber}.html"`);
+  return res.status(200).send(html);
 });
 
 // ==========================================

@@ -12,7 +12,6 @@ import {
 } from 'drizzle-orm';
 
 import { db, type DbExecutor } from '@/config/db';
-import { INVOICE_STATUS, type InvoiceStatus } from './invoice.constants';
 import {
   appModules,
   billingWebhooks,
@@ -67,6 +66,7 @@ import {
   DEFAULT_ENTITLEMENT_DEFINITIONS,
   getDefaultPlanEntitlements,
 } from './entitlements.defaults';
+import { INVOICE_STATUS, type InvoiceStatus } from './invoice.constants';
 
 export interface PlanWithModules extends Plan {
   modules: string[];
@@ -1116,6 +1116,9 @@ export async function upsertPayment(data: NewPayment, tx?: DbExecutor): Promise<
       target: payments.providerPaymentId,
       set: {
         status: data.status,
+        mode: data.mode,
+        subscriptionId: data.subscriptionId,
+        providerInvoiceId: data.providerInvoiceId,
         amountMinor: data.amountMinor,
         currency: data.currency,
         paymentMethod: data.paymentMethod,
@@ -1159,6 +1162,28 @@ export async function findPaymentByPaymentId(paymentId: string): Promise<Payment
     .select()
     .from(payments)
     .where(eq(payments.providerPaymentId, paymentId))
+    .limit(1);
+  return record ?? null;
+}
+
+/**
+ * Finds a CREATED payment row linked to a Razorpay subscription ID via metadata.
+ */
+export async function findCreatedPaymentByProviderSubscriptionId(
+  providerSubscriptionId: string,
+  tx?: DbExecutor,
+): Promise<Payment | null> {
+  const client = tx ?? db;
+  const [record] = await client
+    .select()
+    .from(payments)
+    .where(
+      and(
+        eq(payments.status, 'CREATED'),
+        sql`${payments.metadata}->>'providerSubscriptionId' = ${providerSubscriptionId}`,
+      ),
+    )
+    .orderBy(desc(payments.createdAt))
     .limit(1);
   return record ?? null;
 }
@@ -1482,6 +1507,7 @@ export const billingRepo = {
   findPaymentById,
   findPaymentByOrderId,
   findPaymentByPaymentId,
+  findCreatedPaymentByProviderSubscriptionId,
   updatePayment,
   findPaymentsByTenantId,
   listPaymentsForPlatform,

@@ -21,6 +21,11 @@ export interface PlanUrlAccess {
   customDomain: boolean;
 }
 
+export interface RazorpayPlanIdsByMode {
+  test?: { monthly?: string; yearly?: string };
+  live?: { monthly?: string; yearly?: string };
+}
+
 export interface PlanLimits {
   maxMembers: number | null;
   maxStorageBytes: number | null;
@@ -54,6 +59,7 @@ export const plans = pgTable(
     sortOrder: integer('sortOrder').notNull().default(0),
     razorpayPlanIdMonthly: text('razorpayPlanIdMonthly'),
     razorpayPlanIdYearly: text('razorpayPlanIdYearly'),
+    razorpayPlanIds: jsonb('razorpayPlanIds').$type<RazorpayPlanIdsByMode>().notNull().default({}),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
