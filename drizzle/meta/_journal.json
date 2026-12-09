@@ -841,6 +841,13 @@
       "when": 1796807195275,
       "tag": "0119_add_tasks_v1_1_features",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796813400000,
+      "tag": "0120_add_task_grants_and_rls",
+      "breakpoints": true
     }
   ]
 }
