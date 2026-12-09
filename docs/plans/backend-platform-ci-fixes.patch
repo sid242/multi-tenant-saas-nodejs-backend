@@ -1,0 +1,51 @@
+diff --git a/src/db/tenancy/tenant-tables.ts b/src/db/tenancy/tenant-tables.ts
+--- a/src/db/tenancy/tenant-tables.ts
++++ b/src/db/tenancy/tenant-tables.ts
+@@ -266,7 +266,13 @@ export const PRIMARY_ONLY_TABLES: string[] = [
+   'BlogCategorySlug',
+   'BlogTag',
+   'BlogTagSlug',
++  'BlogAuthorSlug',
+   'BlogPostCategory',
+   'BlogPostTag',
++  'BlogPostMedia',
+   'BlogMedia',
++  'FaqGroup',
++  'Faq',
++  'FaqPlacement',
++  'FaqTranslation',
+   'TenantSsoDomain',
+diff --git a/test/i18n.test.ts b/test/i18n.test.ts
+--- a/test/i18n.test.ts
++++ b/test/i18n.test.ts
+@@ -117,5 +117,5 @@ test('i18n: getFixedT provides fixed-locale translations with interpolation', () => {
+   const tEn = getFixedT('en');
+   const tHi = getFixedT('hi');
+ 
+-  assert.equal(tEn('errors.UNAUTHORIZED'), 'Unauthorized');
++  assert.equal(tEn('errors.UNAUTHORIZED'), 'Please sign in to continue');
+   assert.equal(tHi('errors.UNAUTHORIZED'), 'आगे बढ़ने के लिए साइन इन करें');
+@@ -203,3 +203,3 @@ test('i18n: errorHandler returns localized error messages based on requestContext locale', () => {
+   assert.equal(statusCaptured, 401);
+   assert.equal(capturedRef.body?.error?.code, 'UNAUTHORIZED');
+-  assert.equal(capturedRef.body?.error?.message, 'अनधिकृत');
++  assert.equal(capturedRef.body?.error?.message, 'आगे बढ़ने के लिए साइन इन करें');
+@@ -212,3 +212,3 @@ test('i18n: errorHandler returns localized error messages based on requestContext locale', () => {
+   assert.equal(statusCaptured, 401);
+   assert.equal(capturedRef.body?.error?.code, 'UNAUTHORIZED');
+-  assert.equal(capturedRef.body?.error?.message, 'Unauthorized');
++  assert.equal(capturedRef.body?.error?.message, 'Please sign in to continue');
+diff --git a/test/observability.test.ts b/test/observability.test.ts
+--- a/test/observability.test.ts
++++ b/test/observability.test.ts
+@@ -107,6 +107,9 @@ test('errorHandler returns standardized error envelope without leaking internal details', () => {
+   errorHandler(unhandledErr, mockReq, mockRes, () => {});
+   assert.equal(statusCode, 500);
+   assert.equal(responseBody.error.code, 'INTERNAL_ERROR');
+-  assert.equal(responseBody.error.message, 'An internal server error occurred');
++  assert.equal(
++    responseBody.error.message,
++    'Something went wrong on our side. Please try again.',
++  );
+   assert.equal(responseBody.error.details, undefined);
+   assert.equal(responseBody.requestId, 'req-trace-uuid-123');
