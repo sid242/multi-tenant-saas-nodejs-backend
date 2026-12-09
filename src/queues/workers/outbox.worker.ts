@@ -12,6 +12,7 @@ import {
   enqueueStaffPasswordResetDelivery,
   STAFF_RESET_DELIVERY_EVENT,
 } from '@/modules/platform/identity/staff-password-reset-delivery';
+import { handleTaskOutboxEvent } from '@/modules/tasks/task-outbox.handler';
 import { emitToRoom, emitToUser, emitToWorkspaceUser } from '@/sockets/emitter';
 
 async function dispatchOutboxEvent(event: {
@@ -22,6 +23,10 @@ async function dispatchOutboxEvent(event: {
 }) {
   if (event.eventType === STAFF_RESET_DELIVERY_EVENT) {
     await enqueueStaffPasswordResetDelivery(event.id, event.payload);
+    return;
+  }
+  if (event.eventType.startsWith('task.')) {
+    await handleTaskOutboxEvent(event);
     return;
   }
   const payload = z.record(z.string(), z.unknown()).parse(event.payload ?? {});

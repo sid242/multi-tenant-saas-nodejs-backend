@@ -5,6 +5,7 @@ import {
   platformAuditLogs,
   platformRoles,
   platformStaff,
+  platformTasks,
   tenants,
   userGroups,
   users,
@@ -41,6 +42,22 @@ export const PLATFORM_POLICY_TABLES: Readonly<
     table: platformAuditLogs,
     path: 'audit-logs',
     attributes: ['id', 'actorStaffId', 'action', 'targetType', 'targetId', 'tenantId', 'createdAt'],
+  },
+  platform_tasks: {
+    table: platformTasks,
+    path: 'tasks',
+    attributes: [
+      'id',
+      'status',
+      'priority',
+      'visibility',
+      'isAllDay',
+      'startDate',
+      'dueDate',
+      'createdByStaffId',
+      'updatedByStaffId',
+      'createdAt',
+    ],
   },
 };
 

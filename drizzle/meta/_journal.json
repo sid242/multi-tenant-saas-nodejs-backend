@@ -827,6 +827,20 @@
       "when": 1796799918755,
       "tag": "0117_add_signup_intents",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1796806462344,
+      "tag": "0118_add_tasks_and_calendar_module",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796807195275,
+      "tag": "0119_add_tasks_v1_1_features",
+      "breakpoints": true
     }
   ]
 }

@@ -140,6 +140,12 @@ export async function registerSchedulers(): Promise<void> {
   );
 
   await maintenanceQueue.upsertJobScheduler(
+    'process-task-reminders-interval',
+    { pattern: '*/1 * * * *' }, // every minute
+    { name: 'process-task-reminders' },
+  );
+
+  await maintenanceQueue.upsertJobScheduler(
     'audit-retention-purge-daily',
     { pattern: '0 2 * * *' }, // daily at 02:00 UTC
     { name: 'audit-retention-purge' },

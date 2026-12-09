@@ -18,6 +18,7 @@ import {
   optionalModules,
 } from '@/modules/optional-modules/registry';
 import { orgModuleDefinition } from '@/modules/organization/org.permissions';
+import { tasksModuleDefinition } from '@/modules/tasks/tasks.permissions';
 import {
   membersModuleDefinition,
   tenantsModuleDefinition,
@@ -43,5 +44,6 @@ export const SYSTEM_MODULE_DEFINITIONS: DomainModuleDefinition[] = [
   supportModuleDefinition,
   chatModuleDefinition,
   whatsappModuleDefinition,
+  tasksModuleDefinition,
   ...optionalModuleKeys.filter(isModuleInstalled).map((key) => optionalModules[key].catalog),
 ];

@@ -10,3 +10,4 @@ export * from './tenant-db-operations';
 export * from './platform-whatsapp-registry';
 
 export * from './staff-notifications';
+export * from './platform-tasks';

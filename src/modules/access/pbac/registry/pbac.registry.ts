@@ -23,6 +23,7 @@ import {
   supportTicketResource,
 } from '@/modules/onboarding/onboarding.resource';
 import { orgResource } from '@/modules/organization/org.resource';
+import { taskResource } from '@/modules/tasks/tasks.resource';
 import { tenantResource } from '@/modules/tenants/tenants.resource';
 import {
   whatsAppAccountResource,
@@ -209,6 +210,7 @@ export const POLICY_RESOURCES = [
   auditResource,
   policyResource,
   orgResource,
+  taskResource,
 ] as const;
 
 export type PolicyResourceName = (typeof POLICY_RESOURCES)[number]['resource'];

@@ -106,6 +106,15 @@ export const PLATFORM_PERMISSIONS = {
 
   // Geo Reference Data
   GEO_READ: 'geo:read',
+
+  // Platform Task Management & Calendar (separate catalogue; same 7 keys)
+  TASKS_READ: 'tasks:read',
+  TASKS_CREATE: 'tasks:create',
+  TASKS_UPDATE: 'tasks:update',
+  TASKS_DELETE: 'tasks:delete',
+  TASKS_ASSIGN: 'tasks:assign',
+  TASKS_COMMENT: 'tasks:comment',
+  TASKS_MANAGE: 'tasks:manage',
 } as const;
 
 export type PlatformPermissionKey =
@@ -510,6 +519,55 @@ export const PLATFORM_PERMISSION_CATALOGUE: PlatformPermissionDefinition[] = [
     resource: 'platform_chat',
     action: 'manage',
   },
+  {
+    key: PLATFORM_PERMISSIONS.TASKS_READ,
+    name: 'View Platform Tasks',
+    description: 'View platform tasks the visibility rules allow',
+    resource: 'tasks',
+    action: 'read',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.TASKS_CREATE,
+    name: 'Create Platform Tasks',
+    description: 'Create new platform tasks',
+    resource: 'tasks',
+    action: 'create',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.TASKS_UPDATE,
+    name: 'Update Platform Tasks',
+    description: 'Edit platform task details, status, and schedule',
+    resource: 'tasks',
+    action: 'update',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.TASKS_DELETE,
+    name: 'Delete Platform Tasks',
+    description: 'Soft-delete and restore platform tasks',
+    resource: 'tasks',
+    action: 'delete',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.TASKS_ASSIGN,
+    name: 'Assign Platform Tasks',
+    description: 'Add or remove active platform staff on tasks',
+    resource: 'tasks',
+    action: 'assign',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.TASKS_COMMENT,
+    name: 'Comment on Platform Tasks',
+    description: 'Comment on visible platform tasks',
+    resource: 'tasks',
+    action: 'comment',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.TASKS_MANAGE,
+    name: 'Manage All Platform Tasks',
+    description: 'Act on all platform tasks',
+    resource: 'tasks',
+    action: 'manage',
+  },
 ];
 
 export const PLATFORM_ROLES = {
@@ -544,6 +602,9 @@ export const SYSTEM_PLATFORM_ROLES = {
       PLATFORM_PERMISSIONS.HEALTH_READ,
       PLATFORM_PERMISSIONS.CHAT_READ,
       PLATFORM_PERMISSIONS.CHAT_WRITE,
+      PLATFORM_PERMISSIONS.TASKS_READ,
+      PLATFORM_PERMISSIONS.TASKS_CREATE,
+      PLATFORM_PERMISSIONS.TASKS_UPDATE,
     ],
   },
   BILLING_STAFF: {
@@ -557,6 +618,9 @@ export const SYSTEM_PLATFORM_ROLES = {
       PLATFORM_PERMISSIONS.AUDIT_READ,
       PLATFORM_PERMISSIONS.CHAT_READ,
       PLATFORM_PERMISSIONS.CHAT_WRITE,
+      PLATFORM_PERMISSIONS.TASKS_READ,
+      PLATFORM_PERMISSIONS.TASKS_CREATE,
+      PLATFORM_PERMISSIONS.TASKS_UPDATE,
     ],
   },
   TECHNICAL_SUPPORT: {
@@ -570,6 +634,9 @@ export const SYSTEM_PLATFORM_ROLES = {
       PLATFORM_PERMISSIONS.SUPPORT_END,
       PLATFORM_PERMISSIONS.CHAT_READ,
       PLATFORM_PERMISSIONS.CHAT_WRITE,
+      PLATFORM_PERMISSIONS.TASKS_READ,
+      PLATFORM_PERMISSIONS.TASKS_CREATE,
+      PLATFORM_PERMISSIONS.TASKS_UPDATE,
     ],
   },
   READ_ONLY_AUDITOR: {
@@ -587,6 +654,7 @@ export const SYSTEM_PLATFORM_ROLES = {
       PLATFORM_PERMISSIONS.LEGAL_HOLD_READ,
       PLATFORM_PERMISSIONS.CHAT_READ,
       PLATFORM_PERMISSIONS.GEO_READ,
+      PLATFORM_PERMISSIONS.TASKS_READ,
     ],
   },
 } as const;

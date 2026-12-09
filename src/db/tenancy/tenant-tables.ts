@@ -251,6 +251,68 @@ export const TENANT_TABLES: TenantTableRegistration[] = [
     tenantColumn: 'tenantId',
     dependsOn: ['WhatsAppCampaign', 'WhatsAppContact'],
   },
+
+  // Task Management & Calendar (v1 tenant operational scope)
+  {
+    name: 'Task',
+    table: schema.tenantTasks,
+    tenantColumn: 'tenantId',
+    dependsOn: ['Department', 'TenantMember'],
+  },
+  {
+    name: 'TaskAssignee',
+    table: schema.tenantTaskAssignees,
+    tenantColumn: 'tenantId',
+    dependsOn: ['Task', 'TenantMember'],
+  },
+  {
+    name: 'TaskComment',
+    table: schema.tenantTaskComments,
+    tenantColumn: 'tenantId',
+    dependsOn: ['Task', 'TenantMember'],
+  },
+  {
+    name: 'TaskActivity',
+    table: schema.tenantTaskActivities,
+    tenantColumn: 'tenantId',
+    dependsOn: ['Task', 'TenantMember'],
+  },
+  {
+    name: 'TaskLabel',
+    table: schema.tenantTaskLabels,
+    tenantColumn: 'tenantId',
+    dependsOn: ['TenantMember'],
+  },
+  {
+    name: 'TaskLabelAssignment',
+    table: schema.tenantTaskLabelAssignments,
+    tenantColumn: 'tenantId',
+    dependsOn: ['Task', 'TaskLabel'],
+  },
+  {
+    name: 'TaskWatcher',
+    table: schema.tenantTaskWatchers,
+    tenantColumn: 'tenantId',
+    dependsOn: ['Task', 'TenantMember'],
+  },
+  {
+    name: 'TaskAttachment',
+    table: schema.tenantTaskAttachments,
+    tenantColumn: 'tenantId',
+    dependsOn: ['Task', 'TenantMember'],
+  },
+  {
+    name: 'TaskChecklistItem',
+    table: schema.tenantTaskChecklistItems,
+    tenantColumn: 'tenantId',
+    dependsOn: ['Task', 'TenantMember'],
+  },
+  {
+    name: 'TaskReminder',
+    table: schema.tenantTaskReminders,
+    tenantColumn: 'tenantId',
+    dependsOn: ['Task', 'TenantMember'],
+  },
 ];
 
 /**
@@ -344,6 +406,11 @@ export const PRIMARY_ONLY_TABLES: string[] = [
   'PlatformChatMessageReaction',
   'PlatformChatMessageAttachment',
   'PlatformChatMessageMention',
+  'SignupIntent',
+  'PlatformTask',
+  'PlatformTaskAssignee',
+  'PlatformTaskComment',
+  'PlatformTaskActivity',
 ];
 
 const tenantTableMap = new Map<string, TenantTableRegistration>(

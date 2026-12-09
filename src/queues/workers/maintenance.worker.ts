@@ -149,6 +149,12 @@ export async function processMaintenance(job: Job): Promise<{ removed: number; f
     return { removed: result.processed, failed: result.failed };
   }
 
+  if (job.name === 'process-task-reminders') {
+    const { processDueTaskReminders } = await import('@/modules/tasks/task-reminders.worker');
+    const result = await processDueTaskReminders();
+    return { removed: result.sent + result.cancelled, failed: result.failed };
+  }
+
   if (job.name === 'audit-retention-purge') {
     const { purgeTenantExpiredLogs } = await import('@/modules/audit/audit.service');
     const allTenants = await db.select({ id: schema.tenants.id }).from(schema.tenants);

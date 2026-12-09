@@ -7,8 +7,10 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "tsx watch --env-file=.env src/server.ts",
-    "dev:worker": "tsx watch --env-file=.env src/worker.ts",
+    "dev": "tsx watch --env-file=.env.development src/server.ts",
+    "dev:stage": "tsx watch --env-file=.env.stage src/server.ts",
+    "dev:worker": "tsx watch --env-file=.env.development src/worker.ts",
+    "dev:worker:stage": "tsx watch --env-file=.env.stage src/worker.ts",
     "dev:docker": "docker compose --profile full up --build",
     "start": "node --env-file=.env dist/server.js",
     "start:worker": "node --env-file=.env dist/worker.js",
