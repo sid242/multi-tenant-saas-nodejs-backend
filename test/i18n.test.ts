@@ -116,7 +116,7 @@ test('i18n: getFixedT provides fixed-locale translations with interpolation', ()
   const tEn = getFixedT('en');
   const tHi = getFixedT('hi');
 
-  assert.equal(tEn('errors.UNAUTHORIZED'), 'Unauthorized');
+  assert.equal(tEn('errors.UNAUTHORIZED'), 'Please sign in to continue');
   assert.equal(tHi('errors.UNAUTHORIZED'), 'आगे बढ़ने के लिए साइन इन करें');
 
   assert.equal(
@@ -202,7 +202,7 @@ test('i18n: errorHandler returns localized error messages based on requestContex
 
   assert.equal(statusCaptured, 401);
   assert.equal(capturedRef.body?.error?.code, 'UNAUTHORIZED');
-  assert.equal(capturedRef.body?.error?.message, 'अनधिकृत');
+  assert.equal(capturedRef.body?.error?.message, 'आगे बढ़ने के लिए साइन इन करें');
 
   // Test with English locale in request context
   requestContext.run({ locale: 'en' }, () => {
@@ -211,7 +211,7 @@ test('i18n: errorHandler returns localized error messages based on requestContex
 
   assert.equal(statusCaptured, 401);
   assert.equal(capturedRef.body?.error?.code, 'UNAUTHORIZED');
-  assert.equal(capturedRef.body?.error?.message, 'Unauthorized');
+  assert.equal(capturedRef.body?.error?.message, 'Please sign in to continue');
   requestContext.run({ locale: 'hi' }, () => {
     errorHandler(
       AppError.unauthorized('Workspace membership has expired'),

@@ -107,7 +107,7 @@ test('errorHandler returns standardized error envelope without leaking internal 
   errorHandler(unhandledErr, mockReq, mockRes, () => {});
   assert.equal(statusCode, 500);
   assert.equal(responseBody.error.code, 'INTERNAL_ERROR');
-  assert.equal(responseBody.error.message, 'An internal server error occurred');
+  assert.equal(responseBody.error.message, 'Something went wrong on our side. Please try again.');
   assert.equal(responseBody.error.details, undefined);
   assert.equal(responseBody.requestId, 'req-trace-uuid-123');
 });
