@@ -1,6 +1,6 @@
 import { boolean, index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import {
   announcementAudienceEnum,
   announcementSeverityEnum,
@@ -27,11 +27,8 @@ export const announcements = pgTable(
     createdByStaffId: uuid('createdByStaffId').references(() => platformStaff.id, {
       onDelete: 'set null',
     }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('Announcement_status_startsAt_endsAt_idx').on(table.status, table.startsAt, table.endsAt),
@@ -54,7 +51,7 @@ export const announcementDismissals = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     dismissedAt: ts('dismissedAt').notNull().defaultNow(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex('AnnouncementDismissal_announcement_user_idx').on(
@@ -78,11 +75,8 @@ export const changelogEntries = pgTable(
     body: text('body').notNull(),
     tags: text('tags').array(),
     publishedAt: ts('publishedAt').notNull().defaultNow(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('ChangelogEntry_publishedAt_idx').on(table.publishedAt),

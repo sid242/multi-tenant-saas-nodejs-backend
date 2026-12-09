@@ -1,6 +1,6 @@
 import { bigint, foreignKey, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { whatsAppMessages } from './messages';
 
@@ -20,7 +20,7 @@ export const whatsAppMessageAttachments = pgTable(
     mimeType: text('mimeType').notNull(),
     filename: text('filename').notNull(),
     sizeBytes: bigint('sizeBytes', { mode: 'number' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     foreignKey({

@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { platformStaff } from '../platform/platform-staff';
 import { tenants } from '../tenancy/tenants';
 import { plans } from './plans';
@@ -29,11 +29,8 @@ export const entitlementDefinitions = pgTable(
     unit: text('unit'), // 'members', 'GB', 'days', etc.
     validation: jsonb('validation').$type<{ min?: number; max?: number; regex?: string }>(),
     defaultValue: jsonb('defaultValue').notNull(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [uniqueIndex('EntitlementDefinition_key_unique').on(table.key)],
 );
@@ -48,11 +45,8 @@ export const planEntitlements = pgTable(
       .references(() => plans.id, { onDelete: 'cascade' }),
     entitlementKey: text('entitlementKey').notNull(),
     value: jsonb('value').notNull(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('PlanEntitlement_plan_key_unique').on(table.planId, table.entitlementKey),
@@ -77,11 +71,8 @@ export const tenantEntitlementOverrides = pgTable(
     createdByStaffId: uuid('createdByStaffId').references(() => platformStaff.id, {
       onDelete: 'set null',
     }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('TenantEntitlementOverride_tenant_key_idx').on(table.tenantId, table.entitlementKey),
@@ -100,7 +91,7 @@ export const tenantUsageRecords = pgTable(
     entitlementKey: text('entitlementKey').notNull(),
     currentUsage: integer('currentUsage').notNull().default(0),
     lastRecordedAt: ts('lastRecordedAt').notNull().defaultNow(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex('TenantUsageRecord_tenant_key_unique').on(table.tenantId, table.entitlementKey),
@@ -120,11 +111,8 @@ export const billingWebhooks = pgTable(
     status: text('status').notNull().default('PROCESSED'), // 'PENDING', 'PROCESSED', 'FAILED'
     processedAt: ts('processedAt').notNull().defaultNow(),
     errorMessage: text('errorMessage'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('BillingWebhook_provider_event_unique').on(table.provider, table.eventId),

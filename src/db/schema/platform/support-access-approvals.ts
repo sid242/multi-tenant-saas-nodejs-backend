@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { supportSessionModeEnum, supportSessionScopeEnum } from '../enums';
 import { tenants } from '../tenancy/tenants';
 import { platformStaff } from './platform-staff';
@@ -32,7 +32,7 @@ export const supportAccessApprovals = pgTable(
     expiresAt: ts('expiresAt').notNull(),
     consumedAt: ts('consumedAt'),
     requestId: text('requestId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('SupportAccessApproval_tenantId_expiresAt_idx').on(table.tenantId, table.expiresAt),

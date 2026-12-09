@@ -1,6 +1,6 @@
 import { index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { dataExportScopeEnum, dataExportStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { tenants } from '../tenancy/tenants';
@@ -21,11 +21,8 @@ export const dataExportRequests = pgTable(
     fileSizeBytes: integer('fileSizeBytes'),
     errorMessage: text('errorMessage'),
     expiresAt: ts('expiresAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
     completedAt: ts('completedAt'),
   },
   (table) => [

@@ -1,6 +1,6 @@
 import { index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { tenants } from './tenants';
 
 // scope: primary
@@ -14,7 +14,7 @@ export const tenantSlugHistory = pgTable(
     oldSlug: text('oldSlug').notNull(),
     changedAt: ts('changedAt').notNull().defaultNow(),
     expiresAt: ts('expiresAt').notNull(),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex('TenantSlugHistory_oldSlug_idx').on(table.oldSlug),

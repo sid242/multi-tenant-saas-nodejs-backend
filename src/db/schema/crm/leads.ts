@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, updatedAt } from '../_columns';
 import { users } from '../identity/users';
 import { departments, shifts } from '../org/structures';
 import { tenantMembers, tenants } from '../tenancy/index';
@@ -57,11 +57,8 @@ export const leads = pgTable(
     updatedBy: uuid('updatedBy').references(() => users.id, { onDelete: 'set null' }),
     createdByMemberId: uuid('createdByMemberId'),
     updatedByMemberId: uuid('updatedByMemberId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('Lead_tenantId_status_idx').on(table.tenantId, table.status),

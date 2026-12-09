@@ -1,6 +1,6 @@
 import { boolean, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { platformStaff } from '../platform/platform-staff';
 import { tenants } from '../tenancy/tenants';
 
@@ -20,11 +20,8 @@ export const maintenanceConfig = pgTable(
     updatedByStaffId: uuid('updatedByStaffId').references(() => platformStaff.id, {
       onDelete: 'set null',
     }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('MaintenanceConfig_scope_enabled_idx').on(table.scope, table.enabled),

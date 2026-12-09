@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { subscriptions } from './subscriptions';
 
@@ -44,11 +44,8 @@ export const payments = pgTable(
     failureDescription: text('failureDescription'),
     paidAt: ts('paidAt'),
     metadata: jsonb('metadata'), // Additional data (plan snapshot, billing identity, etc.)
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('Payment_providerOrderId_unique').on(table.providerOrderId),

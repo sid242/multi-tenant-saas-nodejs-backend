@@ -12,7 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { actorTypeEnum, subscriptionStatusEnum } from '../enums';
 import { tenants } from '../tenancy/tenants';
 import { plans } from './plans';
@@ -50,11 +50,8 @@ export const subscriptions = pgTable(
     providerCustomerId: text('providerCustomerId'),
     providerSubscriptionId: text('providerSubscriptionId'),
     metadata: jsonb('metadata'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('Subscription_tenantId_id_unique').on(table.tenantId, table.id),
@@ -90,7 +87,7 @@ export const subscriptionEvents = pgTable(
     actorType: actorTypeEnum('actorType').notNull().default('USER'),
     actorId: text('actorId').notNull(),
     metadata: jsonb('metadata'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('SubscriptionEvent_tenantId_idx').on(table.tenantId),

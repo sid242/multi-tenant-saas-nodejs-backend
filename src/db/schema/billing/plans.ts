@@ -12,7 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, updatedAt } from '../_columns';
 import { appModules } from '../access/rbac';
 
 export interface PlanUrlAccess {
@@ -54,11 +54,8 @@ export const plans = pgTable(
     sortOrder: integer('sortOrder').notNull().default(0),
     razorpayPlanIdMonthly: text('razorpayPlanIdMonthly'),
     razorpayPlanIdYearly: text('razorpayPlanIdYearly'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('Plan_key_unique').on(table.key),
@@ -81,7 +78,7 @@ export const planModules = pgTable(
     moduleId: uuid('moduleId')
       .notNull()
       .references(() => appModules.id, { onDelete: 'cascade' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.planId, table.moduleId], name: 'PlanModule_pkey' }),

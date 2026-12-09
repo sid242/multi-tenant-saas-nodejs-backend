@@ -1,7 +1,7 @@
 import { isNotNull, sql } from 'drizzle-orm';
 import { foreignKey, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { userGroupScopeEnum, userGroupStatusEnum } from '../enums';
 import { departments, shifts } from '../org/structures';
 import { platformStaff } from '../platform/platform-staff';
@@ -33,11 +33,8 @@ export const userGroups = pgTable(
     departmentId: uuid('departmentId'),
     shiftId: uuid('shiftId'),
     archivedAt: ts('archivedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('UserGroup_platform_slug_unique')
@@ -94,7 +91,7 @@ export const userGroupMembers = pgTable(
       onDelete: 'set null',
     }),
     addedBy: uuid('addedBy'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('UserGroupMember_tenant_addedByMemberId_idx').on(table.tenantId, table.addedByMemberId),

@@ -11,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import {
   notificationCategoryEnum,
   notificationDigestEnum,
@@ -47,7 +47,7 @@ export const notifications = pgTable(
     readAt: ts('readAt'),
     archivedAt: ts('archivedAt'),
     expiresAt: ts('expiresAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('Notification_recipient_tenant_read_created_idx').on(
@@ -85,7 +85,7 @@ export const notificationPreferences = pgTable(
     quietHoursStart: text('quietHoursStart'),
     quietHoursEnd: text('quietHoursEnd'),
     timezone: text('timezone').default('UTC'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [
@@ -119,7 +119,7 @@ export const pushSubscriptions = pgTable(
     userAgent: text('userAgent'),
     failureCount: integer('failureCount').notNull().default(0),
     disabledAt: ts('disabledAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     lastUsedAt: ts('lastUsedAt'),
   },
   (table) => [

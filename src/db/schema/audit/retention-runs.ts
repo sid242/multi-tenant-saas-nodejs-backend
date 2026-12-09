@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 
 // scope: primary
@@ -19,11 +19,8 @@ export const auditRetentionRuns = pgTable(
     error: text('error'),
     startedAt: ts('startedAt').notNull().defaultNow(),
     completedAt: ts('completedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('AuditRetentionRun_tenantId_startedAt_idx').on(table.tenantId, table.startedAt),

@@ -1,6 +1,6 @@
 import { bigint, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
 
@@ -22,7 +22,7 @@ export const usageEvents = pgTable(
     resourceType: text('resourceType'),
     resourceId: text('resourceId'),
     idempotencyKey: text('idempotencyKey'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex('UsageEvent_idempotency_idx').on(table.idempotencyKey),
@@ -46,11 +46,8 @@ export const usageDaily = pgTable(
     date: text('date').notNull(), // 'YYYY-MM-DD'
     quantity: bigint('quantity', { mode: 'number' }).notNull().default(0),
     unit: text('unit').notNull().default('count'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('UsageDaily_tenant_meter_date_idx').on(table.tenantId, table.meter, table.date),

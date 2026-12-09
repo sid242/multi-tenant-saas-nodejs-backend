@@ -1,6 +1,6 @@
 import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import {
   supportSessionModeEnum,
   supportSessionScopeEnum,
@@ -39,11 +39,8 @@ export const platformSupportSessions = pgTable(
       onDelete: 'set null',
     }),
     endOutcome: text('endOutcome'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('PlatformSupportSession_staffId_status_idx').on(table.staffId, table.status),

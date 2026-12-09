@@ -1,6 +1,6 @@
 import { foreignKey, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { whatsAppConversationStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { departments, shifts } from '../org/structures';
@@ -29,7 +29,7 @@ export const whatsAppConversations = pgTable(
     customerServiceWindowExpiresAt: ts('customerServiceWindowExpiresAt'),
     lastMessageAt: ts('lastMessageAt'),
     unreadCount: integer('unreadCount').notNull().default(0),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [

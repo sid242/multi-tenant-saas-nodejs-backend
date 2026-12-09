@@ -1,6 +1,6 @@
 import { boolean, index, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, updatedAt } from '../_columns';
 import { platformRoles } from './platform-roles';
 import { platformStaff } from './platform-staff';
 
@@ -13,11 +13,8 @@ export const platformUserGroups = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     isActive: boolean('isActive').notNull().default(true),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [uniqueIndex('PlatformUserGroup_key_idx').on(table.key)],
 );
@@ -32,7 +29,7 @@ export const platformUserGroupMembers = pgTable(
     staffId: uuid('staffId')
       .notNull()
       .references(() => platformStaff.id, { onDelete: 'cascade' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.groupId, table.staffId] }),
@@ -51,7 +48,7 @@ export const platformUserGroupRoles = pgTable(
     roleId: uuid('roleId')
       .notNull()
       .references(() => platformRoles.id, { onDelete: 'cascade' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.groupId, table.roleId] }),

@@ -1149,18 +1149,38 @@ export async function seedDemo({ reset = true } = {}): Promise<void> {
   logger.info('====================================================');
 }
 
-// Auto-execute if invoked as a CLI script
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  seedDemo()
-    .then(async () => {
+/** Checks whether the given module URL matches the CLI entrypoint path. */
+export function isSeedCliEntrypoint(moduleUrl: string): boolean {
+  const entryPath = process.argv[1];
+  if (!entryPath) return false;
+  const entryUrl = pathToFileURL(entryPath).href;
+  return process.platform === 'win32'
+    ? entryUrl.toLowerCase() === moduleUrl.toLowerCase()
+    : entryUrl === moduleUrl;
+}
+
+let cliPromise: Promise<void> | null = null;
+
+/** Runs `seedDemo()` as a standalone CLI script once and closes database/Redis clients. */
+export function runSeedDemoCli(): Promise<void> {
+  if (cliPromise) return cliPromise;
+  cliPromise = (async () => {
+    try {
+      await seedDemo();
       await closeRedisClients();
       await closeDb();
       process.exit(0);
-    })
-    .catch(async (error) => {
+    } catch (error) {
       logger.error({ err: error }, 'Demo seeding failed');
       await closeRedisClients();
       await closeDb();
       process.exit(1);
-    });
+    }
+  })();
+  return cliPromise;
+}
+
+// Auto-execute if invoked as a CLI script
+if (isSeedCliEntrypoint(import.meta.url)) {
+  void runSeedDemoCli();
 }

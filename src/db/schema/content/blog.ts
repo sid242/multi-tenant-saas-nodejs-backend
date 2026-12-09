@@ -12,7 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, deletedAt, ts, updatedAt } from '../_columns';
 import { platformStaff } from '../platform/platform-staff';
 
 // Platform-owned content is always stored in the primary database.
@@ -28,11 +28,8 @@ export const blogAuthors = pgTable('BlogAuthor', {
   jobTitle: text('jobTitle'),
   links: jsonb('links').$type<{ website?: string; linkedin?: string; x?: string }>(),
   isActive: boolean('isActive').notNull().default(true),
-  createdAt: ts('createdAt').notNull().defaultNow(),
-  updatedAt: ts('updatedAt')
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
 
 // scope: primary
@@ -44,7 +41,7 @@ export const blogAuthorSlugs = pgTable(
       .notNull()
       .references(() => blogAuthors.id, { onDelete: 'restrict' }),
     isCurrent: boolean('isCurrent').notNull().default(true),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex('BlogAuthorSlug_current_idx')
@@ -62,11 +59,8 @@ export const blogCategories = pgTable('BlogCategory', {
   isActive: boolean('isActive').notNull().default(true),
   seoTitle: text('seoTitle'),
   metaDescription: text('metaDescription'),
-  createdAt: ts('createdAt').notNull().defaultNow(),
-  updatedAt: ts('updatedAt')
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
 
 // scope: primary
@@ -76,11 +70,8 @@ export const blogTags = pgTable('BlogTag', {
   normalizedName: text('normalizedName').notNull().unique(),
   description: text('description'),
   isActive: boolean('isActive').notNull().default(true),
-  createdAt: ts('createdAt').notNull().defaultNow(),
-  updatedAt: ts('updatedAt')
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
 
 // scope: primary
@@ -103,7 +94,7 @@ export const blogPosts = pgTable(
     publishedAt: ts('publishedAt'),
     scheduledAt: ts('scheduledAt'),
     archivedAt: ts('archivedAt'),
-    deletedAt: ts('deletedAt'),
+    deletedAt: deletedAt(),
     seoTitle: text('seoTitle'),
     metaDescription: text('metaDescription'),
     ogTitle: text('ogTitle'),
@@ -117,11 +108,8 @@ export const blogPosts = pgTable(
     updatedByStaffId: uuid('updatedByStaffId').references(() => platformStaff.id, {
       onDelete: 'set null',
     }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     check(
@@ -154,7 +142,7 @@ export const blogPostSlugs = pgTable(
       .notNull()
       .references(() => blogPosts.id, { onDelete: 'restrict' }),
     isCurrent: boolean('isCurrent').notNull().default(true),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     createdByStaffId: uuid('createdByStaffId').references(() => platformStaff.id, {
       onDelete: 'set null',
     }),
@@ -176,7 +164,7 @@ export const blogCategorySlugs = pgTable(
       .notNull()
       .references(() => blogCategories.id, { onDelete: 'restrict' }),
     isCurrent: boolean('isCurrent').notNull().default(true),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex('BlogCategorySlug_current_idx')
@@ -194,7 +182,7 @@ export const blogTagSlugs = pgTable(
       .notNull()
       .references(() => blogTags.id, { onDelete: 'restrict' }),
     isCurrent: boolean('isCurrent').notNull().default(true),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex('BlogTagSlug_current_idx')
@@ -251,7 +239,7 @@ export const blogMedia = pgTable('BlogMedia', {
   createdByStaffId: uuid('createdByStaffId').references(() => platformStaff.id, {
     onDelete: 'set null',
   }),
-  createdAt: ts('createdAt').notNull().defaultNow(),
+  createdAt: createdAt(),
 });
 
 // scope: primary

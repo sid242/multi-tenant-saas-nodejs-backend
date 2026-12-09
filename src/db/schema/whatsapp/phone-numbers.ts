@@ -1,6 +1,6 @@
 import { boolean, foreignKey, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { tenants } from '../tenancy/tenants';
 import { whatsAppBusinessAccounts } from './accounts';
 
@@ -23,7 +23,7 @@ export const whatsAppPhoneNumbers = pgTable(
     isDefault: boolean('isDefault').notNull().default(false),
     isEnabled: boolean('isEnabled').notNull().default(true),
     registrationStatus: text('registrationStatus').notNull().default('CONNECTED'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [

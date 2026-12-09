@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, deletedAt, ts, updatedAt } from '../_columns';
 import { userStatusEnum } from '../enums';
 
 // scope: primary
@@ -55,12 +55,9 @@ export const users = pgTable(
     lastSeenAt: ts('lastSeenAt'),
 
     // Soft delete & timestamps
-    deletedAt: ts('deletedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    deletedAt: deletedAt(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('User_email_active_unique').on(table.email).where(isNull(table.deletedAt)),

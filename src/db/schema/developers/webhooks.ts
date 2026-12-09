@@ -11,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { departments, shifts } from '../org/structures';
 import { tenantMembers } from '../tenancy/tenant-members';
 import { tenants } from '../tenancy/tenants';
@@ -35,11 +35,8 @@ export const webhookEndpoints = pgTable(
     updatedByMemberId: uuid('updatedByMemberId'),
     departmentId: uuid('departmentId'),
     shiftId: uuid('shiftId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('WebhookEndpoint_tenant_id_unique').on(table.tenantId, table.id),
@@ -98,11 +95,8 @@ export const webhookDeliveries = pgTable(
     responseBodySnippet: text('responseBodySnippet'),
     durationMs: integer('durationMs'),
     nextAttemptAt: ts('nextAttemptAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     foreignKey({

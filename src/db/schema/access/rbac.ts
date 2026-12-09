@@ -12,7 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { userGroups } from '../identity/user-groups';
 import { tenantMembers, tenants } from '../tenancy/index';
 
@@ -27,11 +27,8 @@ export const appModules = pgTable(
     icon: text('icon'),
     sortOrder: integer('sortOrder').notNull().default(0),
     isSystem: boolean('isSystem').notNull().default(false),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [index('AppModule_sortOrder_idx').on(table.sortOrder)],
 );
@@ -58,11 +55,8 @@ export const permissions = pgTable(
     riskLevel: text('riskLevel').notNull().default('LOW'),
     isSystem: boolean('isSystem').notNull().default(true),
     isAssignable: boolean('isAssignable').notNull().default(true),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('Permission_moduleId_idx').on(table.moduleId),
@@ -90,7 +84,7 @@ export const tenantModules = pgTable(
       .notNull()
       .references(() => appModules.id, { onDelete: 'cascade' }),
     isEnabled: boolean('isEnabled').notNull().default(true),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.tenantId, table.moduleId] }),
@@ -114,11 +108,8 @@ export const roles = pgTable(
     scope: text('scope').notNull().default('TENANT'),
     isActive: boolean('isActive').notNull().default(true),
     isSystem: boolean('isSystem').notNull().default(false),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('AppRole_tenantId_idx').on(table.tenantId),
@@ -150,7 +141,7 @@ export const rolePermissions = pgTable(
     permissionId: uuid('permissionId')
       .notNull()
       .references(() => permissions.id, { onDelete: 'cascade' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.roleId, table.permissionId] }),
@@ -178,7 +169,7 @@ export const tenantMemberRoles = pgTable(
     validFrom: ts('validFrom'),
     validTo: ts('validTo'),
     grantedByMemberId: uuid('grantedByMemberId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.memberId, table.roleId] }),
@@ -207,7 +198,7 @@ export const userGroupRoles = pgTable(
     roleId: uuid('roleId')
       .notNull()
       .references(() => roles.id, { onDelete: 'cascade' }),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.groupId, table.roleId] }),

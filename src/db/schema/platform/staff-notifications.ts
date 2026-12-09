@@ -1,6 +1,6 @@
 import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { platformStaff } from './platform-staff';
 
 // scope: primary
@@ -17,7 +17,7 @@ export const staffNotifications = pgTable(
     link: text('link'),
     readAt: ts('readAt'),
     archivedAt: ts('archivedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('StaffNotification_recipient_created_idx').on(

@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import {
   emailDeliveryStatusEnum,
   emailSuppressionReasonEnum,
@@ -50,11 +50,8 @@ export const emailTemplates = pgTable(
     updatedByMemberId: uuid('updatedByMemberId'),
     departmentId: uuid('departmentId'),
     shiftId: uuid('shiftId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('EmailTemplate_tenant_id_unique').on(table.tenantId, table.id),
@@ -120,7 +117,7 @@ export const emailTemplateVersions = pgTable(
     variables: jsonb('variables').$type<string[]>().notNull().default([]),
     createdById: uuid('createdById').references(() => users.id, { onDelete: 'set null' }),
     createdByMemberId: uuid('createdByMemberId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex('EmailTemplateVersion_tenantId_templateId_version_unique').on(
@@ -174,11 +171,8 @@ export const emailMessages = pgTable(
     openedAt: ts('openedAt'),
     relatedEntityType: text('relatedEntityType'),
     relatedEntityId: text('relatedEntityId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     foreignKey({
@@ -233,11 +227,8 @@ export const emailSuppressions = pgTable(
     updatedByMemberId: uuid('updatedByMemberId'),
     departmentId: uuid('departmentId'),
     shiftId: uuid('shiftId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     foreignKey({

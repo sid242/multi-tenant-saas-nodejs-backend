@@ -1,6 +1,6 @@
 import { foreignKey, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts } from '../_columns';
 import { whatsAppAccountStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { departments, shifts } from '../org/structures';
@@ -32,7 +32,7 @@ export const whatsAppBusinessAccounts = pgTable(
     connectedBy: uuid('connectedBy').references(() => users.id, { onDelete: 'set null' }),
     connectedAt: ts('connectedAt'),
     disconnectedAt: ts('disconnectedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
     updatedAt: ts('updatedAt').notNull().defaultNow(),
   },
   (table) => [

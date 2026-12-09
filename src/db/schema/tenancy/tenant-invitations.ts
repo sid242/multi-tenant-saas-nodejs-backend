@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { foreignKey, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { roles } from '../access/rbac';
 import { invitationStatusEnum } from '../enums';
 import { users } from '../identity/users';
@@ -49,11 +49,8 @@ export const tenantInvitations = pgTable(
       onDelete: 'set null',
     }),
     revokedAt: ts('revokedAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('TenantInvitation_tenant_actor_idx').on(table.tenantId, table.invitedByMemberId),

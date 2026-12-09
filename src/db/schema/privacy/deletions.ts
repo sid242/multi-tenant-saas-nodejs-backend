@@ -1,6 +1,6 @@
 import { index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { ts } from '../_columns';
+import { createdAt, ts, updatedAt } from '../_columns';
 import { accountDeletionStatusEnum } from '../enums';
 import { users } from '../identity/users';
 import { platformStaff } from '../platform/platform-staff';
@@ -21,11 +21,8 @@ export const accountDeletionRequests = pgTable(
     requestedAt: ts('requestedAt').notNull().defaultNow(),
     completedAt: ts('completedAt'),
     canceledAt: ts('canceledAt'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
-    updatedAt: ts('updatedAt')
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (table) => [
     index('AccountDeletionRequest_userId_idx').on(table.userId),
@@ -49,7 +46,7 @@ export const tenantTombstones = pgTable(
     closedAt: ts('closedAt').notNull().defaultNow(),
     purgedAt: ts('purgedAt'),
     closedByUserId: uuid('closedByUserId'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex('TenantTombstone_slug_idx').on(table.slug),
@@ -79,7 +76,7 @@ export const tenantLegalHolds = pgTable(
       onDelete: 'set null',
     }),
     releaseReason: text('releaseReason'),
-    createdAt: ts('createdAt').notNull().defaultNow(),
+    createdAt: createdAt(),
   },
   (table) => [
     index('TenantLegalHold_tenantId_idx').on(table.tenantId),
