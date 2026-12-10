@@ -78,11 +78,19 @@ export interface CreateUploadPostOptions {
   clientHost?: string;
 }
 
+function shouldUsePresignedPut(): boolean {
+  const mode = process.env.S3_PRESIGN_METHOD?.trim().toLowerCase();
+  if (mode === 'put') return true;
+  if (mode === 'post') return false;
+  const endpoint = env.S3_ENDPOINT?.toLowerCase() ?? '';
+  return endpoint.includes('backblazeb2.com') || endpoint.includes('r2.cloudflarestorage.com');
+}
+
 /**
  * Browser uploads directly to S3 (files never pass through our servers).
- * Presigned POST lets us enforce a max size and exact content type.
+ * Uses Presigned POST (AWS S3/MinIO) or Presigned PUT (Backblaze B2/R2, where POST Object is unsupported).
  */
-export function createUploadPost({
+export async function createUploadPost({
   key,
   contentType,
   expiresIn = 300,
@@ -90,6 +98,18 @@ export function createUploadPost({
   maxBytes,
 }: CreateUploadPostOptions): Promise<PresignedPost> {
   const client = getS3ClientForHost(clientHost);
+  if (shouldUsePresignedPut()) {
+    const url = await getSignedUrl(
+      client,
+      new PutObjectCommand({
+        Bucket,
+        Key: key,
+        ContentType: contentType,
+      }),
+      { expiresIn },
+    );
+    return { url, fields: {} };
+  }
   return createPresignedPost(client, {
     Bucket,
     Key: key,
