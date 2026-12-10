@@ -19,6 +19,8 @@ import { safeFilename } from '@/lib/utils';
 // Credentials come from the default provider chain: IAM task role on AWS, env keys locally.
 export const s3 = new S3Client({
   region: env.AWS_REGION,
+  requestChecksumCalculation: 'WHEN_REQUIRED',
+  responseChecksumValidation: 'WHEN_REQUIRED',
   ...(env.S3_ENDPOINT && { endpoint: env.S3_ENDPOINT, forcePathStyle: env.S3_FORCE_PATH_STYLE }),
 });
 
@@ -57,6 +59,8 @@ export function getS3ClientForHost(explicitHost?: string): S3Client {
     if (!cached) {
       cached = new S3Client({
         region: env.AWS_REGION,
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
         endpoint: targetEndpoint,
         forcePathStyle: env.S3_FORCE_PATH_STYLE,
       });
