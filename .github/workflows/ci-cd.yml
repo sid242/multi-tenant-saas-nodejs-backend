@@ -12,24 +12,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-env:
-  AWS_REGION: ap-south-1
-  ECR_REPOSITORY: app
-  ECS_CLUSTER: app-prod
-  API_SERVICE: app-api
-  WORKER_SERVICE: app-worker
-
 jobs:
-  docker-build-check:
-    name: Verify Dockerfile build on PR
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build image (dry-run without push)
-        run: docker build -t app:pr-check .
-
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -100,96 +83,4 @@ jobs:
           NODE_ENV: test
           GITHUB_ACTIONS: 'true'
 
-  deploy:
-    needs: test
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 25
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
-        with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - id: ecr
-        uses: aws-actions/amazon-ecr-login@062b18b96a7aff071d4dc91bc00c4c1a7945b076 # v2.0.1
-
-      - name: Build & push image
-        id: image
-        run: |
-          IMAGE=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
-          docker build -t "$IMAGE" .
-          docker push "$IMAGE"
-          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
-
-      - id: td-api
-        uses: aws-actions/amazon-ecs-render-task-definition@4225e0b507142a2e432b018bc3ccb728559b437a # v1.2.0
-        with:
-          task-definition: deploy/task-def-api.json
-          container-name: api
-          image: ${{ steps.image.outputs.image }}
-
-      - id: td-worker
-        uses: aws-actions/amazon-ecs-render-task-definition@4225e0b507142a2e432b018bc3ccb728559b437a # v1.2.0
-        with:
-          task-definition: deploy/task-def-worker.json
-          container-name: worker
-          image: ${{ steps.image.outputs.image }}
-
-      # Migrations run ONCE as a one-off task, never on container start (avoids N replicas racing).
-      - name: Run DB migrations (fleet all tenants)
-        run: |
-          TD_ARN=$(aws ecs register-task-definition \
-            --cli-input-json file://${{ steps.td-api.outputs.task-definition }} \
-            --query 'taskDefinition.taskDefinitionArn' --output text)
-          TASK_ARN=$(aws ecs run-task --cluster "$ECS_CLUSTER" --launch-type FARGATE \
-            --task-definition "$TD_ARN" \
-            --network-configuration "awsvpcConfiguration={subnets=[${{ vars.PRIVATE_SUBNETS }}],securityGroups=[${{ vars.APP_SECURITY_GROUP }}],assignPublicIp=DISABLED}" \
-            --overrides '{"containerOverrides":[{"name":"api","command":["node","dist/db/migrate-all.js"]}]}' \
-            --query 'tasks[0].taskArn' --output text)
-          echo "Waiting for migration task $TASK_ARN to finish..."
-          aws ecs wait tasks-stopped --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN"
-          CODE=$(aws ecs describe-tasks --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN" \
-            --query 'tasks[0].containers[0].exitCode' --output text)
-          if [ "$CODE" != "0" ]; then
-            REASON=$(aws ecs describe-tasks --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN" \
-              --query 'tasks[0].stoppedReason' --output text)
-            echo "Migration task failed with exit code $CODE. Reason: $REASON"
-            exit 1
-          fi
-          echo "Migration task succeeded with exit code 0."
-
-      - uses: aws-actions/amazon-ecs-deploy-task-definition@135af6c0ea24f888dcaad892bce3b31cc9e5da64 # v2.1.2
-        with:
-          task-definition: ${{ steps.td-api.outputs.task-definition }}
-          service: ${{ env.API_SERVICE }}
-          cluster: ${{ env.ECS_CLUSTER }}
-          wait-for-service-stability: true # rolling deploy; ECS rolls back if health checks fail
-
-      - uses: aws-actions/amazon-ecs-deploy-task-definition@135af6c0ea24f888dcaad892bce3b31cc9e5da64 # v2.1.2
-        with:
-          task-definition: ${{ steps.td-worker.outputs.task-definition }}
-          service: ${{ env.WORKER_SERVICE }}
-          cluster: ${{ env.ECS_CLUSTER }}
-          wait-for-service-stability: true
-
-      - name: Post-deploy smoke test (/health/live and /health/ready)
-        run: |
-          if [ -n "$PROD_API_BASE_URL" ]; then
-            echo "Verifying API live probe..."
-            curl -f --retry 5 --retry-delay 5 --max-time 10 "$PROD_API_BASE_URL/health/live"
-            echo "Verifying API ready probe..."
-            curl -f --retry 3 --retry-delay 5 --max-time 10 "$PROD_API_BASE_URL/health/ready"
-            echo "Smoke test passed successfully."
-          else
-            echo "ERROR: PROD_API_BASE_URL is not set; remote smoke test cannot be skipped."
-            exit 1
-          fi
-        env:
-          PROD_API_BASE_URL: ${{ vars.PROD_API_BASE_URL }}
+  # Deployment is handled by Render using render.yaml (AWS ECS deploy removed).

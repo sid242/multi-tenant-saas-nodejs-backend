@@ -28,6 +28,7 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY drizzle ./drizzle
+COPY scripts/start-all.mjs ./scripts/start-all.mjs
 
 USER node
 EXPOSE 3000

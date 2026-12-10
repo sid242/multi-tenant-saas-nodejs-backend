@@ -46,6 +46,7 @@ const worker = launch('queue-worker', workerPath);
 function shutdown(exitCode = 0) {
   if (isShuttingDown) return;
   isShuttingDown = true;
+  process.exitCode = exitCode;
 
   console.log('[supervisor] Shutting down children...');
 

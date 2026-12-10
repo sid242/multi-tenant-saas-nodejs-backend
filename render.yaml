@@ -1,0 +1,133 @@
+# Render Blueprint — Docker Deployment (Free Tier Active + Paid Production Template)
+# Docs: https://render.com/docs/blueprint-spec
+#
+# CURRENT MODE: Free Tier (single web service running API + BullMQ worker via scripts/start-all.mjs)
+#
+# IMPORTANT NOTES:
+# 1. Database Migrations on Free Tier:
+#    Render Free web services do NOT support `preDeployCommand`. Never run migrations
+#    concurrently inside API/worker startup. Run `npm run db:migrate:all` manually from
+#    your machine (pointing DATABASE_URL / DATABASE_MIGRATION_URL at your managed DB)
+#    before deploying schema changes, following expand-and-contract practices.
+# 2. Redis & BullMQ:
+#    State (`REDIS_URL`) and BullMQ (`QUEUE_REDIS_URL`) require `noeviction`.
+#    `CACHE_REDIS_URL`, `QUEUE_REDIS_URL`, and `SOCKET_REDIS_URL` fall back to `REDIS_URL`
+#    when omitted, or can be set independently for dedicated Redis instances.
+# 3. Upgrading to Paid Production (Recommended for scale):
+#    Render background workers (`type: worker`) and `preDeployCommand` require paid plans.
+#    To split into separate API + Worker services:
+#      - Set `plan: starter` (or higher) on `app-api`, change `dockerCommand` to
+#        `node dist/server.js`, and uncomment `preDeployCommand: node dist/db/migrate-all.js`.
+#      - Uncomment the `app-worker` service below (`dockerCommand: node dist/worker.js`).
+
+envVarGroups:
+  - name: app-shared-env
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: APP_PROTOCOL
+        value: https
+      - key: CORS_ALLOW_LAN
+        value: 'false'
+      - key: EMAIL_PROVIDER
+        value: smtp
+      - key: S3_FORCE_PATH_STYLE
+        value: 'true'
+      - key: AWS_REGION
+        value: ap-south-1
+      - key: SMTP_PORT
+        value: '465'
+      - key: SMTP_SECURE
+        value: 'true'
+      # External / Secret values (configure in Render Dashboard, never commit to Git)
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_MIGRATION_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: CACHE_REDIS_URL
+        sync: false
+      - key: QUEUE_REDIS_URL
+        sync: false
+      - key: SOCKET_REDIS_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: APP_BASE_DOMAIN
+        sync: false
+      - key: PLATFORM_HOST
+        sync: false
+      - key: CUSTOM_DOMAIN_CNAME_TARGET
+        sync: false
+      - key: BFF_SHARED_SECRET
+        sync: false
+      - key: INTERNAL_API_SECRET
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: JWT_PLATFORM_SECRET
+        sync: false
+      - key: JWT_SUPPORT_SECRET
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM_EMAIL
+        sync: false
+
+services:
+  - type: web
+    name: app-api
+    plan: free
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Free tier single-container supervisor (API + BullMQ worker).
+    # For paid split deployment, change to `node dist/server.js` and enable preDeployCommand + app-worker.
+    dockerCommand: node scripts/start-all.mjs
+    healthCheckPath: /health/ready
+    # Paid plan only:
+    # preDeployCommand: node dist/db/migrate-all.js
+    autoDeployTrigger: commit
+    envVars:
+      - fromGroup: app-shared-env
+      - key: APP_NAME
+        value: api
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: '1'
+
+  # Paid plan only — dedicated BullMQ worker using the same Docker image:
+  # - type: worker
+  #   name: app-worker
+  #   plan: starter
+  #   runtime: docker
+  #   dockerfilePath: ./Dockerfile
+  #   dockerContext: .
+  #   dockerCommand: node dist/worker.js
+  #   autoDeployTrigger: commit
+  #   envVars:
+  #     - fromGroup: app-shared-env
+  #     - key: APP_NAME
+  #       value: worker
