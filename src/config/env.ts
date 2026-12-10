@@ -44,9 +44,18 @@ const schema = z.object({
   DEDICATED_POOL_MAX_TENANTS: z.coerce.number().int().min(1).max(200).default(20),
   DEDICATED_POOL_SIZE: z.coerce.number().int().min(1).max(20).default(5),
   REDIS_URL: z.string().default('redis://localhost:6379'),
-  CACHE_REDIS_URL: z.string().optional(),
-  QUEUE_REDIS_URL: z.string().optional(),
-  SOCKET_REDIS_URL: z.string().optional(),
+  CACHE_REDIS_URL: z
+    .string()
+    .optional()
+    .transform((val) => (val?.trim() ? val : undefined)),
+  QUEUE_REDIS_URL: z
+    .string()
+    .optional()
+    .transform((val) => (val?.trim() ? val : undefined)),
+  SOCKET_REDIS_URL: z
+    .string()
+    .optional()
+    .transform((val) => (val?.trim() ? val : undefined)),
 
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),

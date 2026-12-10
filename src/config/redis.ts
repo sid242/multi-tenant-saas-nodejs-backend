@@ -20,7 +20,8 @@ export function createRedis(
     env.NODE_ENV === 'test' ||
     process.argv.includes('--test') ||
     process.execArgv.includes('--test');
-  const client = new Redis(url, {
+  const resolvedUrl = url?.trim() ? url : env.REDIS_URL;
+  const client = new Redis(resolvedUrl, {
     connectionName: `${env.APP_NAME}:${name}`,
     maxRetriesPerRequest: forBull ? null : 2,
     enableReadyCheck: !isTest,
