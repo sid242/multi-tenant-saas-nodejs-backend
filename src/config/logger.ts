@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import pino from 'pino';
 
@@ -42,7 +43,20 @@ function getCallerLocation(): string | undefined {
   return undefined;
 }
 
-// JSON to stdout in prod (ECS awslogs -> CloudWatch), pretty in dev.
+function canUsePinoPretty(): boolean {
+  if (env.NODE_ENV !== 'development' && env.NODE_ENV !== 'stage') {
+    return false;
+  }
+  try {
+    const require = createRequire(import.meta.url);
+    require.resolve('pino-pretty');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// JSON to stdout in prod (or when pino-pretty is not installed), pretty in dev/stage.
 export const logger = pino({
   level: env.LOG_LEVEL,
   base: { service: env.APP_NAME, env: env.NODE_ENV },
@@ -96,7 +110,7 @@ export const logger = pino({
     ],
     censor: '[REDACTED]',
   },
-  ...((env.NODE_ENV === 'development' || env.NODE_ENV === 'stage') && {
+  ...(canUsePinoPretty() && {
     transport: {
       target: 'pino-pretty',
       options: { colorize: true, translateTime: 'SYS:HH:MM:ss' },
