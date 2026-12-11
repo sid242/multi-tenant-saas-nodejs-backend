@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { SUPPORTED_LOCALES } from '@/lib/i18n';
+import { isValidPublicAssetInput, normalizePublicAssetInput } from '@/lib/s3';
 
 export const updateMeDto = z.object({
   firstName: z.string().min(1).max(50).optional(),
@@ -8,7 +9,13 @@ export const updateMeDto = z.object({
   locale: z.enum(SUPPORTED_LOCALES).optional(),
   timezone: z.string().min(1).max(50).optional(),
   dateFormat: z.string().min(1).max(20).optional(),
-  avatarUrl: z.string().url('Must be a valid URL').nullable().optional(),
+  avatarUrl: z
+    .string()
+    .trim()
+    .refine(isValidPublicAssetInput, 'Must be a valid storage path or URL')
+    .transform(normalizePublicAssetInput)
+    .nullable()
+    .optional(),
   phoneNumber: z
     .preprocess(
       (val) => {

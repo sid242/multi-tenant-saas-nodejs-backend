@@ -257,3 +257,68 @@ export function buildS3PublicUrl(key: string): string {
   }
   return `https://${env.S3_BUCKET}.s3.${env.AWS_REGION}.amazonaws.com/${key}`;
 }
+
+const SAFE_AVATAR_KEY_RE = /^avatars\/[a-zA-Z0-9._/-]+$/;
+const SAFE_BRANDING_KEY_RE = /^tenants\/[a-zA-Z0-9-]+\/branding\/[a-zA-Z0-9._-]+$/;
+
+/**
+ * Validates that a storage key belongs exclusively to public-facing avatar or tenant branding prefixes
+ * and contains no path traversal segments.
+ */
+export function isSafePublicAssetKey(key: string): boolean {
+  if (!key || key.includes('..') || key.includes('\\') || key.startsWith('/')) return false;
+  return SAFE_AVATAR_KEY_RE.test(key) || SAFE_BRANDING_KEY_RE.test(key);
+}
+
+/**
+ * Extracts a safe relative storage key from either a raw key or a legacy full S3/MinIO URL.
+ * Returns null for external URLs or unsafe paths.
+ */
+export function extractPublicAssetKey(value?: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (isSafePublicAssetKey(trimmed)) return trimmed;
+
+  try {
+    const parsed = new URL(trimmed);
+    const path = decodeURIComponent(parsed.pathname).replace(/^\/+/, '');
+    const bucketPrefix = `${env.S3_BUCKET}/`;
+    const withoutBucket = path.startsWith(bucketPrefix) ? path.slice(bucketPrefix.length) : path;
+    if (isSafePublicAssetKey(withoutBucket)) return withoutBucket;
+
+    const avatarsIdx = path.indexOf('avatars/');
+    if (avatarsIdx !== -1) {
+      const candidate = path.slice(avatarsIdx);
+      if (isSafePublicAssetKey(candidate)) return candidate;
+    }
+    const tenantsIdx = path.indexOf('tenants/');
+    if (tenantsIdx !== -1) {
+      const candidate = path.slice(tenantsIdx);
+      if (isSafePublicAssetKey(candidate)) return candidate;
+    }
+  } catch {
+    /* not a URL */
+  }
+  return null;
+}
+
+/**
+ * Validates an avatar or branding asset value: accepts either a relative storage key
+ * (`avatars/...` or `tenants/.../branding/...`) or an http(s) URL, normalizing legacy
+ * S3/MinIO URLs to their relative storage key.
+ */
+export function normalizePublicAssetInput(value: string): string {
+  return extractPublicAssetKey(value) ?? value.trim();
+}
+
+export function isValidPublicAssetInput(value: string): boolean {
+  const trimmed = value.trim();
+  if (isSafePublicAssetKey(trimmed)) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}

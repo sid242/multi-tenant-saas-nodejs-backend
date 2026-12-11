@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { normalizeLocale } from '@/lib/i18n';
+import { isValidPublicAssetInput, normalizePublicAssetInput } from '@/lib/s3';
 import { TENANT_STATUSES } from '@/modules/tenants/tenant.constants';
 import { tenantSlugSchema } from '@/modules/tenants/tenants.dto';
 
@@ -75,7 +76,13 @@ export type LoginStaffDto = z.infer<typeof loginStaffDto>;
 
 export const updateStaffDto = z.object({
   displayName: z.string().trim().min(2).max(100).optional(),
-  avatarUrl: z.string().url().nullable().optional(),
+  avatarUrl: z
+    .string()
+    .trim()
+    .refine(isValidPublicAssetInput, 'Must be a valid storage path or URL')
+    .transform(normalizePublicAssetInput)
+    .nullable()
+    .optional(),
   employeeCode: z.string().trim().max(50).nullable().optional(),
   department: z.string().trim().max(100).nullable().optional(),
   jobTitle: z.string().trim().max(100).nullable().optional(),
@@ -86,7 +93,13 @@ export type UpdateStaffDto = z.infer<typeof updateStaffDto>;
 
 export const updatePlatformProfileDto = z.object({
   displayName: z.string().trim().min(2).max(100).optional(),
-  avatarUrl: z.string().url().nullable().optional(),
+  avatarUrl: z
+    .string()
+    .trim()
+    .refine(isValidPublicAssetInput, 'Must be a valid storage path or URL')
+    .transform(normalizePublicAssetInput)
+    .nullable()
+    .optional(),
   department: z.string().trim().max(100).nullable().optional(),
   jobTitle: z.string().trim().max(100).nullable().optional(),
 });

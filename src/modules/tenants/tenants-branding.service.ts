@@ -307,15 +307,11 @@ export async function generateBrandingUploadUrl(
     expiresIn: 300,
   });
 
-  const publicUrl = env.S3_ENDPOINT
-    ? `${env.S3_ENDPOINT}/${env.S3_BUCKET}/${key}`
-    : `https://${env.S3_BUCKET}.s3.${env.AWS_REGION}.amazonaws.com/${key}`;
-
   return {
     uploadUrl: post.url,
     fields: post.fields,
     key,
-    publicUrl,
+    publicUrl: key,
   };
 }
 

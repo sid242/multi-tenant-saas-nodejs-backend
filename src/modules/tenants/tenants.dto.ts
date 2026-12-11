@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-import { MEMBER_STATUSES } from '@/modules/access/members/member.constants';
-
 import { normalizeLocale } from '@/lib/i18n';
+import { isValidPublicAssetInput, normalizePublicAssetInput } from '@/lib/s3';
+import { MEMBER_STATUSES } from '@/modules/access/members/member.constants';
 
 export const RESERVED_SLUGS = [
   'www',
@@ -148,7 +148,13 @@ export const updateMemberDto = z.object({
   startDate: z.coerce.date().optional().nullable(),
   endDate: z.coerce.date().optional().nullable(),
   workEmail: z.string().trim().email().optional().nullable(),
-  avatarUrl: z.string().trim().url().optional().nullable(),
+  avatarUrl: z
+    .string()
+    .trim()
+    .refine(isValidPublicAssetInput, 'Must be a valid storage path or URL')
+    .transform(normalizePublicAssetInput)
+    .optional()
+    .nullable(),
 });
 export type UpdateMemberDto = z.infer<typeof updateMemberDto>;
 
@@ -255,9 +261,30 @@ const hexColorRegex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 export const updateTenantBrandingDto = z.object({
   companyName: z.string().trim().max(100).optional().nullable(),
-  logoUrl: z.string().trim().url().optional().or(z.literal('')).nullable(),
-  logoDarkUrl: z.string().trim().url().optional().or(z.literal('')).nullable(),
-  faviconUrl: z.string().trim().url().optional().or(z.literal('')).nullable(),
+  logoUrl: z
+    .string()
+    .trim()
+    .refine(isValidPublicAssetInput, 'Must be a valid storage path or URL')
+    .transform(normalizePublicAssetInput)
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
+  logoDarkUrl: z
+    .string()
+    .trim()
+    .refine(isValidPublicAssetInput, 'Must be a valid storage path or URL')
+    .transform(normalizePublicAssetInput)
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
+  faviconUrl: z
+    .string()
+    .trim()
+    .refine(isValidPublicAssetInput, 'Must be a valid storage path or URL')
+    .transform(normalizePublicAssetInput)
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
   primaryColor: z.string().trim().regex(hexColorRegex, 'Invalid hex color code').optional(),
   accentColor: z.string().trim().regex(hexColorRegex, 'Invalid hex color code').optional(),
   secondaryColor: z
@@ -301,7 +328,14 @@ export const updateTenantBrandingDto = z.object({
     .nullable(),
   authHeadline: z.string().trim().max(150).optional().nullable().or(z.literal('')),
   authSubtitle: z.string().trim().max(300).optional().nullable().or(z.literal('')),
-  authCoverUrl: z.string().trim().url().optional().or(z.literal('')).nullable(),
+  authCoverUrl: z
+    .string()
+    .trim()
+    .refine(isValidPublicAssetInput, 'Must be a valid storage path or URL')
+    .transform(normalizePublicAssetInput)
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
   authLayout: z.enum(['SPLIT', 'CARD']).optional().nullable(),
   hideWatermark: z.boolean().optional().nullable(),
   customDomain: z

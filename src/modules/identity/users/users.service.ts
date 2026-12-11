@@ -171,12 +171,10 @@ export async function getAvatarUploadUrl(userId: string, dto: AvatarUploadUrlDto
     expiresIn: 300,
   });
 
-  const publicUrl = buildS3PublicUrl(key);
-
   return {
     upload,
     fileKey: key,
-    publicUrl,
+    publicUrl: key,
   };
 }
 

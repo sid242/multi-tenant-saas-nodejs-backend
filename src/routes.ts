@@ -1,9 +1,12 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
+import { z } from 'zod';
 
 import { env } from '@/config/env';
+import { asyncHandler } from '@/lib/async-handler';
 import { AppError } from '@/lib/errors';
 import { LOCALES_METADATA } from '@/lib/i18n';
 import { AppResponse } from '@/lib/responses';
+import { createDownloadUrl, extractPublicAssetKey } from '@/lib/s3';
 import { validate } from '@/middleware/validate';
 import groupRoutes from '@/modules/access/groups/groups.routes';
 import { requireAuth } from '@/modules/access/guards/auth';
@@ -125,6 +128,19 @@ router.use('/feedback', feedbackRouter);
 router.use('/geo', geoRoutes);
 router.use('/addresses', addressRoutes);
 router.get('/public/plans', billingController.listPublicPlans);
+router.get(
+  '/public/assets',
+  validate({ query: z.object({ key: z.string().trim().min(1).max(500) }) }),
+  asyncHandler(async (req, res) => {
+    const rawKey = (req.valid?.query as { key: string }).key;
+    const key = extractPublicAssetKey(rawKey);
+    if (!key) {
+      throw AppError.notFound('Asset not found');
+    }
+    res.set('Cache-Control', 'no-store');
+    return res.redirect(302, await createDownloadUrl(key, 300, { disposition: 'inline' }));
+  }),
+);
 router.get('/meta/locales', (_req, res) => {
   return AppResponse.ok(Object.values(LOCALES_METADATA)).send(res);
 });
