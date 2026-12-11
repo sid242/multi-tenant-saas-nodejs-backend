@@ -1253,14 +1253,20 @@ export async function verifyTenantSubscriptionPayment(
   const rzpAmount = Number(rzpPayment.amount ?? 0);
   const rzpCurrency = (rzpPayment.currency ?? '').toUpperCase();
 
+  // eMandate subscription authentication registers a 0-amount authorized mandate before the first debit.
+  const isZeroAmountMandateAuth =
+    rzpPayment.method === 'emandate' &&
+    rzpAmount === 0 &&
+    (rzpSub.status === 'active' || rzpSub.status === 'authenticated');
+
   if (
-    rzpAmount !== expectedAmount ||
+    (!isZeroAmountMandateAuth && rzpAmount !== expectedAmount) ||
     (rzpCurrency && rzpCurrency !== (plan.currency || 'INR').toUpperCase())
   ) {
     throw AppError.badRequest('Payment amount or currency does not match subscription plan');
   }
 
-  if (rzpPayment.status === 'authorized') {
+  if (rzpPayment.status === 'authorized' && rzpAmount > 0) {
     await razorpayGateway.captureRazorpayPayment(
       dto.razorpay_payment_id,
       rzpAmount,
