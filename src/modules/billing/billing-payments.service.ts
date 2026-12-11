@@ -29,8 +29,11 @@ import type {
 } from './billing.dto';
 import { billingRepo } from './billing.repository';
 import { calculateGstBreakdown } from './billing.tax';
+import { PAYMENT_STATUS } from './payment.constants';
 import { DEFAULT_PLAN_KEY } from './plans.defaults';
 import { razorpayGateway, type RazorpayWebhookPayload } from './providers/razorpay';
+import { RAZORPAY_WEBHOOK_EVENTS } from './providers/razorpay/razorpay.constants';
+import { SUBSCRIPTION_STATUS } from './subscription.constants';
 
 // ==========================================
 // 5. Webhooks & Idempotent Processing
@@ -406,26 +409,26 @@ async function dispatchRazorpayWebhookEvent(eventType: string, payload: unknown)
   const rEntity = razorpayData?.refund?.entity;
 
   switch (eventType) {
-    case 'payment.captured':
-    case 'order.paid':
+    case RAZORPAY_WEBHOOK_EVENTS.PAYMENT_CAPTURED:
+    case RAZORPAY_WEBHOOK_EVENTS.ORDER_PAID:
       await handleRazorpayPaymentCaptured(pEntity, oEntity);
       break;
-    case 'payment.authorized': {
+    case RAZORPAY_WEBHOOK_EVENTS.PAYMENT_AUTHORIZED: {
       const localPayment = await findLocalPaymentForWebhook(pEntity, oEntity);
-      if (localPayment && localPayment.status === 'CREATED') {
+      if (localPayment && localPayment.status === PAYMENT_STATUS.CREATED) {
         await billingRepo.updatePayment(localPayment.id, {
-          status: 'AUTHORIZED',
+          status: PAYMENT_STATUS.AUTHORIZED,
           providerPaymentId: pEntity?.id ?? localPayment.providerPaymentId,
           paymentMethod: pEntity?.method ?? localPayment.paymentMethod,
         });
       }
       break;
     }
-    case 'payment.failed': {
+    case RAZORPAY_WEBHOOK_EVENTS.PAYMENT_FAILED: {
       const localPayment = await findLocalPaymentForWebhook(pEntity, oEntity);
       if (localPayment) {
         await billingRepo.updatePayment(localPayment.id, {
-          status: 'FAILED',
+          status: PAYMENT_STATUS.FAILED,
           providerPaymentId: pEntity?.id ?? localPayment.providerPaymentId,
           failureCode: pEntity?.error_code ?? 'PAYMENT_FAILED',
           failureDescription: pEntity?.error_description ?? 'Payment attempt failed',
@@ -452,7 +455,7 @@ async function dispatchRazorpayWebhookEvent(eventType: string, payload: unknown)
             providerInvoiceId: pEntity?.invoice_id,
             amountMinor: Number(pEntity?.amount ?? 0),
             currency: (pEntity?.currency ?? 'INR').toUpperCase(),
-            status: 'FAILED',
+            status: PAYMENT_STATUS.FAILED,
             paymentMethod: pEntity?.method,
             failureCode: pEntity?.error_code ?? 'PAYMENT_FAILED',
             failureDescription: pEntity?.error_description ?? 'Subscription payment failed',
@@ -464,24 +467,24 @@ async function dispatchRazorpayWebhookEvent(eventType: string, payload: unknown)
       }
       break;
     }
-    case 'subscription.authenticated':
-    case 'subscription.activated':
-    case 'subscription.charged':
+    case RAZORPAY_WEBHOOK_EVENTS.SUBSCRIPTION_AUTHENTICATED:
+    case RAZORPAY_WEBHOOK_EVENTS.SUBSCRIPTION_ACTIVATED:
+    case RAZORPAY_WEBHOOK_EVENTS.SUBSCRIPTION_CHARGED:
       await handleRazorpaySubscriptionActive(eventType, sEntity, pEntity);
       break;
-    case 'subscription.halted':
-    case 'subscription.pending':
-    case 'subscription.paused':
-      await handleRazorpaySubscriptionTransition(eventType, 'PAST_DUE', sEntity);
+    case RAZORPAY_WEBHOOK_EVENTS.SUBSCRIPTION_HALTED:
+    case RAZORPAY_WEBHOOK_EVENTS.SUBSCRIPTION_PENDING:
+    case RAZORPAY_WEBHOOK_EVENTS.SUBSCRIPTION_PAUSED:
+      await handleRazorpaySubscriptionTransition(eventType, SUBSCRIPTION_STATUS.PAST_DUE, sEntity);
       break;
-    case 'subscription.resumed':
-      await handleRazorpaySubscriptionTransition(eventType, 'ACTIVE', sEntity);
+    case RAZORPAY_WEBHOOK_EVENTS.SUBSCRIPTION_RESUMED:
+      await handleRazorpaySubscriptionTransition(eventType, SUBSCRIPTION_STATUS.ACTIVE, sEntity);
       break;
-    case 'subscription.cancelled':
-    case 'subscription.completed':
-      await handleRazorpaySubscriptionTransition(eventType, 'CANCELED', sEntity);
+    case RAZORPAY_WEBHOOK_EVENTS.SUBSCRIPTION_CANCELLED:
+    case RAZORPAY_WEBHOOK_EVENTS.SUBSCRIPTION_COMPLETED:
+      await handleRazorpaySubscriptionTransition(eventType, SUBSCRIPTION_STATUS.CANCELED, sEntity);
       break;
-    case 'refund.created': {
+    case RAZORPAY_WEBHOOK_EVENTS.REFUND_CREATED: {
       const refundId = rEntity?.id;
       const paymentId = rEntity?.payment_id;
       if (!refundId) break;
@@ -503,7 +506,7 @@ async function dispatchRazorpayWebhookEvent(eventType: string, payload: unknown)
       }
       break;
     }
-    case 'refund.processed': {
+    case RAZORPAY_WEBHOOK_EVENTS.REFUND_PROCESSED: {
       const refundId = rEntity?.id;
       if (!refundId) break;
       const localRefund = await billingRepo.findRefundByProviderRefundId(refundId);
@@ -515,7 +518,7 @@ async function dispatchRazorpayWebhookEvent(eventType: string, payload: unknown)
       }
       break;
     }
-    case 'refund.failed':
+    case RAZORPAY_WEBHOOK_EVENTS.REFUND_FAILED:
       if (rEntity?.id) await handleRazorpayRefundFailed(rEntity.id);
       break;
   }
