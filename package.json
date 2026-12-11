@@ -76,7 +76,7 @@
     "ipaddr.js": "2.5.0",
     "jose": "^6.2.18",
     "jsonwebtoken": "^9.0.2",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.3",
     "otpauth": "^9.6.0",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
