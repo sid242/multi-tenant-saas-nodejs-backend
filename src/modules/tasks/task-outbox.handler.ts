@@ -11,7 +11,7 @@ import {
 } from '@/db/schema';
 import { primaryDbHandle } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
-import { notify } from '@/modules/notifications/notifications.service';
+import { notify, notifyStaffPush } from '@/modules/notifications/notifications.service';
 import { emitToStaff, emitToWorkspaceUser } from '@/sockets/emitter';
 
 export interface TaskOutboxEventInput {
@@ -147,7 +147,7 @@ async function handleTenantTaskOutbox(
 }
 
 async function handlePlatformTaskOutbox(
-  _eventId: string,
+  eventId: string,
   eventType: string,
   taskId: string,
   payload: Record<string, unknown>,
@@ -189,6 +189,23 @@ async function handlePlatformTaskOutbox(
         eq(platformStaff.status, 'ACTIVE'),
       ),
     );
+
+  if (activeStaff.length === 0) return;
+
+  const catalogType = eventType === 'task.commented' ? 'task.comment_added' : eventType;
+  const body = (TASK_EVENT_MESSAGES[eventType] ?? (() => `Task "${task.title}" updated`))(
+    task.title,
+  );
+  const link = `/platform/tasks?taskId=${encodeURIComponent(taskId)}`;
+
+  await notifyStaffPush({
+    staffIds: activeStaff.map((s) => s.id),
+    type: catalogType,
+    title: body,
+    body,
+    link,
+    referenceId: eventId,
+  }).catch(() => undefined);
 
   for (const staff of activeStaff) {
     emitToStaff(staff.id, eventType, { taskId, title: task.title });
