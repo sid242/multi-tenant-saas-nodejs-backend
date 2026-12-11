@@ -74,7 +74,7 @@
     "i18next": "^27.2.10",
     "ioredis": "^6.0.0",
     "ipaddr.js": "2.5.0",
-    "jose": "^6.2.18",
+    "jose": "^6.3.0",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^10.6.1",
     "otpauth": "^9.6.0",
