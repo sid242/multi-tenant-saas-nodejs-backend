@@ -520,8 +520,11 @@ export async function removeTenantEntitlementOverride(
 /**
  * Finds tenant subscription.
  */
-export async function findTenantSubscription(tenantId: string): Promise<Subscription | null> {
-  const [record] = await db
+export async function findTenantSubscription(
+  tenantId: string,
+  executor: DbExecutor = db,
+): Promise<Subscription | null> {
+  const [record] = await executor
     .select()
     .from(subscriptions)
     .where(eq(subscriptions.tenantId, tenantId))
@@ -625,6 +628,8 @@ export async function listSubscriptionsForPlatform(options?: ListPlatformSubscri
   if (options?.billingInterval && options.billingInterval !== 'ALL') {
     conditions.push(eq(subscriptions.billingInterval, options.billingInterval));
   }
+  if (options?.complimentary)
+    conditions.push(eq(subscriptions.isComplimentary, options.complimentary === 'true'));
   if (options?.provider) {
     conditions.push(eq(subscriptions.provider, options.provider));
   }

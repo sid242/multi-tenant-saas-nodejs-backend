@@ -101,20 +101,39 @@ export const updateSubscriptionDto = z.object({
   internalNotes: z.string().trim().max(1000).optional(),
 });
 
-export const assignSubscriptionDto = z.object({
-  tenantId: z.string().uuid(),
-  planKey: z.string().trim().min(1).max(50).toUpperCase(),
-  startDate: z.coerce.date().optional(),
-  isTrial: z.boolean().default(false),
-  trialEndsAt: z.coerce.date().optional(),
-  billingInterval: z.enum(['MONTHLY', 'ANNUAL', 'LIFETIME']).default('MONTHLY'),
-  billingEmail: z.string().email().optional(),
-  seatCount: z.coerce.number().int().min(1).default(1),
-  prorate: z.boolean().default(false),
-  internalNotes: z.string().trim().max(1000).optional(),
-});
+export const assignSubscriptionDto = z
+  .object({
+    tenantId: z.string().uuid(),
+    planKey: z.string().trim().min(1).max(50).toUpperCase(),
+    startDate: z.coerce.date().optional(),
+    grantType: z.enum(['TRIAL', 'COMPLIMENTARY', 'PERMANENT']),
+    endsAt: z.coerce
+      .date()
+      .refine((value) => value > new Date(), 'End date must be in the future')
+      .optional(),
+    reason: z.string().trim().min(10).max(1000).optional(),
+    cancelProviderSubscription: z.enum(['AT_PERIOD_END', 'IMMEDIATELY']).optional(),
+    billingInterval: z.enum(['MONTHLY', 'ANNUAL', 'LIFETIME']).default('MONTHLY'),
+    billingEmail: z.string().email().optional(),
+    seatCount: z.coerce.number().int().min(1).default(1),
+    internalNotes: z.string().trim().max(1000).optional(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (value.grantType === 'COMPLIMENTARY' && !value.endsAt)
+      context.addIssue({ code: 'custom', path: ['endsAt'], message: 'GRANT_END_DATE_REQUIRED' });
+    if (value.grantType !== 'TRIAL' && !value.reason)
+      context.addIssue({ code: 'custom', path: ['reason'], message: 'GRANT_REASON_REQUIRED' });
+    if (value.endsAt && value.startDate && value.endsAt <= value.startDate)
+      context.addIssue({
+        code: 'custom',
+        path: ['endsAt'],
+        message: 'End date must follow start date',
+      });
+  });
 
 export const listPlatformSubscriptionsQueryDto = z.object({
+  complimentary: z.enum(['true', 'false']).optional(),
   tenantId: z.string().uuid().optional(),
   planKey: z.string().trim().optional(),
   status: z
@@ -185,7 +204,9 @@ export const createInvoiceDto = z.object({
   billingPeriodStart: z.coerce.date().optional(),
   billingPeriodEnd: z.coerce.date().optional(),
   dueDate: z.coerce.date().optional(),
-  status: z.enum([INVOICE_STATUS.DRAFT, INVOICE_STATUS.OPEN, INVOICE_STATUS.PAID]).default(INVOICE_STATUS.OPEN),
+  status: z
+    .enum([INVOICE_STATUS.DRAFT, INVOICE_STATUS.OPEN, INVOICE_STATUS.PAID])
+    .default(INVOICE_STATUS.OPEN),
 });
 
 export const updateInvoiceStatusDto = z.object({
@@ -198,6 +219,12 @@ export const updateInvoiceStatusDto = z.object({
 // ==========================================
 
 export const checkoutOrderDto = z.object({
+  couponCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9_-]{3,32}$/)
+    .optional(),
   planKey: z.string().trim().min(1).max(50).toUpperCase(),
   billingInterval: z.enum(['MONTHLY', 'ANNUAL']).default('MONTHLY'),
 });

@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 
 import { asyncHandler } from '@/lib/async-handler';
+import { AppError } from '@/lib/errors';
+import { getClientHost } from '@/lib/request-context';
 import { AppResponse } from '@/lib/responses';
 
 import * as domains from './sso-domains.service';
@@ -9,7 +11,7 @@ import { ssoService } from './sso.service';
 
 export const getTenantSsoConfig = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant?.id ?? String(req.params.tenantId);
-  const config = await ssoService.getTenantSsoConfig(tenantId);
+  const config = await ssoService.getTenantSsoConfig(tenantId, req.user?.id);
   AppResponse.ok(config, 'Tenant SSO configuration retrieved').send(res);
 });
 
@@ -29,6 +31,12 @@ export const getSpMetadata = asyncHandler(async (req: Request, res: Response) =>
   const xml = await ssoService.getSpMetadata(tenantId, req.headers.host);
   res.setHeader('Content-Type', 'application/xml');
   res.send(xml);
+});
+
+export const setSsoBreakGlass = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant?.id ?? String(req.params.tenantId);
+  const result = await ssoService.setOwnerBreakGlass(tenantId, req.user!.id, req.body.enabled);
+  AppResponse.ok(result, 'Break-glass access updated').send(res);
 });
 
 export const createScimToken = asyncHandler(async (req: Request, res: Response) => {
@@ -66,7 +74,7 @@ export const lookupSso = asyncHandler(async (req: Request, res: Response) => {
 
 export const initiateSso = asyncHandler(async (req: Request, res: Response) => {
   const query = (req.valid?.query ?? req.query) as SsoInitiateQueryDto;
-  const result = await ssoService.initiateSso(query, req.headers.host);
+  const result = await ssoService.initiateSso(query, req.headers.host, getClientHost());
   AppResponse.ok(result, 'SSO initiated').send(res);
 });
 
@@ -82,10 +90,21 @@ export const handleSamlAcs = asyncHandler(async (req: Request, res: Response) =>
 export const handleOidcCallback = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.params.tenantId as string | undefined;
   const query = (req.valid?.query ?? req.query) as OidcCallbackQueryDto;
-  const result = await ssoService.handleOidcCallback(query, tenantId);
+  try {
+    const result = await ssoService.handleOidcCallback(query, tenantId);
 
-  // OIDC standard flow: redirect browser to tenant canonical handoff URL
-  res.redirect(302, result.redirectUrl);
+    // OIDC standard flow: redirect browser to tenant canonical handoff URL
+    res.redirect(302, result.redirectUrl);
+  } catch (err) {
+    // The identity provider refused the sign-in: send the browser back to the login page.
+    const details =
+      err instanceof AppError ? (err.details as { loginUrl?: string } | undefined) : undefined;
+    if (err instanceof AppError && err.code === 'SSO_PROVIDER_ERROR' && details?.loginUrl) {
+      res.redirect(302, details.loginUrl);
+      return;
+    }
+    throw err;
+  }
 });
 
 /**

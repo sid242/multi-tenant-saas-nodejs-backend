@@ -86,11 +86,14 @@ export const samlAcsBodyDto = z.object({
 });
 
 export const oidcCallbackQueryDto = z.object({
-  code: z.string().min(1, 'Authorization code is required'),
+  // Error callbacks from the provider carry `error` and no `code`; the service requires `code` otherwise.
+  code: z.string().min(1).optional(),
   state: z.string().min(1, 'State token is required'),
-  error: z.string().optional(),
-  error_description: z.string().optional(),
+  error: z.string().max(100).optional(),
+  error_description: z.string().max(500).optional(),
 });
+
+export const ssoBreakGlassDto = z.object({ enabled: z.boolean() }).strict();
 
 export const ssoTenantParamDto = z.object({
   tenantId: z.string().uuid('Invalid tenant ID format'),
@@ -100,6 +103,7 @@ export type UpdateTenantSsoConfigDto = z.infer<typeof updateTenantSsoConfigDto>;
 export type TestSsoConnectionDto = z.infer<typeof testSsoConnectionDto>;
 export type CreateScimTokenDto = z.input<typeof createScimTokenDto>;
 export type RotateScimTokenDto = z.input<typeof rotateScimTokenDto>;
+export type SsoBreakGlassDto = z.infer<typeof ssoBreakGlassDto>;
 export type SsoLookupDto = z.infer<typeof ssoLookupDto>;
 export type SsoInitiateQueryDto = z.infer<typeof ssoInitiateQueryDto>;
 export type SamlAcsBodyDto = z.infer<typeof samlAcsBodyDto>;

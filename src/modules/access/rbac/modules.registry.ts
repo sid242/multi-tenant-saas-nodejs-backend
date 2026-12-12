@@ -47,3 +47,6 @@ export const SYSTEM_MODULE_DEFINITIONS: DomainModuleDefinition[] = [
   tasksModuleDefinition,
   ...optionalModuleKeys.filter(isModuleInstalled).map((key) => optionalModules[key].catalog),
 ];
+
+// Platform-only modules must never seed tenant permissions.
+export { couponsModuleDefinition } from '@/modules/coupons/coupons.permissions';

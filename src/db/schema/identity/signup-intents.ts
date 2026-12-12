@@ -12,6 +12,7 @@ export const signupIntents = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     planKey: text('planKey').notNull(),
+    couponCode: text('couponCode'),
     interval: text('interval').notNull().default('monthly'),
     expiresAt: ts('expiresAt').notNull(),
     createdAt: createdAt(),

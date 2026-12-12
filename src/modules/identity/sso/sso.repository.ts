@@ -1,9 +1,11 @@
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import {
+  tenantMembers,
   tenantScimTokens,
   tenantSsoConfigs,
   tenantSsoDomains,
+  userSsoIdentities,
   type NewTenantScimToken,
   type NewTenantSsoConfig,
   type TenantScimToken,
@@ -68,6 +70,42 @@ export class SsoRepository {
           sql`date_trunc('milliseconds', ${tenantSsoConfigs.updatedAt}) = ${configUpdatedAt.toISOString()}::timestamptz`,
         ),
       );
+  }
+
+  /** True once the user has completed at least one SSO sign-in to this workspace. */
+  async hasSsoIdentity(tenantId: string, userId: string): Promise<boolean> {
+    assertTenantScope(tenantId);
+    const [row] = await primaryDbHandle()
+      .select({ id: userSsoIdentities.id })
+      .from(userSsoIdentities)
+      .where(and(eq(userSsoIdentities.tenantId, tenantId), eq(userSsoIdentities.userId, userId)))
+      .limit(1);
+    return Boolean(row);
+  }
+
+  /** Active, non-deleted members of the workspace that have the break-glass flag. */
+  async findBreakGlassMembers(tenantId: string): Promise<Array<{ id: string; userId: string }>> {
+    assertTenantScope(tenantId);
+    return tenantDb()
+      .select({ id: tenantMembers.id, userId: tenantMembers.userId })
+      .from(tenantMembers)
+      .where(
+        and(
+          eq(tenantMembers.tenantId, tenantId),
+          eq(tenantMembers.ssoBypass, true),
+          eq(tenantMembers.status, 'ACTIVE'),
+          isNull(tenantMembers.deletedAt),
+        ),
+      );
+  }
+
+  /** Sets or clears the break-glass flag for one member. */
+  async setMemberSsoBypass(tenantId: string, memberId: string, enabled: boolean): Promise<void> {
+    assertTenantScope(tenantId);
+    await tenantDb()
+      .update(tenantMembers)
+      .set({ ssoBypass: enabled })
+      .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.id, memberId)));
   }
 
   /**

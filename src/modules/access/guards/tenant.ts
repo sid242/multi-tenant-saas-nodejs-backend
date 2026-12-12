@@ -14,6 +14,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { setRequestLocale } from '@/lib/request-context';
 import { SUPPORT_SCOPE_PRESETS } from '@/middleware/support';
 import { resolveUserPermissions, SYSTEM_ROLES } from '@/modules/access/rbac/rbac.service';
+import { isSsoAuthMethod } from '@/modules/identity/sso/sso.auth-method';
 import { ssoRepo } from '@/modules/identity/sso/sso.repository';
 import * as usersRepo from '@/modules/identity/users/users.repository';
 import * as platformRepo from '@/modules/platform/platform.repository';
@@ -211,7 +212,9 @@ async function enforceWorkspaceSso(
   const tokenIat = (req.tokenIat ?? 0) * 1000;
   const authMethod = req.authMethod || req.user?.authMethod || 'PASSWORD';
 
-  if ((authMethod === 'PASSWORD' || (tokenIat > 0 && tokenIat < enforcedAt)) && isPastGracePeriod) {
+  const sessionBeforeEnforcement = tokenIat > 0 && tokenIat < enforcedAt;
+
+  if ((!isSsoAuthMethod(authMethod) || sessionBeforeEnforcement) && isPastGracePeriod) {
     throw new AppError(
       403,
       'Single Sign-On is required for this workspace. Please re-authenticate via SSO.',

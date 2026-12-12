@@ -141,9 +141,9 @@ test('Subscription cancellation: updates status and records event without data l
     tenantId: tenantBId,
     planKey: 'PRO',
     billingInterval: 'MONTHLY',
-    isTrial: false,
+    grantType: 'PERMANENT',
+    reason: 'Integration test grant',
     seatCount: 1,
-    prorate: false,
   });
 
   const subBefore = await billingRepo.findTenantSubscription(tenantBId);

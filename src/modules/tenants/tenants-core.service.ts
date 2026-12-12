@@ -102,7 +102,7 @@ export async function createTenantOrganization(
  */
 export async function getUserSignupIntent(
   userId: string,
-): Promise<{ planKey: string; interval: 'monthly' | 'yearly' } | null> {
+): Promise<{ planKey: string; interval: 'monthly' | 'yearly'; couponCode?: string } | null> {
   const intent = await signupIntentRepo.findActiveSignupIntent(userId);
   if (!intent) return null;
 
@@ -115,6 +115,7 @@ export async function getUserSignupIntent(
   return {
     planKey: plan.key,
     interval: intent.interval === 'yearly' ? 'yearly' : 'monthly',
+    ...(intent.couponCode ? { couponCode: intent.couponCode } : {}),
   };
 }
 

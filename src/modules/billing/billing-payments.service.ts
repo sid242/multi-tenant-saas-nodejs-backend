@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
 
 import { db } from '@/config/db';
 import { env } from '@/config/env';
@@ -11,7 +12,9 @@ import {
   type Payment,
   type Subscription,
 } from '@/db/schema';
+import { couponRedemptions } from '@/db/schema/billing/coupons';
 import { AppError } from '@/lib/errors';
+import { releaseCouponReservation, reserveCouponPayment } from '@/modules/coupons/coupons.service';
 import * as platformRepo from '@/modules/platform/platform.repository';
 import { tenantsRepo } from '@/modules/tenants/tenants.repository';
 import { emitToWorkspaceUser } from '@/sockets/emitter';
@@ -131,6 +134,10 @@ async function handleRazorpaySubscriptionActive(
 
   const mode = razorpayGateway.getRazorpayMode();
   const sub = existingSub ?? (await billingRepo.findTenantSubscription(tenantId));
+  if (sub && (sub.provider !== 'razorpay' || sub.providerSubscriptionId !== rzpSubId)) {
+    logger.warn({ tenantId, rzpSubId }, 'Ignoring replaced provider subscription webhook');
+    return;
+  }
   const plan = planKey ? await billingRepo.findPlanByKey(planKey) : null;
   const billingInterval = notes.billingInterval === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY';
   const currentPeriodStart = sEntity?.current_start
@@ -345,6 +352,13 @@ async function handleRazorpaySubscriptionTransition(
     );
   }
   const activeSub = sub ?? (await billingRepo.findTenantSubscription(tenantId));
+  if (
+    activeSub &&
+    (activeSub.provider !== 'razorpay' || activeSub.providerSubscriptionId !== rzpSubId)
+  ) {
+    logger.warn({ tenantId, rzpSubId }, 'Ignoring replaced provider subscription status webhook');
+    return;
+  }
   if (activeSub) {
     const oldPlan = await billingRepo.findPlanById(activeSub.planId);
     const freePlan =
@@ -433,6 +447,7 @@ async function dispatchRazorpayWebhookEvent(eventType: string, payload: unknown)
           failureCode: pEntity?.error_code ?? 'PAYMENT_FAILED',
           failureDescription: pEntity?.error_description ?? 'Payment attempt failed',
         });
+        await releaseCouponReservation(localPayment.id);
       } else if (sEntity?.id || pEntity?.notes?.tenantId) {
         const sub = sEntity?.id ? await billingRepo.findSubscriptionByProviderId(sEntity.id) : null;
         const failedTenantId = sub?.tenantId ?? pEntity?.notes?.tenantId;
@@ -697,6 +712,33 @@ export async function activatePaidOrder(
       };
     }
 
+    const couponResult = z
+      .object({
+        coupon: z
+          .object({
+            code: z.string(),
+            couponId: z.string().uuid(),
+            couponVersion: z.number(),
+            discountMinor: z.number().int(),
+            originalAmountMinor: z.number().int(),
+          })
+          .optional(),
+      })
+      .parse(payment.metadata ?? {});
+    const couponSnapshot = couponResult.coupon;
+    if (couponSnapshot) {
+      const [applied] = await tx
+        .update(couponRedemptions)
+        .set({ status: 'APPLIED', appliedAt: new Date() })
+        .where(
+          and(
+            eq(couponRedemptions.paymentId, payment.id),
+            eq(couponRedemptions.status, 'RESERVED'),
+          ),
+        )
+        .returning();
+      if (!applied) throw AppError.conflict('Coupon reservation is no longer available');
+    }
     const paidAt = new Date();
     const [updatedPayment] = await tx
       .update(payments)
@@ -758,7 +800,12 @@ export async function activatePaidOrder(
           currentPeriodEnd,
           billingInterval: isAnnual ? 'ANNUAL' : 'MONTHLY',
           cancelAtPeriodEnd: false,
-          provider: 'razorpay',
+          provider: payment.provider,
+          providerSubscriptionId: null,
+          couponId: couponSnapshot?.couponId ?? null,
+          isComplimentary: payment.amountMinor === 0,
+          grantReason: null,
+          grantedByStaffId: null,
           mode: payment.mode,
           updatedAt: now,
         })
@@ -778,7 +825,10 @@ export async function activatePaidOrder(
           currentPeriodStart,
           currentPeriodEnd,
           billingInterval: isAnnual ? 'ANNUAL' : 'MONTHLY',
-          provider: 'razorpay',
+          provider: payment.provider,
+          providerSubscriptionId: null,
+          couponId: couponSnapshot?.couponId ?? null,
+          isComplimentary: payment.amountMinor === 0,
           mode: payment.mode,
         })
         .returning();
@@ -811,6 +861,7 @@ export async function activatePaidOrder(
         amountCents: gst.subtotalMinor,
         taxCents: gst.taxMinor,
         totalCents: payment.amountMinor,
+        discountMinor: couponSnapshot?.discountMinor ?? 0,
         subtotalMinor: gst.subtotalMinor,
         taxBreakdown: gst.taxBreakdown,
         customerSnapshot: {
@@ -823,11 +874,21 @@ export async function activatePaidOrder(
         billingPeriodStart: currentPeriodStart,
         billingPeriodEnd: currentPeriodEnd,
         lineItems: [
+          ...(couponSnapshot
+            ? [
+                {
+                  description: `Coupon ${couponSnapshot.code}`,
+                  quantity: 1,
+                  unitPriceCents: -couponSnapshot.discountMinor,
+                  totalCents: -couponSnapshot.discountMinor,
+                },
+              ]
+            : []),
           {
             description: `${plan.name} Plan (${isAnnual ? 'Annual' : 'Monthly'})`,
             quantity: 1,
-            unitPriceCents: gst.subtotalMinor,
-            totalCents: gst.subtotalMinor,
+            unitPriceCents: gst.subtotalMinor + (couponSnapshot?.discountMinor ?? 0),
+            totalCents: gst.subtotalMinor + (couponSnapshot?.discountMinor ?? 0),
           },
         ],
       })
@@ -852,6 +913,7 @@ export async function activatePaidOrder(
         planKey: plan.key,
         billingInterval: isAnnual ? 'ANNUAL' : 'MONTHLY',
         invoiceId: invoice.id,
+        coupon: couponSnapshot,
       },
     });
 
@@ -905,7 +967,25 @@ export async function activatePaidOrder(
 /**
  * Creates tenant order checkout.
  */
-export async function createTenantOrderCheckout(tenantId: string, dto: CheckoutOrderDto) {
+export async function createTenantOrderCheckout(
+  tenantId: string,
+  dto: CheckoutOrderDto,
+  actorUserId?: string,
+) {
+  if (dto.couponCode) {
+    const current = await billingRepo.findTenantSubscription(tenantId);
+    if (
+      current?.provider === 'razorpay' &&
+      current?.providerSubscriptionId &&
+      ['ACTIVE', 'TRIALING', 'PAST_DUE'].includes(current.status)
+    ) {
+      throw new AppError(
+        409,
+        'Cancel the active recurring subscription before using a coupon on a one-time order.',
+        'PAID_SUBSCRIPTION_ACTIVE',
+      );
+    }
+  }
   const tenant = await tenantsRepo.findTenantById(tenantId);
   if (!tenant) throw AppError.notFound('Tenant not found');
 
@@ -915,7 +995,7 @@ export async function createTenantOrderCheckout(tenantId: string, dto: CheckoutO
     throw AppError.badRequest(`Plan "${dto.planKey}" is not available for purchase`);
 
   const isAnnual = dto.billingInterval === 'ANNUAL';
-  const amountMinor = isAnnual ? plan.priceYearlyMinor : plan.priceMonthlyMinor;
+  let amountMinor = isAnnual ? plan.priceYearlyMinor : plan.priceMonthlyMinor;
 
   if (amountMinor <= 0) {
     throw AppError.badRequest('Free plans do not require a checkout payment');
@@ -925,7 +1005,7 @@ export async function createTenantOrderCheckout(tenantId: string, dto: CheckoutO
   }
 
   const keyId = env.RAZORPAY_KEY_ID;
-  if (!keyId) {
+  if (!keyId && !dto.couponCode) {
     throw AppError.internal('Razorpay key ID is not configured on the server');
   }
 
@@ -936,7 +1016,13 @@ export async function createTenantOrderCheckout(tenantId: string, dto: CheckoutO
     dto.billingInterval,
     15 * 60 * 1000,
   );
-  if (existingPayment && existingPayment.providerOrderId) {
+  const oldCoupon = z
+    .object({ coupon: z.object({ code: z.string() }).optional() })
+    .safeParse(existingPayment?.metadata ?? {});
+  const sameCoupon =
+    oldCoupon.success && (oldCoupon.data.coupon?.code ?? '') === (dto.couponCode ?? '');
+  if (existingPayment && !sameCoupon) await releaseCouponReservation(existingPayment.id);
+  if (existingPayment && existingPayment.providerOrderId && sameCoupon) {
     return {
       keyId,
       orderId: existingPayment.providerOrderId,
@@ -949,34 +1035,69 @@ export async function createTenantOrderCheckout(tenantId: string, dto: CheckoutO
 
   // 1. Create a local pending payment record before calling provider
   const mode = razorpayGateway.getRazorpayMode();
-  const localPayment = await billingRepo.createPayment({
-    tenantId,
-    provider: 'razorpay',
-    mode,
-    amountMinor,
-    currency: plan.currency || env.RAZORPAY_CURRENCY || 'INR',
-    status: 'CREATED',
-    metadata: {
-      planKey: plan.key,
-      planId: plan.id,
-      billingInterval: dto.billingInterval,
-      mode,
-    },
-  });
+  if (dto.couponCode && !actorUserId)
+    throw AppError.unauthorized('User required for coupon checkout');
+  const localPayment =
+    dto.couponCode && actorUserId
+      ? await reserveCouponPayment(
+          tenantId,
+          actorUserId,
+          dto.couponCode,
+          plan,
+          dto.billingInterval,
+          mode,
+        )
+      : await billingRepo.createPayment({
+          tenantId,
+          provider: 'razorpay',
+          mode,
+          amountMinor,
+          currency: plan.currency || env.RAZORPAY_CURRENCY || 'INR',
+          status: 'CREATED',
+          metadata: {
+            planKey: plan.key,
+            planId: plan.id,
+            billingInterval: dto.billingInterval,
+            mode,
+          },
+        });
 
+  amountMinor = localPayment.amountMinor;
+  if (amountMinor === 0) {
+    await activatePaidOrder({ paymentId: localPayment.id, actorUserId });
+    return {
+      keyId: '',
+      orderId: '',
+      amountMinor: 0,
+      currency: plan.currency,
+      planName: plan.name,
+      paymentRecordId: localPayment.id,
+      success: true,
+    };
+  }
+  if (!keyId) {
+    await releaseCouponReservation(localPayment.id);
+    throw AppError.internal('Razorpay key ID is not configured');
+  }
   // 2. Call Razorpay Orders API with deterministic receipt
   const receipt = `rcpt_${tenantId.slice(0, 8)}_${localPayment.id.slice(0, 8)}`;
-  const order = await razorpayGateway.createRazorpayOrder({
-    amountMinor,
-    currency: plan.currency || env.RAZORPAY_CURRENCY || 'INR',
-    receipt,
-    notes: {
-      tenantId,
-      planKey: plan.key,
-      billingInterval: dto.billingInterval,
-      paymentRecordId: localPayment.id,
-    },
-  });
+  const order = await razorpayGateway
+    .createRazorpayOrder({
+      amountMinor,
+      currency: plan.currency || env.RAZORPAY_CURRENCY || 'INR',
+      receipt,
+      notes: {
+        tenantId,
+        planKey: plan.key,
+        billingInterval: dto.billingInterval,
+        paymentRecordId: localPayment.id,
+      },
+    })
+    .catch(async (error) => {
+      await releaseCouponReservation(localPayment.id);
+      await billingRepo.updatePayment(localPayment.id, { status: 'FAILED' });
+      throw error;
+    });
 
   // 3. Link provider order ID
   await billingRepo.updatePayment(localPayment.id, {

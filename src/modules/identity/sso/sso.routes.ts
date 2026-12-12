@@ -21,6 +21,7 @@ import {
   removeSsoDomain,
   revokeScimToken,
   rotateScimToken,
+  setSsoBreakGlass,
   testSsoConnection,
   updateTenantSsoConfig,
   verifySsoDomain,
@@ -30,6 +31,7 @@ import {
   oidcCallbackQueryDto,
   rotateScimTokenDto,
   samlAcsBodyDto,
+  ssoBreakGlassDto,
   ssoDomainDto,
   ssoDomainParamDto,
   ssoInitiateQueryDto,
@@ -116,6 +118,13 @@ tenantSsoRouter.post(
   testSsoConnection,
 );
 tenantSsoRouter.get('/metadata', requireTenantRead, getSpMetadata);
+tenantSsoRouter.put(
+  '/break-glass',
+  ssoLimiter,
+  requireTenantUpdate,
+  validate({ body: ssoBreakGlassDto }),
+  setSsoBreakGlass,
+);
 
 // Tenant SCIM Management Router (/api/v1/tenants/:tenantId/scim)
 export const tenantScimManagementRouter = Router({ mergeParams: true });

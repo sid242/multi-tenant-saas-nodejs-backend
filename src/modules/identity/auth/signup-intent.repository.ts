@@ -11,12 +11,14 @@ export async function upsertSignupIntent(params: {
   planKey: string;
   interval: 'monthly' | 'yearly';
   expiresAt: Date;
+  couponCode?: string;
 }): Promise<SignupIntent> {
   const [row] = await db
     .insert(signupIntents)
     .values({
       userId: params.userId,
       planKey: params.planKey,
+      couponCode: params.couponCode ?? null,
       interval: params.interval,
       expiresAt: params.expiresAt,
     })
@@ -24,6 +26,7 @@ export async function upsertSignupIntent(params: {
       target: signupIntents.userId,
       set: {
         planKey: params.planKey,
+        couponCode: params.couponCode ?? null,
         interval: params.interval,
         expiresAt: params.expiresAt,
         updatedAt: new Date(),

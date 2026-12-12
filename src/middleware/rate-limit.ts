@@ -30,7 +30,7 @@ const getClientIpKey = (req: Request): string => ipKeyGenerator(getClientIp(req)
 const sendRedisCommand = (...args: string[]): Promise<RedisReply> =>
   redis.call(...(args as [string, ...string[]])) as Promise<RedisReply>;
 
-const make = ({
+export const make = ({
   name,
   windowMs = env.RATE_LIMIT_WINDOW_MS,
   limit,
@@ -315,4 +315,25 @@ export const scimLimiter = rateLimit({
         'Too many requests. SCIM rate limit exceeded (100 req/min). Please retry after cooldown.',
     });
   },
+});
+
+export const couponPreviewLimiter = make({
+  name: 'coupon-user',
+  limit: 10,
+  windowMs: 60000,
+  byUser: true,
+  failClosed: true,
+});
+export const couponTenantLimiter = make({
+  name: 'coupon-tenant',
+  limit: 10,
+  windowMs: 60000,
+  byTenant: true,
+  failClosed: true,
+});
+export const couponIpLimiter = make({
+  name: 'coupon-ip',
+  limit: 30,
+  windowMs: 60000,
+  failClosed: true,
 });

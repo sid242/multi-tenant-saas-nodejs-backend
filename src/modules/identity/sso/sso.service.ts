@@ -13,6 +13,7 @@ import { canonicalTenantRoleKey } from '@/modules/access/rbac/role-keys';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 import * as billingService from '@/modules/billing/billing.service';
 import * as authService from '@/modules/identity/auth/auth.service';
+import { buildPlatformUrl, buildTenantUrl } from '@/modules/tenants/tenant-url.service';
 import * as tenantsRepo from '@/modules/tenants/tenants.repository';
 
 import { assertVerifiedSsoDomain } from './sso-domains.service';
@@ -78,7 +79,7 @@ export function getSpEntityId(tenantId: string): string {
  */
 export function getAcsUrl(tenantId: string, host?: string): string {
   const protocol = host?.includes('localhost') ? 'http' : env.APP_PROTOCOL;
-  const targetHost = host || env.PLATFORM_HOST;
+  const targetHost = env.SSO_CALLBACK_HOST || host || env.PLATFORM_HOST;
   return `${protocol}://${targetHost}/api/v1/auth/sso/acs/${tenantId}`;
 }
 
@@ -87,8 +88,21 @@ export function getAcsUrl(tenantId: string, host?: string): string {
  */
 export function getOidcCallbackUrl(tenantId: string, host?: string): string {
   const protocol = host?.includes('localhost') ? 'http' : env.APP_PROTOCOL;
-  const targetHost = host || env.PLATFORM_HOST;
+  const targetHost = env.SSO_CALLBACK_HOST || host || env.PLATFORM_HOST;
   return `${protocol}://${targetHost}/api/v1/auth/sso/callback/oidc/${tenantId}`;
+}
+
+/** Login page URL the browser is sent to when the identity provider refuses a sign-in. */
+function ssoFailureLoginUrl(state: SsoStatePayload): string {
+  const host = state.targetHost ?? env.PLATFORM_HOST;
+  const protocol = host.includes('localhost') ? 'http' : env.APP_PROTOCOL;
+  return `${protocol}://${host}/login?error=sso_failed`;
+}
+
+/** True when the member holds the workspace OWNER role. */
+async function memberIsOwner(memberId: string): Promise<boolean> {
+  const roles = await rbacRepo.getMemberRoles(memberId);
+  return roles.some((role) => canonicalTenantRoleKey(role) === 'OWNER');
 }
 
 /**
@@ -98,8 +112,12 @@ export class SsoService {
   /**
    * Retrieves tenant sso config.
    */
-  async getTenantSsoConfig(tenantId: string) {
+  async getTenantSsoConfig(tenantId: string, actorUserId?: string) {
     const config = await ssoRepo.findConfigByTenantId(tenantId);
+    const actorMember = actorUserId
+      ? await tenantsRepo.findTenantMember(tenantId, actorUserId)
+      : null;
+    const breakGlassEnabled = actorMember?.ssoBypass === true;
     const spEntityId = getSpEntityId(tenantId);
     const acsUrl = getAcsUrl(tenantId);
     const oidcCallbackUrl = getOidcCallbackUrl(tenantId);
@@ -120,6 +138,7 @@ export class SsoService {
         allowedDomains: [],
         defaultRoleId: null,
         jitProvisioning: true,
+        breakGlassEnabled,
         spEntityId,
         acsUrl,
         oidcCallbackUrl,
@@ -130,6 +149,7 @@ export class SsoService {
     return {
       ...config,
       oidcClientSecret: config.oidcClientSecret ? '••••••••' : null,
+      breakGlassEnabled,
       spEntityId,
       acsUrl,
       oidcCallbackUrl,
@@ -205,6 +225,12 @@ export class SsoService {
     }
 
     const previousConfig = await ssoRepo.findConfigByTenantId(tenantId);
+    const turningOnEnforcement =
+      input.enforceSso &&
+      input.status === 'ACTIVE' &&
+      !(previousConfig?.status === 'ACTIVE' && previousConfig.enforceSso);
+    if (turningOnEnforcement) await this.assertCanEnforce(tenantId, actorId);
+
     const updated = await ssoRepo.upsertConfig(tenantId, {
       providerType: input.providerType,
       status: input.status,
@@ -241,6 +267,56 @@ export class SsoService {
       acsUrl: getAcsUrl(tenantId),
       oidcCallbackUrl: getOidcCallbackUrl(tenantId),
     };
+  }
+
+  /**
+   * Enforcement blocks password login, so it needs a proven way in and a way back:
+   * the acting admin has signed in through the provider, and an owner has break-glass access.
+   */
+  private async assertCanEnforce(tenantId: string, actorId?: string): Promise<void> {
+    if (!actorId || !(await ssoRepo.hasSsoIdentity(tenantId, actorId))) {
+      throw new AppError(
+        400,
+        'Sign in once through your identity provider (for example in a private window) before enforcing SSO.',
+        'SSO_ENFORCEMENT_PRECONDITION',
+        { requires: 'successful_sso_login' },
+      );
+    }
+
+    const members = await ssoRepo.findBreakGlassMembers(tenantId);
+    for (const member of members) {
+      if (await memberIsOwner(member.id)) return;
+    }
+    throw new AppError(
+      400,
+      'Enable owner break-glass access before enforcing SSO, so an owner can still sign in with a password if the identity provider fails.',
+      'SSO_ENFORCEMENT_PRECONDITION',
+      { requires: 'break_glass_owner' },
+    );
+  }
+
+  /**
+   * Lets a workspace owner turn password break-glass access on or off for themselves.
+   */
+  async setOwnerBreakGlass(tenantId: string, userId: string, enabled: boolean) {
+    const member = await tenantsRepo.findTenantMember(tenantId, userId);
+    if (!member || member.status !== 'ACTIVE' || member.deletedAt) {
+      throw AppError.forbidden('You are not an active member of this workspace');
+    }
+    if (!(await memberIsOwner(member.id))) {
+      throw AppError.forbidden('Only a workspace owner can use break-glass access');
+    }
+
+    await ssoRepo.setMemberSsoBypass(tenantId, member.id, enabled);
+    await logSecurityEvent({
+      tenantId,
+      userId,
+      action: 'SSO_BREAK_GLASS_UPDATED',
+      entityType: 'User',
+      entityId: userId,
+      metadata: { enabled },
+    });
+    return { enabled };
   }
 
   /**
@@ -473,6 +549,21 @@ export class SsoService {
     return { success: true, message: 'SCIM token revoked successfully' };
   }
 
+  /** Accepts the browser host only if it is this workspace's canonical host or the platform host. */
+  private async resolveTargetHost(
+    tenantId: string,
+    candidate: string | undefined,
+    fallback: string,
+  ): Promise<string> {
+    const normalized = candidate?.split(',')[0]?.trim().toLowerCase();
+    if (!normalized) return fallback;
+    const allowed = [
+      new URL(await buildTenantUrl(tenantId, '')).host,
+      new URL(buildPlatformUrl('/')).host,
+    ].map((host) => host.toLowerCase());
+    return allowed.includes(normalized) ? normalized : fallback;
+  }
+
   /**
    * Handles lookup sso.
    */
@@ -510,6 +601,7 @@ export class SsoService {
       returnTo?: string;
     },
     reqHost?: string,
+    clientHost?: string,
   ) {
     let tenantId = params.tenantId;
 
@@ -537,7 +629,9 @@ export class SsoService {
       throw AppError.badRequest('SSO is not actively configured for this workspace');
     }
 
-    const host = reqHost || env.PLATFORM_HOST;
+    // `host` serves the identity provider's callbacks (the API); `targetHost` receives the session (the app).
+    const host = env.SSO_CALLBACK_HOST || reqHost || env.PLATFORM_HOST;
+    const targetHost = await this.resolveTargetHost(tenantId, clientHost, host);
     const validatedReturnTo = validateReturnTo(params.returnTo);
     const nonce = randomBytes(16).toString('hex');
 
@@ -566,6 +660,7 @@ export class SsoService {
         nonce,
         returnTo: validatedReturnTo,
         host,
+        targetHost,
         providerType: 'SAML',
       });
 
@@ -606,6 +701,7 @@ export class SsoService {
       codeVerifier,
       returnTo: validatedReturnTo,
       host,
+      targetHost,
       providerType: 'OIDC',
     });
 
@@ -747,20 +843,31 @@ export class SsoService {
     query: { code?: string; state?: string; error?: string; error_description?: string },
     pathTenantId?: string,
   ): Promise<{ redirectUrl: string; handoffUrl: string; code: string; returnTo: string }> {
-    if (query.error) {
-      throw AppError.unauthorized(
-        `OIDC authentication failed: ${query.error_description || query.error}`,
-      );
-    }
-
     const stateId = query.state;
     if (!stateId) {
       throw AppError.unauthorized('Missing OIDC state parameter');
     }
 
+    // Consume the state first so an error callback cannot be replayed either.
     const state = await consumeSsoState(stateId);
     if (!state || state.providerType !== 'OIDC') {
       throw AppError.unauthorized('Invalid, expired, or already-used OIDC state context');
+    }
+
+    if (query.error) {
+      logger.warn(
+        { tenantId: state.tenantId, error: query.error },
+        'OIDC provider returned an error instead of a code',
+      );
+      await logSecurityEvent({
+        tenantId: state.tenantId,
+        action: 'SSO_LOGIN_FAILED',
+        result: 'FAILURE',
+        reason: `OIDC provider error: ${query.error}`,
+      });
+      throw new AppError(401, 'OIDC authentication was not completed', 'SSO_PROVIDER_ERROR', {
+        loginUrl: ssoFailureLoginUrl(state),
+      });
     }
 
     const tenantId = state.tenantId;
@@ -913,10 +1020,12 @@ export class SsoService {
     const user = await resolveSsoIdentity({ tenantId, issuer, subject, email, name, config });
 
     // Issue secure handoff session code
-    const handoff = await authService.createHandoff(user.id, {
-      tenantId,
-      targetHost: state.host,
-    });
+    // Stamp the session as SSO so workspace enforcement and auth-method policies accept it.
+    const handoff = await authService.createHandoff(
+      user.id,
+      { tenantId, targetHost: state.targetHost ?? state.host },
+      'SSO',
+    );
 
     await logSecurityEvent({
       tenantId,

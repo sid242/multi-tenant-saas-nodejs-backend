@@ -98,7 +98,8 @@ describe('Phase 07: Plans, Entitlements and Subscriptions Unit Tests', () => {
         tenantId: mockTenantId,
         planKey: 'PRO',
         startDate: new Date('2026-11-01'),
-        isTrial: false,
+        grantType: 'PERMANENT',
+        reason: 'Sales negotiated grant',
         billingInterval: 'MONTHLY',
         billingEmail: 'billing@acme.org',
         seatCount: 10,
@@ -635,7 +636,7 @@ describe('Phase 07: Plans, Entitlements and Subscriptions Unit Tests', () => {
   });
 
   describe('6. Non-Destructive Subscription Cancellation & Invariants', () => {
-    it('cancels subscription without deleting workspace tenant data', async () => {
+    it('ignores stale subscription cancellation after a manual plan grant', async () => {
       const origFindSub = billingRepo.findSubscriptionByProviderId;
       const origUpdateSub = billingRepo.updateSubscription;
       let updatedStatus = '';
@@ -643,6 +644,8 @@ describe('Phase 07: Plans, Entitlements and Subscriptions Unit Tests', () => {
       billingRepo.findSubscriptionByProviderId = async () =>
         ({
           id: 'sub-active',
+          provider: 'manual',
+          providerSubscriptionId: null,
           tenantId: mockTenantId,
           status: 'ACTIVE',
         }) as any;
@@ -660,7 +663,11 @@ describe('Phase 07: Plans, Entitlements and Subscriptions Unit Tests', () => {
         });
 
         assert.equal(result.status, 'PROCESSED');
-        assert.equal(updatedStatus, 'CANCELED', 'Subscription status must be set to CANCELED');
+        assert.equal(
+          updatedStatus,
+          '',
+          'A stale provider webhook must not overwrite the manual grant',
+        );
         // Tenant record was NOT deleted
       } finally {
         billingRepo.findSubscriptionByProviderId = origFindSub;

@@ -1,7 +1,13 @@
 import { Router } from 'express';
 
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
-import { billingPublicLimiter, billingWebhookLimiter } from '@/middleware/rate-limit';
+import {
+  billingPublicLimiter,
+  billingWebhookLimiter,
+  couponIpLimiter,
+  couponPreviewLimiter,
+  couponTenantLimiter,
+} from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
 import { requireAuth } from '@/modules/access/guards/auth';
 import { requirePermission } from '@/modules/access/guards/rbac';
@@ -72,7 +78,7 @@ router.get(
 router.post(
   '/platform/subscriptions/assign',
   requirePlatformAuth,
-  requirePlatformPermission(PLATFORM_PERMISSIONS.BILLING_MANAGE),
+  requirePlatformPermission(PLATFORM_PERMISSIONS.BILLING_GRANT_PLAN),
   validate({ body: dto.assignSubscriptionDto }),
   controller.assignSubscription,
 );
@@ -221,6 +227,9 @@ router.post(
   '/checkout/order',
   requireAuth,
   requireTenant,
+  couponIpLimiter,
+  couponPreviewLimiter,
+  couponTenantLimiter,
   requirePermission('billing:manage'),
   requireBillingCheckout,
   validate({ body: dto.checkoutOrderDto }),

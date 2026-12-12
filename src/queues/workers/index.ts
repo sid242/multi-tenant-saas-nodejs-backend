@@ -122,6 +122,26 @@ export async function registerSchedulers(): Promise<void> {
   );
 
   await maintenanceQueue.upsertJobScheduler(
+    'expire-complimentary-subscriptions',
+    { pattern: '0 2 * * *' },
+    { name: 'expire-complimentary-subscriptions' },
+  );
+  await maintenanceQueue.upsertJobScheduler(
+    'remind-complimentary-subscriptions',
+    { pattern: '0 1 * * *' },
+    { name: 'remind-complimentary-subscriptions' },
+  );
+  await maintenanceQueue.upsertJobScheduler(
+    'release-expired-coupon-reservations',
+    { pattern: '*/5 * * * *' },
+    { name: 'release-expired-coupon-reservations' },
+  );
+  await maintenanceQueue.upsertJobScheduler(
+    'audit-subscription-plan-consistency',
+    { pattern: '0 4 * * *' },
+    { name: 'audit-subscription-plan-consistency' },
+  );
+  await maintenanceQueue.upsertJobScheduler(
     'billing-dunning-daily',
     { pattern: '0 5 * * *' }, // daily at 05:00 UTC
     { name: 'billing-dunning' },

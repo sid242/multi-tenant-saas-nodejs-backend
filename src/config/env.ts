@@ -34,6 +34,8 @@ const schema = z.object({
   INTERNAL_ALLOWED_IPS: z.string().optional(),
   FRONTEND_URL: z.string().optional(),
   SSO_SP_ENTITY_ID_BASE: z.string().optional(),
+  // Public host of this API, used for SAML ACS / OIDC callback URLs when it differs from the app host.
+  SSO_CALLBACK_HOST: z.string().optional(),
 
   DATABASE_URL: z.string().min(1),
   DATABASE_MIGRATION_URL: z.string().min(1).optional(),

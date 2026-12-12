@@ -77,7 +77,7 @@ export interface RegisterResult {
 
 /** Registers the target value. */
 export async function register(
-  { email, password, firstName, lastName, planKey, billingInterval }: RegisterDto,
+  { email, password, firstName, lastName, planKey, billingInterval, couponCode }: RegisterDto,
   _clientContext?: ClientContext,
 ): Promise<RegisterResult> {
   const passwordHash = await bcrypt.hash(password, 12);
@@ -97,6 +97,7 @@ export async function register(
         await signupIntentRepo.upsertSignupIntent({
           userId: user.id,
           planKey: plan.key,
+          couponCode,
           interval: billingInterval === 'yearly' ? 'yearly' : 'monthly',
           expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
         });

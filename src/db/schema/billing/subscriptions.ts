@@ -14,6 +14,7 @@ import {
 
 import { createdAt, ts, updatedAt } from '../_columns';
 import { actorTypeEnum, subscriptionStatusEnum } from '../enums';
+import { platformStaff } from '../platform/platform-staff';
 import { tenants } from '../tenancy/tenants';
 import { plans } from './plans';
 
@@ -46,6 +47,11 @@ export const subscriptions = pgTable(
     scheduledPlanId: uuid('scheduledPlanId').references(() => plans.id, { onDelete: 'set null' }),
     taxIdSnapshot: text('taxIdSnapshot'),
     internalNotes: text('internalNotes'),
+    isComplimentary: boolean('isComplimentary').notNull().default(false),
+    grantReason: text('grantReason'),
+    grantedByStaffId: uuid('grantedByStaffId').references(() => platformStaff.id, {
+      onDelete: 'set null',
+    }),
     provider: text('provider').notNull().default('manual'),
     mode: text('mode').notNull().default('test'),
     providerCustomerId: text('providerCustomerId'),
@@ -127,6 +133,8 @@ export const publicSubscription = {
   cancelReason: subscriptions.cancelReason,
   defaultPaymentMethodId: subscriptions.defaultPaymentMethodId,
   couponId: subscriptions.couponId,
+  isComplimentary: subscriptions.isComplimentary,
+  grantReason: subscriptions.grantReason,
   scheduledPlanId: subscriptions.scheduledPlanId,
   taxIdSnapshot: subscriptions.taxIdSnapshot,
   provider: subscriptions.provider,

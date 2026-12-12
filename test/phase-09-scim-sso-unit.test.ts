@@ -159,14 +159,14 @@ describe('SCIM 2.0 Directory Sync & Enterprise SSO Unit Tests', () => {
         idpCertificate:
           '-----BEGIN CERTIFICATE-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n-----END CERTIFICATE-----',
         allowedDomains: [testDomain, `subsidiary.${testDomain}`],
-        enforceSso: true,
+        enforceSso: false,
         jitProvisioning: true,
       });
 
       assert.strictEqual(config.status, 'ACTIVE');
       assert.strictEqual(config.providerType, 'SAML');
       assert.deepStrictEqual(config.allowedDomains, [testDomain, `subsidiary.${testDomain}`]);
-      assert.strictEqual(config.enforceSso, true);
+      assert.strictEqual(config.enforceSso, false);
     });
 
     it('validates SAML certificate syntax during connection test', async (context) => {

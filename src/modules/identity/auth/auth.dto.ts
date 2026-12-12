@@ -10,6 +10,12 @@ export const registerDto = z.object({
   password: passwordSchema,
   planKey: z.string().trim().min(1).max(50).toUpperCase().optional(),
   billingInterval: z.enum(['monthly', 'yearly']).optional(),
+  couponCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9_-]{3,32}$/)
+    .optional(),
 });
 
 export type RegisterDto = z.infer<typeof registerDto>;

@@ -283,7 +283,7 @@ export const updateInvoiceStatus = asyncHandler(async (req: Request, res: Respon
 
 export const createCheckoutOrder = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
-  const checkout = await service.createTenantOrderCheckout(tenantId, req.body);
+  const checkout = await service.createTenantOrderCheckout(tenantId, req.body, req.user?.id);
   return AppResponse.created(checkout, 'Checkout order created successfully').send(res);
 });
 

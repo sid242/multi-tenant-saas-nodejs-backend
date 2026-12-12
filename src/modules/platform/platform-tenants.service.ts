@@ -19,6 +19,7 @@ import {
 import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
 import * as rbacService from '@/modules/access/rbac/rbac.service';
 import { canonicalTenantRoleKey } from '@/modules/access/rbac/role-keys';
+import { billingRepo } from '@/modules/billing/billing.repository';
 import * as billingService from '@/modules/billing/billing.service';
 import { evaluate as evaluateFlag } from '@/modules/feature-flags/feature-flags.service';
 import * as authRepo from '@/modules/identity/auth/auth.repository';
@@ -618,7 +619,6 @@ export async function updateTenant(
     ...(data?.internalNote !== undefined
       ? { internalNote: data.internalNote?.trim() ?? null }
       : {}),
-    ...(data?.plan !== undefined ? { plan: data.plan } : {}),
     ...(data?.databaseMode !== undefined ? { databaseMode: data.databaseMode } : {}),
     ...(data?.trialEndsAt !== undefined
       ? { trialEndsAt: data.trialEndsAt ? new Date(data.trialEndsAt) : null }
@@ -761,30 +761,20 @@ export async function updateTenantSubscription(
   data: UpdatePlatformTenantSubscriptionDto,
   requestId?: string,
 ) {
-  const existing = await platformRepo.findSubscriptionByTenantId(tenantId);
-  if (!existing) throw AppError.notFound('No subscription record found for this tenant');
-
-  const updated = await platformRepo.updateTenantSubscription(tenantId, {
-    ...(data?.planId ? { planId: data.planId } : {}),
-    ...(data?.seatCount !== undefined ? { seatCount: data.seatCount } : {}),
-    ...(data?.status ? { status: data.status } : {}),
-    ...(data?.cancelAtPeriodEnd !== undefined ? { cancelAtPeriodEnd: data.cancelAtPeriodEnd } : {}),
-    ...(data?.currentPeriodEnd ? { currentPeriodEnd: new Date(data.currentPeriodEnd) } : {}),
-  });
-
-  if (!updated) throw AppError.notFound('Failed to update tenant subscription');
-
-  await platformRepo.logPlatformAction({
+  const plan = data?.planId ? await billingRepo.findPlanById(data.planId) : null;
+  if (data?.planId && !plan) throw AppError.notFound('Target plan not found');
+  return billingService.updatePlatformTenantSubscription(
     actorStaffId,
-    action: 'tenant.subscription_updated',
-    targetType: 'tenant',
-    targetId: tenantId,
     tenantId,
-    metadata: { changes: data },
+    {
+      ...(plan ? { planKey: plan.key } : {}),
+      seatCount: data?.seatCount,
+      status: data?.status,
+      cancelAtPeriodEnd: data?.cancelAtPeriodEnd,
+      currentPeriodEnd: data?.currentPeriodEnd ? new Date(data.currentPeriodEnd) : undefined,
+    },
     requestId,
-  });
-
-  return updated;
+  );
 }
 
 // ==========================================

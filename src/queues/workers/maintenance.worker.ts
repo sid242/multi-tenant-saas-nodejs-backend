@@ -8,12 +8,26 @@ import * as schema from '@/db/schema';
 import { files, platformSupportSessions, subscriptions } from '@/db/schema';
 import { deleteObject } from '@/lib/s3';
 import { forEachConcurrent } from '@/lib/utils';
+import {
+  auditSubscriptionPlanConsistency,
+  expireComplimentarySubscriptions,
+  remindComplimentarySubscriptions,
+} from '@/modules/billing/billing-subscriptions.service';
 import { publishDuePosts } from '@/modules/blog/blog.repository';
+import { releaseExpiredCouponReservations } from '@/modules/coupons/coupons.service';
 
 /**
  * Processes maintenance.
  */
 export async function processMaintenance(job: Job): Promise<{ removed: number; failed: number }> {
+  if (job.name === 'expire-complimentary-subscriptions')
+    return { removed: await expireComplimentarySubscriptions(), failed: 0 };
+  if (job.name === 'remind-complimentary-subscriptions')
+    return { removed: await remindComplimentarySubscriptions(), failed: 0 };
+  if (job.name === 'release-expired-coupon-reservations')
+    return { removed: await releaseExpiredCouponReservations(), failed: 0 };
+  if (job.name === 'audit-subscription-plan-consistency')
+    return { removed: 0, failed: await auditSubscriptionPlanConsistency() };
   if (job.name === 'publish-scheduled-blog') return { removed: await publishDuePosts(), failed: 0 };
   if (job.name === 'cleanup-pending-files') {
     // Uploads that were requested but never confirmed within 24h.

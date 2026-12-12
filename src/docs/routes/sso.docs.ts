@@ -2,7 +2,7 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
 import { bearerAuth, errorResponse, successResponse } from '@/docs/helpers';
-import { ssoDomainDto, ssoDomainParamDto } from '@/modules/identity/sso/sso.dto';
+import { ssoBreakGlassDto, ssoDomainDto, ssoDomainParamDto } from '@/modules/identity/sso/sso.dto';
 
 /**
  * Registers sso docs.
@@ -26,6 +26,20 @@ export function registerSsoDocs(registry: OpenAPIRegistry): void {
     409: errorResponse('Domain already verified by another workspace'),
     429: errorResponse('Rate limit exceeded'),
   };
+  registry.registerPath({
+    method: 'put',
+    path: '/api/v1/tenants/{tenantId}/sso/break-glass',
+    tags: ['SSO'],
+    summary: 'Update the active workspace owner password bypass',
+    description:
+      'Requires tenant update permission and active OWNER membership. Audits SSO_BREAK_GLASS_UPDATED.',
+    security: [{ [bearerAuth.name]: [] }],
+    request: {
+      params: tenantParam,
+      body: { content: { 'application/json': { schema: ssoBreakGlassDto } } },
+    },
+    responses: { 200: successResponse(z.object({ enabled: z.boolean() })), ...errors },
+  });
   registry.registerPath({
     method: 'get',
     path: base,

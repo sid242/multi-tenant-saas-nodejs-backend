@@ -855,6 +855,20 @@
       "when": 1796821677069,
       "tag": "0121_razorpay_mode_isolation",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797054902983,
+      "tag": "0122_spotty_swarm",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797055426364,
+      "tag": "0123_freezing_azazel",
+      "breakpoints": true
     }
   ]
 }

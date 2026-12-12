@@ -11,7 +11,10 @@ export interface SsoStatePayload {
   requestId?: string; // SAML AuthnRequest ID
   codeVerifier?: string; // OIDC PKCE verifier
   returnTo: string;
+  /** Public host of the API; builds the ACS and OIDC callback URLs the identity provider calls. */
   host: string;
+  /** Browser-facing host the signed-in session is handed to. Falls back to `host` for older states. */
+  targetHost?: string;
   providerType: 'SAML' | 'OIDC';
   createdAt: number;
 }
