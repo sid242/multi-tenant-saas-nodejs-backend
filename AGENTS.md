@@ -4,6 +4,21 @@ This repository is a production-ready, scalable Node.js & TypeScript backend fou
 
 ---
 
+## 0. Codex execution and context discipline
+
+- Start with the requested outcome and acceptance criteria. Use a short plan for nontrivial work; keep one feature or phase per session. Do not turn a fix into an audit or redesign.
+- Use one agent by default. Delegate only when explicitly authorized; at most two concurrent subagents, no recursive delegation, disjoint scopes, concise file/line findings, and stop completed or stuck agents.
+- Inspect git status/diff before editing; preserve user changes. Search narrowly with rg and read only relevant ranges, neighboring implementations, and applicable rules/skills. Do not dump the repository, lockfiles, generated artifacts, dependencies, migration snapshots, logs or secret files. Inspect large files only when directly relevant; never print secrets.
+- Load only the applicable skill body and relevant rule sections. Do not preload every skill, plan, or standard. Existing engineering/security requirements remain mandatory. Use installed tool versions and package scripts as the source of truth.
+- Keep tool output bounded: prefer summaries, first relevant errors and last 40–60 lines; aim for at most 2,000–3,000 tokens per tool result. Store long logs outside the repository, preserve exit codes, and inspect additional excerpts only if needed.
+- Do not repeat an unchanged failing command. After the initial failure allow at most two evidence-driven retries for the same operation. After three distinct unsuccessful approaches stop and report the blocker. Avoid indefinite polling, watch processes and unbounded commands.
+- Test the smallest affected surface first. Run required full gates once at the final meaningful checkpoint, not after every edit. Rerun only failed or affected checks after a fix and complete any remaining required gates. Never silence tests, weaken authorization, or fix unrelated failures to obtain a green result.
+- If context grows or work spans phases, produce a short handoff: goal, decisions, changed files, validation, blockers and next step. Recommend a fresh session or compaction. Do not create tracking files unless requested. Stop when acceptance criteria are met.
+- No dependency upgrades, broad autofixes, destructive database commands, production operations, unrelated refactors, commits or pushes unless authorized. Use existing local tooling; no unnecessary MCP servers or web lookups.
+- Finish with changes, files, actual validation outcomes and remaining blockers. Do not dump code or repeat logs. These are behavioral limits, not hard CLI token or spend caps.
+
+---
+
 ## 1. System Architecture & Core Principles
 
 - **Stateless API Replicas**: No in-memory state or sessions. All authentication state (refresh tokens), rate limiting counters, WebSocket adapter sync, and caching live in Redis or Postgres.
@@ -16,114 +31,16 @@ This repository is a production-ready, scalable Node.js & TypeScript backend fou
 
 ---
 
-## 2. Directory Structure & Layering
+## 2. Directory structure and layering
 
-```
-node-scalable-foundation/
-├── .agents/                      # Antigravity AI Customizations (Rules & Skills)
-├── deploy/                       # AWS ECS Fargate task definitions (api, worker)
-├── drizzle/                      # Generated SQL migration files (Drizzle Kit)
-├── nginx/                        # Local load balancer & reverse proxy config
-├── src/
-│   ├── app.ts                    # Express app initialization, middleware stack
-│   ├── server.ts                 # API HTTP & WebSocket server entrypoint
-│   ├── worker.ts                 # Background worker process entrypoint
-│   ├── routes.ts                 # Central /api/v1 router aggregation
-│   ├── types/                    # Express global type augmentations (Request)
-│   │   └── express.d.ts
-│   ├── config/                   # Environment (Zod), DB, Redis, Pino Logger
-│   │   ├── env.ts                # Strict environment variable validation
-│   │   ├── db.ts                 # Drizzle Postgres client & pool
-│   │   ├── redis.ts              # ioredis client factory & lifecycle management
-│   │   └── logger.ts             # Structured JSON Pino logger with redactions
-│   ├── db/                       # Database schema & migration runner
-│   │   ├── migrate.ts            # Drizzle migration executor
-│   │   ├── tenancy/              # Tenant tables registry (39 tables) & RLS context
-│   │   └── schema/               # Domain-specific Drizzle schema definitions (15 domain folders)
-│   │       ├── access/           # Roles, permissions, user groups & bindings
-│   │       ├── analytics/        # Usage events, daily metrics, report definitions
-│   │       ├── audit/            # Tenant and operator audit logs & retention policies
-│   │       ├── billing/          # Plans, subscriptions, invoices, payments, refunds
-│   │       ├── content/          # Files, file folders, versions, and shares
-│   │       ├── crm/              # Leads, pipeline stages, status tracking
-│   │       ├── developers/       # API keys, webhooks, delivery logs, outbox events
-│   │       ├── identity/         # Users, sessions, verification tokens
-│   │       ├── location/         # Addresses and geographical entities
-│   │       ├── notifications/    # Email templates, versions, message logs, suppressions
-│   │       ├── onboarding/       # Onboarding progress and checklists
-│   │       ├── platform/         # Platform staff, roles, and support sessions
-│   │       ├── privacy/          # Consent records, data export jobs and artifacts
-│   │       ├── system/           # Announcements, changelog, feature flags, maintenance
-│   │       ├── tenancy/          # Tenants, branding, members, invitations, settings
-│   │       ├── enums.ts          # Shared PostgreSQL enums
-│   │       └── index.ts          # Unified schema exports (extensionless)
-│   ├── docs/                     # OpenAPI 3.0 specs & Swagger UI (/docs)
-│   │   ├── index.ts              # Swagger UI router & /openapi.json endpoint
-│   │   ├── openapi.ts            # Root OpenAPI document generator & aggregator
-│   │   ├── helpers.ts            # Security schemes & response envelope helpers
-│   │   └── routes/               # Modular OpenAPI route specifications
-│   │       ├── health.docs.ts
-│   │       ├── auth.docs.ts
-│   │       ├── users.docs.ts
-│   │       └── files.docs.ts
-│   ├── lib/                      # Core utility libraries
-│   │   ├── async-handler.ts      # Express async route wrapper
-│   │   ├── cache.ts              # Redis cache-aside with mutex/stampede lock
-│   │   ├── errors.ts             # AppError subclass hierarchy
-│   │   ├── mailer.ts             # AWS SES v2 client wrapper
-│   │   ├── responses.ts          # AppResponse standard JSON formatter
-│   │   ├── s3.ts                 # AWS S3 presigned POST & GET generator
-│   │   └── utils.ts              # Generic helper utilities
-│   ├── middleware/               # Express middleware
-│   │   ├── auth.ts               # JWT authentication & RBAC guards
-│   │   ├── platform.ts           # Platform staff authentication & canonical RBAC guards
-│   │   ├── tenant.ts             # Tenant resolution, RLS pilot enforcement & membership guards
-│   │   ├── error.ts              # Centralized error handler & 404 handler
-│   │   ├── http-logger.ts        # Pino HTTP logger with request ID propagation
-│   │   ├── rate-limit.ts         # Redis-backed rate limiters (fail-closed for auth)
-│   │   └── validate.ts           # Zod request validation middleware
-│   ├── modules/                  # Domain-driven feature modules (31 active modules)
-│   │   ├── addresses/            # Address management
-│   │   ├── analytics/            # Usage metrics and reporting
-│   │   ├── announcements/        # System announcements & dismissals
-│   │   ├── audit/                # Tenant audit logging & policies
-│   │   ├── auth/                 # Authentication, JWT, refresh tokens
-│   │   ├── billing/              # Invoices, subscriptions, payments
-│   │   ├── developers/           # API keys, webhooks, outbox events
-│   │   ├── email-templates/      # Email templates, preview, bounce webhook
-│   │   ├── feature-flags/        # Dynamic feature flags & rules
-│   │   ├── files/                # S3 uploads, downloads, ClamAV scanning
-│   │   ├── geo/                  # Geolocation and boundaries
-│   │   ├── groups/               # User groups and team assignments
-│   │   ├── health/               # /health/live, /health/ready probes
-│   │   ├── internal/             # Internal platform utilities
-│   │   ├── invitations/          # Tenant member invitations
-│   │   ├── leads/                # CRM leads management
-│   │   ├── maintenance/          # Maintenance schedules & status
-│   │   ├── notifications/        # User notifications & alerts
-│   │   ├── onboarding/           # Tenant onboarding flow
-│   │   ├── optional-modules/     # Tenant optional module toggles
-│   │   ├── pbac/                 # Policy-based access control engine
-│   │   ├── platform/             # Platform staff, operations & backoffice
-│   │   ├── policies/             # Tenant security & compliance policies
-│   │   ├── privacy/              # GDPR data exports & consent records
-│   │   ├── rbac/                 # Roles and permissions registry
-│   │   ├── scim/                 # SCIM 2.0 provisioning & tokens
-│   │   ├── search/               # Cross-entity search queries
-│   │   ├── sso/                  # SAML / OIDC enterprise single sign-on
-│   │   ├── support/              # Support tickets & support sessions
-│   │   ├── tenants/              # Workspaces, branding, membership
-│   │   └── users/                # User profile & administration
-│   ├── observability/            # Prometheus metrics (/metrics)
-│   ├── queues/                   # BullMQ queue definitions & workers
-│   │   ├── index.ts              # Queue definitions (email, file, maintenance)
-│   │   ├── bull-board.ts         # Admin dashboard router
-│   │   └── workers/              # Job processors & cron schedulers
-│   └── sockets/                  # Real-time WebSockets (Socket.IO + Redis adapter)
-│       ├── index.ts              # Socket.IO server, JWT handshake, room handlers
-│       └── emitter.ts            # Redis emitter for worker -> client notifications
-└── test/                         # Unit & integration tests (tsx --test)
-```
+Use the actual tree rather than historical module/table counts.
+
+- `src/app.ts`, `src/server.ts`, `src/worker.ts`, `src/routes.ts`: API, worker, middleware and router entrypoints.
+- `src/config/`, `src/lib/`, `src/types/`, `src/middleware/`: environment, DB/Redis, logging, shared utilities and security.
+- `src/modules/<domain>/`: domain modules; follow the nearest existing implementation.
+- `src/db/schema/`, `src/db/tenancy/`, `drizzle/`: schemas, tenant registry and migrations.
+- `src/docs/`: OpenAPI; `src/queues/`, `src/sockets/`, `src/observability/`: async work, realtime and metrics.
+- `test/`: unit and integration tests; `deploy/`: deployment definitions; `docs/`: ADRs, standards, authorization and runbooks.
 
 ---
 
@@ -235,7 +152,7 @@ Every new business domain should be placed in `src/modules/<domain>/`:
 
 ## 5. Definition of Done (DoD) & Quality Checklist
 
-Before submitting or rolling out any backend or frontend modification:
+Before submitting or rolling out any application-code modification, run targeted tests first and then run the applicable final gates once at the meaningful checkpoint (cross-repository work uses each repository's own gates). Instruction-only changes require only Markdown, frontmatter, referenced paths, and scoped diff review.
 
 1. **Automated Testing at the Right Layer**:
    - Pure logic, transformations, and DTO contracts covered by unit tests (`test/*.test.ts` or `test/unit/*`).
@@ -260,8 +177,26 @@ Before submitting or rolling out any backend or frontend modification:
    - Master envelope encryption (`v1:{keyId}:{iv}:{tag}:{data}`) using HKDF domain-specific context.
    - Added to redaction list in Pino structured logger (`src/config/logger.ts`) and Sentry scrubber.
 6. **Static Analysis & Build Verification**:
-   - Backend: `npm run typecheck` and `npm run build` pass with 0 errors.
-   - Frontend: `npm run typecheck`, `npm run lint:hrefs`, and `npm test` pass with 0 errors.
+   - Backend: `npm run typecheck`, `npm run build`, `npm run db:check` (for schema work), and relevant unit/integration tests pass with 0 errors.
+   - Frontend: run the frontend repository's own required verification gates (`npm run check`, `npm run lint:hrefs`, `npm run build`, etc. as applicable).
+
+---
+
+## 7. Repository Skills
+
+Load the relevant skill body only when the task matches:
+
+| Skill                     | Use for                                     |
+| ------------------------- | ------------------------------------------- |
+| `create-module`           | New domain module                           |
+| `db-migration`            | Database/schema migrations                  |
+| `create-queue-worker`     | BullMQ worker changes                       |
+| `socket-events`           | Socket.IO event changes                     |
+| `docker-and-deployment`   | Deployment or container changes             |
+| `testing-workflow`        | Tests and final verification                |
+| `bounded-debugging`       | Focused failure investigation               |
+| `tenant-isolation-review` | RLS, authorization and tenant security      |
+| `api-contract-review`     | Endpoint contracts and client compatibility |
 
 ---
 

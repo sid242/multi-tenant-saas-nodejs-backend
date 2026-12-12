@@ -13,11 +13,13 @@ This project uses **tsx** with Node's native test runner (`tsx --test`) and stri
 
 ## 1. Running Tests
 
-- Run all tests:
+Start with the smallest affected test file before running broader suites:
+
+- Run a targeted test file (forwards args to Node's test runner via `src/scripts/run-tests.ts`):
   ```bash
-  npm test
+  npm test -- test/<actual-file>.test.ts
   ```
-- Run a specific test file:
+- Run a specific test file directly with `tsx`:
   ```bash
   npx tsx --test test/utils.test.ts
   ```
@@ -25,7 +27,11 @@ This project uses **tsx** with Node's native test runner (`tsx --test`) and stri
   ```bash
   npx tsx --test --test-name-pattern="safeFilename"
   ```
-- Run tests in watch mode:
+- Run all tests:
+  ```bash
+  npm test
+  ```
+- Watch mode (for manual interactive development only, not automated agent tasks):
   ```bash
   npx tsx --test --watch
   ```
@@ -80,3 +86,13 @@ test('mocking an asynchronous service dependency', async (t) => {
   assert.equal(mockFetcher.mock.callCount(), 1);
 });
 ```
+
+---
+
+## 4. Bounded execution and final verification
+
+- Start with the relevant test file using the existing local runner and test environment. Example: `npm test -- test/<actual-file>.test.ts` (substitute a real path). Inspect package.json and src/scripts/run-tests.ts before invoking integration tests; CI setup can migrate and seed databases.
+- Never point tests at production or shared databases; use disposable local/test services. Do not reset, clean, migrate or seed data without checking target and authorization. Do not start watch processes in automated tasks.
+- Use bounded-debugging for failed tests. Save long logs outside the repo, preserve the exit code and inspect the first actionable failure and last 40–60 lines.
+- At the final application-code checkpoint run the AGENTS.md required checks, including relevant integration tests, typecheck and build, plus db:check for schema work. Use npm run preflight when appropriate; do not assume it replaces any required independent integration check. Do not repeat the full suite after every small edit. For instruction/skill-only changes review Markdown, paths and frontmatter instead.
+- Report actual results and blocked/skipped checks; never hide failures by changing test expectations or weakening tenant isolation.
