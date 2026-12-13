@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 
 import type { DbExecutor } from '@/config/db';
 import {
@@ -320,13 +320,20 @@ export const tenantTasksV11Repo = {
   async cancelReminder(tenantId: string, taskId: string, reminderId: string, executor: DbExecutor) {
     const rows = await executor
       .update(tenantTaskReminders)
-      .set({ status: 'CANCELLED', cancelledAt: new Date(), updatedAt: new Date() })
+      .set({
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+        claimToken: null,
+        leaseExpiresAt: null,
+        nextAttemptAt: null,
+        updatedAt: new Date(),
+      })
       .where(
         and(
           eq(tenantTaskReminders.tenantId, tenantId),
           eq(tenantTaskReminders.taskId, taskId),
           eq(tenantTaskReminders.id, reminderId),
-          eq(tenantTaskReminders.status, 'PENDING'),
+          inArray(tenantTaskReminders.status, ['PENDING', 'PROCESSING']),
         ),
       )
       .returning({ id: tenantTaskReminders.id });
@@ -336,12 +343,19 @@ export const tenantTasksV11Repo = {
   async cancelPendingRemindersForTask(tenantId: string, taskId: string, executor: DbExecutor) {
     await executor
       .update(tenantTaskReminders)
-      .set({ status: 'CANCELLED', cancelledAt: new Date(), updatedAt: new Date() })
+      .set({
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+        claimToken: null,
+        leaseExpiresAt: null,
+        nextAttemptAt: null,
+        updatedAt: new Date(),
+      })
       .where(
         and(
           eq(tenantTaskReminders.tenantId, tenantId),
           eq(tenantTaskReminders.taskId, taskId),
-          eq(tenantTaskReminders.status, 'PENDING'),
+          inArray(tenantTaskReminders.status, ['PENDING', 'PROCESSING']),
         ),
       );
   },

@@ -107,16 +107,23 @@ test('remediation live database regressions', async (t) => {
       assert.equal(events.filter((event) => event.eventType === 'task.commented').length, 1);
       const commentEvent = events.find((event) => event.eventType === 'task.commented');
       assert.ok(commentEvent);
-      const originalInsert = db.insert.bind(db);
-      const failure = subtest.mock.method(
-        db,
-        'insert',
-        (table: Parameters<typeof db.insert>[0]) => {
-          if (table === notifications)
-            throw new Error('Fixture notification persistence unavailable');
-          return originalInsert(table);
-        },
-      );
+      const originalTx = db.transaction.bind(db);
+      const failure = subtest.mock.method(db, 'transaction', ((
+        cb: Parameters<typeof db.transaction>[0],
+        config?: Parameters<typeof db.transaction>[1],
+      ) =>
+        originalTx(async (tx) => {
+          const origTxInsert = tx.insert.bind(tx);
+          (tx as unknown as { insert: typeof tx.insert }).insert = ((
+            table: Parameters<typeof tx.insert>[0],
+          ) => {
+            if (table === notifications) {
+              throw new Error('Fixture notification persistence unavailable');
+            }
+            return origTxInsert(table);
+          }) as typeof tx.insert;
+          return cb(tx);
+        }, config)) as typeof db.transaction);
       await assert.rejects(
         handleTaskOutboxEvent(commentEvent),
         /Fixture notification persistence unavailable/,

@@ -451,6 +451,9 @@ export const tenantTaskReminders = pgTable(
     status: text('status').notNull().default('PENDING'),
     dedupeKey: text('dedupeKey').notNull(),
     attempts: integer('attempts').notNull().default(0),
+    claimToken: text('claimToken'),
+    leaseExpiresAt: ts('leaseExpiresAt'),
+    nextAttemptAt: ts('nextAttemptAt'),
     sentAt: ts('sentAt'),
     cancelledAt: ts('cancelledAt'),
     createdAt: createdAt(),
@@ -460,6 +463,9 @@ export const tenantTaskReminders = pgTable(
     index('TaskReminder_pending_remindAt_idx')
       .on(table.remindAt)
       .where(sql`${table.status} = 'PENDING'`),
+    index('TaskReminder_processing_leaseExpiresAt_idx')
+      .on(table.leaseExpiresAt)
+      .where(sql`${table.status} = 'PROCESSING'`),
     index('TaskReminder_tenantId_taskId_idx').on(table.tenantId, table.taskId),
     uniqueIndex('TaskReminder_dedupeKey_unique').on(table.dedupeKey),
     foreignKey({

@@ -117,6 +117,8 @@ const schema = z.object({
   FILE_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(100).optional(),
   MAINTENANCE_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(10).optional(),
   MAINTENANCE_BATCH_SIZE: z.coerce.number().int().min(1).max(10000).default(500),
+  TASK_REMINDER_LEASE_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+  TASK_REMINDER_RETRY_DELAY_MS: z.coerce.number().int().min(0).max(3600000).default(0),
   CACHE_LOCK_TTL_SECONDS: z.coerce.number().int().min(1).max(60).default(10),
   HTTP_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
   SOCKET_CONNECTIONS_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(30),

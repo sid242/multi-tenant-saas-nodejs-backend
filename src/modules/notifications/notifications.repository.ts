@@ -1,12 +1,18 @@
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 
-import { db } from '@/config/db';
+import { db, type Database, type DbExecutor } from '@/config/db';
 import {
+  notificationDeliveries,
   notificationPreferences,
   notifications,
   pushSubscriptions,
+  type NewNotificationDeliveryRecord,
   type NewNotificationPreferenceRecord,
   type NewNotificationRecord,
+  type NotificationDeliveryChannel,
+  type NotificationDeliveryRecord,
+  type NotificationDeliveryStatus,
   type NotificationPreferenceRecord,
   type NotificationRecord,
   type PushSubscriptionRecord,
@@ -219,9 +225,10 @@ export async function deleteNotification(id: string, userId: string): Promise<bo
  */
 export async function createNotification(
   data: NewNotificationRecord,
+  executor: DbExecutor = db,
 ): Promise<NotificationRecord | undefined> {
   if (data.dedupeKey) {
-    const [inserted] = await db
+    const [inserted] = await executor
       .insert(notifications)
       .values(data)
       .onConflictDoNothing({
@@ -232,8 +239,226 @@ export async function createNotification(
     return inserted;
   }
 
-  const [inserted] = await db.insert(notifications).values(data).returning();
+  const [inserted] = await executor.insert(notifications).values(data).returning();
   return inserted;
+}
+
+/**
+ * Atomically creates a notification or resolves a dedupe conflict to the existing
+ * authorized notification for the same recipient and tenant scope.
+ */
+export async function createOrGetNotification(
+  data: NewNotificationRecord,
+  executor: DbExecutor = db,
+): Promise<{ notification: NotificationRecord; created: boolean } | null> {
+  const inserted = await createNotification(data, executor);
+  if (inserted) {
+    return { notification: inserted, created: true };
+  }
+
+  if (!data.dedupeKey) {
+    return null;
+  }
+
+  const tenantCondition = data.tenantId
+    ? eq(notifications.tenantId, data.tenantId)
+    : isNull(notifications.tenantId);
+
+  const [existing] = await executor
+    .select()
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.recipientUserId, data.recipientUserId),
+        eq(notifications.dedupeKey, data.dedupeKey),
+        tenantCondition,
+      ),
+    )
+    .limit(1);
+
+  return existing ? { notification: existing, created: false } : null;
+}
+
+/**
+ * Inserts missing channel delivery intents for a notification, ignoring conflicts.
+ */
+export async function createNotificationDeliveries(
+  records: NewNotificationDeliveryRecord[],
+  executor: DbExecutor = db,
+): Promise<NotificationDeliveryRecord[]> {
+  if (records.length === 0) return [];
+  return executor
+    .insert(notificationDeliveries)
+    .values(records)
+    .onConflictDoNothing({
+      target: [notificationDeliveries.notificationId, notificationDeliveries.channel],
+    })
+    .returning();
+}
+
+/**
+ * Lists all channel delivery intents for a notification.
+ */
+export async function listNotificationDeliveries(
+  notificationId: string,
+  executor: DbExecutor = db,
+): Promise<NotificationDeliveryRecord[]> {
+  return executor
+    .select()
+    .from(notificationDeliveries)
+    .where(eq(notificationDeliveries.notificationId, notificationId));
+}
+
+/**
+ * Finds a single notification delivery intent by ID.
+ */
+export async function findNotificationDeliveryById(
+  deliveryId: string,
+  executor: DbExecutor = db,
+): Promise<NotificationDeliveryRecord | undefined> {
+  const [row] = await executor
+    .select()
+    .from(notificationDeliveries)
+    .where(eq(notificationDeliveries.id, deliveryId))
+    .limit(1);
+  return row;
+}
+
+/**
+ * Marks a PENDING delivery intent as QUEUED after durable queue handoff.
+ */
+export async function markNotificationDeliveryQueued(
+  deliveryId: string,
+  executor: DbExecutor = db,
+): Promise<NotificationDeliveryRecord | null> {
+  const [updated] = await executor
+    .update(notificationDeliveries)
+    .set({
+      status: 'QUEUED',
+      updatedAt: new Date(),
+    })
+    .where(
+      and(eq(notificationDeliveries.id, deliveryId), eq(notificationDeliveries.status, 'PENDING')),
+    )
+    .returning();
+  return updated ?? null;
+}
+
+/**
+ * Atomically claims a notification delivery intent for execution with a fenced claim token.
+ */
+export async function claimNotificationDelivery(
+  deliveryId: string,
+  channel: NotificationDeliveryChannel,
+  options: { leaseMs?: number; maxAttempts?: number; now?: Date } = {},
+  executor: Database = db,
+): Promise<NotificationDeliveryRecord | null> {
+  const now = options.now ?? new Date();
+  const leaseMs = options.leaseMs ?? 60_000;
+  const maxAttempts = options.maxAttempts ?? 5;
+
+  return executor.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(notificationDeliveries)
+      .where(
+        and(eq(notificationDeliveries.id, deliveryId), eq(notificationDeliveries.channel, channel)),
+      )
+      .limit(1)
+      .for('update', { skipLocked: true });
+
+    if (!row) return null;
+
+    if (
+      row.status === 'DELIVERED' ||
+      row.status === 'ACCEPTED' ||
+      row.status === 'SKIPPED' ||
+      row.status === 'FAILED'
+    ) {
+      return null;
+    }
+
+    if (row.status === 'PROCESSING' && row.leaseExpiresAt && row.leaseExpiresAt > now) {
+      return null;
+    }
+
+    if (row.attempts >= maxAttempts) {
+      await tx
+        .update(notificationDeliveries)
+        .set({
+          status: 'FAILED',
+          claimToken: null,
+          leaseExpiresAt: null,
+          nextAttemptAt: null,
+          lastError: 'Notification delivery max attempts exceeded',
+          updatedAt: now,
+        })
+        .where(eq(notificationDeliveries.id, row.id));
+      return null;
+    }
+
+    if (row.nextAttemptAt && row.nextAttemptAt > now && row.status !== 'QUEUED') {
+      return null;
+    }
+
+    const claimToken = randomUUID();
+    const leaseExpiresAt = new Date(now.getTime() + leaseMs);
+    const [claimed] = await tx
+      .update(notificationDeliveries)
+      .set({
+        status: 'PROCESSING',
+        attempts: sql`${notificationDeliveries.attempts} + 1`,
+        claimToken,
+        leaseExpiresAt,
+        nextAttemptAt: null,
+        updatedAt: now,
+      })
+      .where(eq(notificationDeliveries.id, row.id))
+      .returning();
+
+    return claimed ?? null;
+  });
+}
+
+/**
+ * Updates a claimed notification delivery intent using fenced CAS on claimToken.
+ */
+export async function completeNotificationDelivery(
+  deliveryId: string,
+  claimToken: string,
+  update: {
+    status: NotificationDeliveryStatus;
+    providerReference?: string | null;
+    lastError?: string | null;
+    nextAttemptAt?: Date | null;
+    dispatchedAt?: Date | null;
+    deliveredAt?: Date | null;
+  },
+  executor: DbExecutor = db,
+): Promise<NotificationDeliveryRecord | null> {
+  const [updated] = await executor
+    .update(notificationDeliveries)
+    .set({
+      status: update.status,
+      providerReference:
+        update.providerReference !== undefined ? update.providerReference : undefined,
+      lastError: update.lastError !== undefined ? update.lastError : undefined,
+      nextAttemptAt: update.nextAttemptAt !== undefined ? update.nextAttemptAt : null,
+      dispatchedAt: update.dispatchedAt !== undefined ? update.dispatchedAt : undefined,
+      deliveredAt: update.deliveredAt !== undefined ? update.deliveredAt : undefined,
+      claimToken: null,
+      leaseExpiresAt: null,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(notificationDeliveries.id, deliveryId),
+        eq(notificationDeliveries.status, 'PROCESSING'),
+        eq(notificationDeliveries.claimToken, claimToken),
+      ),
+    )
+    .returning();
+  return updated ?? null;
 }
 
 /**

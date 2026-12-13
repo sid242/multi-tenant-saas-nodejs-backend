@@ -4,6 +4,7 @@ import { db } from '@/config/db';
 import { logger } from '@/config/logger';
 import { subscriptions, tenantMembers, users } from '@/db/schema/index';
 import { AppError } from '@/lib/errors';
+import { insertOutboxEvent } from '@/modules/audit/outbox.repository';
 import { notificationQueue } from '@/queues/index';
 import { emitToUser, emitToWorkspaceUser } from '@/sockets/emitter';
 
@@ -79,6 +80,8 @@ export function isWithinQuietHours(
   }
 }
 
+export const NOTIFICATION_DISPATCH_EVENT = 'notification.dispatch';
+
 /**
  * Handles notify.
  */
@@ -94,46 +97,7 @@ export async function notify(params: NotifyParams): Promise<void> {
 
   for (const recipient of normalizedRecipients) {
     try {
-      // 1. In-app persistence
-      const created = await repo.createNotification({
-        recipientUserId: recipient.userId,
-        recipientMemberId: recipient.memberId ?? null,
-        tenantId: params.tenantId ?? null,
-        type: params.type,
-        category,
-        severity,
-        title: params.title,
-        body: params.body,
-        link: params.link ?? null,
-        data: params.data ?? {},
-        actorUserId: params.actorUserId ?? null,
-        dedupeKey: params.dedupeKey ?? null,
-        expiresAt: params.expiresAt ?? null,
-      });
-
-      if (!created) {
-        // Deduplicated: identical notification already exists for recipient
-        continue;
-      }
-
-      // 2. Real-time WebSocket emission
-      const realtimePayload = {
-        id: created.id,
-        type: created.type,
-        category: created.category,
-        severity: created.severity,
-        title: created.title,
-        body: created.body,
-        link: created.link,
-        createdAt: created.createdAt,
-      };
-      if (params.tenantId) {
-        emitToWorkspaceUser(params.tenantId, recipient.userId, 'notification:new', realtimePayload);
-      } else {
-        emitToUser(recipient.userId, 'notification:new', realtimePayload);
-      }
-
-      // 3. User channel preferences & quiet hours
+      // 1. User channel preferences & quiet hours
       const prefs = await repo.getPreferences(recipient.userId, params.tenantId);
       const prefForCategory = prefs.find((p) => p.category === category);
 
@@ -149,50 +113,103 @@ export async function notify(params: NotifyParams): Promise<void> {
         prefForCategory?.timezone ?? 'UTC',
       );
 
-      // Email dispatch
+      const desiredChannels: Array<'EMAIL' | 'PUSH'> = [];
       if (channelEmail && (!inQuietHours || isCritical)) {
-        await notificationQueue.add(
-          'send-email',
-          {
-            notificationId: created.id,
-            userId: recipient.userId,
-            email: recipient.email,
-            title: created.title,
-            body: created.body,
-            link: created.link,
-            tenantId: params.tenantId,
-            type: params.type,
-          },
-          {
-            jobId: `notif-email-${created.id}`,
-            removeOnComplete: true,
-          },
-        );
+        desiredChannels.push('EMAIL');
+      }
+      if (channelPush && !inQuietHours && isWebPushConfigured()) {
+        desiredChannels.push('PUSH');
       }
 
-      // Web Push dispatch (enqueue only when VAPID/push keys are configured)
-      if (channelPush && !inQuietHours && isWebPushConfigured()) {
-        const safePush = resolveSafePushContent(params.type, created.title, created.body);
-        await notificationQueue.add(
-          'send-push',
+      // 2. Persist notification, missing channel intents, and outbox dispatch events atomically
+      const persisted = await db.transaction(async (tx) => {
+        const resolved = await repo.createOrGetNotification(
           {
-            notificationId: created.id,
-            actorType: 'USER',
-            actorId: recipient.userId,
-            userId: recipient.userId,
-            title: safePush.title,
-            body: safePush.body,
-            link: created.link,
+            recipientUserId: recipient.userId,
+            recipientMemberId: recipient.memberId ?? null,
             tenantId: params.tenantId ?? null,
+            type: params.type,
             category,
+            severity,
+            title: params.title,
+            body: params.body,
+            link: params.link ?? null,
+            data: params.data ?? {},
+            actorUserId: params.actorUserId ?? null,
+            dedupeKey: params.dedupeKey ?? null,
+            expiresAt: params.expiresAt ?? null,
           },
-          {
-            jobId: `notif-push-${created.id}`,
-            attempts: 5,
-            backoff: { type: 'exponential', delay: 2000 },
-            removeOnComplete: true,
-          },
+          tx,
         );
+
+        if (!resolved) {
+          return null;
+        }
+
+        if (desiredChannels.length > 0) {
+          await repo.createNotificationDeliveries(
+            desiredChannels.map((channel) => ({
+              notificationId: resolved.notification.id,
+              tenantId: params.tenantId ?? null,
+              recipientUserId: recipient.userId,
+              channel,
+              status: 'PENDING',
+            })),
+            tx,
+          );
+        }
+
+        const allDeliveries = await repo.listNotificationDeliveries(resolved.notification.id, tx);
+        for (const delivery of allDeliveries) {
+          if (delivery.status === 'PENDING') {
+            await insertOutboxEvent(
+              {
+                tenantId: params.tenantId ?? null,
+                eventType: NOTIFICATION_DISPATCH_EVENT,
+                payload: {
+                  version: 1,
+                  deliveryId: delivery.id,
+                  notificationId: resolved.notification.id,
+                  channel: delivery.channel,
+                  tenantId: params.tenantId ?? null,
+                  recipientUserId: recipient.userId,
+                  email: recipient.email ?? null,
+                },
+              },
+              tx,
+            );
+          }
+        }
+
+        return resolved;
+      });
+
+      if (!persisted) {
+        continue;
+      }
+
+      // 3. Real-time WebSocket emission (only on initial creation)
+      if (persisted.created) {
+        const realtimePayload = {
+          id: persisted.notification.id,
+          type: persisted.notification.type,
+          category: persisted.notification.category,
+          severity: persisted.notification.severity,
+          title: persisted.notification.title,
+          body: persisted.notification.body,
+          link: persisted.notification.link,
+          createdAt: persisted.notification.createdAt,
+        };
+        if (params.tenantId) {
+          emitToWorkspaceUser(
+            params.tenantId,
+            recipient.userId,
+            'notification:new',
+            realtimePayload,
+          );
+        } else {
+          emitToUser(recipient.userId, 'notification:new', realtimePayload);
+        }
       }
     } catch (err) {
       logger.error(
