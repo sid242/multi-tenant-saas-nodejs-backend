@@ -159,4 +159,12 @@ FIX-02–FIX-13 have local implementations and fresh regression evidence. The us
 
 New evidence: `C:/Users/jigar/.codex/visualizations/2026/12/12/01a26a8d-5674-7590-ad1a-d5fa5f13457d`. At this local verification checkpoint, no commits, deployments or production changes had been made. Subsequent commits are recorded in Git history.
 
-**Release remains blocked:** deployed platform login still returns 500 (new Vercel request ID recorded in the plan), Vercel runtime/deployment access is needed, and QA-03/QA-04 assertions and provider prerequisites remain incomplete. Original FAIL/PARTIAL assessments are not silently replaced by these targeted local results.
+**Remaining release work:** QA-03/QA-04 assertions and provider prerequisites remain incomplete. Original FAIL/PARTIAL assessments are not silently replaced by these targeted local results.
+
+### Remaining task/reminder follow-up — 13 December 2026
+
+The reminder worker now propagates notification persistence errors for retry and generates workspace-scoped task links. The shared frontend task workspace consumes `?taskId=...`, retains selection after reload and preserves filters when closing details. New database tests cover delivery recovery, retry exhaustion, stale task/member cancellation, future reminders and concurrent delivery deduplication; frontend and production-browser regressions cover task notification navigation.
+
+Fresh verification: backend main **880 passed / 2 skipped**, disjoint nested unit/integration **54 passed / 1 skipped**; backend typecheck/lint/build pass. Frontend application check **515 passed**, build and tenant href checks pass. The new Chrome production-browser task-link test **passed**. Evidence is in `C:/Users/jigar/.codex/visualizations/2026/12/13/01a26df0-e7dc-76e3-a759-aab1633c39bb`; section 11 of the remediation plan records scope, fixtures, resolved harness failures and remaining assertions.
+
+Seeing Vercel `/api/proxy/*` requests is intentional BFF routing to the backend configured by server-only `API_URL` (Render in the local stage configuration). Remaining provider/fleet/role scenarios and QA-04 are still incomplete. Historical case assessments remain unchanged; no production changes were applied.

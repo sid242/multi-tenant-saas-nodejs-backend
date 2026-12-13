@@ -121,6 +121,13 @@ export async function processDueTaskRemindersForDb(
         continue;
       }
 
+      const [tenant] = await centralDb
+        .select({ slug: tenants.slug })
+        .from(tenants)
+        .where(eq(tenants.id, reminder.tenantId))
+        .limit(1);
+      if (!tenant) throw new Error('Task reminder workspace is unavailable');
+
       await notify({
         tenantId: reminder.tenantId,
         recipients: [{ userId: member.userId, memberId: member.id }],
@@ -129,8 +136,9 @@ export async function processDueTaskRemindersForDb(
         body: task.dueDate
           ? `Task "${task.title}" is due ${task.dueDate}`
           : `Reminder for task "${task.title}"`,
-        link: `/tasks?taskId=${task.id}`,
+        link: `/w/${encodeURIComponent(tenant.slug)}/tasks?taskId=${encodeURIComponent(task.id)}`,
         dedupeKey: `task-reminder:${reminder.dedupeKey}`,
+        throwOnError: true,
         data: {
           taskId: task.id,
           reminderId: reminder.id,
