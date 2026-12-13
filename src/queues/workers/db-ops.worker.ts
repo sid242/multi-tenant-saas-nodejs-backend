@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { Job } from 'bullmq';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -574,10 +574,26 @@ export async function processDbOperation(job: Job<DbOpJobData>): Promise<Record<
     }
   }, 30_000);
 
-  await db
+  const [claimed] = await db
     .update(schema.tenantDbOperations)
-    .set({ status: 'RUNNING', startedAt: new Date() })
-    .where(eq(schema.tenantDbOperations.id, operationId));
+    .set({ status: 'RUNNING', startedAt: new Date(), updatedAt: new Date() })
+    .where(
+      and(
+        eq(schema.tenantDbOperations.id, operationId),
+        eq(schema.tenantDbOperations.status, 'QUEUED'),
+      ),
+    )
+    .returning({ id: schema.tenantDbOperations.id });
+
+  if (!claimed) {
+    clearInterval(heartbeatTimer);
+    await redis.del(lockKey).catch(() => {});
+    logger.info(
+      { operationId },
+      'Database operation is no longer QUEUED before execution claim. Skipping.',
+    );
+    return { skipped: true, reason: 'NOT_QUEUED' };
+  }
 
   const maintenanceKey = `tenant:${tenantId}:maintenance`;
   let maintenanceSet = false;

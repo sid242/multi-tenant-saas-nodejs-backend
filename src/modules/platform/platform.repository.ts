@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 
 import { db, type DbExecutor } from '@/config/db';
 import {
@@ -1277,4 +1277,46 @@ export async function updateTenantDbOperation(id: string, updates: Partial<NewTe
     .where(eq(tenantDbOperations.id, id))
     .returning();
   return record;
+}
+
+/**
+ * Atomically approves a QUEUED tenant database operation when unapproved and requested by another staff member.
+ */
+export async function approveTenantDbOperationIfQueued(id: string, approverStaffId: string) {
+  const [record] = await db
+    .update(tenantDbOperations)
+    .set({
+      approvedByStaffId: approverStaffId,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(tenantDbOperations.id, id),
+        eq(tenantDbOperations.status, 'QUEUED'),
+        isNull(tenantDbOperations.approvedByStaffId),
+        or(
+          isNull(tenantDbOperations.requestedByStaffId),
+          ne(tenantDbOperations.requestedByStaffId, approverStaffId),
+        ),
+      ),
+    )
+    .returning();
+  return record ?? null;
+}
+
+/**
+ * Atomically cancels a QUEUED tenant database operation.
+ */
+export async function cancelTenantDbOperationIfQueued(id: string, error: string) {
+  const [record] = await db
+    .update(tenantDbOperations)
+    .set({
+      status: 'CANCELLED',
+      finishedAt: new Date(),
+      error,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(tenantDbOperations.id, id), eq(tenantDbOperations.status, 'QUEUED')))
+    .returning();
+  return record ?? null;
 }

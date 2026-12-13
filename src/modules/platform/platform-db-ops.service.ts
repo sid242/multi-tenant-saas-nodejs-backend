@@ -598,9 +598,10 @@ export async function approveTenantDbOperation(
     throw AppError.conflict(`Cannot approve operation with status ${op.status}`);
   }
 
-  const updated = await platformRepo.updateTenantDbOperation(operationId, {
-    approvedByStaffId: approverStaffId,
-  });
+  const updated = await platformRepo.approveTenantDbOperationIfQueued(operationId, approverStaffId);
+  if (!updated) {
+    throw AppError.conflict('Operation is no longer eligible for approval');
+  }
 
   await platformRepo.logPlatformAction({
     actorStaffId: approverStaffId,
@@ -630,11 +631,13 @@ export async function cancelTenantDbOperation(
     throw AppError.conflict(`Cannot cancel operation with status ${op.status}`);
   }
 
-  const updated = await platformRepo.updateTenantDbOperation(operationId, {
-    status: 'CANCELLED',
-    finishedAt: new Date(),
-    error: 'Operation cancelled by platform staff operator',
-  });
+  const updated = await platformRepo.cancelTenantDbOperationIfQueued(
+    operationId,
+    'Operation cancelled by platform staff operator',
+  );
+  if (!updated) {
+    throw AppError.conflict('Operation is no longer QUEUED and cannot be cancelled');
+  }
 
   await platformRepo.logPlatformAction({
     actorStaffId: staffId,

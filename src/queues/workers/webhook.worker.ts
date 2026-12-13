@@ -79,20 +79,24 @@ export async function processWebhookDelivery(job: Job<WebhookDeliveryJobData>): 
   let isSuccess: boolean;
 
   try {
-    const response = await safeFetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': 'Foundation-Webhook-Worker/1.0',
-        'X-Webhook-Id': deliveryId,
-        'X-Webhook-Event': eventType,
-        'X-Webhook-Timestamp': String(timestamp),
-        'X-Webhook-Signature': `sha256=${signature}`,
+    const response = await safeFetch(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'Foundation-Webhook-Worker/1.0',
+          'X-Webhook-Id': deliveryId,
+          'X-Webhook-Event': eventType,
+          'X-Webhook-Timestamp': String(timestamp),
+          'X-Webhook-Signature': `sha256=${signature}`,
+        },
+        body: payloadString,
+        redirect: 'manual',
+        signal: controller.signal,
       },
-      body: payloadString,
-      redirect: 'manual',
-      signal: controller.signal,
-    });
+      { allowHttpInDev: true },
+    );
 
     responseStatus = response.status;
     if (response.status >= 300 && response.status < 400) {
