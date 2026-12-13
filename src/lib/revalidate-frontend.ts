@@ -3,7 +3,7 @@ import { logger } from '@/config/logger';
 
 /**
  * Triggers Next.js cache tag revalidation when public content changes.
- * Non-blocking and best-effort so admin mutations or background jobs never fail if the frontend is unreachable.
+ * Bounded and best-effort: editorial mutations await invalidation after commit while preserving saved data if the frontend is unavailable.
  */
 export async function revalidateFrontendTags(tags: string[]): Promise<void> {
   const frontendUrl = env.FRONTEND_URL?.trim();

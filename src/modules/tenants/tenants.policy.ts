@@ -1,5 +1,6 @@
-import type { Request } from 'express';
+import type { Request, RequestHandler } from 'express';
 
+import { AppError } from '@/lib/errors';
 import { requireResourcePolicy } from '@/modules/access/pbac/context/pbac.resource-scope';
 
 import * as tenantsRepo from './tenants.repository';
@@ -27,11 +28,18 @@ export const requireTenantExport = requireResourcePolicy({
   getTargetResource: tenantTarget,
 });
 
-export const requireTenantClose = requireResourcePolicy({
+const tenantClosePolicy = requireResourcePolicy({
   resource: 'tenants',
   action: 'close',
   getTargetResource: tenantTarget,
 });
+
+export const requireTenantClose: RequestHandler = (req, res, next) => {
+  if (req.isSupportSession || !req.membership?.roles?.includes('OWNER')) {
+    return next(AppError.forbidden('Only a workspace Owner can close or restore the workspace'));
+  }
+  return tenantClosePolicy(req, res, next);
+};
 
 export const requireTenantAuditLogList = requireResourcePolicy({
   resource: 'audit',

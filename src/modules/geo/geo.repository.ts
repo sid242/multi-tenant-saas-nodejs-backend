@@ -8,6 +8,22 @@ import type { ListPlatformGeoQuery } from './geo.dto';
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, '\\$&');
 
+/** Optional reference data is installed separately from the application schema. */
+export async function isGeoReady(): Promise<boolean> {
+  const columns = await db.execute<{ ready: boolean }>(sql`
+    SELECT count(*) = 8 AS ready FROM information_schema.columns
+    WHERE table_schema = 'geo' AND table_name = 'geo_entities'
+      AND column_name IN ('id', 'level_id', 'parent_id', 'name', 'local_name', 'source', 'source_code', 'is_active')
+  `);
+  if (!columns[0]?.ready) return false;
+  const rows = await db
+    .select({ id: geoEntities.id })
+    .from(geoEntities)
+    .where(and(eq(geoEntities.levelId, GEO_LEVEL.COUNTRY), eq(geoEntities.isActive, true)))
+    .limit(1);
+  return rows.length > 0;
+}
+
 export interface GeoItem {
   id: number;
   name: string;

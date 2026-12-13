@@ -126,7 +126,7 @@ export async function saveAuthor(input: AuthorInput, actorId: string, id?: strin
       });
       return row;
     });
-    void revalidateFrontendTags(['blog']);
+    await revalidateFrontendTags(['blog']);
     return saved;
   } catch (error) {
     const cause = error instanceof Error && error.cause ? error.cause : error;

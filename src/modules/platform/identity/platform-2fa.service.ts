@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Secret, TOTP } from 'otpauth';
 
 import { redis } from '@/config/redis';
@@ -196,7 +196,7 @@ export async function createPlatformTwoFactorChallenge(
   staffId: string,
 ): Promise<PlatformTwoFactorChallengeData> {
   const challengeToken = randomUUID();
-  const redisKey = `${REDIS_PREFIXES.PLATFORM_TWO_FACTOR_CHALLENGE}${challengeToken}`;
+  const redisKey = `${REDIS_PREFIXES.PLATFORM_TWO_FACTOR_CHALLENGE}${createHash('sha256').update(challengeToken).digest('hex')}`;
 
   await redis.set(
     redisKey,
@@ -222,7 +222,7 @@ export async function verifyPlatformTwoFactorChallenge(
   userAgent?: string,
   requestId?: string,
 ) {
-  const redisKey = `${REDIS_PREFIXES.PLATFORM_TWO_FACTOR_CHALLENGE}${challengeToken}`;
+  const redisKey = `${REDIS_PREFIXES.PLATFORM_TWO_FACTOR_CHALLENGE}${createHash('sha256').update(challengeToken).digest('hex')}`;
   const rawData = await redis.get(redisKey);
   if (!rawData) {
     throw AppError.badRequest('Challenge is invalid or has expired. Please log in again.');

@@ -112,6 +112,15 @@ router.post(
   '/:taskId/restore',
   requirePermission(TASK_PERMISSION_KEYS.DELETE),
   validate({ params: dto.taskIdParamDto, body: dto.restoreTaskDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'delete',
+    getTargetResource: async (req) =>
+      (await tenantTasksRepo.findById(req.tenant!.id, String(req.params.taskId), true)) as Record<
+        string,
+        unknown
+      > | null,
+  }),
   controller.restoreTask,
 );
 router.post(
@@ -119,6 +128,7 @@ router.post(
   requirePermission(TASK_PERMISSION_KEYS.CREATE),
   validate({ params: dto.taskIdParamDto }),
   requireResourcePolicy({ resource: 'tasks', action: 'read', getTargetResource: loadTaskResource }),
+  requireResourcePolicy({ resource: 'tasks', action: 'create' }),
   controller.duplicateTask,
 );
 
@@ -223,18 +233,29 @@ router.get(
   '/:taskId/labels',
   requirePermission(TASK_PERMISSION_KEYS.READ),
   validate({ params: dto.taskIdParamDto }),
+  requireResourcePolicy({ resource: 'tasks', action: 'read', getTargetResource: loadTaskResource }),
   controller.listTaskLabels,
 );
 router.post(
   '/:taskId/labels/:labelId',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.taskLabelParamDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.assignLabel,
 );
 router.delete(
   '/:taskId/labels/:labelId',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.taskLabelParamDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.unassignLabel,
 );
 
@@ -242,18 +263,29 @@ router.get(
   '/:taskId/watchers',
   requirePermission(TASK_PERMISSION_KEYS.READ),
   validate({ params: dto.taskIdParamDto }),
+  requireResourcePolicy({ resource: 'tasks', action: 'read', getTargetResource: loadTaskResource }),
   controller.listWatchers,
 );
 router.post(
   '/:taskId/watchers',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.taskIdParamDto, body: dto.addTaskWatcherDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.addWatcher,
 );
 router.delete(
   '/:taskId/watchers/:memberId',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.taskAssigneeParamDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.removeWatcher,
 );
 
@@ -261,18 +293,29 @@ router.get(
   '/:taskId/attachments',
   requirePermission(TASK_PERMISSION_KEYS.READ),
   validate({ params: dto.taskIdParamDto }),
+  requireResourcePolicy({ resource: 'tasks', action: 'read', getTargetResource: loadTaskResource }),
   controller.listAttachments,
 );
 router.post(
   '/:taskId/attachments',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.taskIdParamDto, body: dto.attachTaskFileDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.addAttachment,
 );
 router.delete(
   '/:taskId/attachments/:attachmentId',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.attachmentIdParamDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.deleteAttachment,
 );
 
@@ -280,24 +323,40 @@ router.get(
   '/:taskId/checklist',
   requirePermission(TASK_PERMISSION_KEYS.READ),
   validate({ params: dto.taskIdParamDto }),
+  requireResourcePolicy({ resource: 'tasks', action: 'read', getTargetResource: loadTaskResource }),
   controller.listChecklist,
 );
 router.post(
   '/:taskId/checklist',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.taskIdParamDto, body: dto.createChecklistItemDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.addChecklistItem,
 );
 router.patch(
   '/:taskId/checklist/:itemId',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.checklistItemParamDto, body: dto.updateChecklistItemDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.updateChecklistItem,
 );
 router.delete(
   '/:taskId/checklist/:itemId',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.checklistItemParamDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.deleteChecklistItem,
 );
 
@@ -305,18 +364,29 @@ router.get(
   '/:taskId/reminders',
   requirePermission(TASK_PERMISSION_KEYS.READ),
   validate({ params: dto.taskIdParamDto }),
+  requireResourcePolicy({ resource: 'tasks', action: 'read', getTargetResource: loadTaskResource }),
   controller.listReminders,
 );
 router.post(
   '/:taskId/reminders',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.taskIdParamDto, body: dto.createTaskReminderDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.createReminder,
 );
 router.delete(
   '/:taskId/reminders/:reminderId',
   requirePermission(TASK_PERMISSION_KEYS.UPDATE),
   validate({ params: dto.reminderIdParamDto }),
+  requireResourcePolicy({
+    resource: 'tasks',
+    action: 'update',
+    getTargetResource: loadTaskResource,
+  }),
   controller.cancelReminder,
 );
 

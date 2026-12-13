@@ -92,7 +92,6 @@ export async function logSecurityEvent(event: AuditEventPayload): Promise<void> 
       metadata: event.metadata ? redactSensitiveData(event.metadata) : null,
       metadataBefore: event.metadataBefore ? redactSensitiveData(event.metadataBefore) : null,
       metadataAfter: event.metadataAfter ? redactSensitiveData(event.metadataAfter) : null,
-      createdAt: new Date(),
     };
 
     await auditRepo.createAuditLog(sanitizedData);

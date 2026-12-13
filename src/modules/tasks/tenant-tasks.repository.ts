@@ -3,6 +3,7 @@ import {
   asc,
   desc,
   eq,
+  getTableColumns,
   gte,
   ilike,
   inArray,
@@ -27,6 +28,10 @@ import {
   type TenantTaskAssignee,
 } from '@/db/schema';
 import { primaryDbHandle, tenantDb } from '@/db/tenancy/context';
+import {
+  enforceProposedResource,
+  resourcePolicyWhere,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 import { insertOutboxEvent } from '@/modules/audit/outbox.repository';
 
 import type { TaskActivityActorType, TaskAssignmentRole } from './task.constants';
@@ -50,6 +55,8 @@ export const tenantTasksRepo = {
     executor: DbExecutor = tenantDb(),
   ): Promise<TenantTask | null> {
     const conditions = [eq(tenantTasks.tenantId, tenantId), eq(tenantTasks.id, taskId)];
+    const scope = await resourcePolicyWhere(tenantId, 'tasks', getTableColumns(tenantTasks));
+    if (scope) conditions.push(scope);
     if (!includeDeleted) conditions.push(isNull(tenantTasks.deletedAt));
 
     const [row] = await executor
@@ -65,12 +72,20 @@ export const tenantTasksRepo = {
     taskId: string,
     includeDeleted = false,
     executor: DbExecutor = tenantDb(),
+    policyAction?: 'read',
   ): Promise<TenantTask | null> {
     const conditions: SQL[] = [
       eq(tenantTasks.tenantId, actor.tenantId),
       eq(tenantTasks.id, taskId),
       visibleTasksCondition(actor),
     ];
+    const scope = await resourcePolicyWhere(
+      actor.tenantId,
+      'tasks',
+      getTableColumns(tenantTasks),
+      policyAction,
+    );
+    if (scope) conditions.push(scope);
     if (!includeDeleted) conditions.push(isNull(tenantTasks.deletedAt));
 
     const [row] = await executor
@@ -208,6 +223,8 @@ export const tenantTasksRepo = {
       );
     }
 
+    const scope = await resourcePolicyWhere(actor.tenantId, 'tasks', getTableColumns(tenantTasks));
+    if (scope) conditions.push(scope);
     const whereClause = and(...conditions);
     const sortCol = {
       createdAt: tenantTasks.createdAt,
@@ -242,6 +259,7 @@ export const tenantTasksRepo = {
   ): Promise<TenantTask[]> {
     const startDateStr = query.start.toISOString().slice(0, 10);
     const endDateStr = query.end.toISOString().slice(0, 10);
+    const scope = await resourcePolicyWhere(actor.tenantId, 'tasks', getTableColumns(tenantTasks));
 
     const conditions: SQL[] = [
       eq(tenantTasks.tenantId, actor.tenantId),
@@ -267,6 +285,7 @@ export const tenantTasksRepo = {
       );
     }
 
+    if (scope) conditions.push(scope);
     return executor
       .select()
       .from(tenantTasks)
@@ -276,6 +295,8 @@ export const tenantTasksRepo = {
   },
 
   async create(values: NewTenantTask, executor: DbExecutor): Promise<TenantTask> {
+    await resourcePolicyWhere(values.tenantId, 'tasks', getTableColumns(tenantTasks));
+    await enforceProposedResource('tasks', values);
     const [row] = await executor.insert(tenantTasks).values(values).returning();
     return row!;
   },
@@ -452,6 +473,7 @@ export const tenantTasksRepo = {
     await insertOutboxEvent(
       {
         eventType: params.eventType,
+        tenantId: params.tenantId,
         payload: {
           ...params.payload,
           tenantId: params.tenantId,
@@ -475,6 +497,7 @@ export const tenantTasksRepo = {
   }> {
     const todayStr = new Date().toISOString().slice(0, 10);
     const weekAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const scope = await resourcePolicyWhere(actor.tenantId, 'tasks', getTableColumns(tenantTasks));
 
     const [row] = await executor
       .select({
@@ -490,6 +513,7 @@ export const tenantTasksRepo = {
           eq(tenantTasks.tenantId, actor.tenantId),
           isNull(tenantTasks.deletedAt),
           visibleTasksCondition(actor),
+          scope,
         ),
       );
 

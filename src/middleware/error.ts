@@ -57,8 +57,16 @@ function resolveErrorDescriptor(err: unknown): ErrorDescriptor {
   }
 
   const errObj = (typeof err === 'object' && err !== null ? err : {}) as Record<string, unknown>;
-  if (errObj.code === '23505') {
-    return { status: 409, code: 'CONFLICT', message: 'Resource already exists' };
+  const visited = new Set<object>();
+  let cause: unknown = err;
+  for (let depth = 0; depth < 5 && typeof cause === 'object' && cause !== null; depth++) {
+    if (visited.has(cause)) break;
+    visited.add(cause);
+    const databaseError = cause as Record<string, unknown>;
+    if (databaseError.code === '23505') {
+      return { status: 409, code: 'CONFLICT', message: 'Resource already exists' };
+    }
+    cause = databaseError.cause;
   }
   const expressBodyErrors: Record<string, ErrorDescriptor> = {
     'entity.parse.failed': { status: 400, code: 'BAD_JSON', message: 'Malformed JSON body' },

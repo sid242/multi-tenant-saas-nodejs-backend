@@ -14,6 +14,27 @@ export function hashToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
+/** Read-only identity resolution for limiter buckets; verification still consumes attempts atomically. */
+export async function resolveTwoFactorChallengeIdentity(
+  rawToken: unknown,
+): Promise<string | undefined> {
+  if (typeof rawToken !== 'string' || rawToken.length > 256) return undefined;
+  const [record] = await db
+    .select({ userId: verificationTokens.userId })
+    .from(verificationTokens)
+    .where(
+      and(
+        eq(verificationTokens.tokenHash, hashToken(rawToken)),
+        eq(verificationTokens.type, 'TWO_FACTOR_CHALLENGE'),
+        isNull(verificationTokens.usedAt),
+        gt(verificationTokens.expiresAt, new Date()),
+        lt(verificationTokens.attempts, verificationTokens.maxAttempts),
+      ),
+    )
+    .limit(1);
+  return record?.userId ? `user:${record.userId}` : undefined;
+}
+
 export interface CreateTokenParams {
   userId: string;
   type:

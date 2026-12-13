@@ -1,12 +1,15 @@
+import { createHash } from 'node:crypto';
 import type { Request, RequestHandler, Response } from 'express';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator, type AugmentedRequest } from 'express-rate-limit';
 import { RedisStore, type RedisReply } from 'rate-limit-redis';
 
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
 import { redis } from '@/config/redis';
+import { REDIS_PREFIXES } from '@/constants/index';
 import { getClientIp } from '@/lib/client-ip';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
+import { resolveTwoFactorChallengeIdentity } from '@/modules/identity/verification/verification.repository';
 
 export interface RateLimiterOptions {
   name: string;
@@ -17,6 +20,7 @@ export interface RateLimiterOptions {
   byTenant?: boolean;
   compositeAuth?: boolean;
   failClosed?: boolean;
+  identityKey?: (req: Request) => Promise<string | undefined>;
 }
 
 /**
@@ -39,6 +43,7 @@ export const make = ({
   byTenant = false,
   compositeAuth = false,
   failClosed = false,
+  identityKey,
 }: RateLimiterOptions): RequestHandler =>
   rateLimit({
     windowMs,
@@ -46,7 +51,12 @@ export const make = ({
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     passOnStoreError: !failClosed,
-    keyGenerator: (req: Request) => {
+    keyGenerator: async (req: Request) => {
+      if (identityKey) {
+        const identity = await identityKey(req);
+        if (identity)
+          return `${getClientIpKey(req)}:${createHash('sha256').update(identity).digest('hex')}`;
+      }
       if (byStaff && req.staff?.id) return `staff:${req.staff.id}`;
       // 1. Composite Auth: IP + normalized email to prevent office NAT lockout and targeted account attacks
       if (compositeAuth) {
@@ -55,7 +65,7 @@ export const make = ({
         );
         const email = (emailCandidate ?? '').trim().toLowerCase();
         const ip = getClientIpKey(req);
-        return email ? `${ip}:${email}` : ip;
+        return email ? `${ip}:${createHash('sha256').update(email).digest('hex')}` : ip;
       }
 
       // 2. Tenant-scoped: isolates rate limits between workspace tenants
@@ -84,7 +94,11 @@ export const make = ({
       prefix: `rl:${name}:`,
     }),
     handler: (req: Request, res: Response) => {
-      const retryAfter = Math.ceil((windowMs ?? 60_000) / 1000);
+      const resetTime = (req as AugmentedRequest).rateLimit?.resetTime?.getTime();
+      const retryAfter = Math.max(
+        1,
+        Math.ceil(((resetTime ?? Date.now() + windowMs) - Date.now()) / 1000),
+      );
       res.setHeader('Retry-After', retryAfter);
 
       logger.warn(
@@ -155,6 +169,22 @@ export const loginIpLimiter = make({
   failClosed: true,
 });
 
+export const customerMfaLimiter = make({
+  name: 'customer-mfa',
+  limit: env.AUTH_RATE_LIMIT_MAX,
+  windowMs: 15 * 60_000,
+  failClosed: true,
+  identityKey: (req) => resolveTwoFactorChallengeIdentity(req.body?.challengeToken),
+});
+
+export const authSecurityLimiter = make({
+  name: 'auth-security',
+  limit: env.AUTH_RATE_LIMIT_MAX,
+  windowMs: 15 * 60_000,
+  byUser: true,
+  failClosed: true,
+});
+
 // Higher-budget limiter for session lifecycle endpoints (refresh, logout, active sessions)
 export const sessionLimiter = make({
   name: 'auth-session',
@@ -187,6 +217,30 @@ export const platformSecurityLimiter = make({
   windowMs: 60_000,
   byStaff: true,
   failClosed: true,
+});
+
+// Only a server-issued, live challenge may select an account bucket. Invalid tokens remain IP-limited.
+export const platformMfaLimiter = make({
+  name: 'platform-mfa',
+  limit: env.AUTH_RATE_LIMIT_MAX,
+  windowMs: 15 * 60_000,
+  failClosed: true,
+  identityKey: async (req) => {
+    const token: unknown = req.body?.challengeToken;
+    if (typeof token !== 'string' || token.length > 256) return undefined;
+    const key = `${REDIS_PREFIXES.PLATFORM_TWO_FACTOR_CHALLENGE}${createHash('sha256').update(token).digest('hex')}`;
+    const raw = await redis.get(key);
+    if (!raw) return undefined;
+    const challenge: unknown = JSON.parse(raw);
+    if (
+      !challenge ||
+      typeof challenge !== 'object' ||
+      !('staffId' in challenge) ||
+      typeof challenge.staffId !== 'string'
+    )
+      return undefined;
+    return `staff:${challenge.staffId}`;
+  },
 });
 
 // Per-user limit for expensive endpoints (must run after requireAuth).

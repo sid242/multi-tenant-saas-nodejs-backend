@@ -1009,8 +1009,12 @@ export async function findTenantDetailById(id: string) {
 /**
  * Updates tenant platform fields.
  */
-export async function updateTenantPlatformFields(id: string, data: Partial<NewTenant>) {
-  const [updated] = await db
+export async function updateTenantPlatformFields(
+  id: string,
+  data: Partial<NewTenant>,
+  executor: DbExecutor = db,
+) {
+  const [updated] = await executor
     .update(tenants)
     .set({
       ...data,

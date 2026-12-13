@@ -226,6 +226,7 @@ export async function createNotification(
       .values(data)
       .onConflictDoNothing({
         target: [notifications.recipientUserId, notifications.dedupeKey],
+        where: sql`${notifications.dedupeKey} IS NOT NULL`,
       })
       .returning();
     return inserted;

@@ -6,7 +6,8 @@ export const taskResource = definePolicyResource({
   resource: 'tasks',
   displayName: 'Tasks & Calendar',
   description: 'Workspace tasks, schedules, and assignments',
-  actions: ['read', 'create', 'update', 'delete', 'assign', 'comment', 'manage', '*'],
+  // tasks:manage is an RBAC relation override; PBAC enforces the concrete operation below.
+  actions: ['read', 'create', 'update', 'delete', 'assign', 'comment', '*'],
   attributes: [
     'id',
     'tenantId',

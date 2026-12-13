@@ -6,6 +6,7 @@ import { closeDb, db } from '@/config/db';
 import { env } from '@/config/env';
 import {
   blogAuthors,
+  blogAuthorSlugs,
   blogCategories,
   blogCategorySlugs,
   blogMedia,
@@ -25,6 +26,11 @@ import { deleteObject } from '@/lib/s3';
 const url = new URL(env.DATABASE_URL);
 if (env.NODE_ENV === 'production' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
   throw new Error('Loopback development database required');
+if (
+  process.env.FOUNDATION_FIXTURE_DATABASE !== decodeURIComponent(url.pathname.slice(1)) ||
+  !/(?:test|e2e|remediation)/i.test(url.pathname)
+)
+  throw new Error('Set FOUNDATION_FIXTURE_DATABASE to the verified disposable test database name');
 const action = process.argv[2];
 try {
   if (action === 'create') {
@@ -131,8 +137,10 @@ try {
           await tx.delete(blogTagSlugs).where(eq(blogTagSlugs.tagId, log.targetId));
           await tx.delete(blogTags).where(eq(blogTags.id, log.targetId));
         }
-        if (log.targetType === 'blog_author')
+        if (log.targetType === 'blog_author') {
+          await tx.delete(blogAuthorSlugs).where(eq(blogAuthorSlugs.authorId, log.targetId));
           await tx.delete(blogAuthors).where(eq(blogAuthors.id, log.targetId));
+        }
       }
       const images = await tx.select().from(blogMedia).where(eq(blogMedia.createdByStaffId, id));
       for (const image of images) {

@@ -34,6 +34,7 @@
     "prepare": "husky",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
+    "db:geo:fixture": "tsx --env-file=.env src/scripts/seed-geo-fixture.ts",
     "db:migrate": "tsx --env-file=.env src/db/migrate.ts",
     "db:migrate:all": "tsx --env-file=.env src/db/migrate-all.ts",
     "db:studio": "drizzle-kit studio",

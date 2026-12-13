@@ -7,7 +7,6 @@ import { logger } from '@/config/logger';
 import { cacheRedis, closeRedisClients, redis } from '@/config/redis';
 import {
   appModules,
-  auditLogs,
   emailTemplates,
   groupPolicies,
   platformAuditLogs,
@@ -29,6 +28,7 @@ import {
 } from '@/db/schema/index';
 import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
 import { seedDefaultRbac } from '@/modules/access/rbac/rbac.service';
+import { createAuditLog } from '@/modules/audit/audit.repository';
 import { assignInitialSubscription, seedDefaultPlans } from '@/modules/billing/billing.service';
 import * as platformRepo from '@/modules/platform/platform.repository';
 import { seedPlatformDefaults } from '@/modules/platform/platform.service';
@@ -1090,7 +1090,7 @@ export async function seedDemo({ reset = true } = {}): Promise<void> {
   const acmeOwnerId = userIdMap.get('owner@acme.com');
 
   if (acmeTenantId && acmeOwnerId) {
-    await db.insert(auditLogs).values([
+    for (const event of [
       {
         tenantId: acmeTenantId,
         userId: acmeOwnerId,
@@ -1109,7 +1109,9 @@ export async function seedDemo({ reset = true } = {}): Promise<void> {
         metadata: { authProvider: 'email_password' },
         ipAddress: '127.0.0.1',
       },
-    ]);
+    ]) {
+      await createAuditLog(event, db);
+    }
 
     const templatesToSeed = [
       {

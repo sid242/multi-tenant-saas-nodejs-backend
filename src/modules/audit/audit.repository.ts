@@ -128,51 +128,29 @@ async function enrichAuditLogUsers(logs: AuditLog[]): Promise<EnrichedAuditLog[]
  */
 export async function createAuditLog(data: NewAuditLog, executor?: DbExecutor): Promise<AuditLog> {
   const exec = resolveAuditExecutor(data.tenantId, executor);
-
-  let finalData = data;
-  if (!data.rowHash) {
-    let lastRow = null;
-    try {
-      if (data.tenantId) {
-        const [latest] = await exec
-          .select({ rowHash: auditLogs.rowHash })
-          .from(auditLogs)
-          .where(eq(auditLogs.tenantId, data.tenantId))
-          .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
-          .limit(1);
-        lastRow = latest;
-      } else {
-        const [latest] = await exec
-          .select({ rowHash: auditLogs.rowHash })
-          .from(auditLogs)
-          .where(isNull(auditLogs.tenantId))
-          .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
-          .limit(1);
-        lastRow = latest;
+  return exec.transaction(async (tx) => {
+    const chain = `audit:chain:${data.tenantId ?? 'global'}`;
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${chain}, 0))`);
+    let finalData = data;
+    if (!data.rowHash) {
+      const [lastRow] = await tx
+        .select({ rowHash: auditLogs.rowHash, createdAt: auditLogs.createdAt })
+        .from(auditLogs)
+        .where(data.tenantId ? eq(auditLogs.tenantId, data.tenantId) : isNull(auditLogs.tenantId))
+        .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+        .limit(1);
+      let createdAt = data.createdAt ?? new Date();
+      // Millisecond ties must not let random UUID ordering select an older chain head.
+      if (!data.createdAt && lastRow?.createdAt && createdAt <= lastRow.createdAt) {
+        createdAt = new Date(lastRow.createdAt.getTime() + 1);
       }
-    } catch {
-      /* fallback gracefully if table empty or query fails */
+      const prevHash = lastRow?.rowHash ?? null;
+      const rowHash = computeAuditRowHash(prevHash, { ...data, createdAt });
+      finalData = { ...data, createdAt, prevHash, rowHash };
     }
-
-    const prevHash = lastRow?.rowHash ?? null;
-    const rowHash = computeAuditRowHash(prevHash, {
-      tenantId: data.tenantId,
-      action: data.action,
-      actorUserId: data.actorUserId,
-      actorEmail: data.actorEmail,
-      actorType: data.actorType,
-      source: data.source,
-      result: data.result,
-      entityType: data.entityType,
-      entityId: data.entityId,
-      createdAt: data.createdAt ?? new Date(),
-    });
-
-    finalData = { ...data, prevHash, rowHash };
-  }
-
-  const [record] = await exec.insert(auditLogs).values(finalData).returning();
-  return record!;
+    const [record] = await tx.insert(auditLogs).values(finalData).returning();
+    return record!;
+  });
 }
 
 /**

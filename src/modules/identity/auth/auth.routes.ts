@@ -7,6 +7,8 @@ import { AppError } from '@/lib/errors';
 import { requirePlatformAuth } from '@/middleware/platform';
 import {
   authLimiter,
+  authSecurityLimiter,
+  customerMfaLimiter,
   handoffRedeemLimiter,
   loginIpLimiter,
   sessionLimiter,
@@ -170,37 +172,38 @@ router.delete(
 // --- Two-Factor Authentication ---
 router.post(
   '/2fa/setup',
-  sessionLimiter,
   requireAuth,
+  sessionLimiter,
   blockInSupportSession('2FA Setup'),
   controller.setupTwoFactor,
 );
 router.post(
   '/2fa/enable',
-  sessionLimiter,
   requireAuth,
+  sessionLimiter,
   blockInSupportSession('2FA Enable'),
   validate({ body: enableTwoFactorDto }),
   controller.enableTwoFactor,
 );
 router.post(
   '/2fa/disable',
-  authLimiter,
   requireAuth,
+  authSecurityLimiter,
   blockInSupportSession('2FA Disable'),
   validate({ body: disableTwoFactorDto }),
   controller.disableTwoFactor,
 );
 router.post(
   '/2fa/verify',
-  authLimiter,
+  loginIpLimiter,
+  customerMfaLimiter,
   validate({ body: verifyTwoFactorChallengeDto }),
   controller.verifyTwoFactorChallenge,
 );
 router.post(
   '/2fa/recovery-codes/regenerate',
-  authLimiter,
   requireAuth,
+  authSecurityLimiter,
   blockInSupportSession('Regenerate 2FA Recovery Codes'),
   validate({ body: regenerateRecoveryCodesDto }),
   controller.regenerateRecoveryCodes,

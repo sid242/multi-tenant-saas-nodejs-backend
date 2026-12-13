@@ -243,7 +243,7 @@ export const listPlatformTenantsQueryDto = z.object({
     .optional(),
   country: z.string().trim().optional(),
   region: z.string().trim().optional(),
-  plan: z.never().optional(),
+  plan: z.string().trim().min(1).max(100).optional(),
   databaseMode: z.enum(['shared', 'dedicated']).optional(),
   sortBy: z
     .enum(['name', 'slug', 'legalName', 'tenantCode', 'status', 'plan', 'createdAt', 'trialEndsAt'])

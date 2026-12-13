@@ -1,9 +1,10 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import {
   appModules,
   permissions,
+  rolePermissions,
   roles,
   tenantModules,
   tenants,
@@ -81,7 +82,9 @@ export async function seedDefaultRbac(): Promise<void> {
       name: SYSTEM_ROLES.ADMIN,
       code: 'ADMIN',
       description: 'Administrative access except destructive tenant operations',
-      permissions: allPerms.map((p) => p.key).filter((k) => k !== 'tenants:delete'),
+      permissions: allPerms
+        .map((p) => p.key)
+        .filter((k) => !['tenants:delete', 'tenants:close'].includes(k)),
     },
     {
       name: SYSTEM_ROLES.MEMBER,
@@ -165,6 +168,26 @@ export async function seedDefaultRbac(): Promise<void> {
 
     await rbacRepo.setRolePermissions(roleId, permIds);
   }
+  // Correct existing built-in ADMIN grants as well as newly seeded defaults; custom roles are preserved.
+  await db.delete(rolePermissions).where(
+    and(
+      inArray(
+        rolePermissions.roleId,
+        db
+          .select({ id: roles.id })
+          .from(roles)
+          .where(and(eq(roles.isSystem, true), eq(roles.code, 'ADMIN'))),
+      ),
+      inArray(
+        rolePermissions.permissionId,
+        db
+          .select({ id: permissions.id })
+          .from(permissions)
+          .where(eq(permissions.key, 'tenants:close')),
+      ),
+    ),
+  );
+  await invalidateAuthorizationCache();
 }
 
 /**

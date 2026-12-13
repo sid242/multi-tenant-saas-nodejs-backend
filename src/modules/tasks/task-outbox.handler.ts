@@ -11,11 +11,13 @@ import {
 } from '@/db/schema';
 import { primaryDbHandle } from '@/db/tenancy/context';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
+import { AppError } from '@/lib/errors';
 import { notify, notifyStaffPush } from '@/modules/notifications/notifications.service';
 import { emitToStaff, emitToWorkspaceUser } from '@/sockets/emitter';
 
 export interface TaskOutboxEventInput {
   id: string;
+  tenantId: string | null;
   eventType: string;
   payload: unknown;
 }
@@ -46,12 +48,15 @@ export async function handleTaskOutboxEvent(event: TaskOutboxEventInput): Promis
   if (!taskId) return;
 
   if (scope === 'PLATFORM') {
+    if (event.tenantId) throw AppError.badRequest('Task event scope does not match its tenant');
     await handlePlatformTaskOutbox(event.id, event.eventType, taskId, payload);
     return;
   }
 
-  const tenantId = typeof payload.tenantId === 'string' ? payload.tenantId : null;
-  if (!tenantId) return;
+  const tenantId = event.tenantId;
+  if (!tenantId || payload.tenantId !== tenantId) {
+    throw AppError.badRequest('Task event scope does not match its tenant');
+  }
   await handleTenantTaskOutbox(event.id, event.eventType, tenantId, taskId, payload);
 }
 
@@ -139,8 +144,9 @@ async function handleTenantTaskOutbox(
       link,
       actorUserId: actorUserId ?? undefined,
       dedupeKey: `${eventId}:${member.id}`,
+      throwOnError: true,
       data: { taskId, eventType },
-    }).catch(() => undefined);
+    });
 
     emitToWorkspaceUser(tenantId, member.userId, eventType, { taskId });
   }

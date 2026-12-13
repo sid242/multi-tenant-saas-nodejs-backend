@@ -2,7 +2,9 @@ import { Router } from 'express';
 
 import { requirePlatformAuth, requirePlatformPermission } from '@/middleware/platform';
 import {
+  loginIpLimiter,
   platformAuthLimiter,
+  platformMfaLimiter,
   platformSecurityLimiter,
   searchLimiter,
   socketTicketLimiter,
@@ -48,6 +50,7 @@ const router: Router = Router();
 // ==========================================
 router.post(
   '/auth/login',
+  loginIpLimiter,
   platformAuthLimiter,
   validate({ body: dto.loginStaffDto }),
   controller.login,
@@ -60,7 +63,8 @@ router.post(
 );
 router.post(
   '/auth/2fa/verify',
-  platformAuthLimiter,
+  loginIpLimiter,
+  platformMfaLimiter,
   validate({ body: verifyTwoFactorChallengeDto }),
   controller.verifyTwoFactor,
 );

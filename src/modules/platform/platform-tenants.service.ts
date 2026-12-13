@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/config/db';
 import { logger } from '@/config/logger';
 import { appModules, featureFlags, tenantBrandings, tenantModules } from '@/db/schema';
-import { withTenantTransaction } from '@/db/tenancy/rls';
+import { withPlatformTransaction, withTenantTransaction } from '@/db/tenancy/rls';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
@@ -24,6 +24,7 @@ import * as billingService from '@/modules/billing/billing.service';
 import { evaluate as evaluateFlag } from '@/modules/feature-flags/feature-flags.service';
 import * as authRepo from '@/modules/identity/auth/auth.repository';
 import { createMagicLinkToken } from '@/modules/identity/sessions/tokens';
+import * as privacyRepo from '@/modules/privacy/privacy.repository';
 import * as tenantSettingsRepo from '@/modules/tenants/tenant-settings.repository';
 import { buildTenantUrl } from '@/modules/tenants/tenant-url.service';
 import { tenantsRepo } from '@/modules/tenants/tenants.repository';
@@ -564,11 +565,23 @@ export async function closeTenant(
   const closureNote = `[Closed at ${new Date().toISOString()}] Reason: ${reason}`;
   const internalNote = existingNote ? `${existingNote}\n${closureNote}` : closureNote;
 
-  const updated = await platformRepo.updateTenantPlatformFields(tenantId, {
-    status: 'DEACTIVATED',
-    provisioningStatus: 'DEACTIVATED',
-    deletedAt: new Date(),
-    internalNote,
+  const updated = await withPlatformTransaction(async (tx) => {
+    await privacyRepo.acquireTenantPrivacyLock(tx, tenantId);
+    if (await privacyRepo.isTenantUnderLegalHold(tenantId)) {
+      throw AppError.forbidden(
+        'Tenant workspace is subject to an active legal hold and cannot be closed or purged.',
+      );
+    }
+    return platformRepo.updateTenantPlatformFields(
+      tenantId,
+      {
+        status: 'DEACTIVATED',
+        provisioningStatus: 'DEACTIVATED',
+        deletedAt: new Date(),
+        internalNote,
+      },
+      tx,
+    );
   });
 
   await cache.delByPrefix(`tenant:${tenantId}`);

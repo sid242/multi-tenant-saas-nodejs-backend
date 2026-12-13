@@ -1,8 +1,56 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { NextFunction, Request, Response } from 'express';
 
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
+import { errorHandler } from '@/middleware/error';
+
+test('wrapped unique violations return safe 409 envelopes without database internals', () => {
+  let status = 0;
+  let body: unknown;
+  const response = {
+    status(value: number) {
+      status = value;
+      return this;
+    },
+    json(value: unknown) {
+      body = value;
+      return this;
+    },
+  } as unknown as Response;
+  const cause = Object.assign(new Error('private database detail'), {
+    code: '23505',
+    constraint: 'User_email_unique',
+  });
+  errorHandler(
+    new Error('private SQL', { cause }),
+    { id: 'request-123' } as Request,
+    response,
+    (() => {}) as NextFunction,
+  );
+  assert.equal(status, 409);
+  assert.equal((body as { error: { code: string } }).error.code, 'CONFLICT');
+  assert.ok(!JSON.stringify(body).includes('private'));
+  assert.ok(!JSON.stringify(body).includes('User_email_unique'));
+});
+
+test('cyclic causes terminate and a real database outage remains a 500', () => {
+  const cause: { cause?: unknown; code: string } = { code: 'ECONNREFUSED' };
+  cause.cause = cause;
+  let status = 0;
+  const response = {
+    status(value: number) {
+      status = value;
+      return this;
+    },
+    json() {
+      return this;
+    },
+  } as unknown as Response;
+  errorHandler(cause, {} as Request, response, (() => {}) as NextFunction);
+  assert.equal(status, 500);
+});
 
 test('AppResponse.ok returns 200 envelope with requestId', () => {
   const response = AppResponse.ok({ id: '123', name: 'Alice' }, 'Fetched profile');

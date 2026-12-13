@@ -44,6 +44,7 @@ export interface NotifyParams {
   actorUserId?: string | null;
   dedupeKey?: string | null;
   expiresAt?: Date | null;
+  throwOnError?: boolean;
 }
 
 /**
@@ -198,6 +199,7 @@ export async function notify(params: NotifyParams): Promise<void> {
         { err, recipient, type: params.type },
         'Failed to deliver notification to recipient',
       );
+      if (params.throwOnError) throw err;
     }
   }
 }

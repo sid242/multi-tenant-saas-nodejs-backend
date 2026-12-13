@@ -62,11 +62,7 @@ async function withSlugConflict<T>(operation: () => Promise<T>): Promise<T> {
 function computeReadingMinutes(body: unknown): number {
   const parsed = blogBodySchema.safeParse(body);
   if (!parsed.success) return 1;
-  const words = parsed.data.paragraphs
-    .join(' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
+  const words = parsed.data.paragraphs.join(' ').trim().split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.ceil(words / 200));
 }
 
@@ -200,7 +196,7 @@ export async function updatePost(id: string, input: UpdateInput, actor: Actor) {
       return { ...updated, slug: input.slug ?? current.slug };
     }),
   );
-  if (result.status === 'published') void revalidateFrontendTags(['blog']);
+  if (result.status === 'published') await revalidateFrontendTags(['blog']);
   return result;
 }
 
@@ -243,7 +239,7 @@ export async function changeStatus(
     });
     return row;
   });
-  void revalidateFrontendTags(['blog']);
+  await revalidateFrontendTags(['blog']);
   return updated;
 }
 
@@ -496,7 +492,7 @@ export async function publishDuePosts() {
     }
     return due.length;
   });
-  if (publishedCount > 0) void revalidateFrontendTags(['blog']);
+  if (publishedCount > 0) await revalidateFrontendTags(['blog']);
   return publishedCount;
 }
 
@@ -541,7 +537,7 @@ export async function editorialAction(
     });
     return row;
   });
-  if (action === 'delete') void revalidateFrontendTags(['blog']);
+  if (action === 'delete') await revalidateFrontendTags(['blog']);
   return updated;
 }
 export async function slugHistory(id: string) {
@@ -680,7 +676,9 @@ async function batchPublicMetadata(rows: Array<{ id: string; authorId: string | 
   if (rows.length === 0) return result;
 
   const postIds = rows.map((row) => row.id);
-  const authorIds = [...new Set(rows.map((row) => row.authorId).filter((id): id is string => Boolean(id)))];
+  const authorIds = [
+    ...new Set(rows.map((row) => row.authorId).filter((id): id is string => Boolean(id))),
+  ];
 
   const [authorRows, categoryRows, tagRows] = await Promise.all([
     authorIds.length > 0
@@ -706,7 +704,10 @@ async function batchPublicMetadata(rows: Array<{ id: string; authorId: string | 
       .from(blogPostCategories)
       .innerJoin(
         blogCategories,
-        and(eq(blogCategories.id, blogPostCategories.categoryId), eq(blogCategories.isActive, true)),
+        and(
+          eq(blogCategories.id, blogPostCategories.categoryId),
+          eq(blogCategories.isActive, true),
+        ),
       )
       .innerJoin(
         blogCategorySlugs,
@@ -724,10 +725,7 @@ async function batchPublicMetadata(rows: Array<{ id: string; authorId: string | 
         slug: blogTagSlugs.slug,
       })
       .from(blogPostTags)
-      .innerJoin(
-        blogTags,
-        and(eq(blogTags.id, blogPostTags.tagId), eq(blogTags.isActive, true)),
-      )
+      .innerJoin(blogTags, and(eq(blogTags.id, blogPostTags.tagId), eq(blogTags.isActive, true)))
       .innerJoin(
         blogTagSlugs,
         and(eq(blogTagSlugs.tagId, blogTags.id), eq(blogTagSlugs.isCurrent, true)),

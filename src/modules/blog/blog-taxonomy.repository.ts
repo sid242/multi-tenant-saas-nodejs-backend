@@ -180,7 +180,7 @@ export async function saveTaxonomy(
       });
       return { id: resourceId, ...input };
     });
-    void revalidateFrontendTags(['blog']);
+    await revalidateFrontendTags(['blog']);
     return result;
   } catch (error) {
     const cause = error instanceof Error && error.cause ? error.cause : error;

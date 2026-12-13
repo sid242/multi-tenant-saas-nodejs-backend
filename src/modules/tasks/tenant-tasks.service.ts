@@ -1,5 +1,7 @@
+import { tenantDb } from '@/db/tenancy/context';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
+import { enforceProposedResource } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 
 import {
@@ -272,6 +274,7 @@ export async function updateTenantTask(taskId: string, dto: UpdateTaskDto, actor
       await tenantTasksV11Repo.cancelPendingRemindersForTask(actor.tenantId, taskId, tx);
     }
 
+    await enforceProposedResource('tasks', { ...existing, ...patch });
     const row = await tenantTasksRepo.updateWithVersion(
       actor.tenantId,
       taskId,
@@ -476,7 +479,7 @@ export async function restoreTenantTask(
 }
 
 export async function duplicateTenantTask(taskId: string, actor: TenantTaskActor) {
-  const existing = await tenantTasksRepo.findVisibleById(actor, taskId);
+  const existing = await tenantTasksRepo.findVisibleById(actor, taskId, false, tenantDb(), 'read');
   if (!existing) throw AppError.notFound('Task not found');
 
   return createTenantTask(

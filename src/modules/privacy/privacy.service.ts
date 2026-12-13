@@ -699,38 +699,38 @@ export async function requestTenantClosure(
   ip?: string,
   userAgent?: string,
 ) {
-  const [tenant] = await platformDb()
-    .select()
-    .from(tenants)
-    .where(eq(tenants.id, tenantId))
-    .limit(1);
-  if (!tenant) throw AppError.notFound('Workspace not found');
+  const { tenant, updated, purgeScheduledAt } = await withPlatformTransaction(async (tx) => {
+    await privacyRepo.acquireTenantPrivacyLock(tx, tenantId);
+    const [tenant] = await tx.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+    if (!tenant) throw AppError.notFound('Workspace not found');
 
-  if (tenant.slug.trim().toLowerCase() !== slugConfirmation.trim().toLowerCase()) {
-    throw AppError.badRequest(
-      `Slug confirmation does not match. Expected "${tenant.slug}", received "${slugConfirmation}".`,
-    );
-  }
+    if (tenant.slug.trim().toLowerCase() !== slugConfirmation.trim().toLowerCase()) {
+      throw AppError.badRequest(
+        `Slug confirmation does not match. Expected "${tenant.slug}", received "${slugConfirmation}".`,
+      );
+    }
 
-  const underHold = await privacyRepo.isTenantUnderLegalHold(tenantId);
-  if (underHold) {
-    throw AppError.forbidden(
-      'Tenant workspace is subject to an active legal hold and cannot be closed or purged.',
-    );
-  }
+    const underHold = await privacyRepo.isTenantUnderLegalHold(tenantId);
+    if (underHold) {
+      throw AppError.forbidden(
+        'Tenant workspace is subject to an active legal hold and cannot be closed or purged.',
+      );
+    }
 
-  const now = new Date();
-  const purgeScheduledAt = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
+    const now = new Date();
+    const purgeScheduledAt = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
 
-  const updated = await privacyRepo.setTenantClosed(tenantId, {
-    closedAt: now,
-    purgeScheduledAt,
-    status: 'DEACTIVATED',
+    const updated = await privacyRepo.setTenantClosed(tenantId, {
+      closedAt: now,
+      purgeScheduledAt,
+      status: 'DEACTIVATED',
+    });
+
+    if (!updated) {
+      throw AppError.internal('Failed to schedule tenant closure');
+    }
+    return { tenant, updated, purgeScheduledAt };
   });
-
-  if (!updated) {
-    throw AppError.internal('Failed to schedule tenant closure');
-  }
 
   await logSecurityEvent({
     tenantId,

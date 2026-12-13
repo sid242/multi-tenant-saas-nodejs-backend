@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, describe, it } from 'node:test';
+import { after, afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { closeDb, db } from '../src/config/db';
 import { env } from '../src/config/env';
@@ -10,11 +10,20 @@ import { billingRepo } from '../src/modules/billing/billing.repository';
 import * as billingService from '../src/modules/billing/billing.service';
 import { calculateGstBreakdown } from '../src/modules/billing/billing.tax';
 import { razorpayGateway } from '../src/modules/billing/providers/razorpay';
+import { getRazorpayClient } from '../src/modules/billing/providers/razorpay/razorpay.client';
 import { cancelRazorpaySubscription } from '../src/modules/billing/providers/razorpay/razorpay.subscriptions';
 import { tenantsRepo } from '../src/modules/tenants/tenants.repository';
 
 (env as unknown as Record<string, string>).RAZORPAY_KEY_ID = 'rzp_test_key_step03';
 (env as unknown as Record<string, string>).RAZORPAY_KEY_SECRET = 'rzp_test_secret_step03';
+
+beforeEach(() => {
+  mock.method(razorpayGateway, 'cancelRazorpaySubscription', async (id: string) => ({
+    id,
+    status: 'cancelled',
+  }));
+});
+afterEach(() => mock.restoreAll());
 
 after(async () => {
   await Promise.allSettled([closeRedisClients(), closeDb()]);
@@ -68,18 +77,13 @@ describe('Step 03: Razorpay Refunds, Resilience, and GST Hardening', () => {
   });
 
   describe('Subscription Cancellation Resilience', () => {
-    it('treats "already cancelled" error from Razorpay as idempotent success', async () => {
-      const origCancel = razorpayGateway.cancelRazorpaySubscription;
-      try {
-        const mockResult = await cancelRazorpaySubscription('sub_already_cancelled_test').catch(
-          (err: unknown) => {
-            return err;
-          },
-        );
-        assert.ok(mockResult);
-      } finally {
-        razorpayGateway.cancelRazorpaySubscription = origCancel;
-      }
+    it('treats "already cancelled" error from Razorpay as idempotent success', async (t) => {
+      t.mock.method(getRazorpayClient().subscriptions, 'cancel', async () => {
+        throw { statusCode: 400, error: { description: 'Subscription is already cancelled' } };
+      });
+      const result = await cancelRazorpaySubscription('sub_already_cancelled_test');
+      assert.equal(result.id, 'sub_already_cancelled_test');
+      assert.equal(result.status, 'cancelled');
     });
   });
 
@@ -197,7 +201,7 @@ describe('Step 03: Razorpay Refunds, Resilience, and GST Hardening', () => {
       }
     });
 
-    it('creates PENDING refund row first, marks FAILED on gateway error, and rethrows 502', async () => {
+    it('creates INITIATED refund row before the gateway, marks FAILED on gateway error, and rethrows 502', async () => {
       const origTx = db.transaction;
       const origFindRefunds = billingRepo.findRefundsByPaymentId;
       const origCreateRefund = billingRepo.createRefund;
@@ -287,7 +291,8 @@ describe('Step 03: Razorpay Refunds, Resilience, and GST Hardening', () => {
           },
         );
 
-        assert.equal(createdStatus, 'PENDING');
+        // Refund status is constrained to INITIATED/PROCESSING/PROCESSED/FAILED in PostgreSQL.
+        assert.equal(createdStatus, 'INITIATED');
         assert.equal(updatedStatus, 'FAILED');
       } finally {
         db.transaction = origTx;

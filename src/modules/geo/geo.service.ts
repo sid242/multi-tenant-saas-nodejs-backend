@@ -9,6 +9,16 @@ const GEO_TTL_SECONDS = 86400; // 24 hours
 const GEO_SEARCH_TTL_SECONDS = 120; // 2 minutes for >=3-char filtered queries
 const GEO_SEARCH_LIMIT = 200;
 
+export async function assertGeoReady(): Promise<void> {
+  if (!(await geoRepo.isGeoReady())) {
+    throw new AppError(
+      503,
+      'Geographic reference data is unavailable. Contact your platform administrator.',
+      'GEO_UNAVAILABLE',
+    );
+  }
+}
+
 /** Retrieves countries. */
 export async function getCountries() {
   return cache.wrap('geo:countries', GEO_TTL_SECONDS, async () => {
