@@ -1081,7 +1081,7 @@ export async function findTenantMembers(tenantId: string) {
         SELECT r."name"
         FROM "TenantMemberRole" tmr
         JOIN "AppRole" r ON tmr."roleId" = r."id"
-        WHERE tmr."memberId" = ${tenantMembers.id}
+        WHERE tmr."memberId" = "TenantMember"."id"
         LIMIT 1
       ), 'Member')`,
     })

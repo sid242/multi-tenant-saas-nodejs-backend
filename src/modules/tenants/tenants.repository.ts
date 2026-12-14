@@ -340,7 +340,7 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
           SELECT UPPER(r."name")
           FROM "TenantMemberRole" tmr
           JOIN "AppRole" r ON tmr."roleId" = r."id"
-          WHERE tmr."memberId" = ${tenantMembers.id}
+          WHERE tmr."memberId" = "TenantMember"."id"
             AND (tmr."validFrom" IS NULL OR tmr."validFrom" <= NOW())
             AND (tmr."validTo" IS NULL OR tmr."validTo" > NOW())
           ORDER BY CASE UPPER(r."name")
@@ -355,7 +355,7 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
           SELECT tmr."roleId"::text
           FROM "TenantMemberRole" tmr
           JOIN "AppRole" r ON tmr."roleId" = r."id"
-          WHERE tmr."memberId" = ${tenantMembers.id}
+          WHERE tmr."memberId" = "TenantMember"."id"
             AND (tmr."validFrom" IS NULL OR tmr."validFrom" <= NOW())
             AND (tmr."validTo" IS NULL OR tmr."validTo" > NOW())
           ORDER BY CASE UPPER(r."name")
@@ -658,7 +658,7 @@ export async function findTenantMembers(tenantId: string): Promise<
         SELECT UPPER(r."name")
         FROM "TenantMemberRole" tmr
         JOIN "AppRole" r ON tmr."roleId" = r."id"
-        WHERE tmr."memberId" = ${tenantMembers.id}
+        WHERE tmr."memberId" = "TenantMember"."id"
           AND (tmr."validFrom" IS NULL OR tmr."validFrom" <= NOW())
           AND (tmr."validTo" IS NULL OR tmr."validTo" > NOW())
         ORDER BY CASE UPPER(r."name")
