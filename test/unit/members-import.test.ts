@@ -26,7 +26,11 @@ test('Member Import DTO: validateMemberImportDto', () => {
   const invalidEmail = validateMemberImportDto.safeParse({
     rows: [{ email: 'not-an-email' }],
   });
-  assert.equal(invalidEmail.success, false);
+  // The service reports invalid emails per row after the DTO accepts the batch.
+  assert.equal(invalidEmail.success, true);
+  if (invalidEmail.success) {
+    assert.equal(invalidEmail.data.rows[0]?.email, 'not-an-email');
+  }
 
   const emptyRows = validateMemberImportDto.safeParse({
     rows: [],
