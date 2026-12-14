@@ -1,6 +1,6 @@
 # Gemini / Antigravity Agent Guidelines
 
-See the complete repository guidelines and instructions in [AGENTS.md](file:///c:/Users/Siddharth%20Prajapati/Downloads/backend/node-scalable-foundation/AGENTS.md).
+See [AGENTS.md](./AGENTS.md) for full architecture, agent execution discipline (Section 0), and task-to-skill routing (Section 7). Every task starts there and loads only the matching `.agents/skills/<skill>/SKILL.md` on demand.
 
 ### Quick Summary
 

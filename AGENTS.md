@@ -4,12 +4,14 @@ This repository is a production-ready, scalable Node.js & TypeScript backend fou
 
 ---
 
-## 0. Codex execution and context discipline
+## 0. AI Agent execution and context discipline
+
+Applies to **all AI agents** (Codex, Gemini/Antigravity, Claude Code, Copilot, Cursor, etc.). Every task starts here:
 
 - Start with the requested outcome and acceptance criteria. Use a short plan for nontrivial work; keep one feature or phase per session. Do not turn a fix into an audit or redesign.
+- Route the task using **Section 7 (Repository Skills)** first: load only the applicable `.agents/skills/<skill>/SKILL.md` body and relevant `.agents/rules/` sections on demand. Do not preload every skill, plan, or standard. Existing engineering/security requirements remain mandatory. Use installed tool versions and package scripts as the source of truth.
 - Use one agent by default. Delegate only when explicitly authorized; at most two concurrent subagents, no recursive delegation, disjoint scopes, concise file/line findings, and stop completed or stuck agents.
 - Inspect git status/diff before editing; preserve user changes. Search narrowly with rg and read only relevant ranges, neighboring implementations, and applicable rules/skills. Do not dump the repository, lockfiles, generated artifacts, dependencies, migration snapshots, logs or secret files. Inspect large files only when directly relevant; never print secrets.
-- Load only the applicable skill body and relevant rule sections. Do not preload every skill, plan, or standard. Existing engineering/security requirements remain mandatory. Use installed tool versions and package scripts as the source of truth.
 - Keep tool output bounded: prefer summaries, first relevant errors and last 40–60 lines; aim for at most 2,000–3,000 tokens per tool result. Store long logs outside the repository, preserve exit codes, and inspect additional excerpts only if needed.
 - Do not repeat an unchanged failing command. After the initial failure allow at most two evidence-driven retries for the same operation. After three distinct unsuccessful approaches stop and report the blocker. Avoid indefinite polling, watch processes and unbounded commands.
 - Test the smallest affected surface first. Run required full gates once at the final meaningful checkpoint, not after every edit. Rerun only failed or affected checks after a fix and complete any remaining required gates. Never silence tests, weaken authorization, or fix unrelated failures to obtain a green result.
@@ -182,24 +184,6 @@ Before submitting or rolling out any application-code modification, run targeted
 
 ---
 
-## 7. Repository Skills
-
-Load the relevant skill body only when the task matches:
-
-| Skill                     | Use for                                     |
-| ------------------------- | ------------------------------------------- |
-| `create-module`           | New domain module                           |
-| `db-migration`            | Database/schema migrations                  |
-| `create-queue-worker`     | BullMQ worker changes                       |
-| `socket-events`           | Socket.IO event changes                     |
-| `docker-and-deployment`   | Deployment or container changes             |
-| `testing-workflow`        | Tests and final verification                |
-| `bounded-debugging`       | Focused failure investigation               |
-| `tenant-isolation-review` | RLS, authorization and tenant security      |
-| `api-contract-review`     | Endpoint contracts and client compatibility |
-
----
-
 ## 6. Code Quality & Engineering Standards Compliance
 
 All backend development must adhere to the engineering standards codified in:
@@ -216,6 +200,36 @@ Key rules:
 - **No silent error swallowing**: No empty catch blocks.
 - **Control flow clarity**: Use guard clauses, typed lookup maps (`Record`), and exhaustive `switch` over nested conditionals.
 - **Defensive null handling**: Use `??` to preserve legitimate `0` and empty strings.
+
+---
+
+## 7. Repository Skills
+
+Load the relevant skill body only when the task matches:
+
+| Skill                     | Use for                                     |
+| ------------------------- | ------------------------------------------- |
+| `create-module`           | New domain module                           |
+| `db-migration`            | Database/schema migrations                  |
+| `create-queue-worker`     | BullMQ worker changes                       |
+| `socket-events`           | Socket.IO event changes                     |
+| `docker-and-deployment`   | Deployment or container changes             |
+| `testing-workflow`        | Tests and final verification                |
+| `bounded-debugging`       | Focused failure investigation               |
+| `tenant-isolation-review` | RLS, authorization and tenant security      |
+| `api-contract-review`     | Endpoint contracts and client compatibility |
+
+### Task-to-Skill Routing (Where Every Task Starts)
+
+| Task type                         | Primary skill             | Additional skill only when relevant              |
+| --------------------------------- | ------------------------- | ------------------------------------------------ |
+| Backend feature module            | `create-module`           | `api-contract-review`, `tenant-isolation-review` |
+| Permission / data-leak regression | `tenant-isolation-review` | `bounded-debugging`, `testing-workflow`          |
+| Database / schema change          | `db-migration`            | `tenant-isolation-review`                        |
+| Background worker / queue change  | `create-queue-worker`     | `testing-workflow`                               |
+| Realtime / Socket.IO change       | `socket-events`           | `tenant-isolation-review`                        |
+| API contract change               | `api-contract-review`     | `testing-workflow`                               |
+| Any failing test or build         | `bounded-debugging`       | `testing-workflow`                               |
 
 ## New Tenant Table Checklist
 
