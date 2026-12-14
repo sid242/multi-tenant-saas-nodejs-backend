@@ -207,17 +207,19 @@ Key rules:
 
 Load the relevant skill body only when the task matches:
 
-| Skill                     | Use for                                     |
-| ------------------------- | ------------------------------------------- |
-| `create-module`           | New domain module                           |
-| `db-migration`            | Database/schema migrations                  |
-| `create-queue-worker`     | BullMQ worker changes                       |
-| `socket-events`           | Socket.IO event changes                     |
-| `docker-and-deployment`   | Deployment or container changes             |
-| `testing-workflow`        | Tests and final verification                |
-| `bounded-debugging`       | Focused failure investigation               |
-| `tenant-isolation-review` | RLS, authorization and tenant security      |
-| `api-contract-review`     | Endpoint contracts and client compatibility |
+| Skill                      | Use for                                                       |
+| -------------------------- | ------------------------------------------------------------- |
+| `create-module`            | New domain module                                             |
+| `db-migration`             | Database/schema migrations                                    |
+| `create-queue-worker`      | BullMQ worker changes                                         |
+| `socket-events`            | Socket.IO event changes                                       |
+| `docker-and-deployment`    | Deployment or container changes                               |
+| `testing-workflow`         | Tests and final verification                                  |
+| `bounded-debugging`        | Focused failure investigation                                 |
+| `tenant-isolation-review`  | RLS, authorization and tenant security                        |
+| `api-contract-review`      | Endpoint contracts and client compatibility                   |
+| `billing-lifecycle-review` | Refund settlement, invoice rendering and billing entitlements |
+| `delivery-retry-review`    | Partial delivery, retries and worker recovery                 |
 
 ### Task-to-Skill Routing (Where Every Task Starts)
 

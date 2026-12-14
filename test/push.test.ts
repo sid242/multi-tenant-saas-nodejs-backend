@@ -22,7 +22,11 @@ import {
   serializePushPayload,
   type WebPushClient,
 } from '@/modules/notifications/push/webpush.provider';
-import { handleSendPushJob } from '@/queues/workers/notification.worker';
+import {
+  handleSendPushJob,
+  type SendPushDeps,
+  type SendPushJobData,
+} from '@/queues/workers/notification.worker';
 
 describe('Push Notification Module', () => {
   const createdUserIds: string[] = [];
@@ -261,6 +265,37 @@ describe('Push Notification Module', () => {
     );
     assert.deepEqual(summary, { sent: 1, gone: 1, failed: 1, retry: 0 });
     assert.deepEqual(calls, ['sent:d-sent', 'delete:d-gone', 'fail:d-fail']);
+
+    const job: SendPushJobData = {
+      notificationId: 'mixed',
+      userId: 'u1',
+      title: 'Hi',
+      body: 'There',
+    };
+    const sends: string[] = [];
+    const retryDeps: SendPushDeps = {
+      isConfigured: () => true,
+      getDevices: async () => devices.slice(0, 2),
+      getProvider: () => ({
+        channel: 'webpush',
+        isConfigured: () => true,
+        send: async (device) => {
+          sends.push(device.id);
+          if (sends.length === 2) return { status: 'retry', reason: 'Temporary' };
+          return { status: 'sent' };
+        },
+      }),
+      deleteDevice: async () => true,
+      markSent: async () => {},
+      markFailed: async () => {},
+    };
+    const persist = async (outcomes: NonNullable<SendPushJobData['deviceOutcomes']>) => {
+      job.deviceOutcomes = { ...outcomes };
+    };
+    await assert.rejects(handleSendPushJob(job, retryDeps, persist), /transient/);
+    const retried = await handleSendPushJob(job, retryDeps, persist);
+    assert.equal(retried.sent, 2);
+    assert.deepEqual(sends, ['d-sent', 'd-gone', 'd-gone']);
 
     // Transient retry should throw to trigger BullMQ backoff
     await assert.rejects(

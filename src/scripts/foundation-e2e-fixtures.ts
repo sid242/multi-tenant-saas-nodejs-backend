@@ -110,9 +110,25 @@ try {
       isDefault: false,
     },
   ]);
-  const viewerRole = (await rbacRepo.findRolesByTenant(acme.id)).find(
-    (role) => role.name.toUpperCase() === 'VIEWER',
-  );
+  const acmeRoles = await rbacRepo.findRolesByTenant(acme.id);
+  const memberRole = acmeRoles.find((role) => role.name.toUpperCase() === 'MEMBER');
+  if (!memberRole) throw new Error('Missing chat recipient role fixture');
+  const [chatRead] = await db
+    .insert(policies)
+    .values({
+      tenantId: acme.id,
+      name: 'Fixture team chat read access',
+      resource: 'chat',
+      action: 'read',
+      effect: 'allow',
+      conditions: { always: true },
+    })
+    .returning();
+  if (!chatRead) throw new Error('Could not create chat read policy fixture');
+  await db
+    .insert(rolePolicies)
+    .values({ tenantId: acme.id, roleId: memberRole.id, policyId: chatRead.id });
+  const viewerRole = acmeRoles.find((role) => role.name.toUpperCase() === 'VIEWER');
   if (!viewerRole) throw new Error('Missing WhatsApp viewer role fixture');
   const [readPolicy] = await db
     .insert(policies)
