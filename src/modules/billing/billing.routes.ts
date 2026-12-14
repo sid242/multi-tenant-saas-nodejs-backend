@@ -141,6 +141,14 @@ router.get(
   controller.getPlatformInvoiceById,
 );
 
+router.get(
+  '/platform/invoices/:id/receipt',
+  requirePlatformAuth,
+  requirePlatformPermission(PLATFORM_PERMISSIONS.BILLING_READ),
+  validate({ params: dto.invoiceIdParamDto }),
+  controller.getPlatformInvoiceReceipt,
+);
+
 router.post(
   '/platform/invoices',
   requirePlatformAuth,

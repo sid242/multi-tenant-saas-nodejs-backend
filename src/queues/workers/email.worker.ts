@@ -7,6 +7,7 @@ import { getTenantDb } from '@/lib/db-manager';
 import { sendEmail } from '@/lib/mailer';
 import * as tenantBrandingRepo from '@/modules/tenants/tenant-branding.repository';
 import {
+  renderInvoiceEmail,
   renderMagicLinkEmail,
   renderPasswordResetEmail,
   renderStaffCredentialsEmail,
@@ -119,6 +120,17 @@ export async function processEmail(job: Job): Promise<void> {
           to: job?.data?.to,
           subject,
           html,
+          fromName: branding?.companyName,
+          replyTo: branding?.supportEmail || undefined,
+        });
+      }
+      case 'invoice': {
+        const { subject, html } = renderInvoiceEmail(data);
+        return sendEmail({
+          to: job?.data?.to,
+          subject,
+          html,
+          tenantId: job?.data?.tenantId,
           fromName: branding?.companyName,
           replyTo: branding?.supportEmail || undefined,
         });

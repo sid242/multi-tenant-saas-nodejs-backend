@@ -13,3 +13,8 @@ export {
   type RenderStaffCredentialsEmailOptions,
 } from './staff-credentials';
 export { renderStaffInviteEmail, type RenderStaffInviteEmailOptions } from './staff-invite';
+export {
+  renderInvoiceEmail,
+  type RenderInvoiceEmailOptions,
+  type InvoiceEmailLineItem,
+} from './invoice';

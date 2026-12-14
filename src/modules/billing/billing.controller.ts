@@ -255,6 +255,15 @@ export const getPlatformInvoiceById = asyncHandler(async (req: Request, res: Res
   return AppResponse.ok(invoice).send(res);
 });
 
+export const getPlatformInvoiceReceipt = asyncHandler(async (req: Request, res: Response) => {
+  const { invoiceNumber, html } = await service.renderPlatformInvoiceReceiptHtml(
+    req.params.id as string,
+  );
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Content-Disposition', `inline; filename="receipt-${invoiceNumber}.html"`);
+  return res.status(200).send(html);
+});
+
 export const createPlatformInvoice = asyncHandler(async (req: Request, res: Response) => {
   const staffId = req.staff!.id;
   const created = await service.createPlatformInvoice(

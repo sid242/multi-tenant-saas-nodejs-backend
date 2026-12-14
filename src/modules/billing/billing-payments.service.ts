@@ -19,6 +19,7 @@ import * as platformRepo from '@/modules/platform/platform.repository';
 import { tenantsRepo } from '@/modules/tenants/tenants.repository';
 import { emitToWorkspaceUser } from '@/sockets/emitter';
 
+import { queueInvoiceGeneratedEmail } from './billing-invoices.service';
 import { invalidateTenantBillingCache, onPlanChanged } from './billing-plans-entitlements.service';
 import type {
   BillingWebhookDto,
@@ -307,10 +308,13 @@ async function handleRazorpaySubscriptionActive(
           },
         });
 
-        return paidPayment;
+        return { paidPayment, invoice };
       });
 
       if (recorded) {
+        if (recorded.invoice) {
+          await queueInvoiceGeneratedEmail(recorded.invoice);
+        }
         const tenantMembers = await tenantsRepo.findTenantMembers(tenantId).catch(() => []);
         const adminMember = tenantMembers.find((m) => m.status === 'ACTIVE');
         if (adminMember) {
@@ -649,6 +653,7 @@ export async function activatePaidOrder(
     orderId?: string | null;
     paymentId?: string;
     planName: string;
+    invoice?: typeof invoices.$inferSelect;
   } | null = null;
 
   const result = await db.transaction(async (tx) => {
@@ -927,6 +932,7 @@ export async function activatePaidOrder(
       orderId: payment.providerOrderId,
       paymentId: updatedPayment.providerPaymentId ?? undefined,
       planName: plan.name,
+      invoice,
     };
 
     return {
@@ -943,8 +949,19 @@ export async function activatePaidOrder(
 
   // Post-transaction notifications and cache sync
   if (postActivationAction) {
-    const { tenantId, oldPlanKey, newPlanKey, actorUserId, orderId, paymentId, planName } =
-      postActivationAction;
+    const {
+      tenantId,
+      oldPlanKey,
+      newPlanKey,
+      actorUserId,
+      orderId,
+      paymentId,
+      planName,
+      invoice: generatedInvoice,
+    } = postActivationAction;
+    if (generatedInvoice) {
+      await queueInvoiceGeneratedEmail(generatedInvoice);
+    }
     if (oldPlanKey !== newPlanKey) {
       await onPlanChanged(tenantId, oldPlanKey, newPlanKey);
     } else {
@@ -1401,232 +1418,239 @@ export async function verifyTenantSubscriptionPayment(
   const mode = razorpayGateway.getRazorpayMode();
 
   // 4. DB transaction with atomic updates & row lock idempotency
-  const { sub, payment, fromPlanId, prevProviderSubId, alreadyProcessed } = await db.transaction(
-    async (tx) => {
-      const [lockedExistingPayment] = await tx
-        .select()
-        .from(payments)
-        .where(eq(payments.providerPaymentId, dto.razorpay_payment_id))
-        .for('update')
-        .limit(1);
+  const {
+    sub,
+    payment,
+    invoice: generatedInvoice,
+    fromPlanId,
+    prevProviderSubId,
+    alreadyProcessed,
+  } = await db.transaction(async (tx) => {
+    const [lockedExistingPayment] = await tx
+      .select()
+      .from(payments)
+      .where(eq(payments.providerPaymentId, dto.razorpay_payment_id))
+      .for('update')
+      .limit(1);
 
-      if (lockedExistingPayment && lockedExistingPayment.status === 'PAID') {
-        const [activeSubRow] = await tx
-          .select()
-          .from(subscriptions)
-          .where(eq(subscriptions.tenantId, tenantId))
-          .limit(1);
-        return {
-          sub: activeSubRow as Subscription,
-          payment: lockedExistingPayment,
-          fromPlanId: activeSubRow?.planId ?? null,
-          prevProviderSubId: null as string | null,
-          alreadyProcessed: true,
-        };
-      }
-
-      // Set period from Razorpay subscription current_start/current_end (not a hardcoded 30 days)
-      const currentPeriodStart = rzpSub.current_start
-        ? new Date(rzpSub.current_start * 1000)
-        : new Date();
-      const currentPeriodEnd = rzpSub.current_end
-        ? new Date(rzpSub.current_end * 1000)
-        : isAnnual
-          ? new Date(Date.now() + 365 * 86400000)
-          : new Date(Date.now() + 30 * 86400000);
-
-      const [existingSub] = await tx
+    if (lockedExistingPayment && lockedExistingPayment.status === 'PAID') {
+      const [activeSubRow] = await tx
         .select()
         .from(subscriptions)
-        .where(
-          and(
-            eq(subscriptions.tenantId, tenantId),
-            sql`${subscriptions.status} IN ('TRIALING', 'ACTIVE', 'PAST_DUE')`,
-          ),
-        )
+        .where(eq(subscriptions.tenantId, tenantId))
         .limit(1);
+      return {
+        sub: activeSubRow as Subscription,
+        payment: lockedExistingPayment,
+        invoice: null as typeof invoices.$inferSelect | null,
+        fromPlanId: activeSubRow?.planId ?? null,
+        prevProviderSubId: null as string | null,
+        alreadyProcessed: true,
+      };
+    }
 
-      const prevPlanId = existingSub?.planId ?? null;
-      const oldProviderSubId =
-        existingSub?.provider === 'razorpay' &&
-        existingSub.providerSubscriptionId &&
-        existingSub.providerSubscriptionId !== dto.razorpay_subscription_id
-          ? existingSub.providerSubscriptionId
-          : null;
-      let activeSub: Subscription;
+    // Set period from Razorpay subscription current_start/current_end (not a hardcoded 30 days)
+    const currentPeriodStart = rzpSub.current_start
+      ? new Date(rzpSub.current_start * 1000)
+      : new Date();
+    const currentPeriodEnd = rzpSub.current_end
+      ? new Date(rzpSub.current_end * 1000)
+      : isAnnual
+        ? new Date(Date.now() + 365 * 86400000)
+        : new Date(Date.now() + 30 * 86400000);
 
-      if (existingSub) {
-        const [updated] = await tx
-          .update(subscriptions)
-          .set({
-            planId: plan.id,
-            status: 'ACTIVE',
-            provider: 'razorpay',
-            mode,
-            providerSubscriptionId: dto.razorpay_subscription_id,
-            currentPeriodStart,
-            currentPeriodEnd,
-            billingInterval,
-            cancelAtPeriodEnd: false,
-            updatedAt: new Date(),
-          })
-          .where(eq(subscriptions.id, existingSub.id))
-          .returning();
-        if (!updated) {
-          throw AppError.internal('Failed to update subscription record');
-        }
-        activeSub = updated;
-      } else {
-        const [created] = await tx
-          .insert(subscriptions)
-          .values({
-            tenantId,
-            planId: plan.id,
-            status: 'ACTIVE',
-            provider: 'razorpay',
-            mode,
-            providerSubscriptionId: dto.razorpay_subscription_id,
-            currentPeriodStart,
-            currentPeriodEnd,
-            billingInterval,
-          })
-          .returning();
-        if (!created) {
-          throw AppError.internal('Failed to create subscription record');
-        }
-        activeSub = created;
+    const [existingSub] = await tx
+      .select()
+      .from(subscriptions)
+      .where(
+        and(
+          eq(subscriptions.tenantId, tenantId),
+          sql`${subscriptions.status} IN ('TRIALING', 'ACTIVE', 'PAST_DUE')`,
+        ),
+      )
+      .limit(1);
+
+    const prevPlanId = existingSub?.planId ?? null;
+    const oldProviderSubId =
+      existingSub?.provider === 'razorpay' &&
+      existingSub.providerSubscriptionId &&
+      existingSub.providerSubscriptionId !== dto.razorpay_subscription_id
+        ? existingSub.providerSubscriptionId
+        : null;
+    let activeSub: Subscription;
+
+    if (existingSub) {
+      const [updated] = await tx
+        .update(subscriptions)
+        .set({
+          planId: plan.id,
+          status: 'ACTIVE',
+          provider: 'razorpay',
+          mode,
+          providerSubscriptionId: dto.razorpay_subscription_id,
+          currentPeriodStart,
+          currentPeriodEnd,
+          billingInterval,
+          cancelAtPeriodEnd: false,
+          updatedAt: new Date(),
+        })
+        .where(eq(subscriptions.id, existingSub.id))
+        .returning();
+      if (!updated) {
+        throw AppError.internal('Failed to update subscription record');
       }
-
-      // Reuse the initial CREATED payment row if present so no orphaned CREATED row remains
-      const createdPaymentRow = await billingRepo.findCreatedPaymentByProviderSubscriptionId(
-        dto.razorpay_subscription_id,
-        tx,
-      );
-
-      let paidPayment: Payment;
-      if (createdPaymentRow) {
-        const updatedRow = await billingRepo.updatePayment(
-          createdPaymentRow.id,
-          {
-            subscriptionId: activeSub.id,
-            mode,
-            providerPaymentId: dto.razorpay_payment_id,
-            providerSignature: dto.razorpay_signature,
-            amountMinor: rzpAmount,
-            currency: rzpPayment.currency ?? plan.currency ?? 'INR',
-            status: 'PAID',
-            paymentMethod: rzpPayment.method,
-            paidAt: new Date(),
-            metadata: {
-              providerSubscriptionId: dto.razorpay_subscription_id,
-              planKey: plan.key,
-              planId: plan.id,
-              billingInterval,
-              mode,
-            },
-          },
-          tx,
-        );
-        paidPayment = updatedRow ?? createdPaymentRow;
-      } else {
-        paidPayment = await billingRepo.upsertPayment(
-          {
-            tenantId,
-            subscriptionId: activeSub.id,
-            provider: 'razorpay',
-            mode,
-            providerPaymentId: dto.razorpay_payment_id,
-            providerSignature: dto.razorpay_signature,
-            amountMinor: rzpAmount,
-            currency: rzpPayment.currency ?? plan.currency ?? 'INR',
-            status: 'PAID',
-            paymentMethod: rzpPayment.method,
-            paidAt: new Date(),
-            metadata: {
-              providerSubscriptionId: dto.razorpay_subscription_id,
-              planKey: plan.key,
-              planId: plan.id,
-              billingInterval,
-              mode,
-            },
-          },
-          tx,
-        );
-      }
-
-      // Auto-generate invoice with GST breakdown
-      const gst = calculateGstBreakdown(rzpAmount, paidPayment.currency, false);
-      const tenant = await tenantsRepo.findTenantById(tenantId);
-      const generatedInv = await billingRepo.generateInvoiceNumber(new Date().getFullYear(), tx);
-      const [invoice] = await tx
-        .insert(invoices)
+      activeSub = updated;
+    } else {
+      const [created] = await tx
+        .insert(subscriptions)
         .values({
           tenantId,
-          subscriptionId: activeSub.id,
           planId: plan.id,
-          invoiceNumber: generatedInv.invoiceNumber,
-          invoiceYear: generatedInv.year,
-          invoiceSeq: generatedInv.seq,
-          amountCents: gst.subtotalMinor,
-          taxCents: gst.taxMinor,
-          totalCents: rzpAmount,
-          subtotalMinor: gst.subtotalMinor,
-          taxBreakdown: gst.taxBreakdown,
-          customerSnapshot: {
-            name: tenant?.name ?? 'Workspace',
-            email: activeSub.billingEmail ?? (tenant?.slug ? `${tenant.slug}@example.com` : ''),
-          },
-          currency: paidPayment.currency,
-          status: 'PAID',
-          paidAt: new Date(),
-          billingPeriodStart: currentPeriodStart,
-          billingPeriodEnd: currentPeriodEnd,
-          lineItems: [
-            {
-              description: `${plan.name} Plan (${isAnnual ? 'Annual' : 'Monthly'})`,
-              quantity: 1,
-              unitPriceCents: gst.subtotalMinor,
-              totalCents: gst.subtotalMinor,
-            },
-          ],
-          metadata: {
-            providerPaymentId: dto.razorpay_payment_id,
-            providerSubscriptionId: dto.razorpay_subscription_id,
-          },
+          status: 'ACTIVE',
+          provider: 'razorpay',
+          mode,
+          providerSubscriptionId: dto.razorpay_subscription_id,
+          currentPeriodStart,
+          currentPeriodEnd,
+          billingInterval,
         })
         .returning();
-
-      if (!invoice) {
-        throw AppError.internal('Failed to generate invoice record');
+      if (!created) {
+        throw AppError.internal('Failed to create subscription record');
       }
+      activeSub = created;
+    }
 
-      // Log subscription event
-      await tx.insert(subscriptionEvents).values({
-        subscriptionId: activeSub.id,
-        tenantId,
-        type: 'PURCHASED',
-        fromPlanId: prevPlanId,
-        toPlanId: plan.id,
-        actorType: 'USER',
-        actorId: actorUserId,
-        metadata: {
-          subscriptionId: dto.razorpay_subscription_id,
-          paymentId: dto.razorpay_payment_id,
-          planKey: plan.key,
-          billingInterval,
-          invoiceId: invoice.id,
+    // Reuse the initial CREATED payment row if present so no orphaned CREATED row remains
+    const createdPaymentRow = await billingRepo.findCreatedPaymentByProviderSubscriptionId(
+      dto.razorpay_subscription_id,
+      tx,
+    );
+
+    let paidPayment: Payment;
+    if (createdPaymentRow) {
+      const updatedRow = await billingRepo.updatePayment(
+        createdPaymentRow.id,
+        {
+          subscriptionId: activeSub.id,
+          mode,
+          providerPaymentId: dto.razorpay_payment_id,
+          providerSignature: dto.razorpay_signature,
+          amountMinor: rzpAmount,
+          currency: rzpPayment.currency ?? plan.currency ?? 'INR',
+          status: 'PAID',
+          paymentMethod: rzpPayment.method,
+          paidAt: new Date(),
+          metadata: {
+            providerSubscriptionId: dto.razorpay_subscription_id,
+            planKey: plan.key,
+            planId: plan.id,
+            billingInterval,
+            mode,
+          },
         },
-      });
+        tx,
+      );
+      paidPayment = updatedRow ?? createdPaymentRow;
+    } else {
+      paidPayment = await billingRepo.upsertPayment(
+        {
+          tenantId,
+          subscriptionId: activeSub.id,
+          provider: 'razorpay',
+          mode,
+          providerPaymentId: dto.razorpay_payment_id,
+          providerSignature: dto.razorpay_signature,
+          amountMinor: rzpAmount,
+          currency: rzpPayment.currency ?? plan.currency ?? 'INR',
+          status: 'PAID',
+          paymentMethod: rzpPayment.method,
+          paidAt: new Date(),
+          metadata: {
+            providerSubscriptionId: dto.razorpay_subscription_id,
+            planKey: plan.key,
+            planId: plan.id,
+            billingInterval,
+            mode,
+          },
+        },
+        tx,
+      );
+    }
 
-      return {
-        sub: activeSub,
-        payment: paidPayment,
-        fromPlanId: prevPlanId,
-        prevProviderSubId: oldProviderSubId,
-        alreadyProcessed: false,
-      };
-    },
-  );
+    // Auto-generate invoice with GST breakdown
+    const gst = calculateGstBreakdown(rzpAmount, paidPayment.currency, false);
+    const tenant = await tenantsRepo.findTenantById(tenantId);
+    const generatedInv = await billingRepo.generateInvoiceNumber(new Date().getFullYear(), tx);
+    const [invoice] = await tx
+      .insert(invoices)
+      .values({
+        tenantId,
+        subscriptionId: activeSub.id,
+        planId: plan.id,
+        invoiceNumber: generatedInv.invoiceNumber,
+        invoiceYear: generatedInv.year,
+        invoiceSeq: generatedInv.seq,
+        amountCents: gst.subtotalMinor,
+        taxCents: gst.taxMinor,
+        totalCents: rzpAmount,
+        subtotalMinor: gst.subtotalMinor,
+        taxBreakdown: gst.taxBreakdown,
+        customerSnapshot: {
+          name: tenant?.name ?? 'Workspace',
+          email: activeSub.billingEmail ?? (tenant?.slug ? `${tenant.slug}@example.com` : ''),
+        },
+        currency: paidPayment.currency,
+        status: 'PAID',
+        paidAt: new Date(),
+        billingPeriodStart: currentPeriodStart,
+        billingPeriodEnd: currentPeriodEnd,
+        lineItems: [
+          {
+            description: `${plan.name} Plan (${isAnnual ? 'Annual' : 'Monthly'})`,
+            quantity: 1,
+            unitPriceCents: gst.subtotalMinor,
+            totalCents: gst.subtotalMinor,
+          },
+        ],
+        metadata: {
+          providerPaymentId: dto.razorpay_payment_id,
+          providerSubscriptionId: dto.razorpay_subscription_id,
+        },
+      })
+      .returning();
+
+    if (!invoice) {
+      throw AppError.internal('Failed to generate invoice record');
+    }
+
+    // Log subscription event
+    await tx.insert(subscriptionEvents).values({
+      subscriptionId: activeSub.id,
+      tenantId,
+      type: 'PURCHASED',
+      fromPlanId: prevPlanId,
+      toPlanId: plan.id,
+      actorType: 'USER',
+      actorId: actorUserId,
+      metadata: {
+        subscriptionId: dto.razorpay_subscription_id,
+        paymentId: dto.razorpay_payment_id,
+        planKey: plan.key,
+        billingInterval,
+        invoiceId: invoice.id,
+      },
+    });
+
+    return {
+      sub: activeSub,
+      payment: paidPayment,
+      invoice,
+      fromPlanId: prevPlanId,
+      prevProviderSubId: oldProviderSubId,
+      alreadyProcessed: false,
+    };
+  });
 
   if (alreadyProcessed) {
     return {
@@ -1652,6 +1676,9 @@ export async function verifyTenantSubscriptionPayment(
   }
 
   // Post-transaction notifications and cache sync
+  if (generatedInvoice) {
+    await queueInvoiceGeneratedEmail(generatedInvoice);
+  }
   const oldPlan = fromPlanId ? await billingRepo.findPlanById(fromPlanId) : null;
   const oldPlanKey = oldPlan?.key ?? null;
   if (oldPlanKey !== plan.key) {

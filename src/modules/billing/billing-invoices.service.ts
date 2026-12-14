@@ -1,6 +1,11 @@
+import { env } from '@/config/env';
+import { logger } from '@/config/logger';
+import type { Invoice } from '@/db/schema';
 import { AppError } from '@/lib/errors';
 import { createDownloadUrl } from '@/lib/s3';
 import * as platformRepo from '@/modules/platform/platform.repository';
+import { tenantsRepo } from '@/modules/tenants/tenants.repository';
+import { emailQueue } from '@/queues/index';
 
 import type {
   CreateInvoiceDto,
@@ -69,10 +74,9 @@ function formatMinorAmount(amountMinor: number, currency: string): string {
 }
 
 /**
- * Renders a self-contained printable HTML receipt for a tenant invoice.
+ * Renders a self-contained printable HTML receipt for any invoice record.
  */
-export async function renderTenantInvoiceReceiptHtml(tenantId: string, invoiceId: string) {
-  const invoice = await getTenantInvoiceById(tenantId, invoiceId);
+export function renderInvoiceReceiptHtml(invoice: Invoice) {
   const currency = invoice.currency || 'INR';
   const customerName = escapeHtml(invoice.customerSnapshot?.name || 'Workspace');
   const customerEmail = escapeHtml(invoice.customerSnapshot?.email || '');
@@ -184,6 +188,116 @@ export async function renderTenantInvoiceReceiptHtml(tenantId: string, invoiceId
 }
 
 /**
+ * Renders a self-contained printable HTML receipt for a tenant invoice.
+ */
+export async function renderTenantInvoiceReceiptHtml(tenantId: string, invoiceId: string) {
+  const invoice = await getTenantInvoiceById(tenantId, invoiceId);
+  return renderInvoiceReceiptHtml(invoice);
+}
+
+/**
+ * Renders a self-contained printable HTML receipt for a platform invoice.
+ */
+export async function renderPlatformInvoiceReceiptHtml(invoiceId: string) {
+  const invoice = await getPlatformInvoiceById(invoiceId);
+  return renderInvoiceReceiptHtml(invoice);
+}
+
+/**
+ * Queues an invoice email notification to the tenant's billing/owner contacts.
+ */
+export async function queueInvoiceGeneratedEmail(invoice: Invoice): Promise<void> {
+  try {
+    const tenant = await tenantsRepo.findTenantById(invoice.tenantId);
+    const sub = await billingRepo.findTenantSubscription(invoice.tenantId).catch(() => null);
+    const members = await tenantsRepo.findTenantMembers(invoice.tenantId).catch(() => []);
+
+    const activeMembers = (members ?? []).filter((m) => m.status === 'ACTIVE');
+    const ownerEmails = activeMembers
+      .filter((m) => m.role === 'OWNER')
+      .map((m) => m.email)
+      .filter(Boolean);
+    const fallbackMemberEmails =
+      ownerEmails.length > 0
+        ? ownerEmails
+        : activeMembers
+            .slice(0, 1)
+            .map((m) => m.email)
+            .filter(Boolean);
+
+    const candidateEmails = [
+      invoice.customerSnapshot?.email,
+      sub?.billingEmail,
+      ...fallbackMemberEmails,
+    ]
+      .filter((e): e is string => Boolean(e && e.trim()))
+      .map((e) => e.trim().toLowerCase())
+      .filter((e) => !e.endsWith('@example.com'));
+
+    const recipients = [...new Set(candidateEmails)];
+    if (recipients.length === 0) return;
+
+    const currency = invoice.currency || 'INR';
+    const issuedDate = invoice.createdAt
+      ? new Date(invoice.createdAt).toLocaleDateString('en-IN', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+        })
+      : new Date().toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' });
+    const paidDate = invoice.paidAt
+      ? new Date(invoice.paidAt).toLocaleDateString('en-IN', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+        })
+      : null;
+
+    const lineItems = (invoice.lineItems ?? []).map((item) => ({
+      description: item.description,
+      quantity: item.quantity ?? 1,
+      totalFormatted: formatMinorAmount(item.totalCents ?? 0, currency),
+    }));
+
+    const baseFrontend = (env.FRONTEND_URL || `${env.APP_PROTOCOL}://${env.PLATFORM_HOST}`).replace(
+      /\/+$/,
+      '',
+    );
+    const viewUrl = tenant?.slug ? `${baseFrontend}/w/${tenant.slug}/billing` : undefined;
+
+    for (const to of recipients.slice(0, 3)) {
+      await emailQueue
+        .add(
+          'invoice',
+          {
+            to,
+            tenantId: invoice.tenantId,
+            invoiceNumber: invoice.invoiceNumber,
+            customerName: invoice.customerSnapshot?.name || tenant?.name || 'Workspace',
+            status: invoice.status,
+            amountFormatted: formatMinorAmount(invoice.totalCents, currency),
+            subtotalFormatted: formatMinorAmount(
+              invoice.subtotalMinor ?? invoice.amountCents,
+              currency,
+            ),
+            taxFormatted: formatMinorAmount(invoice.taxCents, currency),
+            issuedDate,
+            paidDate,
+            lineItems,
+            viewUrl,
+          },
+          { jobId: `invoice-email-${invoice.id}-${to}` },
+        )
+        .catch((err) => {
+          logger.warn({ err, invoiceId: invoice.id, to }, 'Failed to enqueue invoice email');
+        });
+    }
+  } catch (err) {
+    logger.warn({ err, invoiceId: invoice.id }, 'Failed to prepare invoice email notification');
+  }
+}
+
+/**
  * Lists platform invoices.
  */
 export async function listPlatformInvoices(query?: ListPlatformInvoicesQueryDto) {
@@ -234,6 +348,8 @@ export async function createPlatformInvoice(
     },
     requestId,
   });
+
+  await queueInvoiceGeneratedEmail(created);
 
   return created;
 }
