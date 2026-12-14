@@ -20,6 +20,13 @@ export const LEGACY_ACTOR_COLUMNS: Readonly<Record<string, readonly string[]>> =
   WhatsAppTemplate: ['createdBy', 'updatedBy'],
 };
 
+// Migration 0125 stores these staff references under the original physical column name.
+const PLATFORM_STAFF_CREATORS = new Set([
+  'PlatformEmailTemplate',
+  'PlatformEmailTemplateVersion',
+  'PlatformWhatsAppTemplate',
+]);
+
 /** Primary approval records can refer to members hosted in another database. */
 const REMOTE_MEMBER_REFERENCES = new Set([
   'SupportAccessApproval.targetMemberId',
@@ -33,7 +40,9 @@ export function auditActorConventions(tables: readonly PgTable[]): string[] {
     const config = getTableConfig(table);
     for (const column of config.columns) {
       const name = column.name;
+      const staffCreator = name === 'createdById' && PLATFORM_STAFF_CREATORS.has(config.name);
       if (
+        !staffCreator &&
         /^(createdBy|updatedBy|createdById|ownerId)$/.test(name) &&
         !LEGACY_ACTOR_COLUMNS[config.name]?.includes(name)
       ) {
@@ -41,20 +50,23 @@ export function auditActorConventions(tables: readonly PgTable[]): string[] {
           `${config.name}.${name}: use an explicit MemberId, StaffId or UserId actor`,
         );
       }
-      if (!name.endsWith('MemberId') || REMOTE_MEMBER_REFERENCES.has(`${config.name}.${name}`))
+      if (
+        (!staffCreator && !name.endsWith('MemberId')) ||
+        REMOTE_MEMBER_REFERENCES.has(`${config.name}.${name}`)
+      )
         continue;
-      const memberReference = config.foreignKeys.some((key) => {
+      const target = staffCreator ? 'PlatformStaff' : 'TenantMember';
+      const actorReference = config.foreignKeys.some((key) => {
         const reference = key.reference();
         return (
-          getTableName(reference.foreignTable) === 'TenantMember' &&
+          getTableName(reference.foreignTable) === target &&
           reference.columns.some(
             (source, index) =>
               source.name === name && reference.foreignColumns[index]?.name === 'id',
           )
         );
       });
-      if (!memberReference)
-        violations.push(`${config.name}.${name}: must reference TenantMember.id`);
+      if (!actorReference) violations.push(`${config.name}.${name}: must reference ${target}.id`);
     }
   }
   return violations.sort();
