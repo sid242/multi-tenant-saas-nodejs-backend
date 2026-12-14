@@ -120,6 +120,12 @@ export const PLATFORM_PERMISSIONS = {
   TASKS_ASSIGN: 'tasks:assign',
   TASKS_COMMENT: 'tasks:comment',
   TASKS_MANAGE: 'tasks:manage',
+
+  // Platform Email Templates & WhatsApp Business
+  EMAIL_TEMPLATES_READ: 'platform_email_templates:read',
+  EMAIL_TEMPLATES_MANAGE: 'platform_email_templates:manage',
+  WHATSAPP_READ: 'platform_whatsapp:read',
+  WHATSAPP_MANAGE: 'platform_whatsapp:manage',
 } as const;
 
 export type PlatformPermissionKey =
@@ -606,6 +612,34 @@ export const PLATFORM_PERMISSION_CATALOGUE: PlatformPermissionDefinition[] = [
     name: 'Manage All Platform Tasks',
     description: 'Act on all platform tasks',
     resource: 'tasks',
+    action: 'manage',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.EMAIL_TEMPLATES_READ,
+    name: 'Read platform email templates',
+    description: 'View platform and tenant email templates and delivery logs',
+    resource: 'platform_email_templates',
+    action: 'read',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.EMAIL_TEMPLATES_MANAGE,
+    name: 'Manage platform email templates',
+    description: 'Create, update, publish, test-send, and delete email templates',
+    resource: 'platform_email_templates',
+    action: 'manage',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.WHATSAPP_READ,
+    name: 'Read platform WhatsApp',
+    description: 'View platform and tenant WhatsApp Business accounts, templates, and messages',
+    resource: 'platform_whatsapp',
+    action: 'read',
+  },
+  {
+    key: PLATFORM_PERMISSIONS.WHATSAPP_MANAGE,
+    name: 'Manage platform WhatsApp',
+    description: 'Connect WhatsApp accounts, manage templates, and send messages',
+    resource: 'platform_whatsapp',
     action: 'manage',
   },
 ];

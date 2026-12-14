@@ -24,6 +24,7 @@ import { platformChatRouter, tenantChatRouter } from '@/modules/chat/chat.routes
 import { platformCouponRouter, tenantCouponRouter } from '@/modules/coupons/coupons.routes';
 import developersRoutes from '@/modules/developers/developers.routes';
 import emailTemplateRoutes from '@/modules/email-templates/email-templates.routes';
+import platformEmailTemplatesRoutes from '@/modules/email-templates/platform-email-templates.routes';
 import { faqAdminRouter, faqPublicRouter } from '@/modules/faqs/faqs.routes';
 import featureFlagsRoutes from '@/modules/feature-flags/feature-flags.routes';
 import fileRoutes from '@/modules/files/files.routes';
@@ -53,6 +54,7 @@ import { feedbackRouter, platformSupportRouter } from '@/modules/support/support
 import tenantTasksRoutes from '@/modules/tasks/tenant-tasks.routes';
 import tenantRoutes from '@/modules/tenants/tenants.routes';
 import * as whatsAppOtpController from '@/modules/whatsapp/controllers/whatsapp-otp.controller';
+import platformWhatsAppRoutes from '@/modules/whatsapp/platform-whatsapp.routes';
 import { sendOtpSchema, verifyOtpSchema } from '@/modules/whatsapp/validators/whatsapp.dto';
 import * as whatsAppWebhookController from '@/modules/whatsapp/webhooks/whatsapp-webhook.controller';
 import whatsAppRoutes from '@/modules/whatsapp/whatsapp.routes';
@@ -125,6 +127,8 @@ router.use('/platform/metrics', platformMetricsRouter);
 router.use('/platform/support', platformSupportRouter);
 router.use('/platform/notifications/push', platformPushRouter);
 router.use('/platform/chat', platformChatRouter);
+router.use('/platform/email-templates', platformEmailTemplatesRoutes);
+router.use('/platform/whatsapp', platformWhatsAppRoutes);
 router.use('/chat', tenantChatRouter);
 router.use('/consent', consentRouter);
 router.use('/feedback', feedbackRouter);

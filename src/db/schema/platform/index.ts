@@ -11,3 +11,5 @@ export * from './platform-whatsapp-registry';
 
 export * from './staff-notifications';
 export * from './platform-tasks';
+export * from './platform-email-templates';
+export * from './platform-whatsapp';
