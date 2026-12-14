@@ -90,6 +90,40 @@ export interface InvoiceWithDetails extends Invoice {
   planName?: string | null;
 }
 
+const invoiceListColumns = {
+  id: invoices.id,
+  tenantId: invoices.tenantId,
+  invoiceNumber: invoices.invoiceNumber,
+  status: invoices.status,
+  amountCents: invoices.amountCents,
+  taxCents: invoices.taxCents,
+  totalCents: invoices.totalCents,
+  currency: invoices.currency,
+  lineItems: invoices.lineItems,
+  customerSnapshot: invoices.customerSnapshot,
+  billingPeriodStart: invoices.billingPeriodStart,
+  billingPeriodEnd: invoices.billingPeriodEnd,
+  dueDate: invoices.dueDate,
+  paidAt: invoices.paidAt,
+  pdfUrl: invoices.pdfUrl,
+  createdAt: invoices.createdAt,
+};
+
+const paymentListColumns = {
+  id: payments.id,
+  tenantId: payments.tenantId,
+  provider: payments.provider,
+  mode: payments.mode,
+  providerOrderId: payments.providerOrderId,
+  providerPaymentId: payments.providerPaymentId,
+  amountMinor: payments.amountMinor,
+  currency: payments.currency,
+  status: payments.status,
+  paymentMethod: payments.paymentMethod,
+  paidAt: payments.paidAt,
+  createdAt: payments.createdAt,
+};
+
 // ==========================================
 // 1. Plan Repository Operations
 // ==========================================
@@ -648,7 +682,17 @@ export async function listSubscriptionsForPlatform(options?: ListPlatformSubscri
 
   const baseQuery = db
     .select({
-      subscription: subscriptions,
+      subscription: {
+        id: subscriptions.id,
+        tenantId: subscriptions.tenantId,
+        planId: subscriptions.planId,
+        status: subscriptions.status,
+        billingInterval: subscriptions.billingInterval,
+        provider: subscriptions.provider,
+        currentPeriodEnd: subscriptions.currentPeriodEnd,
+        isComplimentary: subscriptions.isComplimentary,
+        grantReason: subscriptions.grantReason,
+      },
       tenant: {
         id: tenants.id,
         name: tenants.name,
@@ -995,7 +1039,7 @@ export async function findInvoicesByTenantId(
     limit?: number;
     status?: InvoiceStatus;
   },
-): Promise<{ items: Invoice[]; total: number; page: number; limit: number }> {
+) {
   const page = Math.max(1, options?.page ?? 1);
   const limit = Math.min(100, Math.max(1, options?.limit ?? 20));
   const offset = (page - 1) * limit;
@@ -1010,7 +1054,7 @@ export async function findInvoicesByTenantId(
 
   const [countRes] = await db.select({ total: count() }).from(invoices).where(where);
   const items = await db
-    .select()
+    .select(invoiceListColumns)
     .from(invoices)
     .where(where)
     .orderBy(desc(invoices.createdAt))
@@ -1033,7 +1077,7 @@ export async function listInvoicesForPlatform(options?: {
   limit?: number;
   tenantId?: string;
   status?: InvoiceStatus;
-}): Promise<{ items: InvoiceWithDetails[]; total: number; page: number; limit: number }> {
+}) {
   const page = Math.max(1, options?.page ?? 1);
   const limit = Math.min(100, Math.max(1, options?.limit ?? 20));
   const offset = (page - 1) * limit;
@@ -1046,7 +1090,7 @@ export async function listInvoicesForPlatform(options?: {
   const [countRes] = await db.select({ total: count() }).from(invoices).where(where);
   const rows = await db
     .select({
-      invoice: invoices,
+      invoice: invoiceListColumns,
       tenantName: tenants.name,
       planName: plans.name,
     })
@@ -1270,7 +1314,7 @@ export async function expireStaleCreatedPayments(maxAgeMs = 24 * 60 * 60 * 1000)
 export async function findPaymentsByTenantId(
   tenantId: string,
   options?: Partial<ListPaymentsQueryDto>,
-): Promise<{ items: Payment[]; total: number; page: number; limit: number }> {
+) {
   const page = Math.max(1, options?.page ?? 1);
   const limit = Math.min(100, Math.max(1, options?.limit ?? 20));
   const offset = (page - 1) * limit;
@@ -1285,7 +1329,7 @@ export async function findPaymentsByTenantId(
 
   const [countRes] = await db.select({ total: count() }).from(payments).where(where);
   const items = await db
-    .select()
+    .select(paymentListColumns)
     .from(payments)
     .where(where)
     .orderBy(desc(payments.createdAt))
@@ -1320,7 +1364,7 @@ export async function listPaymentsForPlatform(options?: Partial<ListPlatformPaym
   const [countRes] = await db.select({ total: count() }).from(payments).where(where);
   const rows = await db
     .select({
-      payment: payments,
+      payment: paymentListColumns,
       tenantName: tenants.name,
       tenantSlug: tenants.slug,
     })
