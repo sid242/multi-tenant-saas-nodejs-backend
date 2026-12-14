@@ -122,10 +122,33 @@ export async function listApiKeys(tenantId: string, query: ListApiKeysQueryDto) 
 /**
  * Retrieves api key.
  */
+function toPublicApiKey(
+  key: NonNullable<Awaited<ReturnType<typeof repo.findApiKeyById>>> & {
+    canUpdate?: boolean;
+    canDelete?: boolean;
+  },
+) {
+  return {
+    id: key.id,
+    tenantId: key.tenantId,
+    name: key.name,
+    prefix: key.prefix,
+    scopes: key.scopes,
+    lastUsedAt: key.lastUsedAt,
+    expiresAt: key.expiresAt,
+    revokedAt: key.revokedAt,
+    rateLimitPerMin: key.rateLimitPerMin,
+    allowedIps: key.allowedIps,
+    createdAt: key.createdAt,
+    ...(key.canUpdate !== undefined ? { canUpdate: key.canUpdate } : {}),
+    ...(key.canDelete !== undefined ? { canDelete: key.canDelete } : {}),
+  };
+}
+
 export async function getApiKey(tenantId: string, keyId: string) {
   const key = await repo.findApiKeyById(tenantId, keyId);
   if (!key) throw AppError.notFound('API key not found');
-  return key;
+  return toPublicApiKey(key)!;
 }
 
 /**
@@ -255,10 +278,30 @@ export async function listWebhookEndpoints(tenantId: string) {
 /**
  * Retrieves webhook endpoint.
  */
+function toPublicWebhookEndpoint(
+  ep: NonNullable<Awaited<ReturnType<typeof repo.findWebhookEndpointById>>> & {
+    canUpdate?: boolean;
+    canDelete?: boolean;
+  },
+) {
+  return {
+    id: ep.id,
+    tenantId: ep.tenantId,
+    url: ep.url,
+    description: ep.description,
+    events: ep.events,
+    status: ep.status,
+    createdAt: ep.createdAt,
+    updatedAt: ep.updatedAt,
+    ...(ep.canUpdate !== undefined ? { canUpdate: ep.canUpdate } : {}),
+    ...(ep.canDelete !== undefined ? { canDelete: ep.canDelete } : {}),
+  };
+}
+
 export async function getWebhookEndpoint(tenantId: string, endpointId: string) {
   const ep = await repo.findWebhookEndpointById(tenantId, endpointId);
   if (!ep) throw AppError.notFound('Webhook endpoint not found');
-  return ep;
+  return toPublicWebhookEndpoint(ep);
 }
 
 /**
@@ -377,7 +420,8 @@ export async function listWebhookDeliveries(
  * Handles redeliver webhook.
  */
 export async function redeliverWebhook(tenantId: string, endpointId: string, deliveryId: string) {
-  const ep = await getWebhookEndpoint(tenantId, endpointId);
+  const ep = await repo.findWebhookEndpointById(tenantId, endpointId);
+  if (!ep) throw AppError.notFound('Webhook endpoint not found');
   const delivery = await repo.findWebhookDeliveryById(tenantId, endpointId, deliveryId);
   if (!delivery) throw AppError.notFound('Webhook delivery record not found');
 
@@ -405,7 +449,8 @@ export async function redeliverWebhook(tenantId: string, endpointId: string, del
  * Sends test event.
  */
 export async function sendTestEvent(tenantId: string, endpointId: string) {
-  const ep = await getWebhookEndpoint(tenantId, endpointId);
+  const ep = await repo.findWebhookEndpointById(tenantId, endpointId);
+  if (!ep) throw AppError.notFound('Webhook endpoint not found');
 
   const eventId = `evt_test_${crypto.randomBytes(8).toString('hex')}`;
   const eventType = 'test.ping';

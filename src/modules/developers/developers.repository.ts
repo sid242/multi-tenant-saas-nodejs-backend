@@ -128,11 +128,65 @@ export async function findApiKeyByKeyHash(
 /**
  * Lists api keys.
  */
+const publicApiKeyColumns = {
+  id: apiKeys.id,
+  tenantId: apiKeys.tenantId,
+  name: apiKeys.name,
+  prefix: apiKeys.prefix,
+  scopes: apiKeys.scopes,
+  lastUsedAt: apiKeys.lastUsedAt,
+  expiresAt: apiKeys.expiresAt,
+  revokedAt: apiKeys.revokedAt,
+  rateLimitPerMin: apiKeys.rateLimitPerMin,
+  allowedIps: apiKeys.allowedIps,
+  createdAt: apiKeys.createdAt,
+};
+
+export type PublicApiKeyRecord = {
+  id: string;
+  tenantId: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  lastUsedAt: Date | null;
+  expiresAt: Date | null;
+  revokedAt: Date | null;
+  rateLimitPerMin: number;
+  allowedIps: string[];
+  createdAt: Date;
+  canUpdate?: boolean;
+  canDelete?: boolean;
+};
+
+const publicWebhookEndpointColumns = {
+  id: webhookEndpoints.id,
+  tenantId: webhookEndpoints.tenantId,
+  url: webhookEndpoints.url,
+  description: webhookEndpoints.description,
+  events: webhookEndpoints.events,
+  status: webhookEndpoints.status,
+  createdAt: webhookEndpoints.createdAt,
+  updatedAt: webhookEndpoints.updatedAt,
+};
+
+export type PublicWebhookEndpointRecord = {
+  id: string;
+  tenantId: string;
+  url: string;
+  description: string | null;
+  events: string[];
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+  canUpdate?: boolean;
+  canDelete?: boolean;
+};
+
 export async function listApiKeys(
   tenantId: string,
   filter: { status?: 'active' | 'revoked' | 'expired' | 'all'; page: number; limit: number },
   executor: DbExecutor = tenantDb(),
-): Promise<{ items: ApiKeyRecord[]; total: number; page: number; limit: number }> {
+): Promise<{ items: PublicApiKeyRecord[]; total: number; page: number; limit: number }> {
   assertTenantScope(tenantId);
 
   const conditions = [eq(apiKeys.tenantId, tenantId)];
@@ -149,7 +203,7 @@ export async function listApiKeys(
 
   const [items, countResult] = await Promise.all([
     executor
-      .select({ ...getTableColumns(apiKeys), ...(await apiKeyActionColumns(tenantId)) })
+      .select({ ...publicApiKeyColumns, ...(await apiKeyActionColumns(tenantId)) })
       .from(apiKeys)
       .where(and(...conditions))
       .orderBy(desc(apiKeys.createdAt))
@@ -284,10 +338,10 @@ export async function findWebhookEndpointById(
 export async function listWebhookEndpoints(
   tenantId: string,
   executor: DbExecutor = tenantDb(),
-): Promise<WebhookEndpointRecord[]> {
+): Promise<PublicWebhookEndpointRecord[]> {
   assertTenantScope(tenantId);
   return executor
-    .select({ ...getTableColumns(webhookEndpoints), ...(await webhookActionColumns(tenantId)) })
+    .select({ ...publicWebhookEndpointColumns, ...(await webhookActionColumns(tenantId)) })
     .from(webhookEndpoints)
     .where(
       and(
