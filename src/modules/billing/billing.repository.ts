@@ -7,6 +7,7 @@ import {
   gt,
   inArray,
   isNotNull,
+  isNull,
   lt,
   sql,
 } from 'drizzle-orm';
@@ -23,6 +24,7 @@ import {
   planEntitlements,
   planModules,
   plans,
+  platformAuditLogs,
   refunds,
   roles,
   subscriptionChanges,
@@ -55,6 +57,7 @@ import {
 import { resolveActorMemberId } from '@/db/tenancy/actor-member';
 import { resolveActorStaffId } from '@/db/tenancy/actor-staff';
 import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource-scope';
+import { insertOutboxEvent } from '@/modules/audit/outbox.repository';
 
 import type {
   ListPaymentsQueryDto,
@@ -1365,6 +1368,11 @@ export async function listPaymentsForPlatform(options?: Partial<ListPlatformPaym
   const rows = await db
     .select({
       payment: paymentListColumns,
+      remainingRefundableMinor: sql<number>`greatest(0, ${payments.amountMinor} - (
+        select coalesce(sum(${refunds.amountMinor}), 0) from ${refunds}
+        where ${refunds.paymentId} = ${payments.id}
+          and ${refunds.status} in ('INITIATED', 'PROCESSING', 'PROCESSED')
+      ))`.mapWith(Number),
       tenantName: tenants.name,
       tenantSlug: tenants.slug,
     })
@@ -1378,6 +1386,7 @@ export async function listPaymentsForPlatform(options?: Partial<ListPlatformPaym
   return {
     items: (rows ?? []).map((r) => ({
       ...r.payment,
+      remainingRefundableMinor: r.remainingRefundableMinor,
       tenantName: r.tenantName,
       tenantSlug: r.tenantSlug,
     })),
@@ -1515,7 +1524,56 @@ export async function findSubscriptionChangesByTenant(
     .orderBy(desc(subscriptionChanges.createdAt));
 }
 
+// A webhook can acknowledge the request before the synchronous call times out.
+async function failUnacknowledgedRefund(id: string) {
+  await db
+    .update(refunds)
+    .set({ status: 'FAILED', updatedAt: new Date() })
+    .where(
+      and(eq(refunds.id, id), eq(refunds.status, 'INITIATED'), isNull(refunds.providerRefundId)),
+    );
+}
+
+export async function recordRefundDowngrade(
+  data: {
+    tenantId: string;
+    paymentId: string;
+    refundId: string;
+    actorStaffId: string | null;
+    oldPlanKey: string | null;
+    amountMinor: number;
+    providerSubscriptionId: string | null;
+    requestId?: string;
+  },
+  tx: DbExecutor,
+) {
+  await insertOutboxEvent(
+    {
+      tenantId: data.tenantId,
+      eventType: 'billing.full-refund-settled',
+      payload: { providerSubscriptionId: data.providerSubscriptionId, oldPlanKey: data.oldPlanKey },
+    },
+    tx,
+  );
+  await tx.insert(platformAuditLogs).values({
+    actorStaffId: data.actorStaffId,
+    action: 'payment.full_refund_downgrade',
+    targetType: 'tenant',
+    targetId: data.tenantId,
+    tenantId: data.tenantId,
+    metadata: {
+      paymentId: data.paymentId,
+      refundId: data.refundId,
+      amountMinor: data.amountMinor,
+      downgradedTo: 'FREE',
+    },
+    requestId: data.requestId,
+  });
+}
+
 export const billingRepo = {
+  recordRefundDowngrade,
+  failUnacknowledgedRefund,
   findPlanByKey,
   findPlanById,
   findActivePublicPlans,

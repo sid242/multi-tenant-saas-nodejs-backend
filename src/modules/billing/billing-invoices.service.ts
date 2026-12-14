@@ -167,7 +167,7 @@ export function renderInvoiceReceiptHtml(invoice: Invoice) {
           <td colspan="3" style="text-align:right;color:#555">Subtotal</td>
           <td style="text-align:right">${escapeHtml(formatMinorAmount(invoice.subtotalMinor || invoice.amountCents, currency))}</td>
         </tr>
-        ${taxRows}
+        ${taxRows || (invoice.taxCents > 0 ? `<tr><td colspan="3" style="text-align:right">Tax</td><td style="text-align:right">${escapeHtml(formatMinorAmount(invoice.taxCents, currency))}</td></tr>` : '')}
         <tr class="total-row">
           <td colspan="3" style="text-align:right">Total</td>
           <td style="text-align:right">${escapeHtml(formatMinorAmount(invoice.totalCents, currency))}</td>

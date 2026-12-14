@@ -10,6 +10,7 @@ import {
   subscriptionEvents,
   subscriptions,
   type Payment,
+  type Refund,
   type Subscription,
 } from '@/db/schema';
 import { couponRedemptions } from '@/db/schema/billing/coupons';
@@ -397,26 +398,118 @@ async function handleRazorpaySubscriptionTransition(
   }
 }
 
-async function handleRazorpayRefundFailed(refundId: string): Promise<void> {
-  const localRefund = await billingRepo.findRefundByProviderRefundId(refundId);
-  if (!localRefund) return;
+// Serialize provider responses and webhook deliveries against the same payment lock
+// used when reserving the refundable balance.
+async function reconcileRefund(
+  paymentId: string,
+  result: {
+    localId?: string;
+    providerId?: string;
+    amountMinor: number;
+    currency: string;
+    status: 'INITIATED' | 'PROCESSED' | 'FAILED';
+    requestedBy?: string;
+    requestId?: string;
+  },
+): Promise<Refund> {
+  return db.transaction(async (tx) => {
+    const [payment] = await tx
+      .select()
+      .from(payments)
+      .where(eq(payments.id, paymentId))
+      .for('update')
+      .limit(1);
+    if (!payment) throw AppError.notFound('Payment not found');
+    const rows = await billingRepo.findRefundsByPaymentId(paymentId, tx);
+    const existing =
+      rows.find((row) => result.providerId && row.providerRefundId === result.providerId) ??
+      rows.find(
+        (row) =>
+          row.id === result.localId &&
+          (!row.providerRefundId || row.providerRefundId === result.providerId),
+      );
+    if (
+      existing &&
+      (existing.amountMinor !== result.amountMinor || existing.currency !== result.currency)
+    ) {
+      throw AppError.conflict('Refund does not match reserved amount and currency');
+    }
+    if (
+      existing?.status === 'PROCESSED' ||
+      (existing?.status === 'FAILED' && result.status !== 'PROCESSED')
+    ) {
+      return existing;
+    }
+    const fields = {
+      providerRefundId: result.providerId,
+      processedAt: result.status === 'PROCESSED' ? new Date() : undefined,
+      status: result.status,
+    };
+    const refund = existing
+      ? await billingRepo.updateRefund(existing.id, fields, tx)
+      : await billingRepo.createRefund(
+          {
+            paymentId,
+            tenantId: payment.tenantId,
+            amountMinor: result.amountMinor,
+            currency: result.currency,
+            provider: 'razorpay',
+            requestedBy: result.requestedBy ?? 'razorpay_webhook',
+            ...fields,
+          },
+          tx,
+        );
+    if (!refund) throw AppError.notFound('Refund not found');
+    if (result.status === 'INITIATED') return refund;
 
-  await billingRepo.updateRefund(localRefund.id, { status: 'FAILED' });
-  const allRefunds = await billingRepo.findRefundsByPaymentId(localRefund.paymentId);
-  const validRefundedSum = allRefunds
-    .filter((r) => r.id !== localRefund.id && ['INITIATED', 'PROCESSED'].includes(r.status))
-    .reduce((sum, r) => sum + r.amountMinor, 0);
+    const processed = rows
+      .filter((row) => row.id !== refund.id && row.status === 'PROCESSED')
+      .reduce(
+        (sum, row) => sum + row.amountMinor,
+        result.status === 'PROCESSED' ? refund.amountMinor : 0,
+      );
+    const status =
+      processed >= payment.amountMinor ? 'REFUNDED' : processed > 0 ? 'PARTIALLY_REFUNDED' : 'PAID';
+    if (payment.status === status) return refund;
+    await billingRepo.updatePayment(payment.id, { status }, tx);
+    if (status !== 'REFUNDED') return refund;
 
-  const payment = await billingRepo.findPaymentById(localRefund.paymentId);
-  if (!payment) return;
-
-  const newStatus: 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED' =
-    validRefundedSum >= payment.amountMinor
-      ? 'REFUNDED'
-      : validRefundedSum > 0
-        ? 'PARTIALLY_REFUNDED'
-        : 'PAID';
-  await billingRepo.updatePayment(payment.id, { status: newStatus });
+    const sub = await billingRepo.findTenantSubscription(payment.tenantId, tx);
+    const freePlan = await billingRepo.findPlanByKey(DEFAULT_PLAN_KEY, tx);
+    if (!freePlan) throw AppError.notFound('Default plan missing during refund settlement');
+    if (
+      !sub ||
+      sub.planId === freePlan.id ||
+      (payment.subscriptionId && sub.id !== payment.subscriptionId)
+    )
+      return refund;
+    const oldPlan = await billingRepo.findPlanById(sub.planId, tx);
+    await billingRepo.updateSubscription(
+      sub.id,
+      {
+        planId: freePlan.id,
+        status: 'ACTIVE',
+        cancelAtPeriodEnd: false,
+        providerSubscriptionId: null,
+      },
+      tx,
+    );
+    await tenantsRepo.updateTenant(payment.tenantId, { plan: freePlan.key }, tx);
+    await billingRepo.recordRefundDowngrade(
+      {
+        tenantId: payment.tenantId,
+        paymentId,
+        refundId: refund.id,
+        oldPlanKey: oldPlan?.key ?? null,
+        actorStaffId: refund.requestedByStaffId,
+        amountMinor: refund.amountMinor,
+        providerSubscriptionId: sub.provider === 'razorpay' ? sub.providerSubscriptionId : null,
+        requestId: result.requestId,
+      },
+      tx,
+    );
+    return refund;
+  });
 }
 
 async function dispatchRazorpayWebhookEvent(eventType: string, payload: unknown): Promise<void> {
@@ -503,43 +596,26 @@ async function dispatchRazorpayWebhookEvent(eventType: string, payload: unknown)
     case RAZORPAY_WEBHOOK_EVENTS.SUBSCRIPTION_COMPLETED:
       await handleRazorpaySubscriptionTransition(eventType, SUBSCRIPTION_STATUS.CANCELED, sEntity);
       break;
-    case RAZORPAY_WEBHOOK_EVENTS.REFUND_CREATED: {
-      const refundId = rEntity?.id;
-      const paymentId = rEntity?.payment_id;
-      if (!refundId) break;
-      const localRefund = await billingRepo.findRefundByProviderRefundId(refundId);
-      if (!localRefund && paymentId) {
-        const payment = await billingRepo.findPaymentByPaymentId(paymentId);
-        if (payment) {
-          await billingRepo.createRefund({
-            tenantId: payment.tenantId,
-            paymentId: payment.id,
-            provider: 'razorpay',
-            providerRefundId: refundId,
-            amountMinor: Number(rEntity?.amount ?? 0),
-            currency: rEntity?.currency ?? payment.currency,
-            status: 'INITIATED',
-            requestedBy: 'razorpay_webhook',
-          });
-        }
-      }
+    case RAZORPAY_WEBHOOK_EVENTS.REFUND_CREATED:
+    case RAZORPAY_WEBHOOK_EVENTS.REFUND_PROCESSED:
+    case RAZORPAY_WEBHOOK_EVENTS.REFUND_FAILED: {
+      if (!rEntity?.id || !rEntity.payment_id) break;
+      const payment = await billingRepo.findPaymentByPaymentId(rEntity.payment_id);
+      if (!payment) break;
+      await reconcileRefund(payment.id, {
+        localId: rEntity.notes?.localRefundId,
+        providerId: rEntity.id,
+        amountMinor: rEntity.amount,
+        currency: rEntity.currency,
+        status:
+          eventType === RAZORPAY_WEBHOOK_EVENTS.REFUND_CREATED
+            ? 'INITIATED'
+            : eventType === RAZORPAY_WEBHOOK_EVENTS.REFUND_PROCESSED
+              ? 'PROCESSED'
+              : 'FAILED',
+      });
       break;
     }
-    case RAZORPAY_WEBHOOK_EVENTS.REFUND_PROCESSED: {
-      const refundId = rEntity?.id;
-      if (!refundId) break;
-      const localRefund = await billingRepo.findRefundByProviderRefundId(refundId);
-      if (localRefund) {
-        await billingRepo.updateRefund(localRefund.id, {
-          status: 'PROCESSED',
-          processedAt: new Date(),
-        });
-      }
-      break;
-    }
-    case RAZORPAY_WEBHOOK_EVENTS.REFUND_FAILED:
-      if (rEntity?.id) await handleRazorpayRefundFailed(rEntity.id);
-      break;
   }
 }
 
@@ -1765,11 +1841,6 @@ export async function issuePaymentRefund(
       throw AppError.badRequest('Payment does not have a gateway payment ID to refund');
     }
 
-    const requestedAmount = dto.amountMinor ?? lockedPayment.amountMinor;
-    if (requestedAmount <= 0) {
-      throw AppError.badRequest('Refund amount must be greater than 0');
-    }
-
     // 2. Sum existing active/pending refunds for this payment
     const existingRefunds = await billingRepo.findRefundsByPaymentId(lockedPayment.id, tx);
     const existingRefundedSum = existingRefunds
@@ -1777,6 +1848,8 @@ export async function issuePaymentRefund(
       .reduce((acc, r) => acc + r.amountMinor, 0);
 
     const remainingRefundable = lockedPayment.amountMinor - existingRefundedSum;
+    const requestedAmount = dto.amountMinor ?? remainingRefundable;
+    if (requestedAmount <= 0) throw AppError.badRequest('No positive refund amount available');
     if (requestedAmount > remainingRefundable) {
       throw AppError.badRequest(
         `Refund amount (${requestedAmount}) exceeds remaining refundable balance (${remainingRefundable})`,
@@ -1825,66 +1898,24 @@ export async function issuePaymentRefund(
     });
   } catch (err: unknown) {
     // Gateway failed: mark local refund as FAILED and rethrow
-    await billingRepo.updateRefund(localRefund.id, {
-      status: 'FAILED',
-    });
+    await billingRepo.failUnacknowledgedRefund(localRefund.id);
     throw err;
   }
 
-  // 5. Update local refund record with gateway details
-  const isProcessed = rzpRefund.status === 'processed';
-  const updatedRefund = await billingRepo.updateRefund(localRefund.id, {
-    providerRefundId: rzpRefund.id,
-    status: isProcessed ? 'PROCESSED' : 'INITIATED',
-    processedAt: isProcessed ? new Date() : undefined,
+  const updatedRefund = await reconcileRefund(payment.id, {
+    localId: localRefund.id,
+    providerId: rzpRefund.id,
+    amountMinor: refundAmount,
+    currency: payment.currency,
+    requestedBy: actorStaffId,
+    requestId,
+    status:
+      rzpRefund.status === 'processed'
+        ? 'PROCESSED'
+        : rzpRefund.status === 'failed'
+          ? 'FAILED'
+          : 'INITIATED',
   });
-
-  // 6. Update payment status based on total refunds
-  await billingRepo.updatePayment(payment.id, {
-    status: isFullRefund ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
-  });
-
-  // 7. Policy on full refund: cancel Razorpay recurring subscription if any, downgrade workspace to FREE plan, and log downgrade
-  if (isFullRefund) {
-    const freePlan = await billingRepo.findPlanByKey(DEFAULT_PLAN_KEY);
-    const sub = await billingRepo.findTenantSubscription(payment.tenantId);
-    if (sub?.provider === 'razorpay' && sub.providerSubscriptionId) {
-      await razorpayGateway
-        .cancelRazorpaySubscription(sub.providerSubscriptionId, false)
-        .catch((err: unknown) => {
-          logger.warn(
-            { err, subscriptionId: sub.providerSubscriptionId, tenantId: payment.tenantId },
-            'Failed to cancel Razorpay subscription during full refund',
-          );
-        });
-    }
-    if (freePlan && sub && sub.planId !== freePlan.id) {
-      const oldPlan = await billingRepo.findPlanById(sub.planId);
-      await billingRepo.updateSubscription(sub.id, {
-        planId: freePlan.id,
-        status: 'ACTIVE',
-        cancelAtPeriodEnd: false,
-        providerSubscriptionId: null,
-      });
-      await onPlanChanged(payment.tenantId, oldPlan?.key ?? null, freePlan.key);
-      await invalidateTenantBillingCache(payment.tenantId);
-    }
-
-    await platformRepo.logPlatformAction({
-      actorStaffId,
-      action: 'payment.full_refund_downgrade',
-      targetType: 'tenant',
-      targetId: payment.tenantId,
-      tenantId: payment.tenantId,
-      metadata: {
-        paymentId: payment.id,
-        refundId: localRefund.id,
-        amountMinor: refundAmount,
-        downgradedTo: DEFAULT_PLAN_KEY,
-      },
-      requestId,
-    });
-  }
 
   // 8. Operator audit log for the refund
   await platformRepo.logPlatformAction({
@@ -1903,5 +1934,5 @@ export async function issuePaymentRefund(
     requestId,
   });
 
-  return updatedRefund ?? localRefund;
+  return updatedRefund;
 }

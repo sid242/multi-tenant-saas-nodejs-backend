@@ -10,6 +10,11 @@ import {
   markOutboxEventFailed,
   markOutboxEventPublished,
 } from '@/modules/audit/outbox.repository';
+import {
+  invalidateTenantBillingCache,
+  notifyPlanChange,
+} from '@/modules/billing/billing-plans-entitlements.service';
+import { razorpayGateway } from '@/modules/billing/providers/razorpay';
 import { resolveSafePushContent } from '@/modules/notifications/notifications.catalog';
 import {
   findNotificationDeliveryById,
@@ -135,6 +140,16 @@ async function dispatchOutboxEvent(event: {
   eventType: string;
   payload: unknown;
 }) {
+  if (event.eventType === 'billing.full-refund-settled' && event.tenantId) {
+    const { providerSubscriptionId, oldPlanKey } = z
+      .object({ providerSubscriptionId: z.string().nullable(), oldPlanKey: z.string().nullable() })
+      .parse(event.payload);
+    await invalidateTenantBillingCache(event.tenantId);
+    if (providerSubscriptionId)
+      await razorpayGateway.cancelRazorpaySubscription(providerSubscriptionId, false);
+    await notifyPlanChange(event.tenantId, oldPlanKey, 'FREE', event.id);
+    return;
+  }
   if (event.eventType === STAFF_RESET_DELIVERY_EVENT) {
     await enqueueStaffPasswordResetDelivery(event.id, event.payload);
     return;

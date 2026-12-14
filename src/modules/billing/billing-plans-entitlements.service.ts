@@ -92,6 +92,15 @@ export async function onPlanChanged(
   // Invalidate all billing and resolution caches
   await invalidateTenantBillingCache(tenantId);
 
+  await notifyPlanChange(tenantId, oldPlanKey, newPlanKey);
+}
+
+export async function notifyPlanChange(
+  tenantId: string,
+  oldPlanKey: string | null,
+  newPlanKey: string,
+  eventId?: string,
+): Promise<void> {
   const oldRank = oldPlanKey === 'ENTERPRISE' ? 3 : oldPlanKey === 'PRO' ? 2 : 1;
   const newRank = newPlanKey === 'ENTERPRISE' ? 3 : newPlanKey === 'PRO' ? 2 : 1;
 
@@ -127,7 +136,7 @@ export async function onPlanChanged(
             subject: 'Notice: Workspace URL fallback',
             message: `Your workspace "${tenant?.name ?? 'Workspace'}" is now on the ${newPlanKey} plan. Workspace URL access has switched to the canonical path URL (${env.APP_BASE_DOMAIN}/w/${tenant?.slug}). Your custom domain configuration has been preserved.`,
           },
-          { jobId: `plan-down-${tenantId}-${Date.now()}` },
+          { jobId: `plan-down-${tenantId}-${eventId ? `${eventId}-${member.id}` : Date.now()}` },
         )
         .catch(() => {});
     }

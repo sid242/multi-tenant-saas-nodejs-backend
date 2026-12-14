@@ -33,6 +33,7 @@ export interface SendEmailJobData {
 }
 
 export interface SendPushJobData {
+  deviceOutcomes?: Record<string, 'sent' | 'gone' | 'failed'>;
   deliveryId?: string;
   notificationId: string;
   actorType?: 'USER' | 'STAFF';
@@ -95,6 +96,7 @@ async function isRecipientActiveForDelivery(
 export async function handleSendPushJob(
   data: SendPushJobData,
   deps: SendPushDeps = defaultSendPushDeps,
+  saveOutcomes?: (outcomes: NonNullable<SendPushJobData['deviceOutcomes']>) => Promise<void>,
 ): Promise<{ sent: number; gone: number; failed: number; retry: number }> {
   const actorId = data.actorId ?? data.userId;
   const actorType = data.actorType ?? 'USER';
@@ -108,7 +110,8 @@ export async function handleSendPushJob(
   }
 
   const devices = await deps.getDevices({ actorType, actorId });
-  if (devices.length === 0) {
+  const outcomes = { ...data.deviceOutcomes };
+  if (devices.length === 0 && Object.keys(outcomes).length === 0) {
     logger.debug(
       { actorType, actorId },
       'No enabled push devices for actor, skipping push delivery',
@@ -126,17 +129,23 @@ export async function handleSendPushJob(
     tag: data.tag ?? data.notificationId,
   };
 
-  let sent = 0;
-  let gone = 0;
-  let failed = 0;
+  const previous = Object.values(outcomes);
+  let sent = previous.filter((status) => status === 'sent').length;
+  let gone = previous.filter((status) => status === 'gone').length;
+  let failed = previous.filter((status) => status === 'failed').length;
   let retry = 0;
   let retryReason = 'Temporary push provider error';
 
   for (const device of devices) {
+    if (outcomes[device.id]) continue;
     const provider = deps.getProvider(device.channel);
     if (!provider || !provider.isConfigured()) continue;
 
     const result = await provider.send(device, msg);
+    if (result.status !== 'retry') {
+      outcomes[device.id] = result.status;
+      await saveOutcomes?.(outcomes);
+    }
     switch (result.status) {
       case 'sent': {
         sent++;
@@ -358,7 +367,9 @@ export async function processNotification(job: Job): Promise<void> {
           }
         }
 
-        const pushResult = await handleSendPushJob(data);
+        const pushResult = await handleSendPushJob(data, defaultSendPushDeps, (deviceOutcomes) =>
+          job.updateData({ ...data, deviceOutcomes }),
+        );
         if (claimed?.claimToken) {
           if (pushResult.sent > 0) {
             await repo.completeNotificationDelivery(claimed.id, claimed.claimToken, {
