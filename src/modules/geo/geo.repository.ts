@@ -221,16 +221,27 @@ export async function lookupPoint(
     code: string | null | undefined;
   }[]
 > {
-  const result = await db.execute(
-    sql`SELECT level, entity_id AS id, name, source_code AS code FROM geo.geo_lookup(${lat}, ${lng})`,
-  );
-  const list = extractRows(result);
-  return list.map((item) => ({
-    level: item.level,
-    id: item.id ? Number(item.id) : null,
-    name: item.name,
-    code: item.code,
-  }));
+  try {
+    const result = await db.execute(
+      sql`SELECT level, entity_id AS id, name, source_code AS code FROM geo.geo_lookup(CAST(${lat} AS double precision), CAST(${lng} AS double precision))`,
+    );
+    const list = extractRows(result);
+    return list.map((item) => ({
+      level: item.level,
+      id: item.id ? Number(item.id) : null,
+      name: item.name,
+      code: item.code,
+    }));
+  } catch (err: unknown) {
+    const code =
+      (err as { code?: string; cause?: { code?: string } } | null)?.code ??
+      (err as { cause?: { code?: string } } | null)?.cause?.code;
+    // PostGIS geo.geo_lookup is optional; in plain PostgreSQL environments return [] gracefully.
+    if (code === '42883' || code === '42P01') {
+      return [];
+    }
+    throw err;
+  }
 }
 
 export const geoRepo = {
