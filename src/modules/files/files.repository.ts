@@ -236,6 +236,33 @@ export interface ListFilesOptions {
   offset?: number;
 }
 
+const fileListColumns = {
+  id: files.id,
+  filename: files.filename,
+  contentType: files.contentType,
+  size: files.size,
+  status: files.status,
+  scanStatus: files.scanStatus,
+  folderId: files.folderId,
+  visibility: files.visibility,
+  description: files.description,
+  tags: files.tags,
+  isDeleted: files.isDeleted,
+  deletedAt: files.deletedAt,
+  version: files.version,
+  width: files.width,
+  height: files.height,
+  durationMs: files.durationMs,
+  ownerId: files.ownerId,
+  tenantId: files.tenantId,
+  createdAt: files.createdAt,
+};
+
+export type FileListItem = Pick<FileRecord, keyof typeof fileListColumns> & {
+  canUpdate?: boolean;
+  canDelete?: boolean;
+};
+
 /**
  * Finds files.
  */
@@ -251,7 +278,7 @@ export async function findFiles(
     offset = 0,
   }: ListFilesOptions,
   executor: DbExecutor = tenantDb(),
-): Promise<{ items: FileRecord[]; total: number }> {
+): Promise<{ items: FileListItem[]; total: number }> {
   assertTenantScope(tenantId);
   const conditions = [
     eq(files.tenantId, tenantId),
@@ -286,7 +313,7 @@ export async function findFiles(
   const total = Number(totalRes?.count ?? 0);
 
   const items = await executor
-    .select({ ...getTableColumns(files), ...(await fileActionColumns(tenantId)) })
+    .select({ ...fileListColumns, ...(await fileActionColumns(tenantId)) })
     .from(files)
     .where(and(...conditions))
     .orderBy(desc(files.createdAt))
@@ -303,9 +330,9 @@ export async function findByOwnerId(
   ownerId: string,
   limit = 100,
   executor: DbExecutor = tenantDb(),
-): Promise<FileRecord[]> {
+): Promise<FileListItem[]> {
   return executor
-    .select()
+    .select(fileListColumns)
     .from(files)
     .where(and(eq(files.ownerId, ownerId), isNull(files.tenantId), isNull(files.deletedAt)))
     .orderBy(desc(files.createdAt))

@@ -38,7 +38,16 @@ export async function listStaffNotifications(staffId: string, query: ListNotific
   const limit = query.limit ?? 20;
   const [rows, unread] = await Promise.all([
     db
-      .select()
+      .select({
+        id: staffNotifications.id,
+        type: staffNotifications.type,
+        title: staffNotifications.title,
+        body: staffNotifications.body,
+        link: staffNotifications.link,
+        readAt: staffNotifications.readAt,
+        archivedAt: staffNotifications.archivedAt,
+        createdAt: staffNotifications.createdAt,
+      })
       .from(staffNotifications)
       .where(and(...filters))
       .orderBy(desc(staffNotifications.createdAt), desc(staffNotifications.id))

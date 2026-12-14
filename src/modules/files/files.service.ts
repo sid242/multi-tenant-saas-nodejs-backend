@@ -256,7 +256,7 @@ export async function listFiles(
   userId: string,
   tenantId?: string,
   query?: ListFilesQueryDto,
-): Promise<{ items: FileRecord[]; total: number }> {
+): Promise<{ items: fileRepo.FileListItem[]; total: number }> {
   if (tenantId) {
     return fileRepo.findFiles({
       tenantId,
