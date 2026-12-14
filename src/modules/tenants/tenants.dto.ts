@@ -494,15 +494,24 @@ export const updateTenantSecurityPolicyDto = z.object({
 
 export type UpdateTenantSecurityPolicyDto = z.infer<typeof updateTenantSecurityPolicyDto>;
 
+const optionalTrimmedString = () =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().optional(),
+  );
+
 export const importMemberRowSchema = z.object({
-  email: z.string().trim().email(),
+  email: z.string().trim().min(1),
   role: z.string().trim().default('MEMBER'),
-  firstName: z.string().trim().optional(),
-  lastName: z.string().trim().optional(),
-  jobTitle: z.string().trim().optional(),
-  department: z.string().trim().optional(),
-  phone: z.string().trim().optional(),
-  managerEmail: z.string().trim().email().optional().nullable(),
+  firstName: optionalTrimmedString(),
+  lastName: optionalTrimmedString(),
+  jobTitle: optionalTrimmedString(),
+  department: optionalTrimmedString(),
+  phone: optionalTrimmedString(),
+  managerEmail: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().optional().nullable(),
+  ),
 });
 
 export const validateMemberImportDto = z.object({

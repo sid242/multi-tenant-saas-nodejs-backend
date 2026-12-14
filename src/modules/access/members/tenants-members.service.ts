@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 
 import { env } from '@/config/env';
+import { logger } from '@/config/logger';
 import { userGroupMembers, type PublicUser, type TenantMember } from '@/db/schema/index';
 import { tenantDb } from '@/db/tenancy/context';
 import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
@@ -107,8 +109,12 @@ export async function exportMembers(
 
   const escapeCsv = (val: unknown): string => {
     if (val === null || val === undefined) return '""';
-    const str = String(val).replace(/"/g, '""');
-    return `"${str}"`;
+    let str = String(val);
+    // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+    if (/^[=+\-@\t\r]/.test(str)) {
+      str = `'${str}`;
+    }
+    return `"${str.replace(/"/g, '""')}"`;
   };
 
   const rows = filtered.map((m) => [
@@ -1083,6 +1089,41 @@ export async function getTenantOrgChart(tenantId: string): Promise<{
   };
 }
 
+const emailSchema = z.string().email();
+
+function validateImportRowFields(r: {
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  jobTitle?: string;
+  department?: string;
+  phone?: string;
+  managerEmail?: string | null;
+}): string | undefined {
+  if (!emailSchema.safeParse(r.email.trim()).success) {
+    return 'Invalid email address';
+  }
+  if (r.managerEmail && !emailSchema.safeParse(r.managerEmail.trim()).success) {
+    return 'Invalid manager email address';
+  }
+  if (r.firstName && r.firstName.length > 50) {
+    return 'First name must be at most 50 characters';
+  }
+  if (r.lastName && r.lastName.length > 50) {
+    return 'Last name must be at most 50 characters';
+  }
+  if (r.phone && r.phone.length > 30) {
+    return 'Phone must be at most 30 characters';
+  }
+  if (r.jobTitle && r.jobTitle.length > 100) {
+    return 'Job title must be at most 100 characters';
+  }
+  if (r.department && r.department.length > 100) {
+    return 'Department must be at most 100 characters';
+  }
+  return undefined;
+}
+
 /**
  * Validates member import.
  */
@@ -1124,10 +1165,18 @@ export async function validateMemberImport(
   const seenEmails = new Set<string>();
   const validationResults = rows.map((r, idx) => {
     const emailNorm = r.email.toLowerCase().trim();
+    const managerEmailNorm = r.managerEmail?.trim() || undefined;
     let status: 'VALID' | 'ERROR' | 'DUPLICATE' = 'VALID';
     let error: string | undefined;
 
-    if (!allowedRoles.has((r.role || 'MEMBER').toLowerCase())) {
+    const fieldError = validateImportRowFields({
+      ...r,
+      managerEmail: managerEmailNorm,
+    });
+    if (fieldError) {
+      status = 'ERROR';
+      error = fieldError;
+    } else if (!allowedRoles.has((r.role || 'MEMBER').toLowerCase())) {
       status = 'ERROR';
       error = 'Select an assignable workspace role';
     } else if (existingEmailSet.has(emailNorm)) {
@@ -1149,7 +1198,7 @@ export async function validateMemberImport(
       jobTitle: r.jobTitle,
       department: r.department,
       phone: r.phone,
-      managerEmail: r.managerEmail,
+      managerEmail: managerEmailNorm,
       status,
       error,
     };
@@ -1198,10 +1247,12 @@ export async function executeMemberImport(
 
   const validRows = validation.rows.filter((r) => r.status === 'VALID');
   const results: Array<{ email: string; status: 'IMPORTED' | 'FAILED'; error?: string }> = [];
+  const importedMemberIdByEmail = new Map<string, string>();
+  const pendingManagerAssignments: Array<{ memberId: string; managerEmail: string }> = [];
 
   for (const r of validRows) {
     try {
-      await addMemberToTenant(
+      const added = await addMemberToTenant(
         tenantId,
         operatorUserId,
         {
@@ -1217,12 +1268,39 @@ export async function executeMemberImport(
         undefined,
         sendInviteEmails,
       );
+      importedMemberIdByEmail.set(r.email.toLowerCase().trim(), added.member.id);
+      if (r.managerEmail?.trim()) {
+        pendingManagerAssignments.push({
+          memberId: added.member.id,
+          managerEmail: r.managerEmail.toLowerCase().trim(),
+        });
+      }
       results.push({ email: r.email, status: 'IMPORTED' });
     } catch (err: unknown) {
       const msg = err instanceof AppError ? err.message : 'Import failed';
       results.push({ email: r.email, status: 'FAILED', error: msg });
     }
     await onProgress?.(results.length, validRows.length);
+  }
+
+  for (const { memberId, managerEmail } of pendingManagerAssignments) {
+    try {
+      let managerMemberId = importedMemberIdByEmail.get(managerEmail);
+      if (!managerMemberId) {
+        const managerUser = await authRepo.findByEmail(managerEmail);
+        if (managerUser) {
+          const managerMember = await tenantsRepo.findTenantMember(tenantId, managerUser.id);
+          if (managerMember) {
+            managerMemberId = managerMember.id;
+          }
+        }
+      }
+      if (managerMemberId && managerMemberId !== memberId) {
+        await hierarchyService.setManager(tenantId, memberId, managerMemberId);
+      }
+    } catch (err) {
+      logger.warn({ err, tenantId, memberId, managerEmail }, 'Failed to assign imported manager');
+    }
   }
 
   const importedCount = results.filter((r) => r.status === 'IMPORTED').length;
