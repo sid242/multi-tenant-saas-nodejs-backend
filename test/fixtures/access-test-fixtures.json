@@ -1,0 +1,511 @@
+{
+  "_note": "Mock data for RBAC + PBAC/ABAC testing. Built from code reading, not executed. Placeholders like {{dept.sales}} are filled by the agent with ids returned from the API. $inTeamOf uses value actor.memberId (as in test/pbac-parity.test.ts). Task visibility enum: PERSONAL, DEPARTMENT, WORKSPACE.",
+  "password": "Acl#Test2026!xQ",
+  "workspaces": [
+    {
+      "key": "A",
+      "name": "ACL Test Alpha",
+      "slug": "acl-alpha",
+      "plan": "ENTERPRISE"
+    },
+    {
+      "key": "B",
+      "name": "ACL Test Beta",
+      "slug": "acl-beta",
+      "plan": "ENTERPRISE"
+    }
+  ],
+  "org": {
+    "departments": [
+      {
+        "key": "sales",
+        "name": "Sales",
+        "code": "SALES"
+      },
+      {
+        "key": "sales_north",
+        "name": "Sales North",
+        "code": "SALES-N",
+        "parent": "sales"
+      },
+      {
+        "key": "support",
+        "name": "Support",
+        "code": "SUPPORT"
+      }
+    ],
+    "shifts": [
+      {
+        "key": "day",
+        "name": "Day",
+        "startTime": "09:00",
+        "endTime": "17:00",
+        "timezone": "UTC"
+      },
+      {
+        "key": "night",
+        "name": "Night",
+        "startTime": "21:00",
+        "endTime": "05:00",
+        "timezone": "UTC"
+      }
+    ]
+  },
+  "customRoles": [
+    {
+      "key": "SALES_AGENT",
+      "name": "Sales Agent",
+      "permissions": [
+        "tenants:read",
+        "members:read",
+        "leads:read",
+        "leads:create",
+        "leads:update",
+        "tasks:read",
+        "tasks:create",
+        "tasks:update"
+      ]
+    },
+    {
+      "key": "SALES_MANAGER",
+      "name": "Sales Manager",
+      "permissions": [
+        "tenants:read",
+        "members:read",
+        "leads:read",
+        "leads:create",
+        "leads:update",
+        "leads:delete",
+        "tasks:read",
+        "tasks:create",
+        "tasks:update",
+        "tasks:assign",
+        "groups:read"
+      ]
+    },
+    {
+      "key": "NO_POLICY_ROLE",
+      "name": "No Policy Role",
+      "permissions": ["tenants:read", "leads:read", "leads:create"]
+    },
+    {
+      "key": "ROLE_ADMIN_LITE",
+      "name": "Role Admin Lite",
+      "permissions": ["tenants:read", "roles:read", "roles:update", "roles:create", "groups:read"]
+    }
+  ],
+  "groups": [
+    {
+      "key": "vip_desk",
+      "name": "VIP Desk",
+      "slug": "vip-desk"
+    },
+    {
+      "key": "night_watch",
+      "name": "Night Watch",
+      "slug": "night-watch"
+    }
+  ],
+  "users": [
+    {
+      "key": "owner",
+      "email": "acl.owner@yopmail.com",
+      "workspace": "A",
+      "role": "OWNER"
+    },
+    {
+      "key": "admin",
+      "email": "acl.admin@yopmail.com",
+      "workspace": "A",
+      "role": "ADMIN"
+    },
+    {
+      "key": "member",
+      "email": "acl.member@yopmail.com",
+      "workspace": "A",
+      "role": "MEMBER",
+      "primaryDepartment": "sales",
+      "shift": "day"
+    },
+    {
+      "key": "viewer",
+      "email": "acl.viewer@yopmail.com",
+      "workspace": "A",
+      "role": "VIEWER"
+    },
+    {
+      "key": "mgr",
+      "email": "acl.salesmgr@yopmail.com",
+      "workspace": "A",
+      "role": "SALES_MANAGER",
+      "primaryDepartment": "sales",
+      "shift": "day"
+    },
+    {
+      "key": "agent1",
+      "email": "acl.agent1@yopmail.com",
+      "workspace": "A",
+      "role": "SALES_AGENT",
+      "primaryDepartment": "sales_north",
+      "shift": "day",
+      "manager": "mgr"
+    },
+    {
+      "key": "agent2",
+      "email": "acl.agent2@yopmail.com",
+      "workspace": "A",
+      "role": "SALES_AGENT",
+      "primaryDepartment": "support",
+      "shift": "night",
+      "manager": "mgr"
+    },
+    {
+      "key": "agent3",
+      "email": "acl.agent3@yopmail.com",
+      "workspace": "A",
+      "role": "SALES_AGENT",
+      "primaryDepartment": "sales",
+      "shift": "day",
+      "groups": ["vip_desk"]
+    },
+    {
+      "key": "nopolicy",
+      "email": "acl.nopolicy@yopmail.com",
+      "workspace": "A",
+      "role": "NO_POLICY_ROLE"
+    },
+    {
+      "key": "roleadmin",
+      "email": "acl.roleadmin@yopmail.com",
+      "workspace": "A",
+      "role": "ROLE_ADMIN_LITE"
+    },
+    {
+      "key": "suspended",
+      "email": "acl.suspended@yopmail.com",
+      "workspace": "A",
+      "role": "ADMIN",
+      "afterSetup": "suspend member"
+    },
+    {
+      "key": "betaowner",
+      "email": "acl.betaowner@yopmail.com",
+      "workspace": "B",
+      "role": "OWNER"
+    },
+    {
+      "key": "outsider",
+      "email": "acl.outsider@yopmail.com",
+      "workspace": null,
+      "role": null
+    }
+  ],
+  "platformStaff": [
+    {
+      "email": "sid.superadmin@yopmail.com",
+      "role": "SUPER_ADMIN"
+    },
+    {
+      "email": "staff.support@yopmail.com",
+      "role": "SUPPORT_STAFF"
+    },
+    {
+      "email": "staff.techops@yopmail.com",
+      "role": "TECHNICAL_SUPPORT"
+    },
+    {
+      "email": "staff.billing@yopmail.com",
+      "role": "BILLING_STAFF"
+    },
+    {
+      "email": "staff.auditor@yopmail.com",
+      "role": "READ_ONLY_AUDITOR"
+    }
+  ],
+  "policies": [
+    {
+      "key": "agent_read_assigned",
+      "attachTo": ["role:SALES_AGENT"],
+      "name": "Agent reads assigned leads",
+      "resource": "leads",
+      "action": "read",
+      "effect": "allow",
+      "priority": 10,
+      "conditions": {
+        "attribute": "resource.id",
+        "operator": "$assignedTo",
+        "value": "Lead"
+      }
+    },
+    {
+      "key": "agent_read_own_created",
+      "attachTo": ["role:SALES_AGENT"],
+      "name": "Agent reads leads they created",
+      "resource": "leads",
+      "action": "read",
+      "effect": "allow",
+      "priority": 10,
+      "conditions": {
+        "attribute": "resource.createdByMemberId",
+        "operator": "$eq",
+        "value": "actor.memberId"
+      }
+    },
+    {
+      "key": "agent_create_in_dept",
+      "attachTo": ["role:SALES_AGENT"],
+      "name": "Agent creates leads in own departments",
+      "resource": "leads",
+      "action": "create",
+      "effect": "allow",
+      "priority": 10,
+      "conditions": {
+        "attribute": "resource.departmentScopeId",
+        "operator": "$in",
+        "value": "actor.departmentIds"
+      }
+    },
+    {
+      "key": "agent_update_own",
+      "attachTo": ["role:SALES_AGENT"],
+      "name": "Agent updates leads they created",
+      "resource": "leads",
+      "action": "update",
+      "effect": "allow",
+      "priority": 10,
+      "conditions": {
+        "attribute": "resource.createdByMemberId",
+        "operator": "$eq",
+        "value": "actor.memberId"
+      }
+    },
+    {
+      "key": "deny_confidential",
+      "attachTo": ["role:SALES_AGENT"],
+      "name": "Agents never see confidential leads",
+      "resource": "leads",
+      "action": "*",
+      "effect": "deny",
+      "priority": 100,
+      "conditions": {
+        "attribute": "resource.isConfidential",
+        "operator": "$eq",
+        "value": true
+      }
+    },
+    {
+      "key": "mgr_team_read",
+      "attachTo": ["role:SALES_MANAGER"],
+      "name": "Manager reads team leads",
+      "resource": "leads",
+      "action": "read",
+      "effect": "allow",
+      "priority": 10,
+      "conditions": {
+        "attribute": "resource.createdByMemberId",
+        "operator": "$inTeamOf",
+        "value": "actor.memberId"
+      }
+    },
+    {
+      "key": "mgr_team_update",
+      "attachTo": ["role:SALES_MANAGER"],
+      "name": "Manager updates team leads",
+      "resource": "leads",
+      "action": "update",
+      "effect": "allow",
+      "priority": 10,
+      "conditions": {
+        "attribute": "resource.createdByMemberId",
+        "operator": "$inTeamOf",
+        "value": "actor.memberId"
+      }
+    },
+    {
+      "key": "mgr_create_any",
+      "attachTo": ["role:SALES_MANAGER"],
+      "name": "Manager creates leads",
+      "resource": "leads",
+      "action": "create",
+      "effect": "allow",
+      "priority": 0,
+      "conditions": {
+        "always": true
+      }
+    },
+    {
+      "key": "mgr_delete_new_only",
+      "attachTo": ["role:SALES_MANAGER"],
+      "name": "Manager deletes only status=new",
+      "resource": "leads",
+      "action": "delete",
+      "effect": "allow",
+      "priority": 0,
+      "conditions": {
+        "all": [
+          {
+            "attribute": "resource.status",
+            "operator": "$eq",
+            "value": "new"
+          },
+          {
+            "attribute": "resource.isConfidential",
+            "operator": "$eq",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "mgr_read_confidential_override",
+      "attachTo": ["role:SALES_MANAGER"],
+      "name": "Manager reads confidential leads (priority 50, only manager role carries it)",
+      "resource": "leads",
+      "action": "read",
+      "effect": "allow",
+      "priority": 50,
+      "conditions": {
+        "attribute": "resource.isConfidential",
+        "operator": "$eq",
+        "value": true
+      }
+    },
+    {
+      "key": "vip_group_read_all",
+      "attachTo": ["group:vip_desk"],
+      "name": "VIP desk reads all leads",
+      "resource": "leads",
+      "action": "read",
+      "effect": "allow",
+      "priority": 10,
+      "conditions": {
+        "always": true
+      }
+    },
+    {
+      "key": "task_member_read_dept",
+      "attachTo": ["role:MEMBER"],
+      "name": "Member reads tasks of own department",
+      "resource": "tasks",
+      "action": "read",
+      "effect": "allow",
+      "priority": 10,
+      "conditions": {
+        "attribute": "resource.departmentId",
+        "operator": "$in",
+        "value": "actor.departmentIds"
+      }
+    },
+    {
+      "key": "task_member_deny_private",
+      "attachTo": ["role:MEMBER"],
+      "name": "Member denied PERSONAL tasks they did not create",
+      "resource": "tasks",
+      "action": "read",
+      "effect": "deny",
+      "priority": 100,
+      "conditions": {
+        "all": [
+          {
+            "attribute": "resource.visibility",
+            "operator": "$eq",
+            "value": "PERSONAL"
+          },
+          {
+            "attribute": "resource.createdByMemberId",
+            "operator": "$ne",
+            "value": "actor.memberId"
+          }
+        ]
+      }
+    },
+    {
+      "key": "viewer_files_read_only",
+      "attachTo": ["role:VIEWER"],
+      "name": "Viewer files read",
+      "resource": "files",
+      "action": "read",
+      "effect": "allow",
+      "priority": 0,
+      "conditions": {
+        "always": true
+      }
+    },
+    {
+      "key": "viewer_explicit_deny_delete",
+      "attachTo": ["role:VIEWER"],
+      "name": "Viewer explicit deny delete files",
+      "resource": "files",
+      "action": "delete",
+      "effect": "deny",
+      "priority": 0,
+      "conditions": {
+        "always": true
+      }
+    }
+  ],
+  "seedRecords": {
+    "leads": [
+      {
+        "key": "L1_by_agent1",
+        "createdBy": "agent1",
+        "departmentScopeId": "{{dept.sales_north}}",
+        "status": "new",
+        "isConfidential": false,
+        "assignedMember": null
+      },
+      {
+        "key": "L2_by_agent2",
+        "createdBy": "agent2",
+        "departmentScopeId": "{{dept.support}}",
+        "status": "new",
+        "isConfidential": false,
+        "assignedMember": null
+      },
+      {
+        "key": "L3_assigned_agent1",
+        "createdBy": "mgr",
+        "departmentScopeId": "{{dept.sales}}",
+        "status": "qualified",
+        "isConfidential": false,
+        "assignedMember": "agent1"
+      },
+      {
+        "key": "L4_confidential",
+        "createdBy": "mgr",
+        "departmentScopeId": "{{dept.sales}}",
+        "status": "new",
+        "isConfidential": true,
+        "assignedMember": "agent1"
+      },
+      {
+        "key": "L5_by_mgr_unassigned",
+        "createdBy": "mgr",
+        "departmentScopeId": "{{dept.sales}}",
+        "status": "won",
+        "isConfidential": false,
+        "assignedMember": null
+      }
+    ],
+    "tasks": [
+      {
+        "key": "T1_sales_public",
+        "createdBy": "mgr",
+        "departmentId": "{{dept.sales}}",
+        "visibility": "WORKSPACE"
+      },
+      {
+        "key": "T2_support_public",
+        "createdBy": "agent2",
+        "departmentId": "{{dept.support}}",
+        "visibility": "WORKSPACE"
+      },
+      {
+        "key": "T3_private_by_mgr",
+        "createdBy": "mgr",
+        "departmentId": "{{dept.sales}}",
+        "visibility": "PERSONAL"
+      }
+    ]
+  }
+}

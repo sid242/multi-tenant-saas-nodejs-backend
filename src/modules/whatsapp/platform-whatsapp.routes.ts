@@ -83,6 +83,15 @@ router.post(
 );
 
 // Cross-tenant WhatsApp Business oversight
+for (const resource of ['conversations', 'campaigns', 'contacts'] as const) {
+  router.get(
+    `/tenants/${resource}`,
+    requirePlatformPermission(PLATFORM_PERMISSIONS.WHATSAPP_READ),
+    validate({ query: platformWhatsAppQuerySchema }),
+    controller.listCrossTenantOperations(resource),
+  );
+}
+
 router.get(
   '/tenants/accounts',
   requirePlatformPermission(PLATFORM_PERMISSIONS.WHATSAPP_READ),

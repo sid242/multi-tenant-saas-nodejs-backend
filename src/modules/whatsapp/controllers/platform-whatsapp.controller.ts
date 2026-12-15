@@ -12,6 +12,15 @@ import type {
   SendPlatformWhatsAppMessageDto,
 } from '../services/platform-whatsapp.service';
 
+export const listCrossTenantOperations = (resource: 'conversations' | 'campaigns' | 'contacts') =>
+  asyncHandler(async (req: Request, res: Response) => {
+    const result = await service.listCrossTenantOperations(
+      resource,
+      req.valid!.query as PlatformWhatsAppQueryDto,
+    );
+    AppResponse.ok(result).send(res);
+  });
+
 export const getPlatformAccount = asyncHandler(async (_req: Request, res: Response) => {
   const account = await service.getPlatformAccount();
   AppResponse.ok(account).send(res);

@@ -8,6 +8,9 @@ import {
   platformWhatsAppTemplates,
   tenants,
   whatsAppBusinessAccounts,
+  whatsAppCampaigns,
+  whatsAppContacts,
+  whatsAppConversations,
   whatsAppMessages,
   whatsAppPhoneNumbers,
   whatsAppTemplates,
@@ -24,6 +27,74 @@ import { AppError } from '@/lib/errors';
 import { escapeLike } from '@/lib/utils';
 
 import { metaWhatsAppProvider } from '../providers/meta-cloud-api.provider';
+
+/** Read-only control-plane projections; never expose tokens, message bodies or consent metadata. */
+export async function listCrossTenantOperations(
+  resource: 'conversations' | 'campaigns' | 'contacts',
+  query: PlatformWhatsAppQueryDto,
+) {
+  const page = query?.page ?? 1;
+  const limit = query?.limit ?? 20;
+  return withPlatformTransaction(async (tx) => {
+    const table =
+      resource === 'conversations'
+        ? whatsAppConversations
+        : resource === 'campaigns'
+          ? whatsAppCampaigns
+          : whatsAppContacts;
+    const conditions = [];
+    if (query?.tenantId) conditions.push(eq(table.tenantId, query.tenantId));
+    if (query?.search) {
+      conditions.push(ilike(tenants.name, `%${escapeLike(query.search)}%`));
+    }
+    const where = and(...conditions);
+    const common = {
+      id: table.id,
+      tenantId: table.tenantId,
+      tenantName: tenants.name,
+      tenantSlug: tenants.slug,
+      createdAt: table.createdAt,
+    };
+    const projection =
+      resource === 'conversations'
+        ? {
+            ...common,
+            status: whatsAppConversations.status,
+            unreadCount: whatsAppConversations.unreadCount,
+            lastMessageAt: whatsAppConversations.lastMessageAt,
+          }
+        : resource === 'campaigns'
+          ? {
+              ...common,
+              name: whatsAppCampaigns.name,
+              status: whatsAppCampaigns.status,
+              totalRecipients: whatsAppCampaigns.totalRecipients,
+              deliveredCount: whatsAppCampaigns.deliveredCount,
+              failedCount: whatsAppCampaigns.failedCount,
+            }
+          : {
+              ...common,
+              displayName: whatsAppContacts.displayName,
+              phoneNumber: whatsAppContacts.phoneNumber,
+            };
+    const [items, counts] = await Promise.all([
+      tx
+        .select(projection)
+        .from(table)
+        .leftJoin(tenants, eq(table.tenantId, tenants.id))
+        .where(where)
+        .orderBy(desc(table.createdAt))
+        .limit(limit)
+        .offset((page - 1) * limit),
+      tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(table)
+        .leftJoin(tenants, eq(table.tenantId, tenants.id))
+        .where(where),
+    ]);
+    return { items, total: counts?.[0]?.count ?? 0, page, limit };
+  });
+}
 
 // ---------------------------------------------------------------------------
 // DTO Schemas
@@ -733,6 +804,7 @@ export async function listCrossTenantUsage(query: PlatformWhatsAppQueryDto) {
   return withPlatformTransaction(async (tx) => {
     const conditions = [];
     if (query.tenantId) conditions.push(eq(whatsAppUsageRecords.tenantId, query.tenantId));
+    if (query.search) conditions.push(ilike(tenants.name, `%${escapeLike(query.search)}%`));
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
     const [rows, countRows] = await Promise.all([
@@ -751,6 +823,7 @@ export async function listCrossTenantUsage(query: PlatformWhatsAppQueryDto) {
       tx
         .select({ count: sql<number>`count(*)::int` })
         .from(whatsAppUsageRecords)
+        .leftJoin(tenants, eq(whatsAppUsageRecords.tenantId, tenants.id))
         .where(whereClause),
     ]);
 

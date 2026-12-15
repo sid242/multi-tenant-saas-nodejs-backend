@@ -27,6 +27,47 @@ import {
  * Registers WhatsApp docs.
  */
 export function registerWhatsAppDocs(registry: OpenAPIRegistry): void {
+  for (const resource of ['conversations', 'campaigns', 'contacts'] as const) {
+    registry.registerPath({
+      method: 'get',
+      path: `/api/v1/platform/whatsapp/tenants/${resource}`,
+      tags: ['WhatsApp'],
+      summary: `Read-only platform oversight of workspace ${resource}`,
+      description:
+        'Requires platform staff authentication and platform_whatsapp:read. Returns public metadata, not message bodies or credentials. Search filters workspace names.',
+      security: [{ [bearerAuth.name]: [] }],
+      request: {
+        query: z.object({
+          page: z.coerce.number().int().min(1).optional(),
+          limit: z.coerce.number().int().min(1).max(100).optional(),
+          tenantId: z.string().uuid().optional(),
+          search: z.string().max(100).optional(),
+        }),
+      },
+      responses: {
+        200: successResponse(
+          z.object({
+            items: z.array(
+              z
+                .object({
+                  id: z.string().uuid(),
+                  tenantId: z.string().uuid(),
+                  tenantName: z.string().nullable(),
+                  tenantSlug: z.string().nullable(),
+                  createdAt: z.string(),
+                })
+                .passthrough(),
+            ),
+            total: z.number().int(),
+            page: z.number().int(),
+            limit: z.number().int(),
+          }),
+        ),
+        401: errorResponse('Platform authentication required'),
+        403: errorResponse('Missing platform WhatsApp read permission'),
+      },
+    });
+  }
   registry.registerPath({
     method: 'get',
     path: '/api/v1/whatsapp/overview',
