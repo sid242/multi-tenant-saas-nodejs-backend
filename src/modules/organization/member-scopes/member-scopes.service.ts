@@ -8,8 +8,98 @@ import { AppError } from '@/lib/errors';
 import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
 import { logSecurityEvent } from '@/modules/audit/audit.service';
 
+import { expandDepartmentIds, expandGeoDescendants } from '../geo-scopes/geo-expansion';
 import { bumpTenantActorContextVersion } from '../hierarchy/hierarchy.service';
 import type { GeoScopeItemDto, UpdateMemberScopesDto } from '../org.dto';
+
+interface HeldOperatorScopes {
+  departmentIds: Set<string>;
+  shiftIds: Set<string>;
+  canGrantGeo: (requested: GeoScopeItemDto) => boolean;
+}
+
+async function resolveHeldOperatorScopes(
+  tenantId: string,
+  operatorMemberId: string,
+  exec: Pick<typeof db, 'select'> = tenantDb(),
+): Promise<HeldOperatorScopes> {
+  const [[member], scopeRows, activeDeptRows] = await Promise.all([
+    exec
+      .select({
+        primaryDepartmentId: tenantMembers.primaryDepartmentId,
+        shiftId: tenantMembers.shiftId,
+      })
+      .from(tenantMembers)
+      .where(
+        and(
+          eq(tenantMembers.tenantId, tenantId),
+          eq(tenantMembers.id, operatorMemberId),
+          isNull(tenantMembers.deletedAt),
+        ),
+      )
+      .limit(1),
+    exec
+      .select()
+      .from(memberDataScopes)
+      .where(
+        and(
+          eq(memberDataScopes.tenantId, tenantId),
+          eq(memberDataScopes.memberId, operatorMemberId),
+        ),
+      ),
+    exec
+      .select({ id: departments.id, parentId: departments.parentId })
+      .from(departments)
+      .where(and(eq(departments.tenantId, tenantId), isNull(departments.deletedAt))),
+  ]);
+
+  const deptSeeds: Array<{ departmentId: string; includeChildren: boolean }> = [];
+  if (member?.primaryDepartmentId) {
+    deptSeeds.push({ departmentId: member.primaryDepartmentId, includeChildren: false });
+  }
+  for (const row of scopeRows) {
+    if (row.dimension === 'DEPARTMENT' && row.departmentId) {
+      deptSeeds.push({ departmentId: row.departmentId, includeChildren: row.includeChildren });
+    }
+  }
+  const departmentIds = expandDepartmentIds(activeDeptRows, deptSeeds);
+
+  const shiftIds = new Set<string>();
+  if (member?.shiftId) shiftIds.add(member.shiftId);
+  for (const row of scopeRows) {
+    if (row.dimension === 'SHIFT' && row.shiftId) {
+      shiftIds.add(row.shiftId);
+    }
+  }
+
+  const geoRows = scopeRows
+    .filter((r) => r.dimension === 'GEO' && r.geoLevel !== null && r.geoEntityId !== null)
+    .map((r) => ({
+      geoLevel: r.geoLevel!,
+      geoEntityId: r.geoEntityId!,
+      includeChildren: r.includeChildren,
+    }));
+  const expandableGeo = geoRows.filter((g) => g.includeChildren);
+  const expandedWithChildren = await expandGeoDescendants(expandableGeo);
+  const directGeoOnly = new Set(
+    geoRows.filter((g) => !g.includeChildren).map((g) => `${g.geoLevel}:${g.geoEntityId}`),
+  );
+
+  return {
+    departmentIds,
+    shiftIds,
+    canGrantGeo: (requested: GeoScopeItemDto) => {
+      const expandedLevel = expandedWithChildren.get(String(requested.geoEntityId));
+      if (expandedLevel !== undefined && expandedLevel === requested.geoLevel) {
+        return true;
+      }
+      return (
+        !requested.includeChildren &&
+        directGeoOnly.has(`${requested.geoLevel}:${requested.geoEntityId}`)
+      );
+    },
+  };
+}
 
 export async function assertPrimaryScopesGrantable(
   tenantId: string,
@@ -21,19 +111,11 @@ export async function assertPrimaryScopesGrantable(
   if (effective.roles.some((role) => role.toUpperCase() === 'OWNER')) return;
   const actorMemberId = await findOperatorMemberId(tenantId, actorUserId);
   if (!actorMemberId) throw AppError.forbidden('An active workspace membership is required');
-  const held = await getMemberScopes(tenantId, actorMemberId);
-  if (
-    scopes.departmentId &&
-    held.primaryDepartmentId !== scopes.departmentId &&
-    !held.departmentIds.includes(scopes.departmentId)
-  ) {
+  const held = await resolveHeldOperatorScopes(tenantId, actorMemberId);
+  if (scopes.departmentId && !held.departmentIds.has(scopes.departmentId)) {
     throw AppError.forbidden('You cannot grant department scopes you do not hold');
   }
-  if (
-    scopes.shiftId &&
-    held.shiftId !== scopes.shiftId &&
-    !held.shiftIds.includes(scopes.shiftId)
-  ) {
+  if (scopes.shiftId && !held.shiftIds.has(scopes.shiftId)) {
     throw AppError.forbidden('You cannot grant shift scopes you do not hold');
   }
 }
@@ -129,33 +211,15 @@ export async function replaceMemberScopes(
       const effective = await rbacRepo.getEffectivePermissions(tenantId, operator.userId);
       const operatorIsOwner = effective.roles.some((role) => role.toUpperCase() === 'OWNER');
       if (!operatorIsOwner) {
-        const operatorScopes = await getMemberScopes(tenantId, grantedByMemberId);
-        const heldDepts = new Set([
-          ...operatorScopes.departmentIds,
-          ...(operatorScopes.primaryDepartmentId ? [operatorScopes.primaryDepartmentId] : []),
-        ]);
-        const heldShifts = new Set([
-          ...operatorScopes.shiftIds,
-          ...(operatorScopes.shiftId ? [operatorScopes.shiftId] : []),
-        ]);
+        const held = await resolveHeldOperatorScopes(tenantId, grantedByMemberId, tx);
 
-        if (dto.departmentIds?.some((id) => !heldDepts.has(id))) {
+        if (dto.departmentIds?.some((id) => !held.departmentIds.has(id))) {
           throw AppError.forbidden('You cannot grant department scopes you do not hold');
         }
-        if (dto.shiftIds?.some((id) => !heldShifts.has(id))) {
+        if (dto.shiftIds?.some((id) => !held.shiftIds.has(id))) {
           throw AppError.forbidden('You cannot grant shift scopes you do not hold');
         }
-        if (
-          dto.geoScopes?.some(
-            (g) =>
-              !operatorScopes.geoScopes.some(
-                (held) =>
-                  held.geoLevel === g.geoLevel &&
-                  held.geoEntityId === g.geoEntityId &&
-                  (!g.includeChildren || held.includeChildren),
-              ),
-          )
-        ) {
+        if (dto.geoScopes?.some((g) => !held.canGrantGeo(g))) {
           throw AppError.forbidden('You cannot grant geo scopes you do not hold');
         }
       }

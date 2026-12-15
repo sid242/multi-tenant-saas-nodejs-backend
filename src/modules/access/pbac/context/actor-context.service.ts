@@ -1,7 +1,6 @@
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import type { Request } from 'express';
 
-import { db } from '@/config/db';
 import { logger } from '@/config/logger';
 import { cacheRedis } from '@/config/redis';
 import {
@@ -13,6 +12,10 @@ import {
 } from '@/db/schema';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import type { ActorContext } from '@/modules/access/pbac/engine/pbac.types';
+import {
+  expandDepartmentIds,
+  expandGeoDescendants,
+} from '@/modules/organization/geo-scopes/geo-expansion';
 import { actorContextVersionKey } from '@/modules/organization/hierarchy/hierarchy.service';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,46 +32,6 @@ export interface BuildActorContextInput {
   groupSlugs?: string[];
   legacyDepartmentId?: string | null;
   legacyRegionId?: string | null;
-}
-
-async function expandGeoDescendants(
-  seeds: Array<{ geoLevel?: number; geoEntityId: number; includeChildren: boolean }>,
-): Promise<Map<string, number>> {
-  const result = new Map<string, number>();
-  if (seeds.length === 0) return result;
-
-  for (const s of seeds) {
-    result.set(String(s.geoEntityId), s.geoLevel ?? 0);
-  }
-
-  const expandIds = seeds.filter((s) => s.includeChildren).map((s) => s.geoEntityId);
-  if (expandIds.length === 0) return result;
-
-  try {
-    const idList = sql.join(
-      expandIds.map((id) => sql`${id}::bigint`),
-      sql`, `,
-    );
-    const rows = await db.execute(sql`
-      WITH RECURSIVE tree AS (
-        SELECT id, level_id FROM geo.geo_entities WHERE id IN (${idList})
-        UNION ALL
-        SELECT e.id, e.level_id FROM geo.geo_entities e JOIN tree t ON e.parent_id = t.id
-      )
-      SELECT id::text AS id, level_id::int AS "levelId" FROM tree
-    `);
-    for (const row of rows) {
-      const r = row as { id?: string; levelId?: number };
-      if (r.id) {
-        result.set(r.id, r.levelId ?? result.get(r.id) ?? 0);
-      }
-    }
-  } catch (err) {
-    // Dedicated/test DBs without geo schema or seeded rows gracefully keep explicit IDs
-    logger.debug({ err }, 'Geo descendant expansion skipped; using explicit geo IDs');
-  }
-
-  return result;
 }
 
 async function getActorContextVersion(tenantId: string): Promise<string> {
@@ -181,14 +144,6 @@ export async function buildActorContextForMember(
     );
 
   const activeDeptIds = new Set(activeDeptRows.map((d) => d.id));
-  const deptChildren = new Map<string, string[]>();
-  for (const d of activeDeptRows) {
-    if (d.parentId && activeDeptIds.has(d.parentId)) {
-      const list = deptChildren.get(d.parentId) ?? [];
-      list.push(d.id);
-      deptChildren.set(d.parentId, list);
-    }
-  }
 
   const memberRow = memberRows[0];
   const rawPrimaryDeptId = memberRow?.primaryDepartmentId ?? null;
@@ -202,29 +157,15 @@ export async function buildActorContextForMember(
       : null;
   const legacyRegionId = memberRow?.regionId ?? input.legacyRegionId ?? null;
 
-  const deptSet = new Set<string>();
-  const deptQueue: string[] = [];
-  const expandedDepartments = new Set<string>();
-  const addActiveDept = (id: string, includeChildren: boolean) => {
-    if (!activeDeptIds.has(id)) return;
-    deptSet.add(id);
-    if (includeChildren && !expandedDepartments.has(id)) {
-      expandedDepartments.add(id);
-      deptQueue.push(id);
-    }
-  };
-  if (primaryDepartmentId) addActiveDept(primaryDepartmentId, false);
+  const deptSeeds: Array<{ departmentId: string; includeChildren: boolean }> = [];
+  if (primaryDepartmentId)
+    deptSeeds.push({ departmentId: primaryDepartmentId, includeChildren: false });
   for (const s of scopeRows) {
     if (s.dimension === 'DEPARTMENT' && s.departmentId) {
-      addActiveDept(s.departmentId, s.includeChildren);
+      deptSeeds.push({ departmentId: s.departmentId, includeChildren: s.includeChildren });
     }
   }
-  while (deptQueue.length > 0) {
-    const current = deptQueue.shift()!;
-    for (const childId of deptChildren.get(current) ?? []) {
-      addActiveDept(childId, true);
-    }
-  }
+  const deptSet = expandDepartmentIds(activeDeptRows, deptSeeds);
 
   const shiftSet = new Set<string>();
   if (shiftId) shiftSet.add(shiftId);

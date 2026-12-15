@@ -2,9 +2,10 @@ import { eq } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 
 import { Database } from '@/config/db';
-import { Lead, leads } from '@/db/schema/crm/leads';
+import { leads } from '@/db/schema/crm/leads';
 import { tenantDb } from '@/db/tenancy/context';
 import { validateOrgScope } from '@/db/tenancy/org-scope';
+import { withTenantTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
 import {
   enforceProposedResource,
@@ -12,6 +13,11 @@ import {
 } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { ActorContext, type CompiledScope } from '@/modules/access/pbac/engine/pbac.types';
 import { pbacService } from '@/modules/access/pbac/pbac.service';
+import {
+  assignEntity,
+  unassignAllForEntity,
+  unassignEntity,
+} from '@/modules/organization/assignments/assignments.service';
 
 import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadCreateResource, normalizeLeadResource } from './leads.policy';
@@ -21,6 +27,31 @@ function requireLeadMutationPermission(permission: string): void {
   const req = resourceRequest();
   if (req && !req.permissions?.includes('*') && !req.permissions?.includes(permission))
     throw AppError.forbidden(`Missing required permission: ${permission}`);
+}
+
+async function runLeadMutation<T>(
+  tenantId: string,
+  targetDb: Database | undefined,
+  fn: (exec: Database) => Promise<T>,
+): Promise<T> {
+  if (targetDb) return fn(targetDb);
+  return withTenantTransaction(tenantId, async (tx) => fn(tx as unknown as Database));
+}
+
+async function syncLeadAssignment(
+  tenantId: string,
+  leadId: string,
+  previousAssigneeId: string | null | undefined,
+  nextAssigneeId: string | null | undefined,
+  actorMemberId: string | null | undefined,
+  exec: Database,
+): Promise<void> {
+  if (previousAssigneeId && previousAssigneeId !== nextAssigneeId) {
+    await unassignEntity(tenantId, 'Lead', leadId, previousAssigneeId, exec);
+  }
+  if (nextAssigneeId && nextAssigneeId !== previousAssigneeId) {
+    await assignEntity(tenantId, 'Lead', leadId, nextAssigneeId, actorMemberId ?? null, exec);
+  }
 }
 
 /**
@@ -129,7 +160,20 @@ export class LeadsService {
       executor,
     );
     await enforceProposedResource('leads', normalizeLeadResource(proposed));
-    return leadsRepo.createLead(tenantId, proposed, userId, executor);
+    return runLeadMutation(tenantId, targetDb, async (exec) => {
+      const created = await leadsRepo.createLead(tenantId, proposed, userId, exec);
+      if (created.assignedMemberId) {
+        await syncLeadAssignment(
+          tenantId,
+          created.id,
+          null,
+          created.assignedMemberId,
+          created.createdByMemberId,
+          exec,
+        );
+      }
+      return created;
+    });
   }
 
   /**
@@ -251,13 +295,25 @@ export class LeadsService {
       { departmentId: data.departmentScopeId, shiftId: data.shiftId },
       targetDb ?? tenantDb(),
     );
-    const updated = await leadsRepo.updateLead(tenantId, leadId, data, userId, targetDb);
-    if (!updated) {
-      if (data.expectedVersion !== undefined)
-        throw AppError.conflict('Lead was modified; reload before saving');
-      throw AppError.notFound('Lead not found');
-    }
-    return updated;
+    return runLeadMutation(tenantId, targetDb, async (exec) => {
+      const updated = await leadsRepo.updateLead(tenantId, leadId, data, userId, exec);
+      if (!updated) {
+        if (data.expectedVersion !== undefined)
+          throw AppError.conflict('Lead was modified; reload before saving');
+        throw AppError.notFound('Lead not found');
+      }
+      if (data.assignedMemberId !== undefined) {
+        await syncLeadAssignment(
+          tenantId,
+          leadId,
+          existing.assignedMemberId,
+          updated.assignedMemberId,
+          updated.updatedByMemberId,
+          exec,
+        );
+      }
+      return updated;
+    });
   }
 
   /**
@@ -266,10 +322,13 @@ export class LeadsService {
   async deleteLead(tenantId: string, leadId: string, targetDb?: Database): Promise<void> {
     await this.getLeadById(tenantId, leadId, targetDb);
 
-    const deleted = await leadsRepo.deleteLead(tenantId, leadId, targetDb);
-    if (!deleted) {
-      throw AppError.notFound('Lead not found');
-    }
+    await runLeadMutation(tenantId, targetDb, async (exec) => {
+      const deleted = await leadsRepo.deleteLead(tenantId, leadId, exec);
+      if (!deleted) {
+        throw AppError.notFound('Lead not found');
+      }
+      await unassignAllForEntity(tenantId, 'Lead', leadId, exec);
+    });
   }
 }
 

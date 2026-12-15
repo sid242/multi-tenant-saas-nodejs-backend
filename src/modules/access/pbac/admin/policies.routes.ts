@@ -33,8 +33,8 @@ router.get(
 router.post(
   '/',
   requirePermission('roles:update'),
-  requirePolicyCreate,
   validate({ body: dto.createPolicyDto }),
+  requirePolicyCreate,
   controller.createPolicy,
 );
 
@@ -50,8 +50,8 @@ router.get(
 router.post(
   '/from-template',
   requirePermission('roles:update'),
-  requirePolicyCreate,
   validate({ body: dto.createPolicyFromTemplateDto }),
+  requirePolicyCreate,
   controller.createPolicyFromTemplate,
 );
 

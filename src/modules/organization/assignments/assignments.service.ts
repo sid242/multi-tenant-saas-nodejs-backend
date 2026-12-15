@@ -98,6 +98,32 @@ export async function unassignEntity(
 }
 
 /**
+ * Unassigns all active assignees for an entity (e.g. when deleting the entity).
+ */
+export async function unassignAllForEntity(
+  tenantId: string,
+  entityType: string,
+  entityId: string,
+  db?: DbExec,
+): Promise<number> {
+  const exec = db ?? tenantDb();
+  const updated = await exec
+    .update(entityAssignments)
+    .set({ unassignedAt: new Date(), updatedAt: new Date() })
+    .where(
+      and(
+        eq(entityAssignments.tenantId, tenantId),
+        eq(entityAssignments.entityType, entityType),
+        eq(entityAssignments.entityId, entityId),
+        isNull(entityAssignments.unassignedAt),
+      ),
+    )
+    .returning({ id: entityAssignments.id });
+
+  return updated.length;
+}
+
+/**
  * Lists entity assignees.
  */
 export async function listEntityAssignees(
