@@ -3,7 +3,7 @@ import { Router, type Request } from 'express';
 import { tenantDb } from '@/db/tenancy/context';
 import { validate } from '@/middleware/validate';
 import { requireAuth } from '@/modules/access/guards/auth';
-import { requirePermission } from '@/modules/access/guards/rbac';
+import { requireAnyPermission, requirePermission } from '@/modules/access/guards/rbac';
 import { requireTenant } from '@/modules/access/guards/tenant';
 import { requireResourcePolicy as requirePolicy } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { requireModule } from '@/modules/optional-modules/availability';
@@ -51,6 +51,12 @@ router.post(
       ),
   }),
   controller.createLead,
+);
+
+router.get(
+  '/assignee-options',
+  requireAnyPermission(['leads:read', 'leads:create', 'leads:update', 'leads:reassign']),
+  controller.listAssigneeOptions,
 );
 
 router.get(

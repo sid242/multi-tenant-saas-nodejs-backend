@@ -31,6 +31,7 @@ import {
   type PlatformRole,
   type PlatformStaff,
 } from '@/db/schema/index';
+import { attachUsers } from '@/lib/attach-users';
 import { platformPolicyWhere } from '@/modules/access/pbac/context/platform-policy.context';
 
 import type {
@@ -747,6 +748,8 @@ export async function queryPlatformAuditLogs(filters: QueryPlatformAuditLogsDto)
         targetType: platformAuditLogs.targetType,
         targetId: platformAuditLogs.targetId,
         tenantId: platformAuditLogs.tenantId,
+        tenantName: tenants.name,
+        tenantSlug: tenants.slug,
         metadata: platformAuditLogs.metadata,
         requestId: platformAuditLogs.requestId,
         ipAddress: platformAuditLogs.ipAddress,
@@ -755,6 +758,7 @@ export async function queryPlatformAuditLogs(filters: QueryPlatformAuditLogsDto)
       })
       .from(platformAuditLogs)
       .leftJoin(platformStaff, eq(platformAuditLogs.actorStaffId, platformStaff.id))
+      .leftJoin(tenants, eq(platformAuditLogs.tenantId, tenants.id))
       .where(whereClause)
       .orderBy(desc(platformAuditLogs.createdAt))
       .offset((filters.page - 1) * filters.limit)
@@ -905,6 +909,58 @@ export async function findTenantsPaginated(filters: ListPlatformTenantsQueryDto)
     total: totalResult[0]?.count ?? 0,
     page: filters.page,
     limit: filters.limit,
+  };
+}
+
+export async function findTenantOptionsPaginated(filters: {
+  search?: string;
+  page?: number;
+  limit?: number;
+}) {
+  const page = Math.max(1, filters.page ?? 1);
+  const limit = Math.min(100, Math.max(1, filters.limit ?? 50));
+  const conditions = [isNull(tenants.deletedAt)];
+
+  const searchKeyword = filters.search?.trim();
+  if (searchKeyword) {
+    const searchPattern = `%${searchKeyword.toLowerCase()}%`;
+    conditions.push(
+      or(
+        ilike(tenants.name, searchPattern),
+        ilike(tenants.slug, searchPattern),
+        ilike(tenants.legalName, searchPattern),
+      )!,
+    );
+  }
+
+  conditions.push(platformPolicyWhere('tenants') ?? sql`true`);
+  const whereClause = and(...conditions);
+
+  const [items, totalResult] = await Promise.all([
+    db
+      .select({
+        id: tenants.id,
+        name: tenants.name,
+        slug: tenants.slug,
+        status: tenants.status,
+        plan: tenants.plan,
+      })
+      .from(tenants)
+      .where(whereClause)
+      .orderBy(asc(tenants.name))
+      .offset((page - 1) * limit)
+      .limit(limit),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(tenants)
+      .where(whereClause),
+  ]);
+
+  return {
+    items,
+    total: totalResult[0]?.count ?? 0,
+    page,
+    limit,
   };
 }
 
@@ -1089,6 +1145,52 @@ export async function findTenantMembers(tenantId: string) {
     .innerJoin(users, eq(tenantMembers.userId, users.id))
     .where(eq(tenantMembers.tenantId, tenantId))
     .orderBy(desc(tenantMembers.joinedAt));
+}
+
+/**
+ * Finds active tenant member options for dropdowns (cross-DB safe for dedicated tenants).
+ */
+export async function findActiveTenantMemberOptions(
+  tenantId: string,
+  executor: DbExecutor = db,
+  search?: string,
+) {
+  const rows = await executor
+    .select({
+      id: tenantMembers.id,
+      userId: tenantMembers.userId,
+      status: tenantMembers.status,
+      joinedAt: tenantMembers.joinedAt,
+      roleName: sql<string>`coalesce((
+        SELECT r."name"
+        FROM "TenantMemberRole" tmr
+        JOIN "AppRole" r ON tmr."roleId" = r."id"
+        WHERE tmr."memberId" = "TenantMember"."id"
+        LIMIT 1
+      ), 'Member')`,
+    })
+    .from(tenantMembers)
+    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.status, 'ACTIVE')))
+    .orderBy(desc(tenantMembers.joinedAt));
+
+  const enriched = await attachUsers(rows, 'userId', 'user');
+  const term = search?.trim().toLowerCase();
+  return enriched
+    .map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      firstName: row.user?.firstName ?? '',
+      lastName: row.user?.lastName ?? '',
+      email: row.user?.email ?? '',
+      status: row.status,
+      joinedAt: row.joinedAt,
+      roleName: row.roleName,
+    }))
+    .filter((row) => {
+      if (!term) return true;
+      const fullName = `${row.firstName} ${row.lastName}`.trim().toLowerCase();
+      return fullName.includes(term) || row.email.toLowerCase().includes(term);
+    });
 }
 
 /** Counts active super admins. */

@@ -17,10 +17,12 @@ import {
 import type { DbExecutor } from '@/config/db';
 import {
   appModules,
+  departments,
   plans,
   policies,
   rolePolicies,
   roles,
+  shifts,
   subscriptionEvents,
   subscriptions,
   tenantMemberRoles,
@@ -64,6 +66,81 @@ export async function createTenant(data: NewTenant, executor?: DbExecutor): Prom
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+type MemberOrgLabelShape = {
+  primaryDepartmentId: string | null;
+  shiftId: string | null;
+  managerMemberId: string | null;
+};
+
+async function resolveMemberOrgLabels<T extends MemberOrgLabelShape>(
+  exec: DbExecutor,
+  tenantId: string,
+  rows: T[],
+): Promise<
+  Array<
+    T & {
+      primaryDepartmentName: string | null;
+      shiftName: string | null;
+      managerMemberName: string | null;
+    }
+  >
+> {
+  if (rows.length === 0) return [];
+  const deptIds = Array.from(
+    new Set(rows.map((r) => r.primaryDepartmentId).filter((v): v is string => Boolean(v))),
+  );
+  const shiftIds = Array.from(
+    new Set(rows.map((r) => r.shiftId).filter((v): v is string => Boolean(v))),
+  );
+  const managerIds = Array.from(
+    new Set(rows.map((r) => r.managerMemberId).filter((v): v is string => Boolean(v))),
+  );
+
+  const [deptRows, shiftRows, managerRows] = await Promise.all([
+    deptIds.length
+      ? exec
+          .select({ id: departments.id, name: departments.name })
+          .from(departments)
+          .where(and(eq(departments.tenantId, tenantId), inArray(departments.id, deptIds)))
+      : Promise.resolve([]),
+    shiftIds.length
+      ? exec
+          .select({ id: shifts.id, name: shifts.name })
+          .from(shifts)
+          .where(and(eq(shifts.tenantId, tenantId), inArray(shifts.id, shiftIds)))
+      : Promise.resolve([]),
+    managerIds.length
+      ? exec
+          .select({ id: tenantMembers.id, userId: tenantMembers.userId })
+          .from(tenantMembers)
+          .where(and(eq(tenantMembers.tenantId, tenantId), inArray(tenantMembers.id, managerIds)))
+      : Promise.resolve([]),
+  ]);
+
+  const deptById = new Map(deptRows.map((d) => [d.id, d.name]));
+  const shiftById = new Map(shiftRows.map((s) => [s.id, s.name]));
+  const managersWithUser = managerRows.length
+    ? await attachUsers(managerRows, 'userId', 'user')
+    : [];
+  const managerNameById = new Map(
+    managersWithUser.map((m) => [
+      m.id,
+      [m.user?.firstName, m.user?.lastName].filter(Boolean).join(' ') || m.user?.email || null,
+    ]),
+  );
+
+  return rows.map((row) => ({
+    ...row,
+    primaryDepartmentName: row.primaryDepartmentId
+      ? (deptById.get(row.primaryDepartmentId) ?? null)
+      : null,
+    shiftName: row.shiftId ? (shiftById.get(row.shiftId) ?? null) : null,
+    managerMemberName: row.managerMemberId
+      ? (managerNameById.get(row.managerMemberId) ?? null)
+      : null,
+  }));
+}
 
 /**
  * Finds tenant by id.
@@ -382,41 +459,45 @@ export async function findTenantMembersPaginated(tenantId: string, filters: List
       .where(whereClause),
   ]);
 
-  // Enrich with user profile data from primary identity cluster without cross-DB SQL join
+  // Enrich with user profile data and org labels without cross-DB SQL join
   const enriched = await attachUsers(rawItems, 'userId', 'user');
 
-  const items = enriched.map((r) => ({
-    id: r.id,
-    userId: r.userId,
-    firstName: r.user?.firstName ?? '',
-    lastName: r.user?.lastName ?? '',
-    name: [r.user?.firstName, r.user?.lastName].filter(Boolean).join(' ') || '',
-    email: r.user?.email ?? '',
-    status: r.status,
-    memberCode: r.memberCode,
-    phone: r.phone,
-    jobTitle: r.jobTitle,
-    department: r.department,
-    primaryDepartmentId: r.primaryDepartmentId,
-    shiftId: r.shiftId,
-    location: r.location,
-    employmentType: r.employmentType,
-    workEmail: r.workEmail,
-    avatarUrl: r.avatarUrl,
-    managerMemberId: r.managerMemberId,
-    startDate: r.startDate,
-    endDate: r.endDate,
-    offboardedAt: r.offboardedAt,
-    canUpdate: r.canUpdate,
-    canDelete: r.canDelete,
-    canAssignRole: r.canAssignRole,
-    role: r.role,
-    roleId: r.roleId,
-    joinedAt: r.joinedAt,
-    invitedAt: r.invitedAt,
-    lastLoginAt: r.lastLoginAt,
-    deletedAt: r.deletedAt,
-  }));
+  const items = await resolveMemberOrgLabels(
+    exec,
+    tenantId,
+    enriched.map((r) => ({
+      id: r.id,
+      userId: r.userId,
+      firstName: r.user?.firstName ?? '',
+      lastName: r.user?.lastName ?? '',
+      name: [r.user?.firstName, r.user?.lastName].filter(Boolean).join(' ') || '',
+      email: r.user?.email ?? '',
+      status: r.status,
+      memberCode: r.memberCode,
+      phone: r.phone,
+      jobTitle: r.jobTitle,
+      department: r.department,
+      primaryDepartmentId: r.primaryDepartmentId,
+      shiftId: r.shiftId,
+      location: r.location,
+      employmentType: r.employmentType,
+      workEmail: r.workEmail,
+      avatarUrl: r.avatarUrl,
+      managerMemberId: r.managerMemberId,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      offboardedAt: r.offboardedAt,
+      canUpdate: r.canUpdate,
+      canDelete: r.canDelete,
+      canAssignRole: r.canAssignRole,
+      role: r.role,
+      roleId: r.roleId,
+      joinedAt: r.joinedAt,
+      invitedAt: r.invitedAt,
+      lastLoginAt: r.lastLoginAt,
+      deletedAt: r.deletedAt,
+    })),
+  );
 
   return {
     items,
@@ -525,8 +606,10 @@ export async function findTenantMemberDetail(tenantId: string, memberId: string)
       ),
     );
 
+  const [memberWithLabels] = await resolveMemberOrgLabels(exec, tenantId, [member]);
+
   return {
-    ...member,
+    ...(memberWithLabels ?? member),
     user: userData
       ? {
           ...userData,
@@ -610,12 +693,15 @@ export async function findTenantMembers(tenantId: string): Promise<
     jobTitle: string | null;
     department: string | null;
     primaryDepartmentId: string | null;
+    primaryDepartmentName: string | null;
     shiftId: string | null;
+    shiftName: string | null;
     location: string | null;
     employmentType: string | null;
     workEmail: string | null;
     avatarUrl: string | null;
     managerMemberId: string | null;
+    managerMemberName: string | null;
     startDate: Date | null;
     endDate: Date | null;
     offboardedAt: Date | null;
@@ -679,36 +765,40 @@ export async function findTenantMembers(tenantId: string): Promise<
 
   const enriched = await attachUsers(rawMembers, 'userId', 'user');
 
-  return enriched.map((r) => ({
-    id: r.id,
-    userId: r.userId,
-    firstName: r.user?.firstName ?? '',
-    lastName: r.user?.lastName ?? '',
-    name: [r.user?.firstName, r.user?.lastName].filter(Boolean).join(' ') || '',
-    email: r.user?.email ?? '',
-    status: r.status,
-    memberCode: r.memberCode,
-    phone: r.phone,
-    jobTitle: r.jobTitle,
-    department: r.department,
-    primaryDepartmentId: r.primaryDepartmentId,
-    shiftId: r.shiftId,
-    location: r.location,
-    employmentType: r.employmentType,
-    workEmail: r.workEmail,
-    avatarUrl: r.avatarUrl,
-    managerMemberId: r.managerMemberId,
-    startDate: r.startDate,
-    endDate: r.endDate,
-    offboardedAt: r.offboardedAt,
-    canUpdate: r.canUpdate,
-    canDelete: r.canDelete,
-    canAssignRole: r.canAssignRole,
-    role: r.role,
-    joinedAt: r.joinedAt,
-    invitedAt: r.invitedAt,
-    lastLoginAt: r.lastLoginAt,
-  }));
+  return resolveMemberOrgLabels(
+    tenantDb(),
+    tenantId,
+    enriched.map((r) => ({
+      id: r.id,
+      userId: r.userId,
+      firstName: r.user?.firstName ?? '',
+      lastName: r.user?.lastName ?? '',
+      name: [r.user?.firstName, r.user?.lastName].filter(Boolean).join(' ') || '',
+      email: r.user?.email ?? '',
+      status: r.status,
+      memberCode: r.memberCode,
+      phone: r.phone,
+      jobTitle: r.jobTitle,
+      department: r.department,
+      primaryDepartmentId: r.primaryDepartmentId,
+      shiftId: r.shiftId,
+      location: r.location,
+      employmentType: r.employmentType,
+      workEmail: r.workEmail,
+      avatarUrl: r.avatarUrl,
+      managerMemberId: r.managerMemberId,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      offboardedAt: r.offboardedAt,
+      canUpdate: r.canUpdate,
+      canDelete: r.canDelete,
+      canAssignRole: r.canAssignRole,
+      role: r.role,
+      joinedAt: r.joinedAt,
+      invitedAt: r.invitedAt,
+      lastLoginAt: r.lastLoginAt,
+    })),
+  );
 }
 
 /**

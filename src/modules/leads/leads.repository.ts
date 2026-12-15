@@ -4,6 +4,7 @@ import { Database } from '@/config/db';
 import { Lead, leads } from '@/db/schema/crm/leads';
 import { tenantMembers } from '@/db/schema/tenancy/tenant-members';
 import { tenantDb } from '@/db/tenancy/context';
+import { attachUsers } from '@/lib/attach-users';
 import { escapeLike } from '@/lib/utils';
 import { resourceActionFlag } from '@/modules/access/pbac/context/pbac.resource-scope';
 
@@ -71,6 +72,28 @@ function leadWhere(tenantId: string, filters: LeadFilters, scope?: SQL) {
  * Tenant-scoped Drizzle repository for CRM leads and active member validation.
  */
 export class LeadsRepository {
+  /**
+   * Lists active workspace members selectable as lead assignees.
+   */
+  async listAssigneeOptions(tenantId: string, targetDb: Database = tenantDb()) {
+    const rows = await targetDb
+      .select({
+        id: tenantMembers.id,
+        userId: tenantMembers.userId,
+      })
+      .from(tenantMembers)
+      .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.status, 'ACTIVE')));
+    const enriched = await attachUsers(rows, 'userId', 'user');
+    return enriched
+      .map((row) => ({
+        id: row.id,
+        userId: row.userId,
+        name: [row.user?.firstName, row.user?.lastName].filter(Boolean).join(' ') || null,
+        email: row.user?.email ?? '',
+      }))
+      .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+  }
+
   /**
    * Checks whether active member.
    */

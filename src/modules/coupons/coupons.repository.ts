@@ -2,7 +2,7 @@ import { and, desc, eq, ilike, isNull, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 
 import { db } from '@/config/db';
-import { couponRedemptions, coupons } from '@/db/schema';
+import { couponRedemptions, coupons, tenants } from '@/db/schema';
 
 import type { couponQueryDto } from './coupons.dto';
 
@@ -34,8 +34,19 @@ export async function getCoupon(id: string) {
 }
 export async function listRedemptions(id: string, page = 1, limit = 25) {
   return db
-    .select()
+    .select({
+      id: couponRedemptions.id,
+      couponId: couponRedemptions.couponId,
+      tenantId: couponRedemptions.tenantId,
+      tenantName: tenants.name,
+      tenantSlug: tenants.slug,
+      status: couponRedemptions.status,
+      discountMinor: couponRedemptions.discountMinor,
+      finalAmountMinor: couponRedemptions.finalAmountMinor,
+      createdAt: couponRedemptions.createdAt,
+    })
     .from(couponRedemptions)
+    .leftJoin(tenants, eq(couponRedemptions.tenantId, tenants.id))
     .where(eq(couponRedemptions.couponId, id))
     .orderBy(desc(couponRedemptions.createdAt))
     .limit(limit)

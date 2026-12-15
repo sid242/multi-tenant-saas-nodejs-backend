@@ -299,6 +299,28 @@ export async function listTenantMembers(tenantId: string) {
 }
 
 /**
+ * Lists active tenant member options for platform dropdowns.
+ */
+export async function listTenantMemberOptions(tenantId: string, search?: string) {
+  const tenant = await tenantsRepo.findTenantById(tenantId);
+  if (!tenant || tenant.deletedAt) throw AppError.notFound('Tenant organization not found');
+  if (tenant.databaseMode === 'dedicated') {
+    const dedicatedDb = await getTenantDb({
+      id: tenant.id,
+      databaseMode: tenant.databaseMode,
+      databaseKey: tenant.databaseKey,
+      databaseSecretRef: tenant.databaseSecretRef,
+    });
+    return withTenantTransaction(
+      tenant.id,
+      () => platformRepo.findActiveTenantMemberOptions(tenant.id, dedicatedDb, search),
+      dedicatedDb,
+    );
+  }
+  return platformRepo.findActiveTenantMemberOptions(tenant.id, db, search);
+}
+
+/**
  * Handles end support session.
  */
 export async function endSupportSession(

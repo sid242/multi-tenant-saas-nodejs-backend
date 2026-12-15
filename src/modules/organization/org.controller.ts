@@ -11,6 +11,7 @@ import {
 import { pbacService } from '@/modules/access/pbac/pbac.service';
 import * as auditService from '@/modules/audit/audit.service';
 import { isModuleAvailable } from '@/modules/optional-modules/availability';
+import { listAssignmentRecordOptions } from '@/modules/organization/assignments/assignment-options.service';
 import * as assignmentsService from '@/modules/organization/assignments/assignments.service';
 import * as hierarchyService from '@/modules/organization/hierarchy/hierarchy.service';
 
@@ -172,6 +173,26 @@ export const rebuildHierarchy = asyncHandler(async (req: Request, res: Response)
   }
   const queued = await hierarchyService.enqueueHierarchyRebuild(req.tenant!.id);
   new AppResponse(202, queued, 'Hierarchy rebuild enqueued').send(res);
+});
+
+export const listAssignmentRecords = asyncHandler(async (req: Request, res: Response) => {
+  const { entityType } = req.valid!.params as { entityType: AssignmentEntityType };
+  const target = ASSIGNMENT_TARGETS[entityType];
+  if (target.resource === 'leads' && !(await isModuleAvailable('leads', req.tenant!.id))) {
+    throw AppError.notFound('Module unavailable');
+  }
+  const permissions = req.permissions ?? [];
+  if (!permissions.includes('*') && !permissions.includes(target.readPermission)) {
+    throw AppError.forbidden(`Missing required permission: ${target.readPermission}`);
+  }
+  const query = req.valid?.query as ListOrgRecordsDto | undefined;
+  const result = await listAssignmentRecordOptions(
+    req.tenant!.id,
+    entityType,
+    query?.search,
+    query?.limit,
+  );
+  AppResponse.ok(result, 'Assignment record options retrieved successfully').send(res);
 });
 
 export const listEntityAssignees = asyncHandler(async (req: Request, res: Response) => {

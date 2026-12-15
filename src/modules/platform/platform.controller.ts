@@ -385,6 +385,16 @@ export const listTenants = asyncHandler(async (req: Request, res: Response) => {
   AppResponse.ok(result).send(res);
 });
 
+export const listTenantOptions = asyncHandler(async (req: Request, res: Response) => {
+  const query = req.query as { search?: string; page?: string; limit?: string };
+  const result = await service.listTenantOptions({
+    search: typeof query.search === 'string' ? query.search : undefined,
+    page: query.page ? Number(query.page) : undefined,
+    limit: query.limit ? Number(query.limit) : undefined,
+  });
+  AppResponse.ok(result).send(res);
+});
+
 export const getTenant = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.getTenantById(req.params.id as string, req.staff!);
   AppResponse.ok(result).send(res);
@@ -392,6 +402,12 @@ export const getTenant = asyncHandler(async (req: Request, res: Response) => {
 
 export const listTenantMembers = asyncHandler(async (req: Request, res: Response) => {
   const result = await service.listTenantMembers(req.params.id as string);
+  AppResponse.ok(result).send(res);
+});
+
+export const listTenantMemberOptions = asyncHandler(async (req: Request, res: Response) => {
+  const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+  const result = await service.listTenantMemberOptions(req.params.id as string, search);
   AppResponse.ok(result).send(res);
 });
 

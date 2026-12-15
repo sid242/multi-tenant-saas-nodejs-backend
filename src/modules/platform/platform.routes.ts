@@ -301,6 +301,28 @@ router.get(
 // 5. Tenant Oversight & Provisioning
 // ==========================================
 router.get(
+  '/options/tenants',
+  requirePlatformPermission([
+    PLATFORM_PERMISSIONS.TENANTS_READ,
+    PLATFORM_PERMISSIONS.SUPPORT_START,
+    PLATFORM_PERMISSIONS.BILLING_GRANT_PLAN,
+    PLATFORM_PERMISSIONS.BILLING_READ,
+    PLATFORM_PERMISSIONS.COUPONS_READ,
+    PLATFORM_PERMISSIONS.AUDIT_READ,
+  ]),
+  controller.listTenantOptions,
+);
+
+router.get(
+  '/options/tenants/:id/members',
+  requirePlatformPermission([
+    PLATFORM_PERMISSIONS.TENANTS_READ,
+    PLATFORM_PERMISSIONS.SUPPORT_START,
+  ]),
+  controller.listTenantMemberOptions,
+);
+
+router.get(
   '/tenants',
   requirePlatformPermission(PLATFORM_PERMISSIONS.TENANTS_READ),
   validate({ query: dto.listPlatformTenantsQueryDto }),

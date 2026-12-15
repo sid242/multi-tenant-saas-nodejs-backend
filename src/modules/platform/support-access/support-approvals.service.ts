@@ -1,8 +1,16 @@
-import { and, desc, eq, gt, gte, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { db, type DbExecutor } from '@/config/db';
-import { platformAuditLogs, staffNotifications, supportAccessApprovals } from '@/db/schema';
+import {
+  platformAuditLogs,
+  platformStaff,
+  staffNotifications,
+  supportAccessApprovals,
+  tenantMembers,
+  tenants,
+  users,
+} from '@/db/schema';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { getTenantDb } from '@/db/tenancy/tenant-db';
 import { AppError } from '@/lib/errors';
@@ -118,6 +126,111 @@ export async function requestSupportApproval(
   });
 }
 
+async function enrichSupportApprovals<T extends typeof supportAccessApprovals.$inferSelect>(
+  rows: T[],
+) {
+  if (rows.length === 0) return [];
+  const tenantIds = Array.from(new Set(rows.map((r) => r.tenantId)));
+  const staffIds = Array.from(new Set(rows.map((r) => r.requestedByStaffId)));
+
+  const [tenantRows, staffRows] = await Promise.all([
+    db
+      .select({
+        id: tenants.id,
+        name: tenants.name,
+        slug: tenants.slug,
+        databaseMode: tenants.databaseMode,
+        databaseKey: tenants.databaseKey,
+        databaseSecretRef: tenants.databaseSecretRef,
+      })
+      .from(tenants)
+      .where(inArray(tenants.id, tenantIds)),
+    db
+      .select({
+        id: platformStaff.id,
+        displayName: platformStaff.displayName,
+        email: platformStaff.email,
+      })
+      .from(platformStaff)
+      .where(inArray(platformStaff.id, staffIds)),
+  ]);
+
+  const tenantById = new Map(tenantRows.map((t) => [t.id, t]));
+  const staffById = new Map(staffRows.map((s) => [s.id, s]));
+
+  const targetMembersByTenant = new Map<string, Set<string>>();
+  for (const row of rows) {
+    if (!row.targetMemberId) continue;
+    const set = targetMembersByTenant.get(row.tenantId) ?? new Set<string>();
+    set.add(row.targetMemberId);
+    targetMembersByTenant.set(row.tenantId, set);
+  }
+
+  const targetInfoByMemberId = new Map<string, { name: string | null; email: string | null }>();
+  await Promise.all(
+    Array.from(targetMembersByTenant.entries()).map(async ([tId, memberIdSet]) => {
+      const tenant = tenantById.get(tId);
+      if (!tenant) return;
+      const memberIds = Array.from(memberIdSet);
+      try {
+        const tenantDbHandle = await getTenantDb({
+          id: tenant.id,
+          databaseMode: tenant.databaseMode,
+          databaseKey: tenant.databaseKey,
+          databaseSecretRef: tenant.databaseSecretRef,
+        });
+        const memberRows = await withTenantTransaction(
+          tenant.id,
+          () =>
+            tenantDbHandle
+              .select({ id: tenantMembers.id, userId: tenantMembers.userId })
+              .from(tenantMembers)
+              .where(inArray(tenantMembers.id, memberIds)),
+          tenantDbHandle,
+        );
+        const userIds = Array.from(new Set(memberRows.map((m) => m.userId)));
+        const userRows = userIds.length
+          ? await db
+              .select({
+                id: users.id,
+                firstName: users.firstName,
+                lastName: users.lastName,
+                email: users.email,
+              })
+              .from(users)
+              .where(inArray(users.id, userIds))
+          : [];
+        const userById = new Map(userRows.map((u) => [u.id, u]));
+        for (const m of memberRows) {
+          const u = userById.get(m.userId);
+          const fullName = u ? [u.firstName, u.lastName].filter(Boolean).join(' ') : '';
+          targetInfoByMemberId.set(m.id, {
+            name: fullName || u?.email || null,
+            email: u?.email ?? null,
+          });
+        }
+      } catch {
+        // Ignore enrichment errors for unavailable tenant databases.
+      }
+    }),
+  );
+
+  return rows.map((row) => {
+    const tenant = tenantById.get(row.tenantId);
+    const requester = staffById.get(row.requestedByStaffId);
+    const target = row.targetMemberId ? targetInfoByMemberId.get(row.targetMemberId) : undefined;
+    return {
+      ...row,
+      tenantName: tenant?.name ?? null,
+      tenantSlug: tenant?.slug ?? null,
+      requestedByStaffName: requester?.displayName ?? null,
+      requestedByStaffEmail: requester?.email ?? null,
+      targetMemberName: target?.name ?? null,
+      targetMemberEmail: target?.email ?? null,
+    };
+  });
+}
+
 /**
  * Lists staff support approvals.
  */
@@ -130,7 +243,7 @@ export async function listStaffSupportApprovals(staffId: string) {
   const canApprove =
     staff.roleKey === PLATFORM_ROLES.SUPER_ADMIN ||
     held.includes(PLATFORM_PERMISSIONS.SUPPORT_APPROVE);
-  return db
+  const rows = await db
     .select()
     .from(supportAccessApprovals)
     .where(
@@ -147,6 +260,7 @@ export async function listStaffSupportApprovals(staffId: string) {
     )
     .orderBy(desc(supportAccessApprovals.createdAt))
     .limit(100);
+  return enrichSupportApprovals(rows);
 }
 
 async function requireOwner(tenantId: string, userId: string) {
@@ -179,7 +293,7 @@ async function requireOwner(tenantId: string, userId: string) {
  */
 export async function listTenantSupportApprovals(tenantId: string, userId: string) {
   await requireOwner(tenantId, userId);
-  return db
+  const rows = await db
     .select()
     .from(supportAccessApprovals)
     .where(
@@ -192,6 +306,7 @@ export async function listTenantSupportApprovals(tenantId: string, userId: strin
     )
     .orderBy(desc(supportAccessApprovals.createdAt))
     .limit(100);
+  return enrichSupportApprovals(rows);
 }
 
 type ApprovalActor = { staffId: string } | { tenantId: string; userId: string };

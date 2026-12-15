@@ -152,6 +152,13 @@ router.post(
 
 // Entity Assignments
 router.get(
+  '/assignments/:entityType/records',
+  requirePermission('hierarchy:read'),
+  validate({ params: dto.entityTypeParamsDto, query: dto.listOrgRecordsDto }),
+  requireOrgReadTarget,
+  controller.listAssignmentRecords,
+);
+router.get(
   '/assignments/:entityType/:entityId/access',
   tenantLimiter,
   requirePermission('hierarchy:read'),

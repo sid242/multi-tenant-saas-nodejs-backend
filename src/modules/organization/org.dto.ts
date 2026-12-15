@@ -27,6 +27,10 @@ export const memberIdParamDto = z.object({
   memberId: z.string().uuid(),
 });
 
+export const entityTypeParamsDto = z.object({
+  entityType: z.enum(ASSIGNMENT_ENTITY_TYPES),
+});
+
 export const entityParamsDto = z.object({
   entityType: z.enum(ASSIGNMENT_ENTITY_TYPES),
   entityId: z.string().uuid(),

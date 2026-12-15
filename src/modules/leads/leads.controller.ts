@@ -76,6 +76,12 @@ export const getLeadSummary = asyncHandler(async (req: Request, res: Response) =
   );
 });
 
+export const listAssigneeOptions = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant!.id;
+  const options = await leadsRepo.listAssigneeOptions(tenantId, req.db);
+  res.json(AppResponse.ok(options));
+});
+
 export const createLead = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
   const body = (req.valid?.body ?? req.body) as CreateLeadDto;

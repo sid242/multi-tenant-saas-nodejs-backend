@@ -1,8 +1,10 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 
 import {
+  whatsAppContacts,
   whatsAppConversations,
   whatsAppMessages,
+  whatsAppTemplates,
   type NewWhatsAppMessageRecord,
   type WhatsAppMessageRecord,
 } from '@/db/schema';
@@ -29,10 +31,18 @@ export interface ListMessagesFilters {
   offset?: number;
 }
 
+export type WhatsAppMessageWithDetails = WhatsAppMessageRecord & {
+  contactName?: string | null;
+  contactPhone?: string | null;
+  templateName?: string | null;
+};
+
 /**
  * Lists messages.
  */
-export async function listMessages(filters: ListMessagesFilters): Promise<WhatsAppMessageRecord[]> {
+export async function listMessages(
+  filters: ListMessagesFilters,
+): Promise<WhatsAppMessageWithDetails[]> {
   const conditions = [eq(whatsAppMessages.tenantId, filters.tenantId)];
 
   if (filters.contactId) {
@@ -45,13 +55,27 @@ export async function listMessages(filters: ListMessagesFilters): Promise<WhatsA
     conditions.push(eq(whatsAppMessages.phoneNumberId, filters.phoneNumberId));
   }
 
-  return tenantDb()
-    .select()
+  const rows = await tenantDb()
+    .select({
+      message: whatsAppMessages,
+      contactName: whatsAppContacts.displayName,
+      contactPhone: whatsAppContacts.phoneNumber,
+      templateName: whatsAppTemplates.name,
+    })
     .from(whatsAppMessages)
+    .leftJoin(whatsAppContacts, eq(whatsAppMessages.contactId, whatsAppContacts.id))
+    .leftJoin(whatsAppTemplates, eq(whatsAppMessages.templateId, whatsAppTemplates.id))
     .where(and(...conditions, await messageParentScope(filters.tenantId)))
     .orderBy(desc(whatsAppMessages.createdAt))
     .limit(filters.limit ?? 50)
     .offset(filters.offset ?? 0);
+
+  return rows.map((row) => ({
+    ...row.message,
+    contactName: row.contactName ?? null,
+    contactPhone: row.contactPhone ?? null,
+    templateName: row.templateName ?? null,
+  }));
 }
 
 /**

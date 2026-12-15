@@ -47,6 +47,17 @@ export async function listTenants(filters: ListPlatformTenantsQueryDto) {
 }
 
 /**
+ * Lists lightweight tenant options for platform form dropdowns.
+ */
+export async function listTenantOptions(filters: {
+  search?: string;
+  page?: number;
+  limit?: number;
+}) {
+  return platformRepo.findTenantOptionsPaginated(filters);
+}
+
+/**
  * Retrieves tenant by id.
  */
 export async function getTenantById(id: string, staff: PlatformReader) {
