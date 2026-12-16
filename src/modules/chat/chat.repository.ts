@@ -41,6 +41,7 @@ import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { mergeDefined } from '@/lib/merge-defined';
 import { escapeLike } from '@/lib/utils';
 import {
+  assertResourcePolicyGranted,
   enforceProposedResource,
   resourcePolicyWhere,
 } from '@/modules/access/pbac/context/pbac.resource-scope';
@@ -403,6 +404,7 @@ export async function listActiveContacts(
   const scopeId = ctx.scope === 'tenant' ? ctx.tenantId : 'platform';
 
   if (ctx.scope === 'tenant') {
+    await assertResourcePolicyGranted(ctx.tenantId, 'chat', getTableColumns(chatChannels));
     const rows = await pDb
       .select({
         id: users.id,
@@ -499,6 +501,7 @@ export async function verifyActiveActors(ctx: ChatContext, actorIds: string[]): 
   const pDb = primaryDbHandle();
 
   if (ctx.scope === 'tenant') {
+    await assertResourcePolicyGranted(ctx.tenantId, 'chat', getTableColumns(chatChannels));
     const rows = await pDb
       .select({ id: tenantMembers.userId })
       .from(tenantMembers)

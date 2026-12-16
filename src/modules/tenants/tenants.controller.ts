@@ -82,6 +82,12 @@ export const getTenantContext = asyncHandler(async (req: Request, res: Response)
   const businessModules = req.tenant
     ? await getModuleAvailability(req.tenant.id)
     : { leads: false };
+  const branding = req.tenant
+    ? await tenantsService.getPublicTenantBranding({
+        id: req.tenant.id,
+        name: req.tenant.name,
+      })
+    : null;
   const basePermissions = effective.permissions ?? req.permissions ?? [];
   const policyPermissions =
     !req.isSupportSession &&
@@ -102,6 +108,7 @@ export const getTenantContext = asyncHandler(async (req: Request, res: Response)
 
   AppResponse.ok({
     tenant: req.tenant,
+    branding,
     membership: req.membership,
     permissions: finalPermissions,
     businessModules,

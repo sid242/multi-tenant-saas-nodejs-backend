@@ -371,6 +371,14 @@ function mapPublicBranding(
   };
 }
 
+/**
+ * Returns non-secret workspace display branding for authenticated workspace members.
+ */
+export async function getPublicTenantBranding(tenant: Pick<Tenant, 'id' | 'name'>) {
+  const branding = await tenantBrandingRepo.findBrandingByTenantId(tenant.id);
+  return mapPublicBranding(tenant as Tenant, branding);
+}
+
 async function isSsoConfiguredForTenant(tenantId: string): Promise<boolean> {
   const [ssoConfig] = await db
     .select({ status: tenantSsoConfigs.status })
