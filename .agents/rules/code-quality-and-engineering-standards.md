@@ -34,5 +34,9 @@ This rule governs all code changes in `node-scalable-foundation`. All agents and
 8. **Redis & Background Jobs (BullMQ)**:
    - Redis is a cache/coordination layer, not durable source of truth. Always configure TTL and namespaces.
    - All BullMQ job handlers must be idempotent and safely retryable. Validate payloads at execution time.
-9. **Verification Gate**:
-   - After any modification, run `npm run typecheck`, `npm run lint`, and relevant tests. Never declare completion without green command outputs.
+9. **DRY & Shared Utility Reuse (Mandatory)**:
+   - Always reuse existing shared modules before writing custom helpers: `AppError` (`@/lib/errors`), `AppResponse` (`@/lib/responses`), `asyncHandler` (`@/lib/async-handler`), `cache` (`@/lib/cache`), `pagination` (`@/lib/pagination`), `getClientIp` (`@/lib/client-ip`), `passwordHasher` (`@/lib/password-hasher`), `crypto` (`@/lib/crypto`), `resolveLocale`/`t` (`@/lib/i18n`), `tenantDb()`/`requireTenant` (`@/db/tenancy`, `@/modules/access/guards/tenant`), `requirePermission`/`pbacService` (`@/modules/access`), and shared DTO schemas.
+   - Never copy-paste query filters, permission resolution, CSV formatting, token hashing, or pagination math across modules; extract a single shared helper in `src/lib/` or the owning domain service/repository.
+10. **Verification Gate**:
+
+- After any modification, run `npm run typecheck`, `npm run lint`, and relevant tests. Never declare completion without green command outputs.
