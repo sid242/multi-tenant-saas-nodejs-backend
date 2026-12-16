@@ -137,7 +137,7 @@ export const listSessions = asyncHandler(async (req: Request, res: Response) => 
     lastActiveAt: s.lastActiveAt,
     createdAt: s.createdAt,
     isCurrent: req.sid
-      ? s.id === req.sid
+      ? s.id === req.sid || s.tokenId === req.sid
       : s.ipAddress === clientCtx.ip && s.userAgent === clientCtx.userAgent,
   }));
 
@@ -151,8 +151,8 @@ export const revokeSession = asyncHandler(async (req: Request, res: Response) =>
 });
 
 export const revokeOtherSessions = asyncHandler(async (req: Request, res: Response) => {
-  const currentSessionId = (req.valid?.body as RevokeOtherSessionsDto | undefined)
-    ?.currentSessionId;
+  const currentSessionId =
+    (req.valid?.body as RevokeOtherSessionsDto | undefined)?.currentSessionId ?? req.sid;
   const result = await service.revokeOtherSessions(req.user!.id, currentSessionId);
   AppResponse.ok(result, result.message).send(res);
 });

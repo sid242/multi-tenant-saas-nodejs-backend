@@ -52,19 +52,25 @@ export function requireResourcePolicy(options: RequirePolicyOptions): RequestHan
     );
 }
 
-/** Worker/internal calls have no HTTP policy context; HTTP routes must install requireResourcePolicy. */
-export async function resourcePolicyWhere(
+async function resolveScopedPolicy(
   tenantId: string,
   resource: string,
   columns: Record<string, PgColumn | SQL>,
-  actionOverride?: 'read',
-): Promise<SQL | undefined> {
+  actionOverride?: string,
+): Promise<{
+  bypassed: boolean;
+  hasDenyAll: boolean;
+  hasUnconditionalAllow: boolean;
+  sqlClause?: SQL;
+}> {
   const current = storage.getStore();
-  if (!current) return undefined;
+  if (!current) return { bypassed: true, hasDenyAll: false, hasUnconditionalAllow: true };
   const { req } = current;
   const action = actionOverride ?? (current.resource === resource ? current.action : 'read');
   if (req.tenant?.id !== tenantId) throw AppError.forbidden('Policy resource context mismatch');
-  if (req.membership?.roles?.includes('OWNER') || req.isSupportSession) return undefined;
+  if (req.membership?.roles?.includes('OWNER') || req.isSupportSession) {
+    return { bypassed: true, hasDenyAll: false, hasUnconditionalAllow: true };
+  }
   if (!req.actorContext) throw AppError.forbidden('Policy actor is required');
   const scope =
     req.policyScopeRequired?.resource === resource && req.policyScopeRequired.action === action
@@ -77,9 +83,41 @@ export async function resourcePolicyWhere(
           columns,
           req.actorContext,
         );
-  return scope.hasDenyAll || (!scope.hasUnconditionalAllow && !scope.sqlClause)
-    ? sql`false`
-    : scope.sqlClause;
+  return { bypassed: false, ...scope };
+}
+
+function isScopeDenied(scope: {
+  hasDenyAll: boolean;
+  hasUnconditionalAllow: boolean;
+  sqlClause?: SQL;
+}): boolean {
+  return scope.hasDenyAll || (!scope.hasUnconditionalAllow && !scope.sqlClause);
+}
+
+/** Worker/internal calls have no HTTP policy context; HTTP routes must install requireResourcePolicy. */
+export async function resourcePolicyWhere(
+  tenantId: string,
+  resource: string,
+  columns: Record<string, PgColumn | SQL>,
+  actionOverride?: 'read',
+): Promise<SQL | undefined> {
+  const scope = await resolveScopedPolicy(tenantId, resource, columns, actionOverride);
+  if (scope.bypassed) return undefined;
+  return isScopeDenied(scope) ? sql`false` : scope.sqlClause;
+}
+
+/** Rejects non-list entrypoints (SSE streams, standalone exports) when zero allow policies apply. */
+export async function assertResourcePolicyGranted(
+  tenantId: string,
+  resource: string,
+  columns: Record<string, PgColumn | SQL>,
+  actionOverride?: string,
+): Promise<void> {
+  const scope = await resolveScopedPolicy(tenantId, resource, columns, actionOverride);
+  if (scope.bypassed) return;
+  if (isScopeDenied(scope)) {
+    throw AppError.forbidden('Access denied by workspace policy');
+  }
 }
 
 /** Project per-record actions in SQL; read scope alone must not expose mutation controls. */

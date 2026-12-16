@@ -66,6 +66,8 @@ export async function updatePassword(id: string, passwordHash: string): Promise<
     .set({
       passwordHash,
       passwordChangedAt: new Date(),
+      failedLoginAttempts: 0,
+      lockedUntil: null,
       tokenVersion: sql`COALESCE(${users.tokenVersion}, 0) + 1`,
     })
     .where(eq(users.id, id))

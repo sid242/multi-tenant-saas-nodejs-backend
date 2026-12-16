@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
+import { getTableColumns } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { env } from '@/config/env';
 import { logger } from '@/config/logger';
-import { userGroupMembers, type PublicUser, type TenantMember } from '@/db/schema/index';
+import {
+  tenantMembers,
+  userGroupMembers,
+  type PublicUser,
+  type TenantMember,
+} from '@/db/schema/index';
 import { tenantDb } from '@/db/tenancy/context';
 import { memberOrgDefaults, validateOrgScope } from '@/db/tenancy/org-scope';
 import { withTenantTransaction } from '@/db/tenancy/rls';
@@ -13,7 +19,10 @@ import {
   assertTenantGroupMembershipGrantable,
   assertTenantRoleGrantable,
 } from '@/modules/access/groups/groups.service';
-import { enforceProposedResource } from '@/modules/access/pbac/context/pbac.resource-scope';
+import {
+  assertResourcePolicyGranted,
+  enforceProposedResource,
+} from '@/modules/access/pbac/context/pbac.resource-scope';
 import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
 import * as rbacService from '@/modules/access/rbac/rbac.service';
 import { canonicalTenantRoleKey } from '@/modules/access/rbac/role-keys';
@@ -29,7 +38,10 @@ import {
 } from '@/modules/identity/sessions/tokens';
 import * as assignmentsService from '@/modules/organization/assignments/assignments.service';
 import * as hierarchyService from '@/modules/organization/hierarchy/hierarchy.service';
-import { assertPrimaryScopesGrantable } from '@/modules/organization/member-scopes/member-scopes.service';
+import {
+  assertPrimaryScopesGrantable,
+  resolveAndAssertPrimaryScopes,
+} from '@/modules/organization/member-scopes/member-scopes.service';
 import * as orgService from '@/modules/organization/org.service';
 import { buildTenantUrl } from '@/modules/tenants/tenant-url.service';
 import {
@@ -65,6 +77,8 @@ export async function exportMembers(
 ) {
   const tenant = await tenantsRepo.findTenantById(tenantId);
   if (!tenant) throw AppError.notFound('Tenant not found');
+
+  await assertResourcePolicyGranted(tenantId, 'members', getTableColumns(tenantMembers), 'export');
 
   const members = await tenantsRepo.findTenantMembers(tenantId);
   const filtered =
@@ -288,14 +302,18 @@ export async function addMemberToTenant(
   }
 
   const orgDefaults = await memberOrgDefaults(tenantId, operatorUserId, tenantDb());
-  const primaryDepartmentId =
-    dto.primaryDepartmentId === undefined ? orgDefaults.departmentId : dto.primaryDepartmentId;
-  const shiftId = dto.shiftId === undefined ? orgDefaults.shiftId : dto.shiftId;
+  const { primaryDepartmentId, shiftId } = await resolveAndAssertPrimaryScopes(
+    tenantId,
+    operatorUserId,
+    {
+      primaryDepartmentId: dto.primaryDepartmentId,
+      shiftId: dto.shiftId,
+      departmentLabel: dto.department,
+      defaultDepartmentId: orgDefaults.departmentId,
+      defaultShiftId: orgDefaults.shiftId,
+    },
+  );
   await validateOrgScope(tenantId, { departmentId: primaryDepartmentId, shiftId }, tenantDb());
-  await assertPrimaryScopesGrantable(tenantId, operatorUserId, {
-    departmentId: primaryDepartmentId,
-    shiftId,
-  });
 
   const normalizedEmail = dto.email.toLowerCase().trim();
   let targetUser = await authRepo.findByEmail(normalizedEmail);

@@ -1144,8 +1144,21 @@ export async function recordSlugChange(
   return record!;
 }
 
+export async function invalidateTenantContextCache(
+  tenantId: string,
+  ...slugs: Array<string | null | undefined>
+): Promise<void> {
+  const keys = [`tenant:ctx:${tenantId.toLowerCase()}`];
+  for (const slug of slugs) {
+    const clean = slug?.trim().toLowerCase();
+    if (clean) keys.push(`tenant:ctx:${clean}`);
+  }
+  await cache.del(...new Set(keys));
+}
+
 export const tenantsRepo = {
   bumpTenantMemberTokenVersion,
+  invalidateTenantContextCache,
   createTenant,
   findTenantById,
   findTenantBySlug,

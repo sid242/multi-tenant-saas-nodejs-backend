@@ -2,6 +2,7 @@ import {
   and,
   desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -77,7 +78,7 @@ export async function getRecentUserDataExport(userId: string, hoursAgo = 24) {
       and(
         eq(dataExportRequests.userId, userId),
         eq(dataExportRequests.scope, 'USER'),
-        sql`${dataExportRequests.createdAt} >= ${cutoff}`,
+        gte(dataExportRequests.createdAt, cutoff),
       ),
     )
     .orderBy(desc(dataExportRequests.createdAt))

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import { env } from '@/config/env';
+import { logger } from '@/config/logger';
 import { tenantSsoConfigs, type PublicTenant, type Tenant } from '@/db/schema/index';
 import { currentTenantCtx } from '@/db/tenancy/context';
 import { withTenantTransaction } from '@/db/tenancy/rls';
@@ -232,6 +233,25 @@ export async function updateTenantDetails(
     slug: data.slug ? data.slug.toLowerCase() : undefined,
   });
   if (!updated) throw AppError.notFound('Tenant not found');
+
+  if (data.allowSupportAccess !== undefined) {
+    await withTenantTransaction(
+      tenantId,
+      () =>
+        tenantSettingsRepo.upsertSecurityPolicy(tenantId, {
+          allowSupportAccess: data.allowSupportAccess,
+        }),
+      await getTenantDb({
+        id: updated.id,
+        databaseMode: updated.databaseMode,
+        databaseKey: updated.databaseKey,
+      }),
+    ).catch((err) => {
+      logger.warn({ err, tenantId }, 'Failed to sync allowSupportAccess to TenantSecurityPolicy');
+    });
+  }
+
+  await tenantsRepo.invalidateTenantContextCache(tenantId, current.slug, updated.slug);
 
   return {
     id: updated.id,

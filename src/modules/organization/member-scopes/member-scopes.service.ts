@@ -14,6 +14,7 @@ import type { GeoScopeItemDto, UpdateMemberScopesDto } from '../org.dto';
 
 interface HeldOperatorScopes {
   departmentIds: Set<string>;
+  departmentNames: Set<string>;
   shiftIds: Set<string>;
   canGrantGeo: (requested: GeoScopeItemDto) => boolean;
 }
@@ -48,7 +49,12 @@ async function resolveHeldOperatorScopes(
         ),
       ),
     exec
-      .select({ id: departments.id, parentId: departments.parentId })
+      .select({
+        id: departments.id,
+        parentId: departments.parentId,
+        name: departments.name,
+        code: departments.code,
+      })
       .from(departments)
       .where(and(eq(departments.tenantId, tenantId), isNull(departments.deletedAt))),
   ]);
@@ -63,6 +69,13 @@ async function resolveHeldOperatorScopes(
     }
   }
   const departmentIds = expandDepartmentIds(activeDeptRows, deptSeeds);
+  const departmentNames = new Set<string>();
+  for (const d of activeDeptRows) {
+    if (departmentIds.has(d.id)) {
+      if (d.name) departmentNames.add(d.name.trim().toLowerCase());
+      if (d.code) departmentNames.add(d.code.trim().toLowerCase());
+    }
+  }
 
   const shiftIds = new Set<string>();
   if (member?.shiftId) shiftIds.add(member.shiftId);
@@ -87,6 +100,7 @@ async function resolveHeldOperatorScopes(
 
   return {
     departmentIds,
+    departmentNames,
     shiftIds,
     canGrantGeo: (requested: GeoScopeItemDto) => {
       const expandedLevel = expandedWithChildren.get(String(requested.geoEntityId));
@@ -101,23 +115,86 @@ async function resolveHeldOperatorScopes(
   };
 }
 
+/**
+ * Resolves an optional CSV/text department label to a tenant department ID, checks operator scope
+ * delegation for non-Owners, and validates the resulting primary department & shift.
+ */
+export async function resolveAndAssertPrimaryScopes(
+  tenantId: string,
+  actorUserId: string,
+  input: {
+    primaryDepartmentId?: string | null;
+    shiftId?: string | null;
+    departmentLabel?: string | null;
+    defaultDepartmentId?: string | null;
+    defaultShiftId?: string | null;
+  },
+): Promise<{ primaryDepartmentId: string | null; shiftId: string | null }> {
+  let primaryDepartmentId =
+    input.primaryDepartmentId === undefined
+      ? (input.defaultDepartmentId ?? null)
+      : input.primaryDepartmentId;
+  const shiftId = input.shiftId === undefined ? (input.defaultShiftId ?? null) : input.shiftId;
+
+  const trimmedLabel = input.departmentLabel?.trim();
+  const effective = await rbacRepo.getEffectivePermissions(tenantId, actorUserId);
+  const isOwner = effective.roles.some((role) => role.toUpperCase() === 'OWNER');
+
+  let matchedDeptId: string | null = null;
+  if (input.primaryDepartmentId === undefined && trimmedLabel) {
+    const activeDeptRows = await tenantDb()
+      .select({ id: departments.id, name: departments.name, code: departments.code })
+      .from(departments)
+      .where(and(eq(departments.tenantId, tenantId), isNull(departments.deletedAt)));
+    const normalized = trimmedLabel.toLowerCase();
+    const matched = activeDeptRows.find(
+      (d) =>
+        d.name?.trim().toLowerCase() === normalized ||
+        (d.code && d.code.trim().toLowerCase() === normalized),
+    );
+    if (matched) {
+      matchedDeptId = matched.id;
+      primaryDepartmentId = matched.id;
+    }
+  }
+
+  if (
+    !isOwner &&
+    (primaryDepartmentId || shiftId || (input.primaryDepartmentId === undefined && trimmedLabel))
+  ) {
+    const actorMemberId = await findOperatorMemberId(tenantId, actorUserId);
+    if (!actorMemberId) throw AppError.forbidden('An active workspace membership is required');
+    const held = await resolveHeldOperatorScopes(tenantId, actorMemberId);
+    if (primaryDepartmentId && !held.departmentIds.has(primaryDepartmentId)) {
+      throw AppError.forbidden('You cannot grant department scopes you do not hold');
+    }
+    if (
+      input.primaryDepartmentId === undefined &&
+      trimmedLabel &&
+      !matchedDeptId &&
+      held.departmentIds.size > 0 &&
+      !held.departmentNames.has(trimmedLabel.toLowerCase())
+    ) {
+      throw AppError.forbidden('You cannot grant department scopes you do not hold');
+    }
+    if (shiftId && !held.shiftIds.has(shiftId)) {
+      throw AppError.forbidden('You cannot grant shift scopes you do not hold');
+    }
+  }
+
+  return { primaryDepartmentId, shiftId };
+}
+
 export async function assertPrimaryScopesGrantable(
   tenantId: string,
   actorUserId: string,
-  scopes: { departmentId?: string | null; shiftId?: string | null },
+  scopes: { departmentId?: string | null; shiftId?: string | null; departmentName?: string | null },
 ): Promise<void> {
-  if (!scopes.departmentId && !scopes.shiftId) return;
-  const effective = await rbacRepo.getEffectivePermissions(tenantId, actorUserId);
-  if (effective.roles.some((role) => role.toUpperCase() === 'OWNER')) return;
-  const actorMemberId = await findOperatorMemberId(tenantId, actorUserId);
-  if (!actorMemberId) throw AppError.forbidden('An active workspace membership is required');
-  const held = await resolveHeldOperatorScopes(tenantId, actorMemberId);
-  if (scopes.departmentId && !held.departmentIds.has(scopes.departmentId)) {
-    throw AppError.forbidden('You cannot grant department scopes you do not hold');
-  }
-  if (scopes.shiftId && !held.shiftIds.has(scopes.shiftId)) {
-    throw AppError.forbidden('You cannot grant shift scopes you do not hold');
-  }
+  await resolveAndAssertPrimaryScopes(tenantId, actorUserId, {
+    primaryDepartmentId: scopes.departmentId,
+    shiftId: scopes.shiftId,
+    departmentLabel: scopes.departmentName,
+  });
 }
 
 /**

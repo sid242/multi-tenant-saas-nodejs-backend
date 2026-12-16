@@ -7,6 +7,7 @@ import { asyncHandler } from '@/lib/async-handler';
 import { authorizationCacheKey } from '@/lib/authorization-cache';
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
+import { assertResourcePolicyGranted } from '@/modules/access/pbac/context/pbac.resource-scope';
 import * as service from '@/modules/files/files.service';
 import { findTenantById, findTenantMember } from '@/modules/tenants/tenants.repository';
 
@@ -23,7 +24,7 @@ import type {
   UpdateFileDto,
   UpdateFolderDto,
 } from './files.dto';
-import { bindFilePolicy, filePolicyWhere } from './files.policy';
+import { bindFilePolicy, filePolicyColumns } from './files.policy';
 import * as fileRepo from './files.repository';
 
 export const listFiles = asyncHandler(async (req: Request, res: Response) => {
@@ -214,7 +215,7 @@ export const streamEvents = asyncHandler(async (req: Request, res: Response) => 
     return;
   }
 
-  await filePolicyWhere(tenantId);
+  await assertResourcePolicyGranted(tenantId, 'files', filePolicyColumns(false), 'read');
   const authorizationVersion = await authorizationCacheKey(tenantId, 'file-stream');
   const actorVersion = await cacheRedis.get(`pbac:actor_ver:${tenantId}`);
   res.writeHead(200, {

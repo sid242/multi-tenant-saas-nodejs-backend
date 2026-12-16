@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, gt, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, ne, or } from 'drizzle-orm';
 import jwt from 'jsonwebtoken';
 
 import { db } from '@/config/db';
@@ -158,6 +158,7 @@ export async function revokeOtherUserSessions(
         eq(sessions.userId, userId),
         eq(sessions.isRevoked, false),
         ne(sessions.id, keepSessionId),
+        or(isNull(sessions.tokenId), ne(sessions.tokenId, keepSessionId)),
       )
     : and(eq(sessions.userId, userId), eq(sessions.isRevoked, false));
 

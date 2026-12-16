@@ -40,6 +40,41 @@ export function platformPolicyWhere(resource: string): SQL | undefined {
   return scope.sqlClause ?? sql`false`;
 }
 
+async function loadPlatformPolicyTarget(
+  resource: string,
+  targetTable: (typeof PLATFORM_POLICY_TABLES)[string]['table'],
+  targetId: string,
+): Promise<Record<string, unknown> | null> {
+  const columns = getTableColumns(targetTable);
+  if (!columns.id) return null;
+  const filters = [eq(columns.id, targetId)];
+  if (columns.deletedAt) filters.push(isNull(columns.deletedAt));
+  if (resource === 'platform_groups' && columns.scope) filters.push(eq(columns.scope, 'PLATFORM'));
+  const [record] = await db
+    .select()
+    .from(targetTable)
+    .where(and(...filters))
+    .limit(1);
+  return (record as Record<string, unknown> | undefined) ?? null;
+}
+
+async function enforcePlatformReadScopeFallback(
+  staffId: string,
+  roleId: string,
+  resource: string | undefined,
+  action: string | undefined,
+  target: (typeof PLATFORM_POLICY_TABLES)[string] | undefined,
+  parts: string[],
+): Promise<boolean> {
+  if (!resource || action === 'read' || !target || parts[0] !== target.path) return true;
+  const targetUuid = z.string().uuid().safeParse(parts[1]);
+  if (!targetUuid.success) return true;
+  const readPolicies = await getPlatformPolicies(staffId, roleId, `${resource}:read`);
+  if (readPolicies.length === 0) return true;
+  const record = await loadPlatformPolicyTarget(resource, target.table, targetUuid.data);
+  return Boolean(record && evaluatePlatformPolicies(readPolicies, staffId, record));
+}
+
 /** Conditional policies cannot reach a handler without a trusted target or an enforced SQL scope. */
 export async function authorizePlatformPolicy(
   req: Request,
@@ -49,7 +84,19 @@ export async function authorizePlatformPolicy(
 ): Promise<boolean> {
   if (!req.staff) return false;
   const policies = await getPlatformPolicies(req.staff.id, req.staff.roleId, permission);
+  const [resource, action] = permission.split(':');
+  const target = resource ? PLATFORM_POLICY_TABLES[resource] : undefined;
+  const parts = req.path.split('/').filter(Boolean);
   if (policies.length === 0) {
+    const allowed = await enforcePlatformReadScopeFallback(
+      req.staff.id,
+      req.staff.roleId,
+      resource,
+      action,
+      target,
+      parts,
+    );
+    if (!allowed) return false;
     proceed();
     return true;
   }
@@ -64,9 +111,6 @@ export async function authorizePlatformPolicy(
     proceed();
     return true;
   }
-  const [resource] = permission.split(':');
-  const target = resource ? PLATFORM_POLICY_TABLES[resource] : undefined;
-  const parts = req.path.split('/').filter(Boolean);
   if (!resource || !target || parts[0] !== target.path) return false;
   if (parts.length === 1 && req.method === 'GET') {
     const context: PlatformPolicyContext = {
@@ -86,16 +130,7 @@ export async function authorizePlatformPolicy(
   }
   const id = z.string().uuid().safeParse(parts[1]);
   if (!id.success) return false; // Creation and aggregate operations have no existing record.
-  const columns = getTableColumns(target.table);
-  if (!columns.id) return false;
-  const filters = [eq(columns.id, id.data)];
-  if (columns.deletedAt) filters.push(isNull(columns.deletedAt));
-  if (resource === 'platform_groups' && columns.scope) filters.push(eq(columns.scope, 'PLATFORM'));
-  const [record] = await db
-    .select()
-    .from(target.table)
-    .where(and(...filters))
-    .limit(1);
+  const record = await loadPlatformPolicyTarget(resource, target.table, id.data);
   if (!record || !evaluatePlatformPolicies(policies, req.staff.id, record)) return false;
   if (!['GET', 'HEAD'].includes(req.method)) {
     const body: unknown = req.body;

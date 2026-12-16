@@ -39,6 +39,10 @@ import {
 } from './platform.dto';
 import * as platformRepo from './platform.repository';
 
+async function clearPlatformTenantCtxCache(id: string, slug: string): Promise<void> {
+  await tenantsRepo.invalidateTenantContextCache(id, slug);
+}
+
 /**
  * Lists tenants.
  */
@@ -596,6 +600,7 @@ export async function closeTenant(
   });
 
   await cache.delByPrefix(`tenant:${tenantId}`);
+  await clearPlatformTenantCtxCache(tenantId, existing.slug);
 
   await platformRepo.logPlatformAction({
     actorStaffId,
@@ -686,7 +691,7 @@ export async function updateTenant(
     });
   }
 
-  await cache.del(`tenant:ctx:${id.toLowerCase()}`, `tenant:ctx:${existing.slug.toLowerCase()}`);
+  await clearPlatformTenantCtxCache(id, existing.slug);
 
   await platformRepo.logPlatformAction({
     actorStaffId,
@@ -720,6 +725,7 @@ export async function suspendTenant(
   const updated = await platformRepo.updateTenantPlatformFields(id, {
     status: 'SUSPENDED',
   });
+  await clearPlatformTenantCtxCache(id, existing.slug);
 
   await platformRepo.logPlatformAction({
     actorStaffId,
@@ -753,6 +759,7 @@ export async function activateTenant(
   const updated = await platformRepo.updateTenantPlatformFields(id, {
     status: 'ACTIVE',
   });
+  await clearPlatformTenantCtxCache(id, existing.slug);
 
   await platformRepo.logPlatformAction({
     actorStaffId,

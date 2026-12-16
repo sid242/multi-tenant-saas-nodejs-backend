@@ -385,6 +385,13 @@ export async function updateTenantSecurityPolicy(
 ) {
   const updated = await tenantSettingsRepo.upsertSecurityPolicy(tenantId, data);
 
+  if (data.allowSupportAccess !== undefined) {
+    const tenant = await tenantsRepo.updateTenant(tenantId, {
+      allowSupportAccess: data.allowSupportAccess,
+    });
+    await tenantsRepo.invalidateTenantContextCache(tenantId, tenant?.slug);
+  }
+
   await auditRepo.createAuditLog({
     tenantId,
     action: 'TENANT.SECURITY_POLICY_UPDATED',

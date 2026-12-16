@@ -409,6 +409,10 @@ export async function acceptTenantInvitation(
     let userForTokens: PublicUser;
 
     if (existingUser) {
+      if (existingUser.status === 'SUSPENDED' || existingUser.deletedAt) {
+        throw AppError.forbidden('This account is suspended and cannot accept invitations');
+      }
+
       // If the invitee already has an account, they MUST be logged in as that account to accept
       if (!clientUser) {
         return {
