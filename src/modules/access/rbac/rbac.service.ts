@@ -110,6 +110,9 @@ export async function seedDefaultRbac(): Promise<void> {
         'whatsapp:contact:manage',
         'whatsapp:conversation:read',
         'whatsapp:conversation:reply',
+        'leads:read',
+        'leads:create',
+        'leads:update',
       ],
     },
     {
@@ -129,6 +132,7 @@ export async function seedDefaultRbac(): Promise<void> {
         'whatsapp:contact:read',
         'whatsapp:conversation:read',
         'whatsapp:usage:read',
+        'leads:read',
       ],
     },
   ];

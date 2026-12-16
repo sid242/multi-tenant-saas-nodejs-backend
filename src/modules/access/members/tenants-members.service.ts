@@ -438,10 +438,26 @@ export async function addMemberToTenant(
     metadata: { addedUserEmail: normalizedEmail, role: matchedRole.name, isNewUser },
   });
 
+  const detail = await tenantsRepo.findTenantMemberDetail(tenantId, member.id);
+  const fullName =
+    [targetUser.firstName, targetUser.lastName].filter(Boolean).join(' ').trim() || '';
+  const enrichedMember = {
+    ...member,
+    primaryDepartmentName: detail?.primaryDepartmentName ?? null,
+    shiftName: detail?.shiftName ?? null,
+    managerMemberName: detail?.managerMemberName ?? null,
+    firstName: detail?.user?.firstName ?? targetUser.firstName ?? '',
+    lastName: detail?.user?.lastName ?? targetUser.lastName ?? '',
+    name: detail?.user?.name || fullName,
+    email: detail?.user?.email ?? targetUser.email,
+    role: matchedRole.name,
+    roleId: matchedRole.id,
+  };
+
   const exposeDev = Boolean(env.EXPOSE_DEV_TOKENS) && process.env.NODE_ENV !== 'production';
 
   return {
-    member,
+    member: enrichedMember,
     role: matchedRole.name,
     inviteUrl: exposeDev ? inviteUrl : undefined,
     message: sendInviteEmail

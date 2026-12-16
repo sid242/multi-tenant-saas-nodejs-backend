@@ -609,7 +609,12 @@ export async function findTenantMemberDetail(tenantId: string, memberId: string)
   const [memberWithLabels] = await resolveMemberOrgLabels(exec, tenantId, [member]);
 
   return {
-    ...(memberWithLabels ?? member),
+    ...(memberWithLabels ?? {
+      ...member,
+      primaryDepartmentName: null,
+      shiftName: null,
+      managerMemberName: null,
+    }),
     user: userData
       ? {
           ...userData,
