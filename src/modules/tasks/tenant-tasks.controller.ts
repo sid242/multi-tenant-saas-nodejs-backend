@@ -57,6 +57,11 @@ export const listTasks = asyncHandler(async (req: Request, res: Response) => {
   AppResponse.ok(result.items, 'OK', result.meta).send(res);
 });
 
+export const getFormOptions = asyncHandler(async (req: Request, res: Response) => {
+  const options = await service.getTenantTaskFormOptions(req.tenant!.id);
+  AppResponse.ok(options).send(res);
+});
+
 export const getSummary = asyncHandler(async (req: Request, res: Response) => {
   const summary = await service.getTenantTaskSummary(await actorFrom(req));
   AppResponse.ok(summary).send(res);

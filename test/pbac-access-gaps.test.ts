@@ -231,7 +231,7 @@ describe('Step 04: PBAC Access Gaps Hardening', () => {
             tenantId: 'tenant-1',
             name: 'Lead 2',
             assignedMemberId: 'm1',
-            departmentId: 'SALES',
+            departmentScopeId: '00000000-0000-4000-8000-000000000001',
             isConfidential: false,
           }) as unknown as ReturnType<typeof leadsService.getLeadById> extends Promise<infer U>
             ? U
@@ -239,9 +239,9 @@ describe('Step 04: PBAC Access Gaps Hardening', () => {
 
         pbacService.evaluateAccess = async (_t, _r, _resource, action, context) => {
           if (action === 'update') {
-            // Only allow if resource departmentId is SALES
-            const resDept = (context.resource as Record<string, unknown>).departmentId;
-            if (resDept !== 'SALES') {
+            // Only allow if resource departmentScopeId matches sales department
+            const resDept = (context.resource as Record<string, unknown>).departmentScopeId;
+            if (resDept !== '00000000-0000-4000-8000-000000000001') {
               return { allowed: false, effect: 'deny', traces: [] };
             }
           }
@@ -252,7 +252,7 @@ describe('Step 04: PBAC Access Gaps Hardening', () => {
           userId: 'u1',
           memberId: 'm1',
           roleKeys: ['REP'],
-          departmentId: 'SALES',
+          departmentId: '00000000-0000-4000-8000-000000000001',
           regionId: null,
         };
 
@@ -262,7 +262,7 @@ describe('Step 04: PBAC Access Gaps Hardening', () => {
             await leadsService.updateLead(
               'tenant-1',
               'lead-2',
-              { departmentId: 'FINANCE' },
+              { departmentScopeId: '00000000-0000-4000-8000-000000000002' },
               'u1',
               actor,
               ['role-1'],

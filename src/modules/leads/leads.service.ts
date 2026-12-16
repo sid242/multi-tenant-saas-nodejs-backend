@@ -13,6 +13,7 @@ import {
 } from '@/modules/access/pbac/context/pbac.resource-scope';
 import { ActorContext, type CompiledScope } from '@/modules/access/pbac/engine/pbac.types';
 import { pbacService } from '@/modules/access/pbac/pbac.service';
+import * as geoRepo from '@/modules/geo/geo.repository';
 import {
   assignEntity,
   unassignAllForEntity,
@@ -159,6 +160,12 @@ export class LeadsService {
       { departmentId: proposed.departmentScopeId, shiftId: proposed.shiftId },
       executor,
     );
+    await geoRepo.validateGeoHierarchy({
+      countryGeoId: data.countryGeoId,
+      stateGeoId: data.stateGeoId,
+      districtGeoId: data.districtGeoId,
+      localityGeoId: data.localityGeoId,
+    });
     await enforceProposedResource('leads', normalizeLeadResource(proposed));
     return runLeadMutation(tenantId, targetDb, async (exec) => {
       const created = await leadsRepo.createLead(tenantId, proposed, userId, exec);
@@ -295,6 +302,12 @@ export class LeadsService {
       { departmentId: data.departmentScopeId, shiftId: data.shiftId },
       targetDb ?? tenantDb(),
     );
+    await geoRepo.validateGeoHierarchy({
+      countryGeoId: data.countryGeoId !== undefined ? data.countryGeoId : existing.countryGeoId,
+      stateGeoId: data.stateGeoId !== undefined ? data.stateGeoId : existing.stateGeoId,
+      districtGeoId: data.districtGeoId !== undefined ? data.districtGeoId : existing.districtGeoId,
+      localityGeoId: data.localityGeoId !== undefined ? data.localityGeoId : existing.localityGeoId,
+    });
     return runLeadMutation(tenantId, targetDb, async (exec) => {
       const updated = await leadsRepo.updateLead(tenantId, leadId, data, userId, exec);
       if (!updated) {

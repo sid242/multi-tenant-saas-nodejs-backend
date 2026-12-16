@@ -60,6 +60,12 @@ router.get(
 );
 
 router.get(
+  '/org-options',
+  requireAnyPermission(['leads:read', 'leads:create', 'leads:update']),
+  controller.listOrgOptions,
+);
+
+router.get(
   '/summary',
   requirePermission('leads:read'),
   requirePolicy({ resource: 'leads', action: 'read' }),

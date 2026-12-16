@@ -20,13 +20,18 @@ export function registerLeadsDocs(registry: OpenAPIRegistry): void {
     createLeadDto.extend({
       id: z.string().uuid(),
       tenantId: z.string().uuid(),
-      departmentId: z.string().nullable(),
-      regionId: z.string().nullable(),
       departmentScopeId: z.string().uuid().nullable(),
       shiftId: z.string().uuid().nullable(),
+      countryGeoId: z.number().nullable(),
       stateGeoId: z.number().nullable(),
       districtGeoId: z.number().nullable(),
       localityGeoId: z.number().nullable(),
+      departmentName: z.string().nullable().optional(),
+      shiftName: z.string().nullable().optional(),
+      countryName: z.string().nullable().optional(),
+      stateName: z.string().nullable().optional(),
+      districtName: z.string().nullable().optional(),
+      localityName: z.string().nullable().optional(),
       currency: z.string().nullable(),
       phone: z.string().nullable(),
       company: z.string().nullable(),
@@ -47,7 +52,7 @@ export function registerLeadsDocs(registry: OpenAPIRegistry): void {
     tags: ['Leads'],
     security: [{ [bearerAuth.name]: [] }],
     description:
-      'Requires the leads optional module and tenant PBAC policy. OWNER bypasses PBAC; write bypasses are audited. Legacy departmentId and regionId remain descriptive compatibility fields. Structured departmentScopeId, shiftId and geo fields control new scope templates. Value is stored in minor currency units; old rows with unknown currency remain null.',
+      'Requires the leads optional module and tenant PBAC policy. OWNER bypasses PBAC; write bypasses are audited. Structured departmentScopeId, shiftId, and geo fields control organization and geographic PBAC scoping. Value is stored in minor currency units.',
   };
   const errors = {
     400: errorResponse('Invalid input or assignee'),

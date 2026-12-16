@@ -181,6 +181,22 @@ describe('Task Management Domain & DTO Unit Tests (Revised Spec)', () => {
     assert.equal(checklist.title, 'Verify PR');
     assert.equal(checklist.position, 1);
 
+    const deptId = '33333333-3333-4333-8333-333333333333';
+    const deptTask = createTaskDto.parse({
+      title: 'Team Sync',
+      visibility: 'DEPARTMENT',
+      departmentId: deptId,
+    });
+    assert.equal(deptTask.visibility, 'DEPARTMENT');
+    assert.equal(deptTask.departmentId, deptId);
+
+    const calQuery = calendarTasksQueryDto.parse({
+      start: '2026-12-01T00:00:00Z',
+      end: '2026-12-31T00:00:00Z',
+      departmentId: deptId,
+    });
+    assert.equal(calQuery.departmentId, deptId);
+
     const reminder = createTaskReminderDto.parse({
       remindAt: '2026-12-20T09:00:00Z',
       channel: 'EMAIL',

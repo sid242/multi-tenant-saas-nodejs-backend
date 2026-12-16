@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/pg-core';
 
 import { db } from '@/config/db';
 import { GEO_LEVEL, geoEntities } from '@/db/geo';
+import { AppError } from '@/lib/errors';
 
 import type { ListPlatformGeoQuery } from './geo.dto';
 
@@ -125,6 +126,82 @@ export async function findByIds(ids: number[]) {
     .from(geoEntities)
     .where(and(inArray(geoEntities.id, ids), eq(geoEntities.isActive, true)));
   return rows ?? [];
+}
+
+/**
+ * Resolves display names for a batch of Geo entity IDs.
+ */
+export async function getGeoNameMap(
+  ids: Array<number | null | undefined>,
+): Promise<Map<number, string>> {
+  const uniqueIds = Array.from(
+    new Set(
+      ids.filter((id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0),
+    ),
+  );
+  const map = new Map<number, string>();
+  if (uniqueIds.length === 0) return map;
+  const rows = await findByIds(uniqueIds).catch(() => []);
+  for (const row of rows) map.set(row.id, row.name);
+  return map;
+}
+
+/**
+ * Validates optional Geo hierarchy IDs against geo.geo_entities (when reference data is present).
+ */
+export async function validateGeoHierarchy(geo: {
+  countryGeoId?: number | null;
+  stateGeoId?: number | null;
+  districtGeoId?: number | null;
+  localityGeoId?: number | null;
+}): Promise<void> {
+  const requestedIds = [
+    geo.countryGeoId,
+    geo.stateGeoId,
+    geo.districtGeoId,
+    geo.localityGeoId,
+  ].filter((id): id is number => typeof id === 'number' && id > 0);
+  if (requestedIds.length === 0) return;
+  if (!(await isGeoReady().catch(() => false))) return;
+
+  const entities = await findByIds(requestedIds);
+  const byId = new Map(entities.map((e) => [e.id, e]));
+
+  if (geo.countryGeoId) {
+    const country = byId.get(geo.countryGeoId);
+    if (!country || country.levelId !== GEO_LEVEL.COUNTRY) {
+      throw AppError.badRequest('Invalid country selection');
+    }
+  }
+  if (geo.stateGeoId) {
+    const state = byId.get(geo.stateGeoId);
+    if (!state || state.levelId !== GEO_LEVEL.STATE) {
+      throw AppError.badRequest('Invalid state selection');
+    }
+    if (geo.countryGeoId && state.parentId !== geo.countryGeoId) {
+      throw AppError.badRequest('Selected state does not belong to selected country');
+    }
+  }
+  if (geo.districtGeoId) {
+    const district = byId.get(geo.districtGeoId);
+    if (!district || district.levelId !== GEO_LEVEL.DISTRICT) {
+      throw AppError.badRequest('Invalid district selection');
+    }
+    if (geo.stateGeoId && district.parentId !== geo.stateGeoId) {
+      throw AppError.badRequest('Selected district does not belong to selected state');
+    }
+  }
+  if (geo.localityGeoId) {
+    const locality = byId.get(geo.localityGeoId);
+    if (
+      !locality ||
+      ![GEO_LEVEL.CITY, GEO_LEVEL.VILLAGE, GEO_LEVEL.SUBDISTRICT, GEO_LEVEL.AREA].includes(
+        locality.levelId as 4 | 5 | 6 | 7,
+      )
+    ) {
+      throw AppError.badRequest('Invalid locality selection');
+    }
+  }
 }
 
 /**

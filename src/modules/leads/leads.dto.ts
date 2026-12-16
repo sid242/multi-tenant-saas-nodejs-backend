@@ -12,6 +12,7 @@ export const leadStatusSchema = z.enum([
 export const createLeadDto = z.object({
   departmentScopeId: z.string().uuid().nullable().optional(),
   shiftId: z.string().uuid().nullable().optional(),
+  countryGeoId: z.number().int().positive().nullable().optional(),
   stateGeoId: z.number().int().positive().nullable().optional(),
   districtGeoId: z.number().int().positive().nullable().optional(),
   localityGeoId: z.number().int().positive().nullable().optional(),
@@ -26,8 +27,6 @@ export const createLeadDto = z.object({
   status: leadStatusSchema.default('new'),
   value: z.coerce.number().int().min(0).default(0),
   valueMinor: z.coerce.number().int().min(0).optional(),
-  departmentId: z.string().max(50).optional(),
-  regionId: z.string().max(50).optional(),
   assignedMemberId: z.string().uuid().optional(),
   isConfidential: z.boolean().default(false),
   notes: z.string().max(2000).optional(),
@@ -39,6 +38,7 @@ export const updateLeadDto = z
   .object({
     departmentScopeId: z.string().uuid().nullable().optional(),
     shiftId: z.string().uuid().nullable().optional(),
+    countryGeoId: z.number().int().positive().nullable().optional(),
     stateGeoId: z.number().int().positive().nullable().optional(),
     districtGeoId: z.number().int().positive().nullable().optional(),
     localityGeoId: z.number().int().positive().nullable().optional(),
@@ -54,8 +54,6 @@ export const updateLeadDto = z
     status: leadStatusSchema.optional(),
     value: z.coerce.number().int().min(0).optional(),
     valueMinor: z.coerce.number().int().min(0).optional(),
-    departmentId: z.string().max(50).optional(),
-    regionId: z.string().max(50).optional(),
     assignedMemberId: z.string().uuid().nullable().optional(),
     isConfidential: z.boolean().optional(),
     notes: z.string().max(2000).optional(),
@@ -78,12 +76,11 @@ export type LeadIdParamDto = z.infer<typeof leadIdParamDto>;
 export const leadFiltersDto = z.object({
   departmentScopeId: z.string().uuid().optional(),
   shiftId: z.string().uuid().optional(),
+  countryGeoId: z.coerce.number().int().positive().optional(),
   stateGeoId: z.coerce.number().int().positive().optional(),
   districtGeoId: z.coerce.number().int().positive().optional(),
   localityGeoId: z.coerce.number().int().positive().optional(),
   status: leadStatusSchema.optional(),
-  departmentId: z.string().optional(),
-  regionId: z.string().optional(),
   assignedMemberId: z.string().uuid().optional(),
   search: z.string().max(100).optional(),
 });

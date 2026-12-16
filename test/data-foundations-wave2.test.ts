@@ -338,15 +338,11 @@ test('H2/J9: structured lead scope preserves legacy labels and rejects stale upd
       status: 'new',
       value: 1234,
       isConfidential: false,
-      departmentId: 'legacy-department',
-      regionId: 'legacy-region',
     },
     userId,
   );
   assert.equal(lead.currency, 'INR');
   assert.equal(lead.version, 1);
-  assert.equal(lead.departmentId, 'legacy-department');
-  assert.equal(lead.regionId, 'legacy-region');
   assert.equal(lead.departmentScopeId, null);
   const updated = await leadsService.updateLead(
     tenantId,

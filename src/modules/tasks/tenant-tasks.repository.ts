@@ -279,6 +279,8 @@ export const tenantTasksRepo = {
     const priorities = parseCsv(query.priority);
     if (priorities.length > 0) conditions.push(inArray(tenantTasks.priority, priorities));
 
+    if (query.departmentId) conditions.push(eq(tenantTasks.departmentId, query.departmentId));
+
     if (query.assigneeId) {
       conditions.push(
         sql`EXISTS (SELECT 1 FROM "TaskAssignee" a WHERE a."tenantId" = ${actor.tenantId} AND a."taskId" = ${tenantTasks.id} AND a."memberId" = ${query.assigneeId} AND a."removedAt" IS NULL)`,

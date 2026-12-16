@@ -82,6 +82,12 @@ export const listAssigneeOptions = asyncHandler(async (req: Request, res: Respon
   res.json(AppResponse.ok(options));
 });
 
+export const listOrgOptions = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant!.id;
+  const options = await leadsRepo.listOrgOptions(tenantId, req.db);
+  res.json(AppResponse.ok(options));
+});
+
 export const createLead = asyncHandler(async (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
   const body = (req.valid?.body ?? req.body) as CreateLeadDto;

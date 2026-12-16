@@ -1,4 +1,10 @@
 import { tenantDb } from '@/db/tenancy/context';
+import {
+  listActiveMemberOptions,
+  listDepartmentOptions,
+  resolveDepartmentNameMap,
+  validateOrgScope,
+} from '@/db/tenancy/org-scope';
 import { withTenantTransaction } from '@/db/tenancy/rls';
 import { AppError } from '@/lib/errors';
 import { enforceProposedResource } from '@/modules/access/pbac/context/pbac.resource-scope';
@@ -52,14 +58,43 @@ function versionConflictError(currentTask: unknown): AppError {
   );
 }
 
+async function enrichTasksWithDetails<T extends { id: string; departmentId: string | null }>(
+  tenantId: string,
+  tasks: T[],
+) {
+  if (tasks.length === 0) return [];
+  const [assigneesMap, deptNameMap] = await Promise.all([
+    tenantTasksRepo.findAssigneesMap(
+      tenantId,
+      tasks.map((t) => t.id),
+    ),
+    resolveDepartmentNameMap(
+      tenantId,
+      tasks.map((t) => t.departmentId),
+      tenantDb(),
+    ),
+  ]);
+  return tasks.map((t) => ({
+    ...t,
+    departmentName: t.departmentId ? (deptNameMap.get(t.departmentId) ?? null) : null,
+    assignees: assigneesMap.get(t.id) ?? [],
+  }));
+}
+
+export async function getTenantTaskFormOptions(tenantId: string) {
+  const executor = tenantDb();
+  const [departments, members] = await Promise.all([
+    listDepartmentOptions(tenantId, executor),
+    listActiveMemberOptions(tenantId, executor),
+  ]);
+  return { departments, members };
+}
+
 export async function listTenantTasks(query: ListTasksQueryDto, actor: TenantTaskActor) {
   const { items, total } = await tenantTasksRepo.list(actor, query);
-  const assigneesMap = await tenantTasksRepo.findAssigneesMap(
-    actor.tenantId,
-    items.map((t) => t.id),
-  );
+  const enriched = await enrichTasksWithDetails(actor.tenantId, items);
   return {
-    items: items.map((t) => ({ ...t, assignees: assigneesMap.get(t.id) ?? [] })),
+    items: enriched,
     meta: {
       page: query.page,
       limit: query.limit,
@@ -73,8 +108,8 @@ export async function getTenantTaskById(taskId: string, actor: TenantTaskActor) 
   const task = await tenantTasksRepo.findVisibleById(actor, taskId);
   if (!task) throw AppError.notFound('Task not found');
 
-  const assigneesMap = await tenantTasksRepo.findAssigneesMap(actor.tenantId, [task.id]);
-  return { ...task, assignees: assigneesMap.get(task.id) ?? [] };
+  const [enriched] = await enrichTasksWithDetails(actor.tenantId, [task]);
+  return enriched!;
 }
 
 export async function createTenantTask(dto: CreateTaskDto, actor: TenantTaskActor) {
@@ -86,6 +121,19 @@ export async function createTenantTask(dto: CreateTaskDto, actor: TenantTaskActo
     endsAt: dto.endsAt,
     timezone: dto.timezone,
   });
+
+  let resolvedDepartmentId = dto.departmentId ?? null;
+  if (dto.visibility === 'DEPARTMENT') {
+    if (!resolvedDepartmentId) {
+      resolvedDepartmentId = actor.departmentIds?.[0] ?? null;
+    }
+    if (!resolvedDepartmentId) {
+      throw AppError.badRequest('Department is required for department-visible tasks');
+    }
+  }
+  if (resolvedDepartmentId) {
+    await validateOrgScope(actor.tenantId, { departmentId: resolvedDepartmentId }, tenantDb());
+  }
 
   const assigneeMemberIds: string[] = [];
   if (dto.primaryAssigneeMemberId) assigneeMemberIds.push(dto.primaryAssigneeMemberId);
@@ -111,7 +159,7 @@ export async function createTenantTask(dto: CreateTaskDto, actor: TenantTaskActo
         status: dto.status,
         priority: dto.priority,
         visibility: dto.visibility,
-        departmentId: dto.departmentId ?? null,
+        departmentId: resolvedDepartmentId,
         isAllDay: dto.isAllDay,
         startDate: dto.startDate ?? null,
         dueDate: dto.dueDate ?? null,
@@ -196,8 +244,8 @@ export async function createTenantTask(dto: CreateTaskDto, actor: TenantTaskActo
     metadata: { title: created.title },
   }).catch(() => undefined);
 
-  const assigneesMap = await tenantTasksRepo.findAssigneesMap(actor.tenantId, [created.id]);
-  return { ...created, assignees: assigneesMap.get(created.id) ?? [] };
+  const [enriched] = await enrichTasksWithDetails(actor.tenantId, [created]);
+  return enriched!;
 }
 
 export async function updateTenantTask(taskId: string, dto: UpdateTaskDto, actor: TenantTaskActor) {
@@ -222,6 +270,22 @@ export async function updateTenantTask(taskId: string, dto: UpdateTaskDto, actor
     assertValidStatusTransition(existing.status as TaskStatus, dto.status);
   }
 
+  const nextVisibility = (dto.visibility ?? existing.visibility) as TaskVisibility;
+  let nextDepartmentId = dto.departmentId !== undefined ? dto.departmentId : existing.departmentId;
+  if (nextVisibility === 'DEPARTMENT') {
+    if (!nextDepartmentId) {
+      nextDepartmentId = actor.departmentIds?.[0] ?? null;
+    }
+    if (!nextDepartmentId) {
+      throw AppError.badRequest('Department is required for department-visible tasks');
+    }
+  } else if (dto.visibility !== undefined && dto.departmentId === undefined) {
+    nextDepartmentId = null;
+  }
+  if (nextDepartmentId) {
+    await validateOrgScope(actor.tenantId, { departmentId: nextDepartmentId }, tenantDb());
+  }
+
   const nextIsAllDay = dto.isAllDay ?? existing.isAllDay;
   validateTaskSchedule({
     isAllDay: nextIsAllDay,
@@ -240,7 +304,9 @@ export async function updateTenantTask(taskId: string, dto: UpdateTaskDto, actor
       ...(dto.status !== undefined ? { status: dto.status } : {}),
       ...(dto.priority !== undefined ? { priority: dto.priority } : {}),
       ...(dto.visibility !== undefined ? { visibility: dto.visibility } : {}),
-      ...(dto.departmentId !== undefined ? { departmentId: dto.departmentId } : {}),
+      ...(dto.departmentId !== undefined || dto.visibility !== undefined
+        ? { departmentId: nextDepartmentId }
+        : {}),
       ...(dto.isAllDay !== undefined ? { isAllDay: dto.isAllDay } : {}),
       ...(dto.startDate !== undefined ? { startDate: dto.startDate } : {}),
       ...(dto.dueDate !== undefined ? { dueDate: dto.dueDate } : {}),
@@ -360,8 +426,8 @@ export async function updateTenantTask(taskId: string, dto: UpdateTaskDto, actor
     return row;
   });
 
-  const assigneesMap = await tenantTasksRepo.findAssigneesMap(actor.tenantId, [updated.id]);
-  return { ...updated, assignees: assigneesMap.get(updated.id) ?? [] };
+  const [enriched] = await enrichTasksWithDetails(actor.tenantId, [updated]);
+  return enriched!;
 }
 
 export async function changeTenantTaskStatus(
@@ -474,8 +540,8 @@ export async function restoreTenantTask(
     return row;
   });
 
-  const assigneesMap = await tenantTasksRepo.findAssigneesMap(actor.tenantId, [restored.id]);
-  return { ...restored, assignees: assigneesMap.get(restored.id) ?? [] };
+  const [enriched] = await enrichTasksWithDetails(actor.tenantId, [restored]);
+  return enriched!;
 }
 
 export async function duplicateTenantTask(taskId: string, actor: TenantTaskActor) {

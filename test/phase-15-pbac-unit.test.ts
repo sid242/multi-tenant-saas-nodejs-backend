@@ -112,6 +112,52 @@ describe('Phase 15: Policy-Based Authorization (PBAC) Unit Tests', () => {
       assert.equal(parsed.page, 2);
       assert.equal(parsed.limit, 10);
     });
+
+    it('strips legacy departmentId/regionId and validates org & geo hierarchy fields', () => {
+      const deptId = '11111111-1111-4111-8111-111111111111';
+      const shiftId = '22222222-2222-4222-8222-222222222222';
+      const parsedCreate = createLeadDto.parse({
+        name: 'Geo Org Lead',
+        email: 'geo@acme.com',
+        departmentId: 'legacy-dept',
+        regionId: 'legacy-region',
+        departmentScopeId: deptId,
+        shiftId,
+        countryGeoId: 101,
+        stateGeoId: 24,
+        districtGeoId: 474,
+        localityGeoId: 9001,
+      } as Record<string, unknown>);
+
+      assert.equal('departmentId' in parsedCreate, false);
+      assert.equal('regionId' in parsedCreate, false);
+      assert.equal(parsedCreate.departmentScopeId, deptId);
+      assert.equal(parsedCreate.shiftId, shiftId);
+      assert.equal(parsedCreate.countryGeoId, 101);
+      assert.equal(parsedCreate.stateGeoId, 24);
+      assert.equal(parsedCreate.districtGeoId, 474);
+      assert.equal(parsedCreate.localityGeoId, 9001);
+
+      const parsedQuery = listLeadsQueryDto.parse({
+        departmentId: 'legacy-dept',
+        regionId: 'legacy-region',
+        departmentScopeId: deptId,
+        shiftId,
+        countryGeoId: '101',
+        stateGeoId: '24',
+        districtGeoId: '474',
+        localityGeoId: '9001',
+      });
+
+      assert.equal('departmentId' in parsedQuery, false);
+      assert.equal('regionId' in parsedQuery, false);
+      assert.equal(parsedQuery.departmentScopeId, deptId);
+      assert.equal(parsedQuery.shiftId, shiftId);
+      assert.equal(parsedQuery.countryGeoId, 101);
+      assert.equal(parsedQuery.stateGeoId, 24);
+      assert.equal(parsedQuery.districtGeoId, 474);
+      assert.equal(parsedQuery.localityGeoId, 9001);
+    });
   });
 
   describe('3. PBAC Middleware Invariants', () => {

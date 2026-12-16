@@ -4,9 +4,16 @@ import { Database } from '@/config/db';
 import { Lead, leads } from '@/db/schema/crm/leads';
 import { tenantMembers } from '@/db/schema/tenancy/tenant-members';
 import { tenantDb } from '@/db/tenancy/context';
-import { attachUsers } from '@/lib/attach-users';
+import {
+  listActiveMemberOptions,
+  listDepartmentOptions,
+  listShiftOptions,
+  resolveDepartmentNameMap,
+  resolveShiftNameMap,
+} from '@/db/tenancy/org-scope';
 import { escapeLike } from '@/lib/utils';
 import { resourceActionFlag } from '@/modules/access/pbac/context/pbac.resource-scope';
+import * as geoRepo from '@/modules/geo/geo.repository';
 
 import { CreateLeadDto, LeadFilters, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadCreateResource } from './leads.policy';
@@ -40,18 +47,57 @@ async function resolveActorMemberId(
   return member?.id;
 }
 
-export type LeadWithValueMinor = Lead & { valueMinor: number };
+export type LeadWithValueMinor = Lead & {
+  valueMinor: number;
+  departmentName?: string | null;
+  shiftName?: string | null;
+  countryName?: string | null;
+  stateName?: string | null;
+  districtName?: string | null;
+  localityName?: string | null;
+};
+
+async function enrichLeads<T extends Lead & { valueMinor: number }>(
+  tenantId: string,
+  rows: T[],
+  targetDb: Database,
+): Promise<Array<T & LeadWithValueMinor>> {
+  if (rows.length === 0) return [];
+  const [deptMap, shiftMap, geoMap] = await Promise.all([
+    resolveDepartmentNameMap(
+      tenantId,
+      rows.map((r) => r.departmentScopeId),
+      targetDb,
+    ),
+    resolveShiftNameMap(
+      tenantId,
+      rows.map((r) => r.shiftId),
+      targetDb,
+    ),
+    geoRepo.getGeoNameMap(
+      rows.flatMap((r) => [r.countryGeoId, r.stateGeoId, r.districtGeoId, r.localityGeoId]),
+    ),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    departmentName: row.departmentScopeId ? (deptMap.get(row.departmentScopeId) ?? null) : null,
+    shiftName: row.shiftId ? (shiftMap.get(row.shiftId) ?? null) : null,
+    countryName: row.countryGeoId ? (geoMap.get(row.countryGeoId) ?? null) : null,
+    stateName: row.stateGeoId ? (geoMap.get(row.stateGeoId) ?? null) : null,
+    districtName: row.districtGeoId ? (geoMap.get(row.districtGeoId) ?? null) : null,
+    localityName: row.localityGeoId ? (geoMap.get(row.localityGeoId) ?? null) : null,
+  }));
+}
 
 function leadWhere(tenantId: string, filters: LeadFilters, scope?: SQL) {
   const filtersByColumn = {
     departmentScopeId: leads.departmentScopeId,
     shiftId: leads.shiftId,
+    countryGeoId: leads.countryGeoId,
     stateGeoId: leads.stateGeoId,
     districtGeoId: leads.districtGeoId,
     localityGeoId: leads.localityGeoId,
     status: leads.status,
-    departmentId: leads.departmentId,
-    regionId: leads.regionId,
     assignedMemberId: leads.assignedMemberId,
   };
   const pattern = filters.search?.trim() ? `%${escapeLike(filters.search.trim())}%` : undefined;
@@ -76,22 +122,18 @@ export class LeadsRepository {
    * Lists active workspace members selectable as lead assignees.
    */
   async listAssigneeOptions(tenantId: string, targetDb: Database = tenantDb()) {
-    const rows = await targetDb
-      .select({
-        id: tenantMembers.id,
-        userId: tenantMembers.userId,
-      })
-      .from(tenantMembers)
-      .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.status, 'ACTIVE')));
-    const enriched = await attachUsers(rows, 'userId', 'user');
-    return enriched
-      .map((row) => ({
-        id: row.id,
-        userId: row.userId,
-        name: [row.user?.firstName, row.user?.lastName].filter(Boolean).join(' ') || null,
-        email: row.user?.email ?? '',
-      }))
-      .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+    return listActiveMemberOptions(tenantId, targetDb);
+  }
+
+  /**
+   * Lists active workspace departments and shifts for lead forms and filters.
+   */
+  async listOrgOptions(tenantId: string, targetDb: Database = tenantDb()) {
+    const [departments, shifts] = await Promise.all([
+      listDepartmentOptions(tenantId, targetDb),
+      listShiftOptions(tenantId, targetDb),
+    ]);
+    return { departments, shifts };
   }
 
   /**
@@ -134,7 +176,9 @@ export class LeadsRepository {
       .where(and(eq(leads.id, leadId), eq(leads.tenantId, tenantId)))
       .limit(1);
 
-    return record ?? null;
+    if (!record) return null;
+    const [enriched] = await enrichLeads(tenantId, [record], targetDb);
+    return enriched ?? null;
   }
 
   /**
@@ -171,8 +215,10 @@ export class LeadsRepository {
       .limit(limit)
       .offset(offset);
 
+    const enrichedItems = await enrichLeads(tenantId, items ?? [], targetDb);
+
     return {
-      items: items ?? [],
+      items: enrichedItems,
       total,
       page,
       limit,
@@ -220,10 +266,9 @@ export class LeadsRepository {
         company: data.company,
         status: data.status,
         value: resolvedValue,
-        departmentId: data.departmentId,
-        regionId: data.regionId,
         departmentScopeId: resource.departmentScopeId,
         shiftId: resource.shiftId,
+        countryGeoId: data.countryGeoId,
         stateGeoId: data.stateGeoId,
         districtGeoId: data.districtGeoId,
         localityGeoId: data.localityGeoId,
@@ -242,7 +287,12 @@ export class LeadsRepository {
       throw new Error('Failed to create lead');
     }
 
-    return { ...created, valueMinor: created.value };
+    const [enriched] = await enrichLeads(
+      tenantId,
+      [{ ...created, valueMinor: created.value }],
+      targetDb,
+    );
+    return enriched!;
   }
 
   /**
@@ -270,11 +320,10 @@ export class LeadsRepository {
     if (data.status !== undefined) updateValues.status = data.status;
     const resolvedValue = data.valueMinor ?? data.value;
     if (resolvedValue !== undefined) updateValues.value = resolvedValue;
-    if (data.departmentId !== undefined) updateValues.departmentId = data.departmentId;
-    if (data.regionId !== undefined) updateValues.regionId = data.regionId;
     if (data.departmentScopeId !== undefined)
       updateValues.departmentScopeId = data.departmentScopeId;
     if (data.shiftId !== undefined) updateValues.shiftId = data.shiftId;
+    if (data.countryGeoId !== undefined) updateValues.countryGeoId = data.countryGeoId;
     if (data.stateGeoId !== undefined) updateValues.stateGeoId = data.stateGeoId;
     if (data.districtGeoId !== undefined) updateValues.districtGeoId = data.districtGeoId;
     if (data.localityGeoId !== undefined) updateValues.localityGeoId = data.localityGeoId;
@@ -295,7 +344,13 @@ export class LeadsRepository {
       )
       .returning();
 
-    return updated ? { ...updated, valueMinor: updated.value } : null;
+    if (!updated) return null;
+    const [enriched] = await enrichLeads(
+      tenantId,
+      [{ ...updated, valueMinor: updated.value }],
+      targetDb,
+    );
+    return enriched ?? null;
   }
 
   /**

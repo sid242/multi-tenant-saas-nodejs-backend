@@ -238,6 +238,7 @@ export const calendarTasksQueryDto = z
     end: z.coerce.date(),
     status: z.string().trim().optional(),
     priority: z.string().trim().optional(),
+    departmentId: z.string().uuid().optional(),
     assigneeId: z.string().uuid().optional(),
   })
   .refine((v) => v.end.getTime() >= v.start.getTime(), {

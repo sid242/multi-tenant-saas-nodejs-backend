@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { tenantLimiter } from '@/middleware/rate-limit';
 import { validate } from '@/middleware/validate';
 import { requireAuth } from '@/modules/access/guards/auth';
-import { requirePermission } from '@/modules/access/guards/rbac';
+import { requireAnyPermission, requirePermission } from '@/modules/access/guards/rbac';
 import { requireTenant } from '@/modules/access/guards/tenant';
 import { requireResourcePolicy } from '@/modules/access/pbac/context/pbac.resource-scope';
 
@@ -27,6 +27,16 @@ router.get(
   requireResourcePolicy({ resource: 'tasks', action: 'read' }),
   validate({ query: dto.listTasksQueryDto }),
   controller.listTasks,
+);
+router.get(
+  '/form-options',
+  requireAnyPermission([
+    TASK_PERMISSION_KEYS.READ,
+    TASK_PERMISSION_KEYS.CREATE,
+    TASK_PERMISSION_KEYS.UPDATE,
+    TASK_PERMISSION_KEYS.ASSIGN,
+  ]),
+  controller.getFormOptions,
 );
 router.get(
   '/summary',
