@@ -833,3 +833,73 @@ test('Multi-Tenant Edge Case 12: Production RLS defaults on for shared tenants a
     (env as { NODE_ENV: string }).NODE_ENV = originalNodeEnv;
   }
 });
+
+test('Multi-Tenant Edge Case 13: Rejects x-tenant-id header vs req.params.tenantId mismatch for multi-tenant user', async (t) => {
+  if (!dbConnected) {
+    t.skip('Database offline - skipping DB-dependent Edge Case 13');
+    return;
+  }
+
+  const [user] = await db
+    .insert(users)
+    .values({
+      email: `dual-tenant-${Date.now()}@example.com`,
+      firstName: 'Dual',
+      lastName: 'Member',
+      passwordHash: '$2a$12$dummyhashfordualtenanttest000000000000000000000000000',
+      status: 'ACTIVE',
+    })
+    .returning();
+  const [tenantA] = await db
+    .insert(tenants)
+    .values({ name: 'Tenant A', slug: `tenant-a-${Date.now()}`, status: 'ACTIVE' })
+    .returning();
+  const [tenantB] = await db
+    .insert(tenants)
+    .values({ name: 'Tenant B', slug: `tenant-b-${Date.now()}`, status: 'ACTIVE' })
+    .returning();
+  assert.ok(user && tenantA && tenantB);
+
+  try {
+    await db.insert(tenantMembers).values([
+      { tenantId: tenantA.id, userId: user.id, status: 'ACTIVE' },
+      { tenantId: tenantB.id, userId: user.id, status: 'ACTIVE' },
+    ]);
+
+    const bffSecret = env.BFF_SHARED_SECRET ?? 'test-bff-secret-for-unit-check';
+    const originalBffSecret = env.BFF_SHARED_SECRET;
+    (env as { BFF_SHARED_SECRET?: string }).BFF_SHARED_SECRET = bffSecret;
+    const reqMismatch = {
+      method: 'GET',
+      user: { id: user.id, status: 'ACTIVE' },
+      headers: {
+        'x-tenant-id': tenantA.slug,
+        'x-bff-secret': bffSecret,
+      },
+      params: { tenantId: tenantB.id },
+      query: {},
+    } as unknown as Parameters<typeof resolveTenantContext>[0];
+
+    try {
+      let caughtErr: unknown = null;
+      await resolveTenantContext(
+        reqMismatch,
+        {} as Parameters<typeof resolveTenantContext>[1],
+        (err?: unknown) => {
+          caughtErr = err ?? null;
+        },
+      );
+
+      assert.ok(caughtErr instanceof AppError);
+      assert.equal(caughtErr.status, 403);
+      assert.equal(caughtErr.code, 'TENANT_CONTEXT_MISMATCH');
+      assert.equal(reqMismatch.tenant, undefined);
+    } finally {
+      (env as { BFF_SHARED_SECRET?: string }).BFF_SHARED_SECRET = originalBffSecret;
+    }
+  } finally {
+    await db.delete(tenantMembers).where(eq(tenantMembers.userId, user.id));
+    await db.delete(tenants).where(inArray(tenants.id, [tenantA.id, tenantB.id]));
+    await db.delete(users).where(eq(users.id, user.id));
+  }
+});

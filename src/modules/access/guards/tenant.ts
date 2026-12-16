@@ -311,6 +311,22 @@ export async function resolveTenantContext(
       return next(AppError.notFound('Tenant organization not found'));
     }
 
+    const requestedParam =
+      typeof req.params?.tenantId === 'string' ? req.params.tenantId.trim().toLowerCase() : '';
+    if (
+      requestedParam &&
+      requestedParam !== tenant.id.toLowerCase() &&
+      requestedParam !== tenant.slug.toLowerCase()
+    ) {
+      return next(
+        new AppError(
+          403,
+          'Workspace context mismatch between request scope and route parameter',
+          'TENANT_CONTEXT_MISMATCH',
+        ),
+      );
+    }
+
     if (tenant.status !== 'ACTIVE' && tenant.status !== 'TRIALING') {
       return next(AppError.forbidden(`Tenant is currently ${tenant.status.toLowerCase()}`));
     }
