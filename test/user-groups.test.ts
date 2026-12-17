@@ -140,7 +140,11 @@ test('requirePlatformPermission enforces platform group authorization', async ()
   // 1. Super Admin bypass
   let superAdminCalled = false;
   await middleware(
-    { staff: { id, roleId: id, roleKey: 'SUPER_ADMIN', permissions: [] } } as unknown as Request,
+    {
+      method: 'POST',
+      path: '/groups',
+      staff: { id, roleId: id, roleKey: 'SUPER_ADMIN', permissions: [] },
+    } as unknown as Request,
     {} as Response,
     (err?: unknown) => {
       assert.ifError(err);
@@ -153,6 +157,8 @@ test('requirePlatformPermission enforces platform group authorization', async ()
   let staffCalled = false;
   await middleware(
     {
+      method: 'POST',
+      path: '/groups',
       staff: { id, roleId: id, roleKey: 'STAFF', permissions: ['platform_groups:create'] },
     } as unknown as Request,
     {} as Response,
@@ -167,6 +173,8 @@ test('requirePlatformPermission enforces platform group authorization', async ()
   let errorCaught: unknown = null;
   await middleware(
     {
+      method: 'POST',
+      path: '/groups',
       staff: { id, roleId: id, roleKey: 'STAFF', permissions: ['platform_groups:read'] },
     } as unknown as Request,
     {} as Response,
