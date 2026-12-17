@@ -1,7 +1,8 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 
 import { db } from '@/config/db';
 import { publicUser, users, type NewUser, type PublicUser } from '@/db/schema/index';
+import { escapeLike } from '@/lib/utils';
 import { platformPolicyWhere } from '@/modules/access/pbac/context/platform-policy.context';
 import type { ListUsersQueryDto } from '@/modules/identity/users/users.dto';
 
@@ -44,20 +45,42 @@ export interface PaginatedUsersResult {
 export async function findPaginated({
   page,
   limit,
+  search,
+  q,
+  status,
 }: ListUsersQueryDto): Promise<PaginatedUsersResult> {
   const scope = platformPolicyWhere('platform_users');
+  const conditions: (SQL | undefined)[] = [scope];
+
+  if (status && status !== 'ALL') {
+    conditions.push(eq(users.status, status));
+  }
+
+  const term = (search ?? q ?? '').trim();
+  if (term) {
+    const pattern = `%${escapeLike(term)}%`;
+    conditions.push(
+      or(
+        ilike(users.email, pattern),
+        ilike(users.firstName, pattern),
+        ilike(users.lastName, pattern),
+      ),
+    );
+  }
+
+  const whereClause = and(...conditions);
   const [items, totalResult] = await Promise.all([
     db
       .select(publicUser)
       .from(users)
-      .where(scope)
+      .where(whereClause)
       .orderBy(desc(users.createdAt))
       .offset((page - 1) * limit)
       .limit(limit),
     db
       .select({ count: sql<number>`count(*)::int` })
       .from(users)
-      .where(scope),
+      .where(whereClause),
   ]);
 
   const total = totalResult[0]?.count ?? 0;

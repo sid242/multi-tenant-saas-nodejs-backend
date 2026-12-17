@@ -11,11 +11,14 @@ import {
   PolicyConditionTree,
   PolicyEvaluationContext,
 } from '@/modules/access/pbac/engine/pbac.types';
+import {
+  buildTemplateConditionTree,
+  normalizePolicyConditions,
+} from '@/modules/access/pbac/pbac-conditions';
 import { pbacService } from '@/modules/access/pbac/pbac.service';
 import {
   arePolicyConditionsValid,
   isValidAction,
-  PBAC_REGISTRY,
 } from '@/modules/access/pbac/registry/pbac.registry';
 import { arePlatformPolicyConditionsValid } from '@/modules/access/pbac/registry/platform-pbac.registry';
 import { rbacRepo } from '@/modules/access/rbac/rbac.repository';
@@ -25,6 +28,7 @@ import * as platformRepo from '@/modules/platform/platform.repository';
 import {
   CreatePolicyDto,
   CreatePolicyFromTemplateDto,
+  EvaluatePlatformPolicyDto,
   EvaluatePolicyDto,
   isValidPlatformPolicyTarget,
   ListPoliciesQueryDto,
@@ -33,12 +37,18 @@ import {
 } from './policies.dto';
 import { policiesRepo } from './policies.repository';
 
-function validatePolicy(resource: string, action: string, conditions: unknown): void {
-  if (!isValidAction(resource, action) || !arePolicyConditionsValid(resource, conditions)) {
+function validatePolicy(
+  resource: string,
+  action: string,
+  conditions: unknown,
+): PolicyConditionTree {
+  const normalized = normalizePolicyConditions(resource, conditions) as PolicyConditionTree;
+  if (!isValidAction(resource, action) || !arePolicyConditionsValid(resource, normalized)) {
     throw AppError.badRequest(
       'Policy contains an invalid action, attribute, operator or condition tree',
     );
   }
+  return normalized;
 }
 
 async function safeAuditLog(data: {
@@ -58,138 +68,6 @@ async function safeAuditLog(data: {
     result: 'success',
     metadata: data.metadata,
   });
-}
-
-function buildTemplateConditionTree(
-  templateKey: PolicyTemplateKey,
-  resource: string,
-): PolicyConditionTree {
-  const entityType = resource === 'leads' ? 'Lead' : resource;
-  const ownAttrByResource: Record<string, string> = {
-    activity: 'resource.actorMemberId',
-    members: 'resource.id',
-    invitations: 'resource.invitedByMemberId',
-    onboarding: 'resource.updatedByMemberId',
-  };
-  const ownAttr = ownAttrByResource[resource] ?? 'resource.createdByMemberId';
-  const ownCond = {
-    attribute: ownAttr,
-    operator: '$eq' as const,
-    value: 'actor.memberId',
-  };
-  const assignedCond = {
-    any: [
-      ...(PBAC_REGISTRY.resources
-        .find((entry) => entry.resource === resource)
-        ?.attributes.some((field) => field.path === 'resource.assignedMemberId')
-        ? [
-            {
-              attribute: 'resource.assignedMemberId',
-              operator: '$eq' as const,
-              value: 'actor.memberId',
-            },
-          ]
-        : []),
-      {
-        attribute: 'resource.id',
-        operator: '$assignedTo' as const,
-        value: entityType,
-      },
-    ],
-  };
-  const deptCond = {
-    attribute:
-      resource === 'leads'
-        ? 'resource.departmentScopeId'
-        : resource === 'members'
-          ? 'resource.primaryDepartmentId'
-          : 'resource.departmentId',
-    operator: '$in' as const,
-    value: 'actor.departmentIds',
-  };
-  const shiftCond = {
-    attribute: 'resource.shiftId',
-    operator: '$in' as const,
-    value: 'actor.shiftIds',
-  };
-
-  switch (templateKey) {
-    case 'OWN':
-      return ownCond;
-    case 'ASSIGNED':
-      return assignedCond;
-    case 'OWN_OR_ASSIGNED':
-      return { any: [ownCond, assignedCond] };
-    case 'TEAM':
-      if (
-        [
-          'files',
-          'groups',
-          'addresses',
-          'reports',
-          'email-templates',
-          'email-delivery-logs',
-          'email-suppressions',
-          'api-keys',
-          'webhooks',
-          'support-tickets',
-          'chat',
-          'members',
-          'invitations',
-          'policies',
-          'whatsapp-templates',
-          'whatsapp-campaigns',
-          'whatsapp-accounts',
-          'whatsapp-contacts',
-          'activity',
-        ].includes(resource)
-      )
-        return {
-          attribute: ownAttr,
-          operator: '$in',
-          value: 'actor.teamMemberIds',
-        };
-      return {
-        attribute: 'resource.assignedMemberId',
-        operator: '$inTeamOf',
-        value: 'actor.memberId',
-      };
-    case 'DEPARTMENT':
-      return deptCond;
-    case 'SHIFT':
-      return shiftCond;
-    case 'GEO':
-      if (resource === 'leads')
-        return {
-          any: ['countryGeoId', 'stateGeoId', 'districtGeoId', 'localityGeoId'].map((key) => ({
-            attribute: `resource.${key}`,
-            operator: '$in' as const,
-            value: 'actor.geoIds',
-          })),
-        };
-      if (resource === 'addresses')
-        return {
-          any: ['stateGeoId', 'districtGeoId', 'localityGeoId'].map((key) => ({
-            attribute: `resource.${key}`,
-            operator: '$in' as const,
-            value: 'actor.geoIds',
-          })),
-        };
-      return {
-        attribute: 'resource.regionId',
-        operator: '$in',
-        value: 'actor.geoIds',
-      };
-    case 'DEPARTMENT_AND_SHIFT':
-      return { all: [deptCond, shiftCond] };
-    case 'ALL':
-      if (resource === 'roles') return { always: true };
-      return {
-        attribute: 'resource.tenantId',
-        operator: '$eq',
-        value: 'actor.tenantId',
-      };
-  }
 }
 
 /**
@@ -221,13 +99,17 @@ export class PoliciesService {
    * Creates policy.
    */
   async createPolicy(tenantId: string, data: CreatePolicyDto, userId?: string): Promise<Policy> {
-    validatePolicy(data.resource, data.action, data.conditions);
+    const normalizedConditions = validatePolicy(data.resource, data.action, data.conditions);
     const existing = await policiesRepo.findPolicyByName(tenantId, data.name);
     if (existing) {
       throw AppError.conflict(`Policy with name '${data.name}' already exists in this workspace`);
     }
 
-    const created = await policiesRepo.createPolicy(tenantId, data, userId);
+    const created = await policiesRepo.createPolicy(
+      tenantId,
+      { ...data, conditions: normalizedConditions },
+      userId,
+    );
 
     await safeAuditLog({
       tenantId,
@@ -282,8 +164,9 @@ export class PoliciesService {
     userId?: string,
   ): Promise<Policy> {
     const before = await this.getPolicyById(tenantId, policyId);
-    validatePolicy(
-      data.resource ?? before.resource,
+    const effectiveResource = data.resource ?? before.resource;
+    const normalizedConditions = validatePolicy(
+      effectiveResource,
       data.action ?? before.action,
       data.conditions ?? before.conditions,
     );
@@ -295,7 +178,15 @@ export class PoliciesService {
       }
     }
 
-    const updated = await policiesRepo.updatePolicy(tenantId, policyId, data, userId);
+    const updated = await policiesRepo.updatePolicy(
+      tenantId,
+      policyId,
+      {
+        ...data,
+        ...(data.conditions !== undefined ? { conditions: normalizedConditions } : {}),
+      },
+      userId,
+    );
     if (!updated) {
       throw AppError.notFound('Policy not found');
     }
@@ -442,10 +333,10 @@ export class PoliciesService {
       env: { currentTime: new Date() },
     };
 
-    // If an ad-hoc condition tree was provided, test it directly
+    // If an ad-hoc condition tree was provided, normalize & test it directly
     if (input.conditions) {
-      validatePolicy(input.resource, input.action, input.conditions);
-      const matched = evaluateConditionTree(input.conditions as PolicyConditionTree, context);
+      const normalizedConditions = validatePolicy(input.resource, input.action, input.conditions);
+      const matched = evaluateConditionTree(normalizedConditions, context);
       const effect = input.effect ?? 'allow';
       return {
         allowed: matched && effect === 'allow',
@@ -465,16 +356,22 @@ export class PoliciesService {
 
     if (input.policyId) {
       const policy = await this.getPolicyById(tenantId, input.policyId);
-      return evaluatePolicies([policy], context);
+      const normalized = {
+        ...policy,
+        conditions: normalizePolicyConditions(policy.resource, policy.conditions),
+      };
+      return evaluatePolicies([normalized], context);
     }
 
     if (input.roleId) {
       const policies = await this.getPoliciesForRole(tenantId, input.roleId);
-      const filtered = policies.filter(
-        (p) =>
-          (p.resource === input.resource || p.resource === '*') &&
-          (p.action === input.action || p.action === '*'),
-      );
+      const filtered = policies
+        .filter(
+          (p) =>
+            (p.resource === input.resource || p.resource === '*') &&
+            (p.action === input.action || p.action === '*'),
+        )
+        .map((p) => ({ ...p, conditions: normalizePolicyConditions(p.resource, p.conditions) }));
       return evaluatePolicies(filtered, context);
     }
 
@@ -486,7 +383,96 @@ export class PoliciesService {
       page: 1,
       limit: 100,
     });
-    return evaluatePolicies(allTenantPolicies.items, context);
+    return evaluatePolicies(
+      allTenantPolicies.items.map((p) => ({
+        ...p,
+        conditions: normalizePolicyConditions(p.resource, p.conditions),
+      })),
+      context,
+    );
+  }
+
+  /**
+   * Dry-run evaluation endpoint for Platform PBAC testing panel.
+   */
+  async dryRunPlatformEvaluation(input: EvaluatePlatformPolicyDto): Promise<EvaluationResult> {
+    const actor: ActorContext = {
+      userId: input.actor?.userId ?? 'dry-run-staff',
+      memberId: input.actor?.memberId ?? 'dry-run-staff',
+      roleKeys: input.actor?.roleKeys ?? [],
+      tenantId: undefined,
+      departmentId: input.actor?.departmentId ?? null,
+      primaryDepartmentId: input.actor?.primaryDepartmentId ?? null,
+      departmentIds: input.actor?.departmentIds ?? [],
+      shiftId: input.actor?.shiftId ?? null,
+      shiftIds: input.actor?.shiftIds ?? [],
+      geoIds: input.actor?.geoIds ?? [],
+      geoStateIds: input.actor?.geoStateIds ?? [],
+      geoDistrictIds: input.actor?.geoDistrictIds ?? [],
+      geoLocalityIds: input.actor?.geoLocalityIds ?? [],
+      teamMemberIds: input.actor?.teamMemberIds ?? null,
+      groupIds: input.actor?.groupIds ?? [],
+      groupSlugs: input.actor?.groupSlugs ?? [],
+      regionId: input.actor?.regionId ?? null,
+      attributes: input.actor?.attributes ?? {},
+    };
+
+    const context: PolicyEvaluationContext = {
+      actor,
+      resource: input.record ?? {},
+      env: { currentTime: new Date() },
+    };
+
+    if (input.conditions) {
+      if (
+        !isValidPlatformPolicyTarget(input.resource, input.action) ||
+        !arePlatformPolicyConditionsValid(input.resource, input.conditions)
+      ) {
+        throw AppError.badRequest(
+          'Platform policies require a valid target and supported typed conditions',
+        );
+      }
+      const matched = evaluateConditionTree(input.conditions as PolicyConditionTree, context);
+      const effect = input.effect ?? 'allow';
+      return {
+        allowed: matched && effect === 'allow',
+        effect: matched ? effect : 'default_deny',
+        traces: [
+          {
+            policyId: input.policyId ?? 'dry-run-adhoc',
+            policyName: 'Dry Run Condition Test',
+            effect,
+            priority: 0,
+            matched,
+            reason: matched ? 'Condition satisfied' : 'Condition not satisfied',
+          },
+        ],
+      };
+    }
+
+    if (input.policyId) {
+      const policy = await this.getPlatformPolicyById(input.policyId);
+      return evaluatePolicies([policy], context);
+    }
+
+    if (input.roleId) {
+      const policies = await this.getPoliciesForPlatformRole(input.roleId);
+      const filtered = policies.filter(
+        (p) =>
+          (p.resource === input.resource || p.resource === '*') &&
+          (p.action === input.action || p.action === '*'),
+      );
+      return evaluatePolicies(filtered, context);
+    }
+
+    const allPlatformPolicies = await this.listPlatformPolicies({
+      resource: input.resource,
+      action: input.action,
+      isActive: true,
+      page: 1,
+      limit: 100,
+    });
+    return evaluatePolicies(allPlatformPolicies.items, context);
   }
 
   // ==========================================

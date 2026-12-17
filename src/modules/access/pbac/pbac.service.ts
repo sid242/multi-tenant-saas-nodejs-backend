@@ -20,16 +20,21 @@ import {
   PBAC_REGISTRY,
 } from '@/modules/access/pbac/registry/pbac.registry';
 
+import { normalizePolicyConditions } from './pbac-conditions';
+
 const PBAC_CACHE_TTL = 300; // 5 minutes
 const LEGACY_RESOURCE_ALIASES: ReadonlyMap<string, string> = new Map([
   ['whatsapp_templates', 'whatsapp-templates'],
   ['whatsapp_conversations', 'whatsapp-conversations'],
 ]);
 
-/** Exact legacy module names retain their grants/denies during compatible rollout. */
+/** Exact legacy module names and `{ scope }` conditions retain their grants/denies cleanly. */
 function canonicalStoredPolicy(policy: Policy): Policy {
-  const resource = LEGACY_RESOURCE_ALIASES.get(policy.resource);
-  return resource ? { ...policy, resource } : policy;
+  const resource = LEGACY_RESOURCE_ALIASES.get(policy.resource) ?? policy.resource;
+  const conditions = normalizePolicyConditions(resource, policy.conditions);
+  return resource !== policy.resource || conditions !== policy.conditions
+    ? { ...policy, resource, conditions }
+    : policy;
 }
 
 function getRolePoliciesCacheKey(tenantId: string, roleId: string): string {

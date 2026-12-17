@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { normalizePolicyConditions } from '@/modules/access/pbac/pbac-conditions';
 import {
   arePolicyConditionsValid,
   isValidAction,
@@ -30,6 +31,12 @@ export const conditionOperatorSchema = z.enum([
 export const alwaysConditionSchema = z
   .object({
     always: z.literal(true),
+  })
+  .strict();
+
+export const legacyScopeConditionSchema = z
+  .object({
+    scope: z.string().trim().min(1).max(60),
   })
   .strict();
 
@@ -82,7 +89,7 @@ export function getTreeStats(tree: unknown, currentDepth = 1): { depth: number; 
     return { depth: currentDepth, count: 0 };
   }
 
-  if ('always' in tree) {
+  if ('always' in tree || 'scope' in tree) {
     return { depth: currentDepth, count: 1 };
   }
 
@@ -112,7 +119,12 @@ export function getTreeStats(tree: unknown, currentDepth = 1): { depth: number; 
 }
 
 export const policyConditionsSchema = z
-  .union([alwaysConditionSchema, attributeConditionSchema, conditionRuleSchema])
+  .union([
+    alwaysConditionSchema,
+    legacyScopeConditionSchema,
+    attributeConditionSchema,
+    conditionRuleSchema,
+  ])
   .superRefine((val, ctx) => {
     const stats = getTreeStats(val, 1);
     if (stats.depth > 5) {
@@ -150,10 +162,17 @@ export const createPolicyDto = z
     message: 'Action is not valid for the specified resource',
     path: ['action'],
   })
-  .refine((data) => arePolicyConditionsValid(data.resource, data.conditions), {
-    message: 'Condition attributes or operators are not valid for this resource',
-    path: ['conditions'],
-  });
+  .refine(
+    (data) =>
+      arePolicyConditionsValid(
+        data.resource,
+        normalizePolicyConditions(data.resource, data.conditions),
+      ),
+    {
+      message: 'Condition attributes or operators are not valid for this resource',
+      path: ['conditions'],
+    },
+  );
 
 export type CreatePolicyDto = z.infer<typeof createPolicyDto>;
 
@@ -265,6 +284,8 @@ export const evaluatePolicyDto = z.object({
 });
 
 export type EvaluatePolicyDto = z.infer<typeof evaluatePolicyDto>;
+export const evaluatePlatformPolicyDto = evaluatePolicyDto;
+export type EvaluatePlatformPolicyDto = z.infer<typeof evaluatePlatformPolicyDto>;
 
 export const policyIdParamDto = z.object({
   policyId: z.string().uuid(),

@@ -397,7 +397,8 @@ export async function verifyAuditChain(
   if (fromDate) conditions.push(gte(auditLogs.createdAt, fromDate));
   if (toDate) conditions.push(lte(auditLogs.createdAt, toDate));
 
-  const rows = await primaryDbHandle()
+  const rows = await auditRepo
+    .resolveAuditExecutor(tenantId)
     .select()
     .from(auditLogs)
     .where(and(...conditions))

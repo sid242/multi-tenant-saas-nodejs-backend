@@ -721,8 +721,14 @@ export async function logPlatformAction(data: NewPlatformAuditLog) {
 /**
  * Handles query platform audit logs.
  */
-export async function queryPlatformAuditLogs(filters: QueryPlatformAuditLogsDto) {
+export async function queryPlatformAuditLogs(
+  filters: QueryPlatformAuditLogsDto,
+  actor?: { staffId: string; roleKey?: string },
+) {
   const conditions = [];
+  if (actor?.roleKey === 'SUPPORT_STAFF') {
+    conditions.push(eq(platformAuditLogs.actorStaffId, actor.staffId));
+  }
   if (filters?.actorStaffId)
     conditions.push(eq(platformAuditLogs.actorStaffId, filters.actorStaffId));
   if (filters?.action) conditions.push(eq(platformAuditLogs.action, filters.action));

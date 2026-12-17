@@ -717,6 +717,14 @@ router.get(
   policiesController.getPlatformPolicyRegistry,
 );
 
+router.post(
+  '/policies/evaluate',
+  platformSecurityLimiter,
+  requirePlatformPermission(PLATFORM_PERMISSIONS.ROLES_READ),
+  validate({ body: policiesDto.evaluatePlatformPolicyDto }),
+  policiesController.evaluatePlatformDryRun,
+);
+
 router.get(
   '/policies/:policyId',
   requirePlatformPermission(PLATFORM_PERMISSIONS.ROLES_READ),

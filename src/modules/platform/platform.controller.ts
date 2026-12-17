@@ -365,7 +365,10 @@ export const listSupportSessions = asyncHandler(async (req: Request, res: Respon
 // ==========================================
 
 export const queryAuditLogs = asyncHandler(async (req: Request, res: Response) => {
-  const result = await service.queryAuditLogs(req.valid?.query as QueryPlatformAuditLogsDto);
+  const result = await service.queryAuditLogs(
+    req.valid?.query as QueryPlatformAuditLogsDto,
+    req.staff ? { staffId: req.staff.id, roleKey: req.staff.roleKey } : undefined,
+  );
   AppResponse.ok(result).send(res);
 });
 

@@ -100,14 +100,27 @@ export async function getLoginHistory(
   });
 }
 
-/** Lists users. */
+/** Lists users with pagination, optional search term, and status filter. */
 export const listUsers = ({
   page,
   limit,
-}: ListUsersQueryDto): Promise<userRepo.PaginatedUsersResult> =>
-  cache.wrap(`users:list:${page}:${limit}`, 30, async () => {
-    return userRepo.findPaginated({ page, limit });
+  search,
+  q,
+  status,
+}: ListUsersQueryDto): Promise<userRepo.PaginatedUsersResult> => {
+  const normalizedSearch = (search ?? q ?? '').trim();
+  const normalizedStatus = status && status !== 'ALL' ? status : undefined;
+  const cacheKey = `users:list:${page}:${limit}:${normalizedStatus ?? 'ALL'}:${encodeURIComponent(normalizedSearch)}`;
+
+  return cache.wrap(cacheKey, 30, async () => {
+    return userRepo.findPaginated({
+      page,
+      limit,
+      search: normalizedSearch || undefined,
+      status: normalizedStatus,
+    });
   });
+};
 
 /**
  * Retrieves user by id.

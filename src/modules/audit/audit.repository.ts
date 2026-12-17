@@ -35,7 +35,7 @@ import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource
 
 import { computeAuditRowHash } from './audit.crypto';
 
-function resolveAuditExecutor(tenantId?: string | null, executor?: DbExecutor): DbExecutor {
+export function resolveAuditExecutor(tenantId?: string | null, executor?: DbExecutor): DbExecutor {
   if (executor) return executor;
   if (tenantId) {
     assertTenantScope(tenantId);
@@ -139,14 +139,26 @@ export async function createAuditLog(data: NewAuditLog, executor?: DbExecutor): 
         .where(data.tenantId ? eq(auditLogs.tenantId, data.tenantId) : isNull(auditLogs.tenantId))
         .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
         .limit(1);
-      let createdAt = data.createdAt ?? new Date();
+      let createdAt = data.createdAt ? new Date(data.createdAt) : new Date();
       // Millisecond ties must not let random UUID ordering select an older chain head.
       if (!data.createdAt && lastRow?.createdAt && createdAt <= lastRow.createdAt) {
         createdAt = new Date(lastRow.createdAt.getTime() + 1);
       }
+      const normalized = {
+        ...data,
+        tenantId: data.tenantId ?? null,
+        actorUserId: data.actorUserId ?? null,
+        actorEmail: data.actorEmail ?? null,
+        actorType: data.actorType ?? 'USER',
+        source: data.source ?? 'DIRECT',
+        result: data.result ?? 'SUCCESS',
+        entityType: data.entityType ?? null,
+        entityId: data.entityId ?? null,
+        createdAt,
+      };
       const prevHash = lastRow?.rowHash ?? null;
-      const rowHash = computeAuditRowHash(prevHash, { ...data, createdAt });
-      finalData = { ...data, createdAt, prevHash, rowHash };
+      const rowHash = computeAuditRowHash(prevHash, normalized);
+      finalData = { ...normalized, prevHash, rowHash };
     }
     const [record] = await tx.insert(auditLogs).values(finalData).returning();
     return record!;

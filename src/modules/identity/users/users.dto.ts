@@ -45,6 +45,9 @@ export type ListLoginHistoryQueryDto = z.infer<typeof listLoginHistoryQueryDto>;
 export const listUsersQueryDto = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().trim().max(200).optional(),
+  q: z.string().trim().max(200).optional(),
+  status: z.enum(['PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED', 'ALL']).optional(),
 });
 
 export type ListUsersQueryDto = z.infer<typeof listUsersQueryDto>;

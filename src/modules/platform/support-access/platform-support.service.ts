@@ -375,8 +375,11 @@ export async function listSupportSessions(filters?: ListSupportSessionsQueryDto)
 /**
  * Handles query audit logs.
  */
-export async function queryAuditLogs(filters: QueryPlatformAuditLogsDto) {
-  return platformRepo.queryPlatformAuditLogs(filters);
+export async function queryAuditLogs(
+  filters: QueryPlatformAuditLogsDto,
+  actor?: { staffId: string; roleKey?: string },
+) {
+  return platformRepo.queryPlatformAuditLogs(filters, actor);
 }
 
 // ==========================================

@@ -8,6 +8,7 @@ import { PLATFORM_POLICY_RESOURCES } from '@/modules/access/pbac/registry/platfo
 import {
   CreatePolicyDto,
   CreatePolicyFromTemplateDto,
+  EvaluatePlatformPolicyDto,
   EvaluatePolicyDto,
   ListPoliciesQueryDto,
   UpdatePolicyDto,
@@ -22,6 +23,13 @@ export const getPlatformPolicyRegistry = asyncHandler(async (_req: Request, res:
   AppResponse.ok({ resources: PLATFORM_POLICY_RESOURCES, operators: PBAC_REGISTRY.operators }).send(
     res,
   );
+});
+
+export const evaluatePlatformDryRun = asyncHandler(async (req: Request, res: Response) => {
+  const body = (req.valid?.body ?? req.body) as EvaluatePlatformPolicyDto;
+  const result = await policiesService.dryRunPlatformEvaluation(body);
+
+  AppResponse.ok(result).send(res);
 });
 
 export const createPolicyFromTemplate = asyncHandler(async (req: Request, res: Response) => {
