@@ -268,8 +268,10 @@ export const tenantTasksRepo = {
       or(
         and(gte(tenantTasks.dueDate, startDateStr), lte(tenantTasks.dueDate, endDateStr)),
         and(gte(tenantTasks.startDate, startDateStr), lte(tenantTasks.startDate, endDateStr)),
+        and(lte(tenantTasks.startDate, endDateStr), gte(tenantTasks.dueDate, startDateStr)),
         and(gte(tenantTasks.startsAt, query.start), lte(tenantTasks.startsAt, query.end)),
         and(gte(tenantTasks.endsAt, query.start), lte(tenantTasks.endsAt, query.end)),
+        and(lte(tenantTasks.startsAt, query.end), gte(tenantTasks.endsAt, query.start)),
       )!,
     ];
 

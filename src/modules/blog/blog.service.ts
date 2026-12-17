@@ -31,7 +31,12 @@ export {
   listMedia,
   mediaLocation,
 } from './blog-assets.repository';
-export { listTaxonomy, saveTaxonomy, taxonomySchema } from './blog-taxonomy.repository';
+export {
+  deleteTaxonomy,
+  listTaxonomy,
+  saveTaxonomy,
+  taxonomySchema,
+} from './blog-taxonomy.repository';
 export async function duplicatePost(
   id: string,
   version: number,

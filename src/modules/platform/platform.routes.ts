@@ -245,6 +245,12 @@ router.patch(
   controller.updateRole,
 );
 
+router.delete(
+  '/roles/:id',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.ROLES_MANAGE),
+  controller.deleteRole,
+);
+
 router.get(
   '/permissions',
   requirePlatformPermission(PLATFORM_PERMISSIONS.PERMISSIONS_READ),

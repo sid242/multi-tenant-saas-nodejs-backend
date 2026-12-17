@@ -5,6 +5,7 @@ import { db } from '@/config/db';
 import { logger } from '@/config/logger';
 import { redis } from '@/config/redis';
 import { platformPermissions } from '@/db/schema';
+import { invalidateAuthorizationCache } from '@/lib/authorization-cache';
 import { cache } from '@/lib/cache';
 import { AppError } from '@/lib/errors';
 import { passwordHasher as bcrypt } from '@/lib/password-hasher';
@@ -843,6 +844,64 @@ export async function updateRole(
 
   const permissions = await platformRepo.getRolePermissionKeys(roleId);
   return { ...updated, permissions };
+}
+
+export interface DeleteRoleDeps {
+  findRoleById: typeof platformRepo.findRoleById;
+  countStaffAssignedToRole: typeof platformRepo.countStaffAssignedToRole;
+  deleteRole: typeof platformRepo.deleteRole;
+  logPlatformAction: typeof platformRepo.logPlatformAction;
+  invalidateAuthorizationCache: typeof invalidateAuthorizationCache;
+}
+
+const defaultDeleteRoleDeps: DeleteRoleDeps = {
+  findRoleById: platformRepo.findRoleById,
+  countStaffAssignedToRole: platformRepo.countStaffAssignedToRole,
+  deleteRole: platformRepo.deleteRole,
+  logPlatformAction: platformRepo.logPlatformAction,
+  invalidateAuthorizationCache,
+};
+
+/**
+ * Deletes a custom platform role when no staff accounts are assigned to it.
+ */
+export async function deleteRole(
+  actorStaffId: string,
+  roleId: string,
+  requestId?: string,
+  deps: DeleteRoleDeps = defaultDeleteRoleDeps,
+) {
+  const role = await deps.findRoleById(roleId);
+  if (!role) {
+    throw AppError.notFound('Platform role not found');
+  }
+  if (role.isSystem) {
+    throw AppError.forbidden('System platform roles cannot be deleted');
+  }
+
+  const assignedCount = await deps.countStaffAssignedToRole(roleId);
+  if (assignedCount > 0) {
+    throw AppError.conflict(
+      `Cannot delete role '${role.name}': ${assignedCount} staff account${assignedCount === 1 ? '' : 's'} still assigned`,
+    );
+  }
+
+  const deleted = await deps.deleteRole(roleId);
+  if (!deleted) {
+    throw AppError.notFound('Platform role not found');
+  }
+
+  await deps.invalidateAuthorizationCache();
+  await deps.logPlatformAction({
+    actorStaffId,
+    action: 'platform_role.deleted',
+    targetType: 'role',
+    targetId: roleId,
+    metadata: { name: role.name, key: role.key },
+    requestId,
+  });
+
+  return { deleted: true, id: roleId };
 }
 
 /** Lists permissions. */

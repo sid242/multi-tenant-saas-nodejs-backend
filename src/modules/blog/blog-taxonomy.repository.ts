@@ -5,6 +5,9 @@ import { db } from '@/config/db';
 import {
   blogCategories,
   blogCategorySlugs,
+  blogPostCategories,
+  blogPosts,
+  blogPostTags,
   blogTags,
   blogTagSlugs,
   platformAuditLogs,
@@ -188,4 +191,63 @@ export async function saveTaxonomy(
       throw AppError.conflict('Name or slug is already reserved');
     throw error;
   }
+}
+
+export async function deleteTaxonomy(kind: TaxonomyKind, id: string, actorId: string) {
+  await db.transaction(async (tx) => {
+    if (kind === 'categories') {
+      const [existing] = await tx
+        .select({ id: blogCategories.id, name: blogCategories.name })
+        .from(blogCategories)
+        .where(eq(blogCategories.id, id))
+        .for('update');
+      if (!existing) throw AppError.notFound('Category not found');
+
+      const [primaryRef] = await tx
+        .select({ id: blogPosts.id })
+        .from(blogPosts)
+        .where(eq(blogPosts.primaryCategoryId, id))
+        .limit(1);
+      const [joinRef] = await tx
+        .select({ postId: blogPostCategories.postId })
+        .from(blogPostCategories)
+        .where(eq(blogPostCategories.categoryId, id))
+        .limit(1);
+      if (primaryRef || joinRef) {
+        throw AppError.conflict('Cannot delete category while blog posts are assigned to it');
+      }
+
+      await tx.delete(blogCategorySlugs).where(eq(blogCategorySlugs.categoryId, id));
+      await tx.delete(blogCategories).where(eq(blogCategories.id, id));
+    } else {
+      const [existing] = await tx
+        .select({ id: blogTags.id, name: blogTags.name })
+        .from(blogTags)
+        .where(eq(blogTags.id, id))
+        .for('update');
+      if (!existing) throw AppError.notFound('Tag not found');
+
+      const [joinRef] = await tx
+        .select({ postId: blogPostTags.postId })
+        .from(blogPostTags)
+        .where(eq(blogPostTags.tagId, id))
+        .limit(1);
+      if (joinRef) {
+        throw AppError.conflict('Cannot delete tag while blog posts are assigned to it');
+      }
+
+      await tx.delete(blogTagSlugs).where(eq(blogTagSlugs.tagId, id));
+      await tx.delete(blogTags).where(eq(blogTags.id, id));
+    }
+
+    await tx.insert(platformAuditLogs).values({
+      actorStaffId: actorId,
+      action: `blog.${kind}.deleted`,
+      targetType: `blog_${kind}`,
+      targetId: id,
+    });
+  });
+
+  await revalidateFrontendTags(['blog']);
+  return { deleted: true, id };
 }

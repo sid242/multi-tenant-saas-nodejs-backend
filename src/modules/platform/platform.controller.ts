@@ -309,6 +309,15 @@ export const updateRole = asyncHandler(async (req: Request, res: Response) => {
   AppResponse.ok(result, 'Platform role updated successfully').send(res);
 });
 
+export const deleteRole = asyncHandler(async (req: Request, res: Response) => {
+  const result = await service.deleteRole(
+    req.staff!.id,
+    req.params.id as string,
+    req.id ? String(req.id) : undefined,
+  );
+  AppResponse.ok(result, 'Platform role deleted successfully').send(res);
+});
+
 export const listPermissions = asyncHandler(async (_req: Request, res: Response) => {
   const result = await service.listPermissions();
   AppResponse.ok(result).send(res);

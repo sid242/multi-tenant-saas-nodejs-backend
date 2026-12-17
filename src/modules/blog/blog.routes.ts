@@ -178,6 +178,16 @@ for (const kind of ['categories', 'tags'] as const) {
       ).send(res),
     ),
   );
+  blogAdminRouter.delete(
+    `/${kind}/:id`,
+    requirePlatformPermission(PLATFORM_PERMISSIONS.BLOG_TAXONOMY),
+    validate({ params: blogIdSchema }),
+    asyncHandler(async (req, res) =>
+      AppResponse.ok(
+        await service.deleteTaxonomy(kind, blogIdSchema.parse(req.valid?.params).id, actor(req).id),
+      ).send(res),
+    ),
+  );
 }
 blogAdminRouter.get(
   '/authors',
@@ -264,10 +274,7 @@ blogAdminRouter.get(
   ]),
   validate({ params: blogIdSchema }),
   asyncHandler(async (req, res) =>
-    res.redirect(
-      302,
-      await service.mediaLocation(blogIdSchema.parse(req.valid?.params).id),
-    ),
+    res.redirect(302, await service.mediaLocation(blogIdSchema.parse(req.valid?.params).id)),
   ),
 );
 blogAdminRouter.post(

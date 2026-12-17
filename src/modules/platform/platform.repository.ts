@@ -511,6 +511,29 @@ export async function updateRole(
   });
 }
 
+/**
+ * Counts active staff assigned directly to a platform role.
+ */
+export async function countStaffAssignedToRole(roleId: string): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(platformStaff)
+    .where(eq(platformStaff.roleId, roleId));
+  return Number(row?.count ?? 0);
+}
+
+/**
+ * Deletes a custom platform role and its permission/group bindings.
+ */
+export async function deleteRole(id: string) {
+  return db.transaction(async (tx) => {
+    await tx.delete(platformRolePermissions).where(eq(platformRolePermissions.roleId, id));
+    await tx.delete(userGroupPlatformRoles).where(eq(userGroupPlatformRoles.roleId, id));
+    const [deleted] = await tx.delete(platformRoles).where(eq(platformRoles.id, id)).returning();
+    return deleted ?? null;
+  });
+}
+
 // ==========================================
 // 3. Support Sessions
 // ==========================================

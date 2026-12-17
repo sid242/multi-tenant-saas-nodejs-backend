@@ -61,13 +61,18 @@ export async function readPlatformSummary(
           .select({
             id: platformAuditLogs.id,
             action: platformAuditLogs.action,
-            actorName: platformAuditLogs.actorName,
-            actorEmail: platformAuditLogs.actorEmail,
+            actorName: sql<
+              string | null
+            >`coalesce(${platformAuditLogs.actorName}, ${platformStaff.displayName})`,
+            actorEmail: sql<
+              string | null
+            >`coalesce(${platformAuditLogs.actorEmail}, ${platformStaff.email})`,
             targetType: platformAuditLogs.targetType,
             targetId: platformAuditLogs.targetId,
             createdAt: platformAuditLogs.createdAt,
           })
           .from(platformAuditLogs)
+          .leftJoin(platformStaff, eq(platformStaff.id, platformAuditLogs.actorStaffId))
           .where(scopes.audit)
           .orderBy(desc(platformAuditLogs.createdAt), desc(platformAuditLogs.id))
           .limit(6)
