@@ -298,6 +298,19 @@ router.get(
 );
 
 router.get(
+  '/audit-logs/export',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.AUDIT_READ),
+  validate({ query: dto.queryPlatformAuditLogsDto }),
+  controller.exportAuditLogs,
+);
+
+router.get(
+  '/audit-logs/verify',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.AUDIT_READ),
+  controller.verifyPlatformAuditChain,
+);
+
+router.get(
   '/audit-logs/verify/:tenantId',
   requirePlatformPermission(PLATFORM_PERMISSIONS.AUDIT_READ),
   controller.verifyPlatformTenantAuditChain,
@@ -615,6 +628,13 @@ router.delete(
   requirePlatformPermission(PLATFORM_PERMISSIONS.GROUPS_DELETE),
   validate({ params: groupsDto.groupIdParamDto }),
   platformGroupsController.archivePlatformGroup,
+);
+
+router.delete(
+  '/groups/:groupId/permanent',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.GROUPS_DELETE),
+  validate({ params: groupsDto.groupIdParamDto }),
+  platformGroupsController.deletePlatformGroupPermanent,
 );
 
 router.get(

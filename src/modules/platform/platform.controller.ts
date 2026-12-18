@@ -4,6 +4,10 @@ import { asyncHandler } from '@/lib/async-handler';
 import { getClientIp } from '@/lib/client-ip';
 import { AppError } from '@/lib/errors';
 import { AppResponse } from '@/lib/responses';
+import {
+  evaluatePlatformPolicies,
+  getPlatformPolicies,
+} from '@/modules/access/pbac/platform-policy.service';
 import type {
   DisableTwoFactorDto,
   EnableTwoFactorDto,
@@ -47,6 +51,7 @@ import type {
   UpdatePlatformTenantSubscriptionDto,
   UpdateStaffDto,
 } from './platform.dto';
+import { PLATFORM_PERMISSIONS } from './platform.permissions';
 import * as platformRepo from './platform.repository';
 import * as service from './platform.service';
 
@@ -124,8 +129,41 @@ export const getTwoFactorStatus = asyncHandler(async (req: Request, res: Respons
 });
 
 export const getMe = asyncHandler(async (req: Request, res: Response) => {
+  const capabilities: Record<string, boolean> = {};
+  if (req.staff?.id && req.staff?.roleId) {
+    const checkedPerms = [
+      PLATFORM_PERMISSIONS.TENANTS_SUSPEND,
+      PLATFORM_PERMISSIONS.TENANTS_MANAGE,
+      PLATFORM_PERMISSIONS.TENANTS_DELETE,
+    ];
+    for (const perm of checkedPerms) {
+      try {
+        const bound = await getPlatformPolicies(req.staff.id, req.staff.roleId, perm);
+        if (bound.length === 0) {
+          capabilities[perm] = true;
+        } else if (
+          bound.some(
+            (p) => p.conditions && typeof p.conditions === 'object' && 'always' in p.conditions,
+          )
+        ) {
+          capabilities[perm] = evaluatePlatformPolicies(bound, req.staff.id);
+        } else {
+          const hasGlobalDeny = bound.some(
+            (p) =>
+              p.effect === 'deny' &&
+              (!p.conditions || Object.keys(p.conditions as Record<string, unknown>).length === 0),
+          );
+          capabilities[perm] = !hasGlobalDeny;
+        }
+      } catch {
+        capabilities[perm] = true;
+      }
+    }
+  }
+
   AppResponse.ok({
     ...req.staff,
+    capabilities,
     security: { secureStaffRecovery: true, mandatoryMfa: true },
   }).send(res);
 });
@@ -379,6 +417,21 @@ export const queryAuditLogs = asyncHandler(async (req: Request, res: Response) =
     req.staff ? { staffId: req.staff.id, roleKey: req.staff.roleKey } : undefined,
   );
   AppResponse.ok(result).send(res);
+});
+
+export const exportAuditLogs = asyncHandler(async (req: Request, res: Response) => {
+  const result = await service.exportAuditLogsCsv(
+    req.valid?.query as QueryPlatformAuditLogsDto,
+    req.staff ? { staffId: req.staff.id, roleKey: req.staff.roleKey } : undefined,
+  );
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+  res.send(result.content);
+});
+
+export const verifyPlatformAuditChain = asyncHandler(async (_req: Request, res: Response) => {
+  const result = await service.verifyPlatformAuditChain();
+  AppResponse.ok(result, 'Platform audit log hash chain verification completed').send(res);
 });
 
 export const verifyPlatformTenantAuditChain = asyncHandler(async (req: Request, res: Response) => {

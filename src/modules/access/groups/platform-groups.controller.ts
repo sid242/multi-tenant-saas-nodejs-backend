@@ -58,6 +58,14 @@ export const archivePlatformGroup = asyncHandler(async (req: Request, res: Respo
   AppResponse.ok(result, 'Platform group archived successfully').send(res);
 });
 
+export const deletePlatformGroupPermanent = asyncHandler(async (req: Request, res: Response) => {
+  const groupId = String(
+    (req.valid?.params as GroupIdParam | undefined)?.groupId ?? req.params.groupId,
+  );
+  const result = await groupsService.deletePlatformGroupPermanent(groupId, req.staff!.id);
+  AppResponse.ok(result, 'Platform group permanently deleted').send(res);
+});
+
 export const listPlatformGroupMembers = asyncHandler(async (req: Request, res: Response) => {
   const { groupId } = req.valid!.params as GroupIdParam;
   const { page, limit } = req.valid!.query as ListGroupsQuery;

@@ -160,6 +160,34 @@ export function buildRenderedTemplateSnapshot(
   };
 }
 
+async function recordMessageUsage(params: {
+  tenantId: string;
+  wabaId: string;
+  phoneNumberId: string;
+  recipientPhone: string;
+  category: string;
+  providerMessageId: string | null | undefined;
+  deliveryStatus: string;
+}) {
+  const country = getCountryFromPhoneNumber(params.recipientPhone);
+  const { estimatedCost, currency, rateCardVersion } = calculateEstimatedCost(
+    params.category,
+    country,
+  );
+  await usageRepo.recordUsage({
+    tenantId: params.tenantId,
+    wabaId: params.wabaId,
+    phoneNumberId: params.phoneNumberId,
+    recipientCountry: country,
+    templateCategory: params.category,
+    providerMessageId: params.providerMessageId ?? null,
+    deliveryStatus: params.deliveryStatus,
+    pricingRateCardVersion: rateCardVersion,
+    estimatedCost,
+    currency,
+  });
+}
+
 /**
  * Sends template message.
  */
@@ -330,22 +358,14 @@ export async function sendTemplateMessage(
     });
 
     // 11. Record billable usage estimate from versioned rate card
-    const country = getCountryFromPhoneNumber(recipientPhone);
-    const { estimatedCost, currency, rateCardVersion } = calculateEstimatedCost(
-      template.category,
-      country,
-    );
-    await usageRepo.recordUsage({
+    await recordMessageUsage({
       tenantId,
       wabaId: template.businessAccountId,
       phoneNumberId: phone.phoneNumberId,
-      recipientCountry: country,
-      templateCategory: template.category,
+      recipientPhone,
+      category: template.category,
       providerMessageId: sendResult.providerMessageId,
       deliveryStatus: 'ACCEPTED',
-      pricingRateCardVersion: rateCardVersion,
-      estimatedCost,
-      currency,
     });
 
     return updated;
@@ -460,6 +480,16 @@ export async function sendTextMessage(tenantId: string, userId: string, dto: Sen
 
     await convRepo.updateConversation(tenantId, conversation!.id, {
       lastMessageAt: new Date(),
+    });
+
+    await recordMessageUsage({
+      tenantId,
+      wabaId: phone.businessAccountId,
+      phoneNumberId: phone.phoneNumberId,
+      recipientPhone,
+      category: 'SERVICE',
+      providerMessageId: res.providerMessageId,
+      deliveryStatus: 'ACCEPTED',
     });
 
     return updated;
@@ -616,6 +646,16 @@ export async function sendMediaMessage(tenantId: string, userId: string, dto: Se
 
     await convRepo.updateConversation(tenantId, conversation!.id, {
       lastMessageAt: new Date(),
+    });
+
+    await recordMessageUsage({
+      tenantId,
+      wabaId: phone.businessAccountId,
+      phoneNumberId: phone.phoneNumberId,
+      recipientPhone,
+      category: 'SERVICE',
+      providerMessageId: res.providerMessageId,
+      deliveryStatus: 'ACCEPTED',
     });
 
     return updated;

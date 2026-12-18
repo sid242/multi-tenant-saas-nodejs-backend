@@ -11,8 +11,10 @@ import * as contactRepo from '../repositories/whatsapp-contact.repository';
 import * as convRepo from '../repositories/whatsapp-conversation.repository';
 import * as messageRepo from '../repositories/whatsapp-message.repository';
 import * as templateRepo from '../repositories/whatsapp-template.repository';
+import * as usageRepo from '../repositories/whatsapp-usage.repository';
 import type { WhatsAppTemplateStatus } from '../types/whatsapp-provider.types';
-import { normalizePhoneNumber } from '../utils/phone-number.util';
+import { getCountryFromPhoneNumber, normalizePhoneNumber } from '../utils/phone-number.util';
+import { calculateEstimatedCost } from '../utils/rate-card.util';
 import { shouldUpdateMessageStatus } from '../utils/status-progression.util';
 import { whatsAppInvalidation } from '../whatsapp.events';
 
@@ -219,6 +221,25 @@ export async function processWhatsAppWebhookJob(job: Job<WebhookJobData>): Promi
             payload: msgObj,
             internalStatus: 'DELIVERED',
             deliveredAt: timestamp,
+          });
+
+          const country = getCountryFromPhoneNumber(fromPhone);
+          const { estimatedCost, currency, rateCardVersion } = calculateEstimatedCost(
+            'SERVICE',
+            country,
+          );
+          await usageRepo.recordUsage({
+            tenantId,
+            wabaId: job.data.wabaId,
+            phoneNumberId,
+            recipientCountry: country,
+            templateCategory: 'SERVICE',
+            providerMessageId: wamid,
+            deliveryStatus: 'DELIVERED',
+            messageTimestamp: timestamp,
+            pricingRateCardVersion: rateCardVersion,
+            estimatedCost,
+            currency,
           });
 
           // Track inbound media attachment metadata with parent message integrity

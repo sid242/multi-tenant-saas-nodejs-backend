@@ -382,6 +382,23 @@ export async function queryAuditLogs(
   return platformRepo.queryPlatformAuditLogs(filters, actor);
 }
 
+/**
+ * Exports filtered platform audit logs as CSV.
+ */
+export async function exportAuditLogsCsv(
+  filters: Partial<QueryPlatformAuditLogsDto>,
+  actor?: { staffId: string; roleKey?: string },
+) {
+  return platformRepo.exportPlatformAuditLogsCsv(filters, actor);
+}
+
+/**
+ * Verifies the cryptographic hash chain over platform audit logs.
+ */
+export async function verifyPlatformAuditChain(fromDate?: Date, toDate?: Date) {
+  return platformRepo.verifyPlatformAuditChain(fromDate, toDate);
+}
+
 // ==========================================
 // 5. Schema Seeder for Canonical Platform Permissions & System Roles
 // ==========================================

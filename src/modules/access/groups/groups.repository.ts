@@ -194,7 +194,18 @@ export async function findGroupBySlug(
 export async function listGroups(
   filters: GroupListFilters,
   executor?: DbExecutor,
-): Promise<{ items: GroupWithMemberCount[]; total: number; page: number; limit: number }> {
+): Promise<{
+  items: GroupWithMemberCount[];
+  total: number;
+  page: number;
+  limit: number;
+  summary: {
+    totalGroups: number;
+    activeGroups: number;
+    archivedGroups: number;
+    totalMembers: number;
+  };
+}> {
   const {
     scope,
     tenantId,
@@ -207,19 +218,50 @@ export async function listGroups(
   } = filters;
 
   const exec = resolveGroupExecutor(scope, tenantId, executor);
-  const conditions = [eq(userGroups.scope, scope)];
+  const baseConditions = [eq(userGroups.scope, scope)];
 
   if (scope === 'TENANT') {
     if (!tenantId) {
-      return { items: [], total: 0, page, limit };
+      return {
+        items: [],
+        total: 0,
+        page,
+        limit,
+        summary: { totalGroups: 0, activeGroups: 0, archivedGroups: 0, totalMembers: 0 },
+      };
     }
-    conditions.push(eq(userGroups.tenantId, tenantId));
-    conditions.push(
+    baseConditions.push(eq(userGroups.tenantId, tenantId));
+    baseConditions.push(
       (await resourcePolicyWhere(tenantId, 'groups', getTableColumns(userGroups))) ?? sql`true`,
     );
   } else {
-    conditions.push(isNull(userGroups.tenantId));
+    baseConditions.push(isNull(userGroups.tenantId));
+    baseConditions.push(platformPolicyWhere('platform_groups') ?? sql`true`);
   }
+
+  const baseWhereClause = and(...baseConditions);
+  const summaryRows = await exec
+    .select({
+      totalGroups: count(),
+      activeGroups: sql<number>`coalesce(sum(case when ${userGroups.status} = 'ACTIVE' then 1 else 0 end), 0)::int`,
+      archivedGroups: sql<number>`coalesce(sum(case when ${userGroups.status} = 'ARCHIVED' then 1 else 0 end), 0)::int`,
+      totalMembers: sql<number>`coalesce(sum((
+        SELECT count(*)::int
+        FROM "UserGroupMember"
+        WHERE "UserGroupMember"."groupId" = "UserGroup"."id"
+      )), 0)::int`,
+    })
+    .from(userGroups)
+    .where(baseWhereClause);
+
+  const summary = {
+    totalGroups: Number(summaryRows?.[0]?.totalGroups ?? 0),
+    activeGroups: Number(summaryRows?.[0]?.activeGroups ?? 0),
+    archivedGroups: Number(summaryRows?.[0]?.archivedGroups ?? 0),
+    totalMembers: Number(summaryRows?.[0]?.totalMembers ?? 0),
+  };
+
+  const conditions = [...baseConditions];
 
   if (status !== 'ALL') {
     conditions.push(eq(userGroups.status, status));
@@ -245,14 +287,13 @@ export async function listGroups(
     );
   }
 
-  if (scope === 'PLATFORM') conditions.push(platformPolicyWhere('platform_groups') ?? sql`true`);
   const whereClause = and(...conditions);
 
   // Total count
   const countRows = await exec.select({ totalCount: count() }).from(userGroups).where(whereClause);
   const total = Number(countRows?.[0]?.totalCount ?? 0);
   if (total === 0) {
-    return { items: [], total: 0, page, limit };
+    return { items: [], total: 0, page, limit, summary };
   }
 
   const offset = (page - 1) * limit;
@@ -308,6 +349,7 @@ export async function listGroups(
     total,
     page,
     limit,
+    summary,
   };
 }
 
@@ -396,6 +438,50 @@ export async function archiveGroup(
     .returning();
 
   return record ?? null;
+}
+
+/**
+ * Permanently deletes a group and its direct member, role, and policy bindings.
+ */
+export async function deleteGroupPermanent(
+  id: string,
+  scope: 'PLATFORM' | 'TENANT',
+  tenantId?: string,
+  executor?: DbExecutor,
+): Promise<UserGroup | null> {
+  const exec = resolveGroupExecutor(scope, tenantId, executor);
+  const conditions = [eq(userGroups.id, id), eq(userGroups.scope, scope)];
+
+  if (scope === 'TENANT') {
+    if (!tenantId) return null;
+    conditions.push(eq(userGroups.tenantId, tenantId));
+  } else {
+    conditions.push(isNull(userGroups.tenantId));
+  }
+
+  return exec.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(userGroups)
+      .where(and(...conditions))
+      .limit(1);
+
+    if (!existing) {
+      return null;
+    }
+
+    await tx.delete(userGroupMembers).where(eq(userGroupMembers.groupId, id));
+    await tx.delete(userGroupRoles).where(eq(userGroupRoles.groupId, id));
+    await tx.delete(userGroupPlatformRoles).where(eq(userGroupPlatformRoles.groupId, id));
+    await tx.delete(groupPolicies).where(eq(groupPolicies.groupId, id));
+
+    const [deleted] = await tx
+      .delete(userGroups)
+      .where(and(...conditions))
+      .returning();
+
+    return deleted ?? null;
+  });
 }
 
 /**
@@ -1015,6 +1101,7 @@ export const groupsRepo = {
   listGroups,
   updateGroup,
   archiveGroup,
+  deleteGroupPermanent,
   addGroupMembers,
   removeGroupMember,
   findExistingMemberIds,

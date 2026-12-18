@@ -33,6 +33,7 @@ import {
 } from '@/db/schema/index';
 import { attachUsers } from '@/lib/attach-users';
 import { platformPolicyWhere } from '@/modules/access/pbac/context/platform-policy.context';
+import { computeAuditRowHash } from '@/modules/audit/audit.crypto';
 
 import type {
   ListPlatformTenantsQueryDto,
@@ -728,11 +729,35 @@ export async function listTenantSupportSessions(tenantId: string) {
 // ==========================================
 
 /**
- * Logs platform action.
+ * Logs platform action with tamper-evident SHA-256 hash chaining.
  */
 export async function logPlatformAction(data: NewPlatformAuditLog) {
   try {
-    const [log] = await db.insert(platformAuditLogs).values(data).returning();
+    const [latest] = await db
+      .select({ rowHash: platformAuditLogs.rowHash })
+      .from(platformAuditLogs)
+      .orderBy(desc(platformAuditLogs.createdAt), desc(platformAuditLogs.id))
+      .limit(1);
+
+    const createdAt = new Date();
+    const prevHash = latest?.rowHash ?? null;
+    const rowHash = computeAuditRowHash(prevHash, {
+      tenantId: data.tenantId ?? null,
+      action: data.action,
+      actorUserId: data.actorStaffId ?? null,
+      actorEmail: data.actorEmail ?? null,
+      actorType: 'PLATFORM_STAFF',
+      source: 'PLATFORM',
+      result: 'SUCCESS',
+      entityType: data.targetType,
+      entityId: data.targetId ?? null,
+      createdAt,
+    });
+
+    const [log] = await db
+      .insert(platformAuditLogs)
+      .values({ ...data, createdAt, prevHash, rowHash })
+      .returning();
     return log;
   } catch (err) {
     // Non-blocking fallback to protect business flow while preserving visibility
@@ -741,11 +766,8 @@ export async function logPlatformAction(data: NewPlatformAuditLog) {
   }
 }
 
-/**
- * Handles query platform audit logs.
- */
-export async function queryPlatformAuditLogs(
-  filters: QueryPlatformAuditLogsDto,
+function buildPlatformAuditConditions(
+  filters: Partial<QueryPlatformAuditLogsDto>,
   actor?: { staffId: string; roleKey?: string },
 ) {
   const conditions = [];
@@ -758,13 +780,42 @@ export async function queryPlatformAuditLogs(
   if (filters?.targetType) conditions.push(eq(platformAuditLogs.targetType, filters.targetType));
   if (filters?.targetId) conditions.push(eq(platformAuditLogs.targetId, filters.targetId));
   if (filters?.tenantId) conditions.push(eq(platformAuditLogs.tenantId, filters.tenantId));
-  if (filters?.startDate)
+  if (filters?.startDate) {
     conditions.push(gte(platformAuditLogs.createdAt, new Date(filters.startDate)));
-  if (filters?.endDate)
-    conditions.push(lte(platformAuditLogs.createdAt, new Date(filters.endDate)));
-
+  }
+  if (filters?.endDate) {
+    const end = new Date(filters.endDate);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(filters.endDate.trim())) {
+      end.setUTCHours(23, 59, 59, 999);
+    }
+    conditions.push(lte(platformAuditLogs.createdAt, end));
+  }
+  if (filters?.search?.trim()) {
+    const term = `%${filters.search.trim()}%`;
+    conditions.push(
+      or(
+        ilike(platformAuditLogs.action, term),
+        ilike(platformAuditLogs.targetType, term),
+        ilike(platformAuditLogs.targetId, term),
+        ilike(platformStaff.email, term),
+        ilike(platformStaff.displayName, term),
+        ilike(tenants.name, term),
+        ilike(tenants.slug, term),
+      )!,
+    );
+  }
   conditions.push(platformPolicyWhere('platform_audit') ?? sql`true`);
-  const whereClause = conditions.length ? and(...conditions) : undefined;
+  return conditions.length ? and(...conditions) : undefined;
+}
+
+/**
+ * Handles query platform audit logs.
+ */
+export async function queryPlatformAuditLogs(
+  filters: QueryPlatformAuditLogsDto,
+  actor?: { staffId: string; roleKey?: string },
+) {
+  const whereClause = buildPlatformAuditConditions(filters, actor);
 
   const [items, totalResult] = await Promise.all([
     db
@@ -795,6 +846,8 @@ export async function queryPlatformAuditLogs(
     db
       .select({ count: sql<number>`count(*)::int` })
       .from(platformAuditLogs)
+      .leftJoin(platformStaff, eq(platformAuditLogs.actorStaffId, platformStaff.id))
+      .leftJoin(tenants, eq(platformAuditLogs.tenantId, tenants.id))
       .where(whereClause),
   ]);
 
@@ -804,6 +857,144 @@ export async function queryPlatformAuditLogs(
     page: filters.page,
     limit: filters.limit,
   };
+}
+
+/**
+ * Exports filtered platform audit logs as RFC-4180 CSV.
+ */
+export async function exportPlatformAuditLogsCsv(
+  filters: Partial<QueryPlatformAuditLogsDto>,
+  actor?: { staffId: string; roleKey?: string },
+): Promise<{ content: string; filename: string; count: number }> {
+  const whereClause = buildPlatformAuditConditions(filters, actor);
+  const rows = await db
+    .select({
+      id: platformAuditLogs.id,
+      createdAt: platformAuditLogs.createdAt,
+      action: platformAuditLogs.action,
+      targetType: platformAuditLogs.targetType,
+      targetId: platformAuditLogs.targetId,
+      actorStaffId: platformAuditLogs.actorStaffId,
+      staffDisplayName: platformStaff.displayName,
+      staffEmail: platformStaff.email,
+      tenantId: platformAuditLogs.tenantId,
+      tenantName: tenants.name,
+      tenantSlug: tenants.slug,
+      ipAddress: platformAuditLogs.ipAddress,
+      requestId: platformAuditLogs.requestId,
+      rowHash: platformAuditLogs.rowHash,
+    })
+    .from(platformAuditLogs)
+    .leftJoin(platformStaff, eq(platformAuditLogs.actorStaffId, platformStaff.id))
+    .leftJoin(tenants, eq(platformAuditLogs.tenantId, tenants.id))
+    .where(whereClause)
+    .orderBy(desc(platformAuditLogs.createdAt))
+    .limit(1000);
+
+  const csvCell = (val: unknown) => {
+    const s = val == null ? '' : val instanceof Date ? val.toISOString() : String(val);
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const header = [
+    'timestamp',
+    'id',
+    'action',
+    'targetType',
+    'targetId',
+    'actorStaffId',
+    'staffName',
+    'staffEmail',
+    'tenantId',
+    'tenantName',
+    'ipAddress',
+    'requestId',
+    'rowHash',
+  ].join(',');
+  const lines = rows.map((row) =>
+    [
+      row.createdAt,
+      row.id,
+      row.action,
+      row.targetType,
+      row.targetId,
+      row.actorStaffId,
+      row.staffDisplayName,
+      row.staffEmail,
+      row.tenantId,
+      row.tenantName,
+      row.ipAddress,
+      row.requestId,
+      row.rowHash,
+    ]
+      .map(csvCell)
+      .join(','),
+  );
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return {
+    content: [header, ...lines].join('\n'),
+    filename: `platform-audit-logs-${stamp}.csv`,
+    count: rows.length,
+  };
+}
+
+/**
+ * Verifies the tamper-evident SHA-256 hash chain over platform audit logs.
+ */
+export async function verifyPlatformAuditChain(fromDate?: Date, toDate?: Date) {
+  const conditions = [];
+  if (fromDate) conditions.push(gte(platformAuditLogs.createdAt, fromDate));
+  if (toDate) conditions.push(lte(platformAuditLogs.createdAt, toDate));
+  const whereClause = conditions.length ? and(...conditions) : undefined;
+
+  const rows = await db
+    .select()
+    .from(platformAuditLogs)
+    .where(whereClause)
+    .orderBy(asc(platformAuditLogs.createdAt), asc(platformAuditLogs.id));
+
+  let lastHash: string | null = null;
+  let totalChecked = 0;
+
+  for (const row of rows) {
+    totalChecked++;
+    if (lastHash !== null && row.prevHash && row.prevHash !== lastHash) {
+      return {
+        verified: false,
+        totalChecked,
+        brokenAtId: row.id,
+        expectedPrevHash: lastHash,
+        actualPrevHash: row.prevHash,
+        error: `Hash chain broken at row ${row.id}`,
+      };
+    }
+
+    const computed = computeAuditRowHash(row.prevHash, {
+      tenantId: row.tenantId ?? null,
+      action: row.action,
+      actorUserId: row.actorStaffId ?? null,
+      actorEmail: row.actorEmail ?? null,
+      actorType: 'PLATFORM_STAFF',
+      source: 'PLATFORM',
+      result: 'SUCCESS',
+      entityType: row.targetType,
+      entityId: row.targetId ?? null,
+      createdAt: row.createdAt,
+    });
+
+    if (row.rowHash && row.rowHash !== computed) {
+      return {
+        verified: false,
+        totalChecked,
+        brokenAtId: row.id,
+        error: `Row hash mismatch at row ${row.id}`,
+      };
+    }
+
+    lastHash = row.rowHash ?? computed;
+  }
+
+  return { verified: true, totalChecked };
 }
 
 // ==========================================

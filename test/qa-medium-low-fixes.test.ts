@@ -3,7 +3,17 @@ import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 
 import { AppError } from '@/lib/errors';
+import { computeAuditRowHash, GENESIS_HASH } from '@/modules/audit/audit.crypto';
+import {
+  listPlatformInvoicesQueryDto,
+  listPlatformPaymentsQueryDto,
+} from '@/modules/billing/billing.dto';
 import * as platformStaffService from '@/modules/platform/identity/platform-staff.service';
+import { queryPlatformAuditLogsDto } from '@/modules/platform/platform.dto';
+import {
+  PLATFORM_PERMISSIONS,
+  SYSTEM_PLATFORM_ROLES,
+} from '@/modules/platform/platform.permissions';
 import { globalSearch } from '@/modules/search/search.service';
 import { calendarTasksQueryDto } from '@/modules/tasks/tasks.dto';
 
@@ -142,5 +152,67 @@ describe('QA Medium & Low Backend Remediation Unit Tests', () => {
       result.results.some((item) => item.href === '/tasks' && item.title === 'Tasks'),
       true,
     );
+  });
+
+  it('PLT-044: Customer Support Staff role excludes system_health:read and platform_audit:read', () => {
+    const perms = SYSTEM_PLATFORM_ROLES.SUPPORT_STAFF.permissions as readonly string[];
+    assert.equal(perms.includes(PLATFORM_PERMISSIONS.HEALTH_READ), false);
+    assert.equal(perms.includes(PLATFORM_PERMISSIONS.AUDIT_READ), false);
+  });
+
+  it('PLT-038: queryPlatformAuditLogsDto supports search and date-only range inputs + hash chaining', () => {
+    const parsed = queryPlatformAuditLogsDto.parse({
+      search: 'acme',
+      targetType: 'tenant',
+      startDate: '2026-12-01',
+      endDate: '2026-12-18',
+    });
+    assert.equal(parsed.search, 'acme');
+    assert.equal(parsed.targetType, 'tenant');
+    assert.equal(parsed.startDate, '2026-12-01');
+    assert.equal(parsed.endDate, '2026-12-18');
+
+    const h1 = computeAuditRowHash(GENESIS_HASH, {
+      tenantId: null,
+      action: 'tenant.suspended',
+      actorUserId: 'staff-1',
+      actorEmail: 'admin@example.com',
+      actorType: 'PLATFORM_STAFF',
+      source: 'PLATFORM',
+      result: 'SUCCESS',
+      entityType: 'tenant',
+      entityId: 'tenant-1',
+      createdAt: new Date('2026-12-18T00:00:00.000Z'),
+    });
+    const h2 = computeAuditRowHash(h1, {
+      tenantId: null,
+      action: 'tenant.activated',
+      actorUserId: 'staff-1',
+      actorEmail: 'admin@example.com',
+      actorType: 'PLATFORM_STAFF',
+      source: 'PLATFORM',
+      result: 'SUCCESS',
+      entityType: 'tenant',
+      entityId: 'tenant-1',
+      createdAt: new Date('2026-12-18T01:00:00.000Z'),
+    });
+    assert.notEqual(h1, h2);
+    assert.equal(h2.length, 64);
+  });
+
+  it('PLT-017: billing query DTOs parse search and status filters', () => {
+    const paymentsQuery = listPlatformPaymentsQueryDto.parse({
+      search: 'pay_123',
+      status: 'PAID',
+    });
+    assert.equal(paymentsQuery.search, 'pay_123');
+    assert.equal(paymentsQuery.status, 'PAID');
+
+    const invoicesQuery = listPlatformInvoicesQueryDto.parse({
+      search: 'INV-001',
+      status: 'PAID',
+    });
+    assert.equal(invoicesQuery.search, 'INV-001');
+    assert.equal(invoicesQuery.status, 'PAID');
   });
 });

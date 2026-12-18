@@ -187,6 +187,7 @@ export const listPlatformInvoicesQueryDto = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   tenantId: z.string().uuid().optional(),
   status: z.enum(INVOICE_STATUSES).optional(),
+  search: z.string().trim().max(120).optional(),
 });
 
 export const invoiceIdParamDto = z.object({
@@ -262,6 +263,7 @@ export const listPlatformPaymentsQueryDto = listPaymentsQueryDto.extend({
   tenantId: z.string().uuid().optional(),
   providerOrderId: z.string().trim().optional(),
   providerPaymentId: z.string().trim().optional(),
+  search: z.string().trim().max(120).optional(),
 });
 
 export const paymentIdParamDto = z.object({

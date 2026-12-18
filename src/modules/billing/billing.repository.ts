@@ -5,10 +5,12 @@ import {
   eq,
   getTableColumns,
   gt,
+  ilike,
   inArray,
   isNotNull,
   isNull,
   lt,
+  or,
   sql,
 } from 'drizzle-orm';
 
@@ -1080,6 +1082,7 @@ export async function listInvoicesForPlatform(options?: {
   limit?: number;
   tenantId?: string;
   status?: InvoiceStatus;
+  search?: string;
 }) {
   const page = Math.max(1, options?.page ?? 1);
   const limit = Math.min(100, Math.max(1, options?.limit ?? 20));
@@ -1088,9 +1091,17 @@ export async function listInvoicesForPlatform(options?: {
   const conditions = [];
   if (options?.tenantId) conditions.push(eq(invoices.tenantId, options.tenantId));
   if (options?.status) conditions.push(eq(invoices.status, options.status));
+  if (options?.search?.trim()) {
+    const term = `%${options.search.trim()}%`;
+    conditions.push(or(ilike(invoices.invoiceNumber, term), ilike(tenants.name, term))!);
+  }
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const [countRes] = await db.select({ total: count() }).from(invoices).where(where);
+  const [countRes] = await db
+    .select({ total: count() })
+    .from(invoices)
+    .innerJoin(tenants, eq(invoices.tenantId, tenants.id))
+    .where(where);
   const rows = await db
     .select({
       invoice: invoiceListColumns,
@@ -1362,9 +1373,23 @@ export async function listPaymentsForPlatform(options?: Partial<ListPlatformPaym
     conditions.push(eq(payments.providerOrderId, options.providerOrderId));
   if (options?.providerPaymentId)
     conditions.push(eq(payments.providerPaymentId, options.providerPaymentId));
+  if (options?.search?.trim()) {
+    const term = `%${options.search.trim()}%`;
+    conditions.push(
+      or(
+        ilike(tenants.name, term),
+        ilike(payments.providerPaymentId, term),
+        ilike(payments.providerOrderId, term),
+      )!,
+    );
+  }
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const [countRes] = await db.select({ total: count() }).from(payments).where(where);
+  const [countRes] = await db
+    .select({ total: count() })
+    .from(payments)
+    .innerJoin(tenants, eq(payments.tenantId, tenants.id))
+    .where(where);
   const rows = await db
     .select({
       payment: paymentListColumns,

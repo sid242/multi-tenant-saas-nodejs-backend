@@ -291,6 +291,42 @@ export async function archiveTenantGroup(tenantId: string, groupId: string, acto
 }
 
 /**
+ * Permanently deletes a tenant group and its bindings.
+ */
+export async function deleteTenantGroupPermanent(
+  tenantId: string,
+  groupId: string,
+  actorUserId: string,
+) {
+  const existing = await groupsRepo.findGroupById(groupId, 'TENANT', tenantId);
+  if (!existing) {
+    throw AppError.notFound('User group not found');
+  }
+
+  const deleted = await groupsRepo.deleteGroupPermanent(groupId, 'TENANT', tenantId);
+  if (!deleted) {
+    throw AppError.notFound('User group not found');
+  }
+
+  await logSecurityEvent({
+    tenantId,
+    userId: actorUserId,
+    action: 'group:delete',
+    entityType: 'UserGroup',
+    entityId: groupId,
+    metadata: {
+      name: existing.name,
+      slug: existing.slug,
+      permanent: true,
+    },
+  });
+
+  await invalidateTenantGroupAccess(tenantId);
+
+  return deleted;
+}
+
+/**
  * Adds tenant group members.
  */
 export async function addTenantGroupMembers(
@@ -825,6 +861,36 @@ export async function archivePlatformGroup(groupId: string, actorStaffId: string
   });
 
   return archived;
+}
+
+/**
+ * Permanently deletes a platform group and its bindings.
+ */
+export async function deletePlatformGroupPermanent(groupId: string, actorStaffId: string) {
+  await assertPlatformGroupManageable(groupId, actorStaffId);
+  const existing = await groupsRepo.findGroupById(groupId, 'PLATFORM');
+  if (!existing) {
+    throw AppError.notFound('Platform group not found');
+  }
+
+  const deleted = await groupsRepo.deleteGroupPermanent(groupId, 'PLATFORM');
+  if (!deleted) {
+    throw AppError.notFound('Platform group not found');
+  }
+
+  await logPlatformAction({
+    actorStaffId,
+    action: 'platform_group:delete',
+    targetType: 'platform_group',
+    targetId: groupId,
+    metadata: {
+      name: existing.name,
+      slug: existing.slug,
+      permanent: true,
+    },
+  });
+
+  return deleted;
 }
 
 /**

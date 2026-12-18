@@ -63,6 +63,18 @@ export const archiveGroup = asyncHandler(async (req: Request, res: Response) => 
   AppResponse.ok(result, 'User group archived successfully').send(res);
 });
 
+export const deleteGroupPermanent = asyncHandler(async (req: Request, res: Response) => {
+  const groupId = String(
+    (req.valid?.params as GroupIdParam | undefined)?.groupId ?? req.params.groupId,
+  );
+  const result = await groupsService.deleteTenantGroupPermanent(
+    req.tenant!.id,
+    groupId,
+    req.user!.id,
+  );
+  AppResponse.ok(result, 'User group permanently deleted').send(res);
+});
+
 export const listGroupMembers = asyncHandler(async (req: Request, res: Response) => {
   const { groupId } = req.valid!.params as GroupIdParam;
   const { page, limit } = req.valid!.query as ListGroupsQuery;

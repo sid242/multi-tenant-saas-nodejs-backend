@@ -215,16 +215,23 @@ export type ListSupportSessionsQueryDto = z.infer<typeof listSupportSessionsQuer
 // Platform Audit Log Query DTOs
 // ==========================================
 
+const auditDateFilter = z
+  .string()
+  .trim()
+  .refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid date format')
+  .optional();
+
 export const queryPlatformAuditLogsDto = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  search: z.string().trim().max(120).optional(),
   actorStaffId: z.string().uuid().optional(),
-  action: z.string().optional(),
-  targetType: z.string().optional(),
-  targetId: z.string().optional(),
+  action: z.string().trim().optional(),
+  targetType: z.string().trim().optional(),
+  targetId: z.string().trim().optional(),
   tenantId: z.string().uuid().optional(),
-  startDate: z.string().datetime().optional(),
-  endDate: z.string().datetime().optional(),
+  startDate: auditDateFilter,
+  endDate: auditDateFilter,
 });
 export type QueryPlatformAuditLogsDto = z.infer<typeof queryPlatformAuditLogsDto>;
 

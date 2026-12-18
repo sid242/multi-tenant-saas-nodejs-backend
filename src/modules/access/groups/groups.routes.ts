@@ -50,6 +50,13 @@ router.delete(
   controller.archiveGroup,
 );
 
+router.delete(
+  '/:groupId/permanent',
+  requirePermission('groups:delete'),
+  validate({ params: dto.groupIdParamDto }),
+  controller.deleteGroupPermanent,
+);
+
 // Group Membership Management
 router.get(
   '/:groupId/members',
