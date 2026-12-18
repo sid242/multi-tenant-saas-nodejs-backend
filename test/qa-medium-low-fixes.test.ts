@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 
 import { AppError } from '@/lib/errors';
 import * as platformStaffService from '@/modules/platform/identity/platform-staff.service';
+import { globalSearch } from '@/modules/search/search.service';
 import { calendarTasksQueryDto } from '@/modules/tasks/tasks.dto';
 
 function makeDeps(
@@ -131,5 +132,15 @@ describe('QA Medium & Low Backend Remediation Unit Tests', () => {
     assert.equal(parsed.start.toISOString(), '2026-12-01T00:00:00.000Z');
     assert.equal(parsed.end.toISOString(), '2026-12-31T23:59:59.999Z');
     assert.equal(parsed.status, 'TODO,IN_PROGRESS');
+  });
+
+  it('TEN-011: globalSearch includes Tasks page when searching "Task" with tasks:read', async () => {
+    const result = await globalSearch({ q: 'Task', limit: 10, types: ['pages'] }, undefined, [
+      'tasks:read',
+    ]);
+    assert.equal(
+      result.results.some((item) => item.href === '/tasks' && item.title === 'Tasks'),
+      true,
+    );
   });
 });

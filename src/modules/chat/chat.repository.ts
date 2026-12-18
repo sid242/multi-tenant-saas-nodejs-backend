@@ -1321,7 +1321,10 @@ export async function listMessages(
       conditions.push(eq(chatMessages.isPinned, true), isNull(chatMessages.deletedAt));
     }
     if (term) {
-      conditions.push(ilike(chatMessages.body, `%${term}%`), isNull(chatMessages.deletedAt));
+      conditions.push(
+        ilike(chatMessages.body, `%${escapeLike(term)}%`),
+        isNull(chatMessages.deletedAt),
+      );
     }
     if (cursorMessage && opts.before) {
       conditions.push(
@@ -1374,7 +1377,7 @@ export async function listMessages(
   }
   if (term) {
     conditions.push(
-      ilike(platformChatMessages.body, `%${term}%`),
+      ilike(platformChatMessages.body, `%${escapeLike(term)}%`),
       isNull(platformChatMessages.deletedAt),
     );
   }

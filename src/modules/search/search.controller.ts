@@ -17,16 +17,16 @@ export const handleGlobalSearch = asyncHandler(async (req: Request, res: Respons
   const query = (req.valid?.query ?? req.query) as SearchQueryDto;
   const permissions = req.permissions ?? [];
   const extraPages: SearchItem[] = [];
-  const leadsAvailable = req.tenant ? await isModuleAvailable('leads', req.tenant.id) : false;
+  const leadsAvailable = req.tenant
+    ? await isModuleAvailable('leads', req.tenant.id).catch(() => false)
+    : false;
   if (req.tenant && (!query.types || query.types.includes('pages')) && leadsAvailable) {
     const canRead =
       permissions.includes('*') ||
       (
-        await pbacService.getPossiblePermissions(
-          req.tenant.id,
-          req.membership?.roleIds ?? [],
-          'leads',
-        )
+        await pbacService
+          .getPossiblePermissions(req.tenant.id, req.membership?.roleIds ?? [], 'leads')
+          .catch((): string[] => [])
       ).includes('leads:read');
     if (canRead) extraPages.push(optionalModules.leads.searchPage);
   }

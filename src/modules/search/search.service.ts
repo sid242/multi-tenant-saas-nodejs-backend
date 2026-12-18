@@ -27,6 +27,14 @@ const STATIC_PAGES: SearchItem[] = [
     icon: 'shield',
   },
   {
+    id: 'page-tasks',
+    title: 'Tasks',
+    subtitle: 'Manage workspace tasks, assignees, and due dates',
+    category: 'Pages',
+    href: '/tasks',
+    icon: 'check-square',
+  },
+  {
     id: 'page-groups',
     title: 'User Groups',
     subtitle: 'Organize members into functional access groups',
@@ -163,6 +171,7 @@ export async function globalSearch(
   const pagePermissions: Record<string, string> = {
     'page-team': 'members:read',
     'page-roles': 'roles:read',
+    'page-tasks': 'tasks:read',
     'page-groups': 'groups:read',
     'page-files': 'files:read',
     'page-templates': 'email-templates:read',
