@@ -24,6 +24,7 @@ import {
 import type {
   AssignTaskDto,
   BulkTaskAssignDto,
+  BulkTaskDeleteDto,
   BulkTaskStatusDto,
   CalendarTasksQueryDto,
   CreateTaskCommentDto,
@@ -714,6 +715,23 @@ export async function bulkAssignTenantTasks(dto: BulkTaskAssignDto, actor: Tenan
         taskId,
         success: false,
         error: err instanceof Error ? err.message : 'Failed to assign task',
+      });
+    }
+  }
+  return { results };
+}
+
+export async function bulkDeleteTenantTasks(dto: BulkTaskDeleteDto, actor: TenantTaskActor) {
+  const results: Array<{ taskId: string; success: boolean; error?: string }> = [];
+  for (const taskId of Array.from(new Set(dto.taskIds))) {
+    try {
+      await deleteTenantTask(taskId, actor);
+      results.push({ taskId, success: true });
+    } catch (err: unknown) {
+      results.push({
+        taskId,
+        success: false,
+        error: err instanceof Error ? err.message : 'Failed to delete task',
       });
     }
   }

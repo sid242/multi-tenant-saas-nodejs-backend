@@ -5,6 +5,7 @@ import { AppResponse } from '@/lib/responses';
 import type {
   AssignTaskDto,
   BulkTaskAssignDto,
+  BulkTaskDeleteDto,
   BulkTaskStatusDto,
   CalendarTasksQueryDto,
   CreateTaskCommentDto,
@@ -136,6 +137,14 @@ export const bulkAssign = asyncHandler(async (req: Request, res: Response) => {
     actorFrom(req),
   );
   AppResponse.ok(result, 'Bulk assignment processed').send(res);
+});
+
+export const bulkDelete = asyncHandler(async (req: Request, res: Response) => {
+  const result = await service.bulkDeletePlatformTasks(
+    req.valid!.body as BulkTaskDeleteDto,
+    actorFrom(req),
+  );
+  AppResponse.ok(result, 'Bulk deletion processed').send(res);
 });
 
 export const listActivity = asyncHandler(async (req: Request, res: Response) => {

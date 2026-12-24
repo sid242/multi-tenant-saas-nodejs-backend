@@ -9,6 +9,8 @@ import { resourcePolicyWhere } from '@/modules/access/pbac/context/pbac.resource
 import { applyPolicyScope } from '@/modules/access/pbac/context/pbac.scope';
 
 import {
+  BulkLeadDeleteDto,
+  BulkLeadStatusDto,
   CreateLeadDto,
   LeadFilters,
   LeadIdParamDto,
@@ -126,4 +128,39 @@ export const deleteLead = asyncHandler(async (req: Request, res: Response) => {
   await leadsService.deleteLead(tenantId, leadId, req.db);
 
   res.json(AppResponse.ok(null, 'Lead deleted successfully'));
+});
+
+export const bulkUpdateStatus = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant!.id;
+  const body = (req.valid?.body ?? req.body) as BulkLeadStatusDto;
+  const isOwnerOrSupport = !!req.membership?.roles?.includes('OWNER') || !!req.isSupportSession;
+
+  const result = await leadsService.bulkUpdateLeadStatus(
+    tenantId,
+    body,
+    req.user?.id,
+    req.actorContext,
+    req.membership?.roleIds,
+    isOwnerOrSupport,
+    req.db,
+  );
+
+  res.json(AppResponse.ok(result, 'Bulk status update processed'));
+});
+
+export const bulkDelete = asyncHandler(async (req: Request, res: Response) => {
+  const tenantId = req.tenant!.id;
+  const body = (req.valid?.body ?? req.body) as BulkLeadDeleteDto;
+  const isOwnerOrSupport = !!req.membership?.roles?.includes('OWNER') || !!req.isSupportSession;
+
+  const result = await leadsService.bulkDeleteLeads(
+    tenantId,
+    body.leadIds,
+    req.actorContext,
+    req.membership?.roleIds,
+    isOwnerOrSupport,
+    req.db,
+  );
+
+  res.json(AppResponse.ok(result, 'Bulk deletion processed'));
 });

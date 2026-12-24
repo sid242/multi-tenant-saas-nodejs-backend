@@ -82,6 +82,14 @@ router.post(
   controller.bulkAssign,
 );
 router.post(
+  '/bulk/delete',
+  tenantLimiter,
+  requirePermission(TASK_PERMISSION_KEYS.DELETE),
+  requireResourcePolicy({ resource: 'tasks', action: 'delete' }),
+  validate({ body: dto.bulkTaskDeleteDto }),
+  controller.bulkDelete,
+);
+router.post(
   '/',
   requirePermission(TASK_PERMISSION_KEYS.CREATE),
   requireResourcePolicy({ resource: 'tasks', action: 'create' }),

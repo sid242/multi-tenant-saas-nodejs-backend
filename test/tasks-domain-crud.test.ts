@@ -9,6 +9,7 @@ import {
 } from '../src/modules/tasks/tasks.domain';
 import {
   attachTaskFileDto,
+  bulkTaskDeleteDto,
   bulkTaskStatusDto,
   calendarTasksQueryDto,
   createChecklistItemDto,
@@ -156,6 +157,13 @@ describe('Task Management Domain & DTO Unit Tests (Revised Spec)', () => {
       status: 'COMPLETED',
     });
     assert.equal(bulk.items.length, 1);
+
+    const bulkDelete = bulkTaskDeleteDto.parse({
+      taskIds: ['11111111-1111-4111-8111-111111111111'],
+    });
+    assert.equal(bulkDelete.taskIds.length, 1);
+    assert.throws(() => bulkTaskDeleteDto.parse({ taskIds: [] }));
+    assert.throws(() => bulkTaskDeleteDto.parse({ taskIds: ['not-a-uuid'] }));
   });
 
   it('validates v1.1 DTOs (labels, attachments, checklist, reminders, parentTaskId)', () => {

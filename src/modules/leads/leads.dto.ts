@@ -73,6 +73,23 @@ export const leadIdParamDto = z.object({
 
 export type LeadIdParamDto = z.infer<typeof leadIdParamDto>;
 
+export const bulkLeadStatusDto = z
+  .object({
+    leadIds: z.array(z.string().uuid()).min(1).max(100),
+    status: leadStatusSchema,
+  })
+  .strict();
+
+export type BulkLeadStatusDto = z.infer<typeof bulkLeadStatusDto>;
+
+export const bulkLeadDeleteDto = z
+  .object({
+    leadIds: z.array(z.string().uuid()).min(1).max(100),
+  })
+  .strict();
+
+export type BulkLeadDeleteDto = z.infer<typeof bulkLeadDeleteDto>;
+
 export const leadFiltersDto = z.object({
   departmentScopeId: z.string().uuid().optional(),
   shiftId: z.string().uuid().optional(),

@@ -196,6 +196,14 @@ export const bulkTaskAssignDto = z
 
 export type BulkTaskAssignDto = z.infer<typeof bulkTaskAssignDto>;
 
+export const bulkTaskDeleteDto = z
+  .object({
+    taskIds: z.array(z.string().uuid()).min(1).max(100),
+  })
+  .strict();
+
+export type BulkTaskDeleteDto = z.infer<typeof bulkTaskDeleteDto>;
+
 export const listTasksQueryDto = z.object({
   search: z.string().trim().max(200).optional(),
   status: z.string().trim().optional(),

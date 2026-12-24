@@ -41,6 +41,12 @@ router.post(
   controller.bulkAssign,
 );
 router.post(
+  '/bulk/delete',
+  requirePlatformPermission(PLATFORM_PERMISSIONS.TASKS_DELETE),
+  validate({ body: dto.bulkTaskDeleteDto }),
+  controller.bulkDelete,
+);
+router.post(
   '/',
   requirePlatformPermission(PLATFORM_PERMISSIONS.TASKS_CREATE),
   validate({ body: dto.createPlatformTaskDto }),

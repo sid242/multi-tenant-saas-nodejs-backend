@@ -96,3 +96,11 @@ test('mocking an asynchronous service dependency', async (t) => {
 - Use bounded-debugging for failed tests. Save long logs outside the repo, preserve the exit code and inspect the first actionable failure and last 40–60 lines.
 - At the final application-code checkpoint run the AGENTS.md required checks, including relevant integration tests, typecheck and build, plus db:check for schema work. Use npm run preflight when appropriate; do not assume it replaces any required independent integration check. Do not repeat the full suite after every small edit. For instruction/skill-only changes review Markdown, paths and frontmatter instead.
 - Report actual results and blocked/skipped checks; never hide failures by changing test expectations or weakening tenant isolation.
+
+---
+
+## 5. Multi-Tenant, DTO & RBAC Regression Checklist
+
+- Test both **positive** and **negative** DTO boundary cases (empty arrays, invalid UUIDs, out-of-range limits, `.strict()` rejections).
+- For RBAC/PBAC/platform-role changes, verify privilege escalation guards, grantability checks, and cache invalidation behavior.
+- For tenant-scoped queries, add cross-tenant isolation assertions confirming tenant A cannot read or mutate tenant B records.

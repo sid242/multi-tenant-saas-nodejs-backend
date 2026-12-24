@@ -73,6 +73,22 @@ router.get(
   controller.getLeadSummary,
 );
 
+router.post(
+  '/bulk/status',
+  requirePermission('leads:update'),
+  requirePolicy({ resource: 'leads', action: 'update' }),
+  validate({ body: dto.bulkLeadStatusDto }),
+  controller.bulkUpdateStatus,
+);
+
+router.post(
+  '/bulk/delete',
+  requirePermission('leads:delete'),
+  requirePolicy({ resource: 'leads', action: 'delete' }),
+  validate({ body: dto.bulkLeadDeleteDto }),
+  controller.bulkDelete,
+);
+
 router.get(
   '/:leadId',
   requirePermission('leads:read'),

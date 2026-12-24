@@ -20,7 +20,7 @@ import {
   unassignEntity,
 } from '@/modules/organization/assignments/assignments.service';
 
-import { CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
+import { BulkLeadStatusDto, CreateLeadDto, ListLeadsQueryDto, UpdateLeadDto } from './leads.dto';
 import { leadCreateResource, normalizeLeadResource } from './leads.policy';
 import { leadsRepo, type LeadWithValueMinor } from './leads.repository';
 
@@ -342,6 +342,96 @@ export class LeadsService {
       }
       await unassignAllForEntity(tenantId, 'Lead', leadId, exec);
     });
+  }
+
+  /**
+   * Batch updates status across selected leads with per-record PBAC checks.
+   */
+  async bulkUpdateLeadStatus(
+    tenantId: string,
+    dto: BulkLeadStatusDto,
+    userId?: string,
+    actorContext?: ActorContext,
+    roleIds?: string[],
+    isOwnerOrSupport: boolean = false,
+    targetDb?: Database,
+  ): Promise<{ results: Array<{ leadId: string; success: boolean; error?: string }> }> {
+    const results: Array<{ leadId: string; success: boolean; error?: string }> = [];
+    for (const leadId of Array.from(new Set(dto.leadIds))) {
+      try {
+        await this.updateLead(
+          tenantId,
+          leadId,
+          { status: dto.status },
+          userId,
+          actorContext,
+          roleIds,
+          isOwnerOrSupport,
+          targetDb,
+        );
+        results.push({ leadId, success: true });
+      } catch (err: unknown) {
+        results.push({
+          leadId,
+          success: false,
+          error: err instanceof Error ? err.message : 'Failed to update lead',
+        });
+      }
+    }
+    return { results };
+  }
+
+  /**
+   * Batch deletes selected leads with per-record PBAC checks.
+   */
+  async bulkDeleteLeads(
+    tenantId: string,
+    leadIds: string[],
+    actorContext?: ActorContext,
+    roleIds?: string[],
+    isOwnerOrSupport: boolean = false,
+    targetDb?: Database,
+  ): Promise<{ results: Array<{ leadId: string; success: boolean; error?: string }> }> {
+    const hasRolesOrGroups = Boolean(
+      (roleIds && roleIds.length > 0) ||
+      (actorContext?.groupIds && actorContext.groupIds.length > 0),
+    );
+    if (!isOwnerOrSupport && (!actorContext || !hasRolesOrGroups)) {
+      throw AppError.forbidden('Policy actor context is required to delete a lead');
+    }
+
+    const effectiveRoleIds = roleIds ?? [];
+    const results: Array<{ leadId: string; success: boolean; error?: string }> = [];
+    for (const leadId of Array.from(new Set(leadIds))) {
+      try {
+        const existing = await this.getLeadById(tenantId, leadId, targetDb);
+        if (!isOwnerOrSupport && actorContext) {
+          const deleteEval = await pbacService.evaluateAccess(
+            tenantId,
+            effectiveRoleIds,
+            'leads',
+            'delete',
+            {
+              actor: actorContext,
+              resource: normalizeLeadResource(existing),
+              env: { currentTime: new Date() },
+            },
+          );
+          if (!deleteEval.allowed) {
+            throw AppError.forbidden('Access denied by workspace policy');
+          }
+        }
+        await this.deleteLead(tenantId, leadId, targetDb);
+        results.push({ leadId, success: true });
+      } catch (err: unknown) {
+        results.push({
+          leadId,
+          success: false,
+          error: err instanceof Error ? err.message : 'Failed to delete lead',
+        });
+      }
+    }
+    return { results };
   }
 }
 

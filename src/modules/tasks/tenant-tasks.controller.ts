@@ -11,6 +11,7 @@ import type {
   AssignTaskDto,
   AttachTaskFileDto,
   BulkTaskAssignDto,
+  BulkTaskDeleteDto,
   BulkTaskStatusDto,
   CalendarTasksQueryDto,
   CreateChecklistItemDto,
@@ -166,6 +167,14 @@ export const bulkAssign = asyncHandler(async (req: Request, res: Response) => {
     await actorFrom(req),
   );
   AppResponse.ok(result, 'Bulk assignment processed').send(res);
+});
+
+export const bulkDelete = asyncHandler(async (req: Request, res: Response) => {
+  const result = await service.bulkDeleteTenantTasks(
+    req.valid!.body as BulkTaskDeleteDto,
+    await actorFrom(req),
+  );
+  AppResponse.ok(result, 'Bulk deletion processed').send(res);
 });
 
 export const listActivity = asyncHandler(async (req: Request, res: Response) => {
