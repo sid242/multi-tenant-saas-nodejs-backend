@@ -8,6 +8,7 @@ import {
   acceptStaffInviteDto,
   inviteStaffDto,
   listStaffQueryDto,
+  updatePlatformRoleDto,
 } from '../src/modules/platform/platform.dto';
 
 after(async () => {
@@ -127,4 +128,21 @@ test('Phase 02 Unit: publicPlatformStaff projection protects sensitive authentic
     false,
     'inviteTokenHash must never be exposed',
   );
+});
+
+test('Phase 02 Unit: updatePlatformRoleDto rejects empty permissionKeys array', () => {
+  assert.throws(() => {
+    updatePlatformRoleDto.parse({
+      name: 'Updated Role',
+      permissionKeys: [],
+    });
+  });
+
+  const validNameOnly = updatePlatformRoleDto.parse({ name: 'Updated Role' });
+  assert.equal(validNameOnly.name, 'Updated Role');
+
+  const validWithPerms = updatePlatformRoleDto.parse({
+    permissionKeys: ['tenants:read'],
+  });
+  assert.deepEqual(validWithPerms.permissionKeys, ['tenants:read']);
 });

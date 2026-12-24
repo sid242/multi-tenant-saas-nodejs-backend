@@ -833,6 +833,7 @@ export async function updateRole(
     permissionIds,
   );
 
+  await invalidateAuthorizationCache();
   await platformRepo.logPlatformAction({
     actorStaffId,
     action: 'platform_role.updated',

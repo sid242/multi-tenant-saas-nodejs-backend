@@ -173,7 +173,7 @@ export const updatePlatformRoleDto = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   description: z.string().trim().max(300).optional(),
   isActive: z.boolean().optional(),
-  permissionKeys: z.array(z.string()).optional(),
+  permissionKeys: z.array(z.string()).min(1, 'At least one permission key is required').optional(),
 });
 export type UpdatePlatformRoleDto = z.infer<typeof updatePlatformRoleDto>;
 
